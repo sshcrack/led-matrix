@@ -122,7 +122,7 @@ void Layer::paint(const Environment::Surface& s, const std::vector<std::uint8_t>
         if (peakV > 0.02f) {
             const int dot = static_cast<int>(std::lround(p.base - 1.0f - std::clamp(peakV, 0.0f, 1.0f) * p.max_height));
             if (dot >= 0 && dot < baseRow && (!masked || (*mask)[static_cast<std::size_t>(dot * s.w + x)]))
-                s.add(x, dot, tint, gain * 1.15f * room(x, dot));
+                s.add(x, dot, tint, gain * p.peak * room(x, dot));
         }
     };
 

@@ -202,7 +202,7 @@ bool ForestPathScene::render(rgb_matrix::FrameCanvas* canvas)
     if (environment_changed(backdropKey_) || backdrop_.empty())
         build_backdrop();
     cv_.px = backdrop_;
-    auto bars = music_bars(horizon_, 52.0f * k);
+    auto bars = music_bars(horizon_, 46.0f * k);
     paint_music_layer(&sky_, bars);
     const auto s = surface();
     Environment::paint_stars(s, L, horizon_ * 0.7f, t_, 7, 60);
@@ -543,7 +543,7 @@ bool CottageScene::render(rgb_matrix::FrameCanvas* canvas)
     if (environment_changed(backdropKey_) || backdrop_.empty())
         build_backdrop();
     cv_.px = backdrop_;
-    auto bars = music_bars(horizon_, 36.0f * k);
+    auto bars = music_bars(horizon_, 30.0f * k);
     paint_music_layer(&sky_, bars);
     const auto s = surface();
     Environment::paint_stars(s, L, horizon_ * 0.75f, t_, 9, 70);

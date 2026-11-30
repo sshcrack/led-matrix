@@ -103,6 +103,8 @@ protected:
                        (1.0f - 0.3f * L.rain);
         p.mirror = p.mirror * (1.0f - 0.4f * L.snow);
         p.headroom = 0.2f + 0.65f * twilight;
+        // Peak dots stand out least where flakes, drops or haze share the sky.
+        p.peak = 0.75f * (1.0f - 0.35f * std::max({L.snow, L.rain, L.fog}));
         return p;
     }
 

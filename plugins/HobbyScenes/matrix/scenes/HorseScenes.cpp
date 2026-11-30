@@ -275,7 +275,7 @@ bool PegasusSkyScene::render(rgb_matrix::FrameCanvas* canvas)
     // Music bars rise from behind the cloud banks, behind the moon and the horse.
     MusicLayer::Placement bars;
     bars.base = H * 0.86f;
-    bars.max_height = 36.0f * k;
+    bars.max_height = 32.0f * k;
     bars.bar = std::max(1, static_cast<int>(std::lround(2.0f * k)));
     bars.gap = std::max(1, static_cast<int>(std::lround(k)));
     bars.brightness = 0.5f;

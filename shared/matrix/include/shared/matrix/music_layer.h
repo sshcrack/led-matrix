@@ -62,6 +62,7 @@ struct Placement {
     /// light where the sky behind them is already bright, so they stay soft
     /// colour against a dawn or dusk sky instead of turning white.
     float headroom = 0.0f;
+    float peak = 1.15f;  // brightness of the falling peak dots relative to the bars
 };
 
 class Layer {
