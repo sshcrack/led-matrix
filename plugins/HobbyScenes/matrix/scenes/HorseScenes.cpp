@@ -12,6 +12,7 @@ SunsetGallopScene::SunsetGallopScene()
     adapt.time = false;
     adapt.season_variants = {Environment::Season::Winter};  // a backlit silhouette shows no spring or autumn
     use_environment({Environment::TimeOfDay::Dusk, Environment::Weather::Clear, Environment::Season::Summer}, adapt);
+    use_music_layer();
 }
 
 bool SunsetGallopScene::render(rgb_matrix::FrameCanvas* canvas)
@@ -54,6 +55,15 @@ bool SunsetGallopScene::render(rgb_matrix::FrameCanvas* canvas)
         const float cx = std::fmod(i * 61.0f * k - scroll_ * 0.05f + W * 4, W + 60 * k) - 30 * k;
         cv_.ellipse(cx, H * (0.18f + 0.09f * i), 24 * k, 2.2f * k, 0, sky({0.95f, 0.45f, 0.4f}), 0.55f);
     }
+    // Music bars rise from behind the hills; the bright sunset needs them
+    // a little dimmer than a night sky does.
+    MusicLayer::Placement bars;
+    bars.base = H * 0.80f;
+    bars.max_height = 50.0f * k;
+    bars.bar = std::max(1, static_cast<int>(std::lround(2.0f * k)));
+    bars.gap = std::max(1, static_cast<int>(std::lround(k)));
+    bars.brightness = 0.6f;
+    paint_music_layer(nullptr, bars);
     hills(cv_, scroll_ * 0.10f, H * 0.78f, 34 * k, 1.0f, land(sky({0.50f, 0.20f, 0.30f}), 0.8f));
     if (L.fog > 0.05f)
         Environment::paint_fog(surface(), L, t_, H * 0.55f, H * 0.86f);
@@ -112,6 +122,7 @@ Scenes::SceneDescriptor SunsetGallopScene::get_descriptor() const
     d.music_affinity = 0.2f;
     d.performance_cost = 0.3f;
     environment_->add_variants(d);
+    music_layer_->describe(d);
     return d;
 }
 
@@ -120,6 +131,7 @@ MistyHerdScene::MistyHerdScene()
 {
     // Designed as a soft, low morning sun through mist.
     use_environment({Environment::TimeOfDay::Dawn, Environment::Weather::Clear, Environment::Season::Summer, 7.0f, 0.28f});
+    use_music_layer();
 }
 
 void MistyHerdScene::initialize(int width, int height)
@@ -146,6 +158,13 @@ bool MistyHerdScene::render(rgb_matrix::FrameCanvas* canvas)
 
     const float horizon = H * 0.66f;
     paint_sky_layers(horizon, 0.0f, 9.0f, 0.05f, 0.40f);
+    MusicLayer::Placement bars;
+    bars.base = H * 0.68f;
+    bars.max_height = 46.0f * k;
+    bars.bar = std::max(1, static_cast<int>(std::lround(2.0f * k)));
+    bars.gap = std::max(1, static_cast<int>(std::lround(k)));
+    bars.brightness = 0.55f + 0.45f * (1.0f - L.daylight);
+    paint_music_layer(nullptr, bars);
     hills(cv_, 10.0f, H * 0.62f, 28 * k, 2.0f, terrain({0.56f, 0.62f, 0.72f}, 0.85f, 0.8f));
     hills(cv_, 70.0f, H * 0.72f, 26 * k, 5.0f, plant({0.40f, 0.52f, 0.50f}, 0.6f, 0.8f, 0.6f));
 
@@ -220,10 +239,16 @@ Scenes::SceneDescriptor MistyHerdScene::get_descriptor() const
     d.music_affinity = 0.05f;
     d.performance_cost = 0.35f;
     environment_->add_variants(d);
+    music_layer_->describe(d);
     return d;
 }
 
 // ---------------------------------------------------------------- pegasus sky
+PegasusSkyScene::PegasusSkyScene()
+{
+    use_music_layer();
+}
+
 void PegasusSkyScene::initialize(int width, int height)
 {
     HobbySceneBase::initialize(width, height);
@@ -257,6 +282,14 @@ bool PegasusSkyScene::render(rgb_matrix::FrameCanvas* canvas)
     // A crescent moon gives the sky a focal point distinct from the horse.
     const float moonX = W * 0.78f, moonY = H * 0.23f;
     cv_.ellipse(moonX, moonY, 16 * k, 16 * k, 0, {0.25f, 0.38f, 0.65f}, 0.12f);
+    // Music bars rise from behind the cloud banks, behind the moon and the horse.
+    MusicLayer::Placement bars;
+    bars.base = H * 0.86f;
+    bars.max_height = 50.0f * k;
+    bars.bar = std::max(1, static_cast<int>(std::lround(2.0f * k)));
+    bars.gap = std::max(1, static_cast<int>(std::lround(k)));
+    bars.brightness = 0.85f;
+    paint_music_layer(nullptr, bars);
     // Draw the crescent directly; no opaque cutout hiding background stars.
     for (int py = std::max(0, static_cast<int>(moonY - 12 * k)); py < std::min(cv_.h, static_cast<int>(moonY + 12 * k + 1)); ++py) {
         for (int px = std::max(0, static_cast<int>(moonX - 12 * k)); px < std::min(cv_.w, static_cast<int>(moonX + 12 * k + 1)); ++px) {
@@ -354,5 +387,6 @@ Scenes::SceneDescriptor PegasusSkyScene::get_descriptor() const
     d.motion = 0.15f;
     d.music_affinity = 0.0f;
     d.performance_cost = 0.25f;
+    music_layer_->describe(d);
     return d;
 }

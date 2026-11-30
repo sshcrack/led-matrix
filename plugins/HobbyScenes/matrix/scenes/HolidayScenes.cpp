@@ -2,6 +2,7 @@
 
 #include <vector>
 
+#include "Backdrop.h"
 #include "SceneryDraw.h"
 
 using namespace Hobbies;
@@ -332,6 +333,7 @@ ChristmasSleighScene::ChristmasSleighScene()
     auto adapt = winter_night();
     std::erase(adapt.weather_allowed, Environment::Weather::Fog);
     use_environment({Environment::TimeOfDay::Night, Environment::Weather::Clear, Environment::Season::Winter, std::nullopt, std::nullopt}, adapt);
+    use_music_layer();
 }
 
 void ChristmasSleighScene::initialize(int width, int height)
@@ -367,6 +369,7 @@ void ChristmasSleighScene::build_backdrop()
     Environment::Look moonLook = L;
     moonLook.moon_phase = std::clamp(L.moon_phase, 0.35f, 0.65f);  // keep it round enough to frame the sleigh
     Environment::paint_moon(s, moonLook, {W * 0.70f, H * 0.24f}, 11.0f * k);
+    const std::vector<float> skyStage = bg.px;
 
     const Rgb snowFar = lit({0.78f, 0.82f, 0.92f}, 0.6f), snowNear = lit({0.88f, 0.90f, 0.98f}, 0.1f);
     bg.fill_below([&](float x) { return horizon_ - 10 * k - hill(x, 2.7f) * 10 * k; }, mix(snowFar, from_env(L.haze), 0.3f));
@@ -427,6 +430,13 @@ void ChristmasSleighScene::build_backdrop()
             bg.capsule(px * k - (4 - i) * k, y, 0.5f * k, px * k + (4 - i) * k, y, 0.5f * k, snowNear, 0.7f);
         }
     }
+    // Pixels that still show open sky: the music bars stay behind the land.
+    sky_.assign(static_cast<size_t>(w * h), 0);
+    for (int y = 0; y < std::min(h, static_cast<int>(std::ceil(horizon_))); ++y)
+        for (int x = 0; x < w; ++x) {
+            const size_t i = static_cast<size_t>(y * w + x);
+            sky_[i] = unchanged(bg, skyStage, i);
+        }
     backdrop_ = std::move(bg.px);
 }
 
@@ -440,6 +450,13 @@ bool ChristmasSleighScene::render(rgb_matrix::FrameCanvas* canvas)
     if (environment_changed(backdropKey_) || backdrop_.empty())
         build_backdrop();
     cv_.px = backdrop_;
+    MusicLayer::Placement bars;
+    bars.base = horizon_;
+    bars.max_height = 52.0f * k;
+    bars.bar = std::max(1, static_cast<int>(std::lround(2.0f * k)));
+    bars.gap = std::max(1, static_cast<int>(std::lround(k)));
+    bars.brightness = 0.55f + 0.45f * (1.0f - L.daylight);
+    paint_music_layer(&sky_, bars);
     const auto s = surface();
     Environment::paint_stars(s, L, horizon_ * 0.7f, t_, 13, 90);
 
@@ -562,5 +579,6 @@ Scenes::SceneDescriptor ChristmasSleighScene::get_descriptor() const
     d.music_affinity = 0.05f;
     d.performance_cost = 0.25f;
     environment_->add_variants(d);
+    music_layer_->describe(d);
     return d;
 }
