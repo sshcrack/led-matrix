@@ -345,7 +345,7 @@ bool AudioBlockPartyScene::render(rgb_matrix::FrameCanvas* canvas)
         const float nod = beat_.v * 3.4f;
         const float headY = Y(65.0f) + nod;
         // Warm rim around the DJ so the silhouette stands out against the wall.
-        const RGB rim = RGB{230, 140, 70} * (0.6f + 0.3f * beat_.v);
+        const RGB rim = RGB{230, 140, 70} * (0.8f + 0.2f * beat_.v);  // steady, so the DJ always reads
         R(X(30.0f), Y(68.0f) + nod * 0.4f, X(42.0f), base, rim);
         buf_.disc(dx * sx, headY * sy, 4.0f * ds * sx, rim, false);
         R(X(31.0f), Y(69.0f) + nod * 0.4f, X(41.0f), base, RGB{16, 12, 20});

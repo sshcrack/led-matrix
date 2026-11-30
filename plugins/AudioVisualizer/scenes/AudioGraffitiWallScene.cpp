@@ -445,7 +445,8 @@ bool AudioGraffitiWallScene::render(rgb_matrix::FrameCanvas* canvas)
         drop_.hit();
     beat_.decay(dt, 0.22f);
     hat_.decay(dt, 0.12f);
-    kick_.decay(dt, 0.14f);
+    kick_.decay(dt, 0.28f);
+    outlinePulse_.decay(dt, 0.45f);
     drop_.decay(dt, 1.5f);
     shake_ *= std::exp(-dt / 0.18f);
 
@@ -499,6 +500,9 @@ bool AudioGraffitiWallScene::render(rgb_matrix::FrameCanvas* canvas)
             if (events_.beatHit) {
                 shine_ = left_ - 10.0f * k;
                 shineEnv_.hit(0.6f + 0.4f * beat_.v);
+                // A stretch of the outline flares on the beat and fades.
+                pulseX_ = left_ + rnd() * static_cast<float>(right_ - left_);
+                outlinePulse_.hit(0.6f + 0.4f * kick);
             }
             // Fresh paint keeps running on snares while the piece rests.
             if (events_.onsetHit && snare > 0.4f && drips_.size() < 24 && !capsules_.empty()) {
@@ -562,6 +566,18 @@ bool AudioGraffitiWallScene::render(rgb_matrix::FrameCanvas* canvas)
                 if (dist_[i] < 0.0f && band < 3.5f * k)
                     buf_.add(x, y, RGB{255, 255, 255} * (0.6f * shineEnv_.v * (1.0f - band / (3.5f * k))));
             }
+    if (phase_ == Phase::Hold && outlinePulse_.v > 0.03f) {
+        const float reach = 26.0f * k;
+        const RGB glowC = lerp(colors_.outline, RGB{255, 255, 255}, 0.35f);
+        for (int y = top_; y < bottom_; ++y)
+            for (int x = std::max(0, static_cast<int>(pulseX_ - reach)); x < std::min(W, static_cast<int>(pulseX_ + reach)); ++x) {
+                const size_t i = static_cast<size_t>(y * W + x);
+                if (dist_[i] > -1.3f && dist_[i] < 0.9f) {
+                    const float f = 1.0f - std::fabs(x - pulseX_) / reach;
+                    buf_.add(x, y, glowC * (0.8f * outlinePulse_.v * f));
+                }
+            }
+    }
     for (const auto& d : drips_)
         if (d.length < d.max)
             rect(buf_, static_cast<int>(d.x), static_cast<int>(d.y + d.length), static_cast<int>(d.x + std::max(2.0f, 2.0f * k)),
@@ -616,7 +632,7 @@ bool AudioGraffitiWallScene::render(rgb_matrix::FrameCanvas* canvas)
     // --- the boombox on the pavement, pumping with the kick -----------------------------------------
     {
         const float gy = Ground * H / 128.0f;
-        const float bx0 = 5.0f * k, bx1 = 35.0f * k, by0 = gy + 5.0f * k, by1 = gy + 17.0f * k;
+        const float bx0 = 3.0f * k, bx1 = 39.0f * k, by0 = gy + 3.0f * k, by1 = gy + 18.0f * k;
         const RGB accent = Colourways[paletteIndex_].outline;
         line(buf_, bx0 + 5.0f * k, by0, bx0 + 7.0f * k, gy + 2.0f * k, RGB{60, 60, 66});  // handle
         line(buf_, bx1 - 5.0f * k, by0, bx1 - 7.0f * k, gy + 2.0f * k, RGB{60, 60, 66});
@@ -624,8 +640,8 @@ bool AudioGraffitiWallScene::render(rgb_matrix::FrameCanvas* canvas)
         rect(buf_, static_cast<int>(bx0), static_cast<int>(by0), static_cast<int>(bx1), static_cast<int>(by1), RGB{34, 34, 40});
         rect(buf_, static_cast<int>(bx0), static_cast<int>(by0), static_cast<int>(bx1), static_cast<int>(by0 + 1 * k), RGB{80, 80, 90});
         for (int s = 0; s < 2; ++s) {
-            const float cx = bx0 + (s == 0 ? 7.5f : 22.5f) * k, cy = (by0 + by1) * 0.5f + 0.5f * k;
-            const float r = (4.0f + 1.3f * kick_.v) * k;
+            const float cx = bx0 + (s == 0 ? 9.0f : 27.0f) * k, cy = (by0 + by1) * 0.5f + 0.5f * k;
+            const float r = (5.2f + 1.6f * kick_.v) * k;
             for (int y = static_cast<int>(cy - r - 1); y <= static_cast<int>(cy + r + 1); ++y)
                 for (int x = static_cast<int>(cx - r - 1); x <= static_cast<int>(cx + r + 1); ++x) {
                     const float d = len(x + 0.5f - cx, y + 0.5f - cy) / r;
@@ -642,7 +658,7 @@ bool AudioGraffitiWallScene::render(rgb_matrix::FrameCanvas* canvas)
         // A small level meter between the speakers.
         for (int b = 0; b < 3; ++b) {
             const float lvl = std::clamp(spectrum_.band(b / 3.0f, (b + 1) / 3.0f) * 1.6f, 0.0f, 1.0f);
-            const float x = bx0 + (13.5f + b * 1.5f) * k;
+            const float x = bx0 + (16.5f + b * 1.5f) * k;
             const float top = by1 - 3.0f * k - lvl * 7.0f * k;
             rect(buf_, static_cast<int>(x), static_cast<int>(top), static_cast<int>(x + 1 * k), static_cast<int>(by1 - 3.0f * k),
                  lerp(RGB{80, 220, 120}, RGB{255, 90, 60}, lvl));
@@ -650,7 +666,7 @@ bool AudioGraffitiWallScene::render(rgb_matrix::FrameCanvas* canvas)
         // Sound rings rolling off the speakers on each beat.
         const float ringR = (6.0f + 16.0f * (1.0f - beat_.v)) * k;
         for (int s = 0; s < 2; ++s) {
-            const float cx = bx0 + (s == 0 ? 7.5f : 22.5f) * k, cy = (by0 + by1) * 0.5f;
+            const float cx = bx0 + (s == 0 ? 9.0f : 27.0f) * k, cy = (by0 + by1) * 0.5f;
             for (float a = -Pi * 0.95f; a < -Pi * 0.05f; a += 0.08f)
                 buf_.add(static_cast<int>(cx + std::cos(a) * ringR), static_cast<int>(cy + std::sin(a) * ringR * 0.8f),
                          accent * (0.45f * beat_.v));
