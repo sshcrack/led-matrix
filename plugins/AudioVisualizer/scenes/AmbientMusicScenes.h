@@ -221,6 +221,7 @@ public:
 class AudioLighthouseScene final : public AmbientMusicScene {
     std::vector<float> layerLevel_;
     AudioKit::Envelope beat_, drop_, lightning_;
+    float lastStorm_ = 0.0f;  // lightning only strikes in stormy weather
     float beamAngle_ = 0.0f;
     std::vector<std::pair<float, float>> bolt_;
     PropertyPointer<int> beatsPerTurn_ = MAKE_PROPERTY_MINMAX("beats_per_rotation", int, 8, 2, 32);

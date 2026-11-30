@@ -47,7 +47,7 @@ bool AudioLighthouseScene::render(rgb_matrix::FrameCanvas* canvas)
         beat_.hit(0.4f + 0.6f * kick);
     if (events_.dropHit) {
         drop_.hit();
-        if (storm_->get()) {
+        if (storm_->get() && lastStorm_ > 0.3f) {
             lightning_.hit();
             bolt_.clear();
             float x = W * (0.15f + 0.45f * rnd()), y = 0.0f;
@@ -78,6 +78,7 @@ bool AudioLighthouseScene::render(rgb_matrix::FrameCanvas* canvas)
 
     const int horizon = static_cast<int>(H * 0.52f);
     const auto& L = env_->update(dt);
+    lastStorm_ = L.storm;
     const Environment::Surface surf{&buf_.px[0].r, W, H, 255.0f};
     const float flash = std::max(lightning_.v, L.flash);
     // Overcast and fog lower a grey ceiling over the stars; the sea and the
@@ -223,8 +224,9 @@ bool AudioLighthouseScene::render(rgb_matrix::FrameCanvas* canvas)
             const float rock = hash(static_cast<uint32_t>((x / 3) * 131 + (y / 3) * 17));
             const float shade = (0.65f + 0.35f * rock) * (1.0f - 0.4f * static_cast<float>(y - top) / (H - top));
             // Snow settles in a cap on the cliff top, deeper where it is flat.
-            const float capDepth = 3.0f + 3.0f * (0.5f + 0.5f * std::sin(x * 0.55f + 1.3f));
+            const float capDepth = 3.0f + 3.0f * (0.5f + 0.5f * std::sin(x * 0.55f + 1.3f)) + 5.0f * L.winter * (1.0f - t);
             float lying = std::clamp((top + capDepth - y) / 1.5f, 0.0f, 1.0f);
+            const float cap = lying * 0.8f * L.winter;
             // Rock steps catch moonlight, and snow in winter: short segments at
             // their own heights and lengths, tapering at the ends.
             const float smoothTop = horizon - 14.0f + (1.0f - std::min(t * 2.5f, 1.0f)) * 16.0f;
@@ -242,7 +244,7 @@ bool AudioLighthouseScene::render(rgb_matrix::FrameCanvas* canvas)
             if (onShelf)
                 lying = std::max(lying, 0.85f);
             // Without lying snow, winter still leaves frost on the ledges.
-            lying = std::max(lying * L.snow_cover, onShelf ? 0.45f * L.winter : 0.0f);
+            lying = std::max({lying * L.snow_cover, cap, onShelf ? 0.45f * L.winter : 0.0f});
             const RGB rockColor = lerp(RGB{18, 18, 24} * shade, RGB{110, 118, 140} * (0.85f + 0.15f * rock), lying);
             const RGB moonRim = onShelf ? RGB{28, 32, 46} * (moonLight * (1.0f - lying)) : RGB{};
             buf_.set(x, y, lerp(rockColor, rockColor * 0.7f, L.wetness * 0.5f) + moonRim + RGB{30, 30, 40} * (flash * 0.5f));
@@ -325,8 +327,10 @@ bool AudioLighthouseScene::render(rgb_matrix::FrameCanvas* canvas)
     // A small hot core with a soft halo that swells as the beam faces the
     // viewer (a flat disc read as a second moon).
     {
-        const float reach = 5.0f + flare * 7.0f + L.fog * 5.0f;
-        const float gain = 0.30f + flare * 0.85f + L.fog * 0.15f;
+        // A drop swells the lantern (lightning carries it only in a storm).
+        const float swell = drop_.v * (1.0f - std::min(1.0f, lastStorm_ * 2.0f));
+        const float reach = 5.0f + flare * 7.0f + L.fog * 5.0f + swell * 6.0f;
+        const float gain = 0.30f + flare * 0.85f + L.fog * 0.15f + swell * 0.6f;
         for (int y = static_cast<int>(lampY - 2 - reach * 3); y <= static_cast<int>(lampY - 2 + reach * 3); ++y)
             for (int x = static_cast<int>(lampX - reach * 3); x <= static_cast<int>(lampX + reach * 3); ++x) {
                 if (!buf_.inside(x, y))

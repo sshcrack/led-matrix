@@ -212,7 +212,7 @@ bool AudioPondScene::render(rgb_matrix::FrameCanvas* canvas)
             // slope on every side, so a ring never reads as a crescent).
             const float grad = std::sqrt(gx * gx + gy * gy);
             const float ring = std::clamp((grad - 0.03f) * 3.0f, 0.0f, 1.0f);
-            c = c + RGB{70, 100, 135} * (ring * ring * (3.0f - 2.0f * ring) * 0.4f * (1.0f - 0.55f * L.fog));
+            c = c + RGB{70, 100, 135} * (ring * ring * (3.0f - 2.0f * ring) * 0.4f * (1.0f + 0.8f * L.fog));
             c = c + RGB{6, 26, 40} * (tint * 0.6f + beat_.v * 0.25f);
             buf_.px[i] = c;
         }
@@ -360,7 +360,7 @@ bool AudioPondScene::render(rgb_matrix::FrameCanvas* canvas)
     // slightly flattened by the low viewing angle.
     for (const auto& r : rings_) {
         const float u = r.age / r.life;
-        const float rad = 0.5f + r.size * (1.0f - (1.0f - u) * (1.0f - u)), a = (1.0f - u) * 0.55f;
+        const float rad = 0.5f + r.size * (1.0f - (1.0f - u) * (1.0f - u)), a = (1.0f - u) * 0.38f;
         if (r.age < 0.08f)  // the impact: a brief bright point
             buf_.splat(r.x, r.y, RGB{150, 170, 200} * (0.7f * (1.0f - r.age / 0.08f)));
         const int n = 8 + static_cast<int>(rad * 5.0f);
@@ -384,7 +384,7 @@ bool AudioPondScene::render(rgb_matrix::FrameCanvas* canvas)
             for (int x = 0; x < W; ++x) {
                 const float v = 1.0f - static_cast<float>(y) / (H * 0.55f);
                 const float drift = 0.7f + 0.3f * std::sin(x * 0.06f + time_ * 0.2f + y * 0.11f) * std::sin(x * 0.021f - time_ * 0.12f);
-                buf_.mix(x, y, RGB{58, 64, 74}, std::min(0.7f, L.fog * 0.75f * v * v * drift));
+                buf_.mix(x, y, RGB{58, 64, 74}, std::min(0.5f, L.fog * 0.6f * v * v * drift));
             }
 
     buf_.blit(canvas);
