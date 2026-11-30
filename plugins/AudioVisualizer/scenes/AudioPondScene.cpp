@@ -212,7 +212,7 @@ bool AudioPondScene::render(rgb_matrix::FrameCanvas* canvas)
             // slope on every side, so a ring never reads as a crescent).
             const float grad = std::sqrt(gx * gx + gy * gy);
             const float ring = std::clamp((grad - 0.03f) * 3.0f, 0.0f, 1.0f);
-            c = c + RGB{70, 100, 135} * (ring * ring * (3.0f - 2.0f * ring) * 0.4f);
+            c = c + RGB{70, 100, 135} * (ring * ring * (3.0f - 2.0f * ring) * 0.4f * (1.0f - 0.55f * L.fog));
             c = c + RGB{6, 26, 40} * (tint * 0.6f + beat_.v * 0.25f);
             buf_.px[i] = c;
         }
@@ -225,6 +225,10 @@ bool AudioPondScene::render(rgb_matrix::FrameCanvas* canvas)
     const float bloom = std::clamp(L.summer + L.spring * 0.6f, 0.0f, 1.0f);
     for (size_t pi = 0; pi < pads_.size(); ++pi) {
         const auto& p = pads_[pi];
+        // In winter most pads have died back; the big one by the bank stays.
+        const float alive = pi == 0 ? 1.0f : 1.0f - 0.85f * L.winter;
+        if (alive < 0.05f)
+            continue;
         // In autumn each pad turns its own way, from ochre to rust.
         const RGB autumnTones[] = {RGB{70, 72, 24}, RGB{120, 78, 22}, RGB{125, 45, 20}, RGB{95, 85, 30}};  // olive .. rust
         const RGB padTone = lerp(padColor, autumnTones[pi % 4], L.autumn * 0.85f);
@@ -238,7 +242,7 @@ bool AudioPondScene::render(rgb_matrix::FrameCanvas* canvas)
                 if (std::fabs(ang) < 0.32f)
                     continue;
                 // Pads die back in winter: fainter, with frost on the rim.
-                const float a = std::clamp(p.r - d + 0.5f, 0.0f, 1.0f) * (1.0f - 0.25f * L.winter);
+                const float a = std::clamp(p.r - d + 0.5f, 0.0f, 1.0f) * (1.0f - 0.25f * L.winter) * alive;
                 const float vein = 0.85f + 0.15f * std::cos(ang * 9.0f);
                 buf_.mix(x, y, padTone * vein * (0.8f + 0.2f * d / p.r), a);
                 if (d > p.r - 1.2f && L.snow_cover > 0.02f && hash(static_cast<uint32_t>(x * 5 + y * 11)) > 0.5f)  // patchy frost
@@ -357,6 +361,8 @@ bool AudioPondScene::render(rgb_matrix::FrameCanvas* canvas)
     for (const auto& r : rings_) {
         const float u = r.age / r.life;
         const float rad = 0.5f + r.size * (1.0f - (1.0f - u) * (1.0f - u)), a = (1.0f - u) * 0.55f;
+        if (r.age < 0.08f)  // the impact: a brief bright point
+            buf_.splat(r.x, r.y, RGB{150, 170, 200} * (0.7f * (1.0f - r.age / 0.08f)));
         const int n = 8 + static_cast<int>(rad * 5.0f);
         for (int k = 0; k < n; ++k) {
             const float ang = k * Tau / static_cast<float>(n);
@@ -372,6 +378,14 @@ bool AudioPondScene::render(rgb_matrix::FrameCanvas* canvas)
     }
     const Environment::Surface surf{&buf_.px[0].r, W, H, 255.0f};
     Environment::paint_fog(surf, L, time_, 0.0f, static_cast<float>(H));
+    // Mist lies thickest over the far water and thins towards the bank.
+    if (L.fog > 0.02f)
+        for (int y = 0; y < H * 0.55f; ++y)
+            for (int x = 0; x < W; ++x) {
+                const float v = 1.0f - static_cast<float>(y) / (H * 0.55f);
+                const float drift = 0.7f + 0.3f * std::sin(x * 0.06f + time_ * 0.2f + y * 0.11f) * std::sin(x * 0.021f - time_ * 0.12f);
+                buf_.mix(x, y, RGB{58, 64, 74}, std::min(0.7f, L.fog * 0.75f * v * v * drift));
+            }
 
     buf_.blit(canvas);
     return true;

@@ -186,11 +186,13 @@ bool AudioLighthouseScene::render(rgb_matrix::FrameCanvas* canvas)
                 crest = std::min(1.0f, crest + L.storm * 0.8f * (0.3f + 0.7f * far));
                 for (int f = 1; f <= 1 + static_cast<int>(depth * 2.0f); ++f)  // the near foam spills down the face
                     if (sy + f >= horizon)
-                        buf_.mix(x, static_cast<int>(std::floor(sy)) + f, RGB{170, 190, 215}, L.storm * 0.6f * far / static_cast<float>(f));
+                        buf_.mix(x, static_cast<int>(std::floor(sy)) + f, RGB{170, 190, 215}, L.storm * 0.45f * far / static_cast<float>(f));
             }
             // In a storm the unbroken crest line fades on the far swell; foam
             // patches carry the whitecaps instead.
-            const float lineFade = 1.0f - 0.65f * L.storm * (1.0f - depth);
+            // The nearest crest breaks up too, so the tower stays the focus.
+            const float broken = hash(static_cast<uint32_t>((x + static_cast<int>(time_ * speedOf(k))) / 2) * 61 + static_cast<uint32_t>(k) * 7);
+            const float lineFade = (1.0f - 0.65f * L.storm * (1.0f - depth)) * (1.0f - 0.55f * L.storm * depth * depth * (broken < 0.45f ? 1.0f : 0.3f));
             if (sy >= horizon)
                 buf_.mix(x, static_cast<int>(std::floor(sy)), RGB{150, 180, 210} * (0.4f + 0.6f * depth),
                          std::min(1.0f, crest * (0.35f + 0.5f * depth) * (1.0f + 0.5f * L.storm * far) * lineFade));
@@ -239,7 +241,8 @@ bool AudioLighthouseScene::render(rgb_matrix::FrameCanvas* canvas)
             }
             if (onShelf)
                 lying = std::max(lying, 0.85f);
-            lying *= L.snow_cover;
+            // Without lying snow, winter still leaves frost on the ledges.
+            lying = std::max(lying * L.snow_cover, onShelf ? 0.45f * L.winter : 0.0f);
             const RGB rockColor = lerp(RGB{18, 18, 24} * shade, RGB{110, 118, 140} * (0.85f + 0.15f * rock), lying);
             const RGB moonRim = onShelf ? RGB{28, 32, 46} * (moonLight * (1.0f - lying)) : RGB{};
             buf_.set(x, y, lerp(rockColor, rockColor * 0.7f, L.wetness * 0.5f) + moonRim + RGB{30, 30, 40} * (flash * 0.5f));
