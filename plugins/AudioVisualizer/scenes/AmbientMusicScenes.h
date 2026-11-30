@@ -74,7 +74,7 @@ class AudioPondScene final : public AmbientMusicScene {
     };
     std::vector<Leaf> leaves_;
     struct Ring {
-        float x, y, age;
+        float x, y, age, size, life;
     };
     std::vector<Ring> rings_;  // small raindrop rings drawn on top of the ripple field
     float weatherDrops_ = 0.0f, flakeClock_ = 0.0f;
@@ -221,6 +221,7 @@ public:
 class AudioLighthouseScene final : public AmbientMusicScene {
     std::vector<float> layerLevel_;
     AudioKit::Envelope beat_, drop_, lightning_;
+    float lastStorm_ = 0.0f;  // lightning only strikes in stormy weather
     float beamAngle_ = 0.0f;
     std::vector<std::pair<float, float>> bolt_;
     PropertyPointer<int> beatsPerTurn_ = MAKE_PROPERTY_MINMAX("beats_per_rotation", int, 8, 2, 32);
