@@ -56,6 +56,7 @@ class ChristmasSleighScene final : public HobbySceneBase {
     std::vector<Puff> smoke_;
     std::vector<Spark> trail_;
     std::vector<float> backdrop_;
+    std::vector<uint8_t> sky_;  // 1 where open sky shows through the backdrop
     std::array<float, 12> backdropKey_{};
     float horizon_ = 0.0f, smokeCarry_ = 0.0f;
     float sleighT_ = 0.35f;     // 0..1 across the sky, < 0 waiting
@@ -69,6 +70,10 @@ public:
     [[nodiscard]] std::string get_name() const override { return "christmas_sleigh"; }
     [[nodiscard]] std::string get_category() const override { return "Ambient"; }
     [[nodiscard]] Scenes::SceneDescriptor get_descriptor() const override;
+    [[nodiscard]] Previews::SceneSpec get_preview_spec() const override
+    {
+        return Previews::SceneSpec::with_inputs({Previews::Inputs::Audio});
+    }
 };
 
 }  // namespace Hobbies

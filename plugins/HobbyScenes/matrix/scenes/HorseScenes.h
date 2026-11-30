@@ -16,6 +16,10 @@ public:
     bool render(rgb_matrix::FrameCanvas *canvas) override;
     [[nodiscard]] std::string get_name() const override { return "horse_sunset_gallop"; }
     [[nodiscard]] Scenes::SceneDescriptor get_descriptor() const override;
+    [[nodiscard]] Previews::SceneSpec get_preview_spec() const override
+    {
+        return Previews::SceneSpec::with_inputs({Previews::Inputs::Audio});
+    }
 };
 
 class MistyHerdScene final : public HobbySceneBase {
@@ -28,6 +32,10 @@ public:
     bool render(rgb_matrix::FrameCanvas *canvas) override;
     [[nodiscard]] std::string get_name() const override { return "horse_misty_herd"; }
     [[nodiscard]] Scenes::SceneDescriptor get_descriptor() const override;
+    [[nodiscard]] Previews::SceneSpec get_preview_spec() const override
+    {
+        return Previews::SceneSpec::with_inputs({Previews::Inputs::Audio});
+    }
 };
 
 class PegasusSkyScene final : public HobbySceneBase {
@@ -35,10 +43,15 @@ class PegasusSkyScene final : public HobbySceneBase {
     std::vector<Star> field_;
     float shoot_x_ = 0, shoot_y_ = 0, shoot_life_ = 0, next_shoot_ = 6.0f;
 public:
+    PegasusSkyScene();
     void initialize(int width, int height) override;
     bool render(rgb_matrix::FrameCanvas *canvas) override;
     [[nodiscard]] std::string get_name() const override { return "horse_pegasus_sky"; }
     [[nodiscard]] Scenes::SceneDescriptor get_descriptor() const override;
+    [[nodiscard]] Previews::SceneSpec get_preview_spec() const override
+    {
+        return Previews::SceneSpec::with_inputs({Previews::Inputs::Audio});
+    }
 };
 
 }  // namespace Hobbies

@@ -1,5 +1,6 @@
 #include "SeasonScenes.h"
 
+#include "Backdrop.h"
 #include "FigureDraw.h"
 #include "SceneryDraw.h"
 
@@ -28,6 +29,7 @@ ForestPathScene::ForestPathScene()
 {
     // Designed as a bright mid-morning in late spring light.
     use_environment({Environment::TimeOfDay::Day, Environment::Weather::Clear, Environment::Season::Summer, 30.0f, 0.62f});
+    use_music_layer();
 }
 
 float ForestPathScene::path_center(float y) const
@@ -84,6 +86,7 @@ void ForestPathScene::build_backdrop()
     Environment::paint_sky(s, L, horizon_);
     Environment::paint_sun(s, L, Environment::sun_point(L, W, horizon_), 6.0f * k);
     Environment::paint_moon(s, L, Environment::moon_point(L, W, horizon_), 4.5f * k);
+    const std::vector<float> skyStage = bg.px;
 
     // Far hills and a soft wooded skyline.
     bg.fill_below([&](float x) { return horizon_ - 6.0f * k - hill(x, 1.7f) * 9.0f * k; }, plant({0.32f, 0.46f, 0.42f}, 0.9f, 0.7f, 0.6f));
@@ -179,6 +182,13 @@ void ForestPathScene::build_backdrop()
                   lit({0.30f, 0.22f, 0.16f}, depth * 0.8f), L.winter * 0.95f, t.seed, light, snow, L.snow_cover,
                   hash01(t.seed) < 0.5f ? L.spring : 0.0f);
     }
+    // Pixels that still show open sky: the music bars stay behind the land.
+    sky_.assign(static_cast<size_t>(w * h), 0);
+    for (int y = 0; y < std::min(h, static_cast<int>(std::ceil(horizon_))); ++y)
+        for (int x = 0; x < w; ++x) {
+            const size_t i = static_cast<size_t>(y * w + x);
+            sky_[i] = unchanged(bg, skyStage, i);
+        }
     backdrop_ = std::move(bg.px);
 }
 
@@ -192,6 +202,8 @@ bool ForestPathScene::render(rgb_matrix::FrameCanvas* canvas)
     if (environment_changed(backdropKey_) || backdrop_.empty())
         build_backdrop();
     cv_.px = backdrop_;
+    auto bars = music_bars(horizon_, 46.0f * k);
+    paint_music_layer(&sky_, bars);
     const auto s = surface();
     Environment::paint_stars(s, L, horizon_ * 0.7f, t_, 7, 60);
     Environment::paint_clouds(s, L, t_, 0.0f, horizon_ * 0.55f);
@@ -336,6 +348,7 @@ Scenes::SceneDescriptor ForestPathScene::get_descriptor() const
     d.music_affinity = 0.05f;
     d.performance_cost = 0.3f;
     environment_->add_variants(d);
+    music_layer_->describe(d);
     return d;
 }
 
@@ -343,6 +356,7 @@ Scenes::SceneDescriptor ForestPathScene::get_descriptor() const
 CottageScene::CottageScene()
 {
     use_environment({Environment::TimeOfDay::Dusk, Environment::Weather::Clear, Environment::Season::Autumn, 1.0f, 0.22f});
+    use_music_layer();
 }
 
 void CottageScene::register_properties()
@@ -396,6 +410,7 @@ void CottageScene::build_backdrop()
     Environment::paint_sky(s, L, horizon_);
     Environment::paint_sun(s, L, Environment::sun_point(L, W, horizon_), 6.0f * k);
     Environment::paint_moon(s, L, Environment::moon_point(L, W, horizon_), 4.5f * k);
+    const std::vector<float> skyStage = bg.px;
 
     // Two ranges of hills and the near slope the cottage sits on.
     bg.fill_below([&](float x) { return horizon_ - 4 * k - hill(x, 4.2f) * 10 * k; }, plant({0.38f, 0.48f, 0.48f}, 0.9f, 0.8f, 0.5f));
@@ -508,6 +523,13 @@ void CottageScene::build_backdrop()
             bg.capsule(56 * k, ry - 0.65f * k, 0.5f * k, W, ry - 0.65f * k, 0.5f * k, snow, L.snow_cover);
         }
     }
+    // Pixels that still show open sky: the music bars stay behind the land.
+    sky_.assign(static_cast<size_t>(w * h), 0);
+    for (int y = 0; y < std::min(h, static_cast<int>(std::ceil(horizon_))); ++y)
+        for (int x = 0; x < w; ++x) {
+            const size_t i = static_cast<size_t>(y * w + x);
+            sky_[i] = unchanged(bg, skyStage, i);
+        }
     backdrop_ = std::move(bg.px);
 }
 
@@ -521,6 +543,8 @@ bool CottageScene::render(rgb_matrix::FrameCanvas* canvas)
     if (environment_changed(backdropKey_) || backdrop_.empty())
         build_backdrop();
     cv_.px = backdrop_;
+    auto bars = music_bars(horizon_, 30.0f * k);
+    paint_music_layer(&sky_, bars);
     const auto s = surface();
     Environment::paint_stars(s, L, horizon_ * 0.75f, t_, 9, 70);
     Environment::paint_clouds(s, L, t_, 0.0f, horizon_ * 0.5f);
@@ -755,5 +779,6 @@ Scenes::SceneDescriptor CottageScene::get_descriptor() const
             occasion("halloween", "Halloween", "Glowing pumpkins on an autumn night.", "HALLOWEEN", "AUTUMN", "NIGHT"),
             occasion("easter", "Easter", "Painted eggs in a spring garden.", "EASTER", "SPRING", "DAY"),
             occasion("new_year", "New Year's Eve", "Fireworks over a winter night.", "NEW_YEAR", "WINTER", "NIGHT")});
+    music_layer_->describe(d);
     return d;
 }
