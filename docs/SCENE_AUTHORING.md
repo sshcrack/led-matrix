@@ -93,17 +93,22 @@ A scene must look complete within about 3 s of activation and never freeze, coll
 - Scenes with arrivals (flocks, trains, fireworks) start mid-performance: the first train runs as `railway_viaduct` opens, `boids` opens on a flock already wheeling.
 - Iterated or zooming effects stay bounded and keep moving.
 
-Check every variant, at the start and over a long run (15 fps; metrics per output, `name--variant` for variants):
+CI enforces this for Automatic Mode: `scene_startup_liveness` (`tests/scene_startup_liveness.py`) renders every `automatic_eligible` scene and variant for 90 s of virtual time at 10 fps in 3 s windows and fails when
+- the 3–6 s window is below 50 % of the look's median brightness or lit area (starts empty),
+- any window from 3 s on drops below 20 % of that median brightness (collapses) or below mean luma 0.008 (near-black),
+- any window has under 0.04 % of pixels changing per frame or more than half its frames identical (freezes).
+
+Run it with `ctest --test-dir emulator_build -R "scene_registry_smoke|scene_startup_liveness" --output-on-failure` (about 90 s). A scene that cannot pass yet goes in its `OPT_OUT` with a reason and an issue; stale entries fail. It only measures scenes with `supports_virtual_time()` and an enabled preview, and it cannot judge taste: a slowly drifting blob passes, so still look at the GIF.
+
+To look at one scene by hand (metrics per output, `name--variant` for variants):
 
 ```bash
 B=emulator_build/install/bin
-# first 3 s: expect a plausible mean_luma_average and a lit_fraction_min well above 0
-$B/preview_gen --scenes my_scene,my_scene/night --frames 45 --virtual-time-only --metrics-out /tmp/start.json --output /tmp/start
-# 60 s+: temporal_change_average must stay > 0; look at the late frames of the GIF too
-$B/preview_gen --scenes my_scene,my_scene/night --frames 900 --virtual-time-only --metrics-out /tmp/long.json --output /tmp/long
+$B/preview_gen --scenes my_scene,my_scene/night --frames 900 --fps 10 --virtual-time-only --no-gif \
+  --metrics-window 3 --metrics-out /tmp/long.json --output /tmp/long
 ```
 
-`--virtual-time-only` silently skips scenes without `supports_virtual_time()`; drop the flag for them (they render in real time). Keys: `mean_luma_average`, `lit_fraction_average/min/max`, `temporal_change_average/max`. Night looks are legitimately dark; compare against a sibling night scene. #309 tracks a CI check for this rule.
+`--metrics-window` adds a `windows` array (same keys per window); `--no-gif` skips GIF encoding. `--virtual-time-only` silently skips scenes without `supports_virtual_time()`; drop the flag for them (they render in real time). Keys: `mean_luma_average`, `lit_fraction_average/min/max`, `temporal_change_average/max` (pixels that jumped), `any_change_average/max` (pixels that changed at all), `still_frames`. Night looks are legitimately dark; compare against a sibling night scene.
 
 ## 8. Pi cost
 
@@ -134,7 +139,7 @@ Desktop offload: the Pi offloads a scene to the desktop scene worker when its p9
 - Render: `preview_gen --scenes a,a/variant [--quality 0.6] [--virtual-time-only --strict] [--metrics-out f.json]` (emulator preset build; all flags are listed at the top of `src_preview_gen/main.cpp`).
 - PR media: `scripts/render_scene_video.sh --scenes a,b [--seconds n] [--replay song.audr] [--quality 0.6]` renders MP4s with an LED-panel look; `scripts/pr_media.sh [--comment] <files>` uploads them to the `pr-media` prerelease and prints markdown (videos get a linked GIF preview, since GitHub only plays inline video uploaded through the browser). Publish silent videos; keep `--audio` versions with copyrighted music local.
 - Published scene GIFs (`scene_previews/`, the `scene-previews` prerelease): generate with `scripts/generate_scene_previews.sh --scenes …`. `scripts/publish_scene_previews.sh` deletes every release asset missing locally, so right before publishing run a full fresh `rm -rf scene_previews && scripts/fetch_scene_previews.sh`, copy in only this PR's new GIFs, delete removed scenes' GIFs, publish immediately, and compare local sha256 against the release digests (parallel PRs race).
-- CI: `virtual_scene_preview_smoke` and, in sanitizer builds, `sanitizer_scene_sweep` (every previewable scene, 30 frames, `--strict --allow-still`) catch crashes and sanitizer reports, not weak looks.
+- CI: `virtual_scene_preview_smoke` and, in sanitizer builds, `sanitizer_scene_sweep` (every previewable scene, 30 frames, `--strict --allow-still`) catch crashes and sanitizer reports; `scene_startup_liveness` catches empty starts, collapses, near-black and frozen looks (§7), not weak taste.
 
 ## 10. Review
 
@@ -165,5 +170,5 @@ For every new or changed scene, decide and verify:
 - [ ] **Quality scale?** Optional work follows `render_quality_scale()`; `--quality 0.6` still looks right; static geometry cached.
 - [ ] **Contract?** `remote_contract_version()` bumped for incompatible property/variant/state changes.
 - [ ] **Preview spec?** Fixtures declared; deterministic under `--virtual-time-only`.
-- [ ] **Startup look?** Complete within 3 s and alive after 60 s+, for every variant (`--metrics-out`).
+- [ ] **Startup look?** Complete within 3 s and alive after 60 s+, for every variant (`scene_startup_liveness` passes; GIF checked).
 - [ ] **Media and review:** silent video in the PR, blind visual review at 8+ (or stalled and shipped).

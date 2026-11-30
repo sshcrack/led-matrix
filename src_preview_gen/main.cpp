@@ -9,7 +9,7 @@
  *               [--audio-profile <balanced|bass|percussion|ambient>]
  *               [--preview-option <provider>:<key>=<json>]
  *               [--quality <0.5..1>] [--virtual-time-only] [--strict]
- *               [--allow-still]
+ *               [--allow-still] [--metrics-window <seconds>] [--no-gif]
  *
  * Defaults:
  *   --output    ./previews
@@ -19,6 +19,11 @@
  *   --height    128
  *   --quality   1.0  (render_quality_scale(); lower it to see the Pi's
  *                     reduced-quality variant of adaptive scenes)
+ *
+ * --metrics-window adds a "windows" array to each --metrics-out entry: the
+ * same metrics per consecutive window of that many seconds (startup and
+ * long-run liveness checks, tests/scene_startup_liveness.py). --no-gif renders
+ * and measures without writing GIFs.
  *
  * Manifest mode (--dump-manifest):
  *   Writes a JSON array of {name, plugin_name, plugin_path} objects and exits
@@ -97,6 +102,8 @@ struct Args {
     std::string manifest_out;  // path for --manifest-out; empty = stdout
     std::string metrics_out;   // optional perceptual metrics JSON for regression tests
     std::string raw_out;       // optional dir: write <scene>.rgb raw RGB24 frames instead of a GIF
+    double metrics_window_s = 0.0;  // > 0: also report metrics per window of this many seconds
+    bool no_gif = false;            // measure only, write no GIF
     float audio_bpm = 120.0f;
     float quality = 1.0f;
     std::string audio_profile = "balanced";
@@ -141,6 +148,13 @@ static Args parse_args(int argc, char* argv[])
             a.manifest_out = argv[++i];
         else if (std::string(argv[i]) == "--metrics-out" && i + 1 < argc)
             a.metrics_out = argv[++i];
+        else if (std::string(argv[i]) == "--metrics-window" && i + 1 < argc) {
+            float window = 0.0f;
+            if (parse_float(argv[++i], window))
+                a.metrics_window_s = std::max(0.0f, window);
+        }
+        else if (std::string(argv[i]) == "--no-gif")
+            a.no_gif = true;
         else if (std::string(argv[i]) == "--raw-out" && i + 1 < argc)
             a.raw_out = argv[++i];
         else if (std::string(argv[i]) == "--quality" && i + 1 < argc)
@@ -203,6 +217,9 @@ struct VisualMetricAccumulator {
     double temporal_change_sum = 0.0;
     double temporal_change_max = 0.0;
     int temporal_change_max_frame = -1;
+    double any_change_sum = 0.0;  // pixels that changed at all: slow, calm motion
+    double any_change_max = 0.0;
+    int still_frames = 0;  // frames identical to the one before
 
     void add(const std::vector<uint8_t>& rgb, const std::vector<uint8_t>& previous)
     {
@@ -211,6 +228,7 @@ struct VisualMetricAccumulator {
             return;
         size_t lit = 0;
         size_t changed = 0;
+        size_t changed_any = 0;
         double luma = 0.0;
         for (size_t i = 0; i < pixels; ++i) {
             const int r = rgb[i * 3];
@@ -224,6 +242,8 @@ struct VisualMetricAccumulator {
                                   std::abs(b - static_cast<int>(previous[i * 3 + 2]));
                 if (delta >= 24)
                     ++changed;
+                if (delta > 0)
+                    ++changed_any;
             }
         }
         const double lit_fraction = static_cast<double>(lit) / static_cast<double>(pixels);
@@ -237,6 +257,11 @@ struct VisualMetricAccumulator {
         if (previous.size() == rgb.size()) {
             const double temporal_change = static_cast<double>(changed) / static_cast<double>(pixels);
             temporal_change_sum += temporal_change;
+            const double any_change = static_cast<double>(changed_any) / static_cast<double>(pixels);
+            any_change_sum += any_change;
+            any_change_max = std::max(any_change_max, any_change);
+            if (changed_any == 0)
+                ++still_frames;
             if (temporal_change > temporal_change_max) {
                 temporal_change_max = temporal_change;
                 temporal_change_max_frame = frames;
@@ -257,7 +282,10 @@ struct VisualMetricAccumulator {
                 {"mean_luma_average", mean_luma_sum / frame_count},
                 {"temporal_change_average", temporal_samples > 0 ? temporal_change_sum / static_cast<double>(temporal_samples) : 0.0},
                 {"temporal_change_max", temporal_change_max},
-                {"temporal_change_max_frame", temporal_change_max_frame}};
+                {"temporal_change_max_frame", temporal_change_max_frame},
+                {"any_change_average", temporal_samples > 0 ? any_change_sum / static_cast<double>(temporal_samples) : 0.0},
+                {"any_change_max", any_change_max},
+                {"still_frames", still_frames}};
     }
 };
 
@@ -591,10 +619,21 @@ int main(int argc, char* argv[])
                     fs::create_directories(args.raw_out, ec);
                     raw_stream.open(fs::path(args.raw_out) / (out_name + ".rgb"), std::ios::binary);
                 }
-                else
+                else if (!args.no_gif)
                     frames.reserve(static_cast<size_t>(args.total_frames));
                 std::vector<uint8_t> previous_rgb;
                 VisualMetricAccumulator metric_accumulator;
+                std::vector<VisualMetricAccumulator> window_accumulators;
+                int rendered_frames = 0;
+                const auto scene_metrics = [&] {
+                    auto entry = metric_accumulator.json();
+                    if (args.metrics_window_s > 0.0) {
+                        entry["window_seconds"] = args.metrics_window_s;
+                        entry["windows"] = nlohmann::json::array();
+                        for (const auto& window : window_accumulators) entry["windows"].push_back(window.json());
+                    }
+                    return entry;
+                };
                 int identical_tail_frames = 0;
 
                 const double preview_dt = 1.0 / static_cast<double>(std::max(1, args.fps));
@@ -625,12 +664,19 @@ int main(int argc, char* argv[])
                     else
                         identical_tail_frames = 0;
                     metric_accumulator.add(rgb, previous_rgb);
+                    if (args.metrics_window_s > 0.0) {
+                        const auto window = static_cast<size_t>(static_cast<double>(f) * preview_dt / args.metrics_window_s + 1e-9);
+                        if (window_accumulators.size() <= window)
+                            window_accumulators.resize(window + 1);
+                        window_accumulators[window].add(rgb, previous_rgb);
+                    }
                     previous_rgb = rgb;
+                    ++rendered_frames;
                     if (raw_stream.is_open()) {
                         raw_stream.write(reinterpret_cast<const char*>(rgb.data()), static_cast<std::streamsize>(rgb.size()));
                         ++raw_frames;
                     }
-                    else
+                    else if (!args.no_gif)
                         frames.push_back(make_frame(rgb, args.matrix_width, args.matrix_height, frame_delay_cs));
 
                     if (!keep_going) {
@@ -642,22 +688,26 @@ int main(int argc, char* argv[])
                 }
 
                 if (raw_stream.is_open()) {
-                    visual_metrics[out_name] = metric_accumulator.json();
+                    visual_metrics[out_name] = scene_metrics();
                     spdlog::info("Saved {} raw frames for '{}' → {}", raw_frames, out_name, args.raw_out);
                     ++generated;
                     continue;
                 }
-                if (frames.empty()) {
+                if (rendered_frames == 0) {
                     spdlog::warn("No frames captured for '{}', skipping.", scene_name);
                     ++skipped;
                     continue;
                 }
-                if (args.strict && !args.allow_still && frames.size() >= 6 && identical_tail_frames >= 5) {
+                if (args.strict && !args.allow_still && rendered_frames >= 6 && identical_tail_frames >= 5) {
                     spdlog::warn("Scene '{}' stopped changing during its final {} frames.", scene_name, identical_tail_frames + 1);
                     ++skipped;
                 }
 
-                visual_metrics[out_name] = metric_accumulator.json();
+                visual_metrics[out_name] = scene_metrics();
+                if (args.no_gif) {
+                    ++generated;
+                    continue;
+                }
 
                 // Quantise colours (required for GIF palette, 256 colours max)
                 Magick::quantizeImages(frames.begin(), frames.end());
