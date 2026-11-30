@@ -86,6 +86,24 @@ protected:
         if (music_layer_)
             music_layer_->paint(surface(), mask, placement);
     }
+    // Bars rising from `base` (px) up to `max_height` (px), sized for the panel
+    // and dimmed to stay behind the scene: softest at dawn and dusk, when the
+    // bright sky would turn them white, and in fog, snow and rain.
+    [[nodiscard]] MusicLayer::Placement music_bars(float base, float max_height) const
+    {
+        const auto& L = env();
+        const float sx = cv_.w / 128.0f;
+        const float twilight = 1.0f - std::min(1.0f, std::fabs(L.daylight - 0.5f) * 2.0f);
+        MusicLayer::Placement p;
+        p.base = base;
+        p.max_height = max_height;
+        p.bar = std::max(1, static_cast<int>(std::lround(2.0f * sx)));
+        p.gap = std::max(1, static_cast<int>(std::lround(sx)));
+        p.brightness = (0.55f + 0.15f * (1.0f - L.daylight) - 0.25f * twilight) * (1.0f - 0.45f * L.fog) * (1.0f - 0.35f * L.snow) *
+                       (1.0f - 0.25f * L.rain);
+        p.mirror = p.mirror * (1.0f - 0.4f * L.snow);
+        return p;
+    }
 
 public:
     void initialize(int width, int height) override;

@@ -450,12 +450,7 @@ bool ChristmasSleighScene::render(rgb_matrix::FrameCanvas* canvas)
     if (environment_changed(backdropKey_) || backdrop_.empty())
         build_backdrop();
     cv_.px = backdrop_;
-    MusicLayer::Placement bars;
-    bars.base = horizon_;
-    bars.max_height = 52.0f * k;
-    bars.bar = std::max(1, static_cast<int>(std::lround(2.0f * k)));
-    bars.gap = std::max(1, static_cast<int>(std::lround(k)));
-    bars.brightness = 0.55f + 0.45f * (1.0f - L.daylight);
+    auto bars = music_bars(horizon_, 52.0f * k);
     paint_music_layer(&sky_, bars);
     const auto s = surface();
     Environment::paint_stars(s, L, horizon_ * 0.7f, t_, 13, 90);
