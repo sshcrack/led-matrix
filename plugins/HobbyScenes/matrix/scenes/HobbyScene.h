@@ -99,9 +99,10 @@ protected:
         p.max_height = max_height;
         p.bar = std::max(1, static_cast<int>(std::lround(2.0f * sx)));
         p.gap = std::max(1, static_cast<int>(std::lround(sx)));
-        p.brightness = (0.55f + 0.15f * (1.0f - L.daylight) - 0.25f * twilight) * (1.0f - 0.45f * L.fog) * (1.0f - 0.35f * L.snow) *
-                       (1.0f - 0.25f * L.rain);
+        p.brightness = (0.55f + 0.07f * (1.0f - L.daylight) - 0.10f * twilight) * (1.0f - 0.5f * L.fog) * (1.0f - 0.4f * L.snow) *
+                       (1.0f - 0.3f * L.rain);
         p.mirror = p.mirror * (1.0f - 0.4f * L.snow);
+        p.headroom = 0.2f + 0.65f * twilight;
         return p;
     }
 

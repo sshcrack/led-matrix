@@ -58,6 +58,10 @@ struct Placement {
     Environment::Rgb low{0.09f, 0.29f, 0.40f};     // main bars, low bands
     Environment::Rgb high{0.18f, 0.22f, 0.47f};    // main bars, high bands
     Environment::Rgb mirror{0.25f, 0.18f, 0.49f};  // the dim mirrored layer
+    /// 0 adds the bars at full strength everywhere. Towards 1 they add less
+    /// light where the sky behind them is already bright, so they stay soft
+    /// colour against a dawn or dusk sky instead of turning white.
+    float headroom = 0.0f;
 };
 
 class Layer {

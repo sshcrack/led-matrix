@@ -97,6 +97,15 @@ void Layer::paint(const Environment::Surface& s, const std::vector<std::uint8_t>
         const float live = peak ? spectrum_.peak[idx] : spectrum_.value[idx];
         return idle_[idx] + (live - idle_[idx]) * audio_mix_;
     };
+    // Less light over an already bright sky (Placement::headroom).
+    const auto room = [&](int x, int y) {
+        if (p.headroom <= 0.0f)
+            return 1.0f;
+        const Environment::Rgb c = s.get(x, y);
+        const float luma = 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
+        const float t = std::clamp((luma - 0.12f) / 0.45f, 0.0f, 1.0f);
+        return 1.0f - p.headroom * t * t * (3.0f - 2.0f * t);
+    };
     const auto column = [&](int x, float v, float peakV, Environment::Rgb tint, float gain) {
         if (x < 0 || x >= s.w)
             return;
@@ -108,12 +117,12 @@ void Layer::paint(const Environment::Surface& s, const std::vector<std::uint8_t>
                 continue;
             // Brighter towards the tip, like light rising off the horizon.
             const float depth = (p.base - (static_cast<float>(y) + 0.5f)) * invH;
-            s.add(x, y, tint, gain * (0.4f + 0.6f * std::clamp(depth, 0.0f, 1.0f)));
+            s.add(x, y, tint, gain * (0.4f + 0.6f * std::clamp(depth, 0.0f, 1.0f)) * room(x, y));
         }
         if (peakV > 0.02f) {
             const int dot = static_cast<int>(std::lround(p.base - 1.0f - std::clamp(peakV, 0.0f, 1.0f) * p.max_height));
             if (dot >= 0 && dot < baseRow && (!masked || (*mask)[static_cast<std::size_t>(dot * s.w + x)]))
-                s.add(x, dot, tint, gain * 1.15f);
+                s.add(x, dot, tint, gain * 1.15f * room(x, dot));
         }
     };
 

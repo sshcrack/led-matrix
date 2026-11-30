@@ -153,7 +153,7 @@ bool MistyHerdScene::render(rgb_matrix::FrameCanvas* canvas)
 
     const float horizon = H * 0.66f;
     paint_sky_layers(horizon, 0.0f, 9.0f, 0.05f, 0.40f);
-    auto bars = music_bars(H * 0.68f, 46.0f * k);
+    auto bars = music_bars(H * 0.68f, 40.0f * k);
     paint_music_layer(nullptr, bars);
     hills(cv_, 10.0f, H * 0.62f, 28 * k, 2.0f, terrain({0.56f, 0.62f, 0.72f}, 0.85f, 0.8f));
     hills(cv_, 70.0f, H * 0.72f, 26 * k, 5.0f, plant({0.40f, 0.52f, 0.50f}, 0.6f, 0.8f, 0.6f));
