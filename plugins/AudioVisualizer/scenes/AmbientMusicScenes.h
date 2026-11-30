@@ -74,7 +74,7 @@ class AudioPondScene final : public AmbientMusicScene {
     };
     std::vector<Leaf> leaves_;
     struct Ring {
-        float x, y, age;
+        float x, y, age, size, life;
     };
     std::vector<Ring> rings_;  // small raindrop rings drawn on top of the ripple field
     float weatherDrops_ = 0.0f, flakeClock_ = 0.0f;

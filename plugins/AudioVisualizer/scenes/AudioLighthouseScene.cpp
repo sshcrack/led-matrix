@@ -173,18 +173,27 @@ bool AudioLighthouseScene::render(rgb_matrix::FrameCanvas* canvas)
             }
             // Foam on crests, brighter when the band is loud.
             float crest = std::clamp(0.4f + level * 0.9f - std::fabs(slope) * 0.6f, 0.0f, 1.0f);
-            // Storm whitecaps: broken patches of foam on the near swell.
-            const bool cap =
-                L.storm > 0.05f && depth > 0.3f &&
-                hash(static_cast<uint32_t>((x + static_cast<int>(time_ * speedOf(k))) / 3) * 97 + static_cast<uint32_t>(k) * 13) > 0.55f;
+            // Storm whitecaps: broken patches of foam, larger and brighter on
+            // the near swell, small and dim towards the horizon (aerial
+            // perspective), so the sea does not read as equal zigzags.
+            const int patch = 2 + static_cast<int>(depth * 4.0f);
+            const float capChance = 0.80f - 0.35f * depth;
+            const bool cap = L.storm > 0.05f && depth > 0.15f &&
+                             hash(static_cast<uint32_t>((x + static_cast<int>(time_ * speedOf(k)) + k * 11) / patch) * 97 +
+                                  static_cast<uint32_t>(k) * 13) > capChance;
+            const float far = std::pow(depth, 1.5f);
             if (cap) {
-                crest = std::min(1.0f, crest + L.storm * 0.8f);
-                if (sy + 1 >= horizon)
-                    buf_.mix(x, static_cast<int>(std::floor(sy)) + 1, RGB{170, 190, 215}, L.storm * 0.55f * depth);
+                crest = std::min(1.0f, crest + L.storm * 0.8f * (0.3f + 0.7f * far));
+                for (int f = 1; f <= 1 + static_cast<int>(depth * 2.0f); ++f)  // the near foam spills down the face
+                    if (sy + f >= horizon)
+                        buf_.mix(x, static_cast<int>(std::floor(sy)) + f, RGB{170, 190, 215}, L.storm * 0.6f * far / static_cast<float>(f));
             }
+            // In a storm the unbroken crest line fades on the far swell; foam
+            // patches carry the whitecaps instead.
+            const float lineFade = 1.0f - 0.65f * L.storm * (1.0f - depth);
             if (sy >= horizon)
                 buf_.mix(x, static_cast<int>(std::floor(sy)), RGB{150, 180, 210} * (0.4f + 0.6f * depth),
-                         std::min(1.0f, crest * (0.35f + 0.5f * depth) * (1.0f + 0.5f * L.storm)));
+                         std::min(1.0f, crest * (0.35f + 0.5f * depth) * (1.0f + 0.5f * L.storm * far) * lineFade));
         }
         // A small boat riding the third layer, with a lantern.
         if (k == 2) {
@@ -326,6 +335,21 @@ bool AudioLighthouseScene::render(rgb_matrix::FrameCanvas* canvas)
     }
 
     // --- weather ----------------------------------------------------------
+    // Rain streaks over the whole view, slanted by the wind: pale against the
+    // dark cliff and sea, so a downpour reads at a glance.
+    if (L.rain > 0.05f) {
+        const int streaks = static_cast<int>((40.0f + 70.0f * L.storm) * L.rain * render_quality_scale());
+        const float slant = 0.25f + 0.45f * L.wind;
+        for (int i = 0; i < streaks; ++i) {
+            const float speed = 95.0f + 40.0f * hash(i * 17 + 5);
+            const float y = std::fmod(hash(i * 7 + 1) * (H + 12.0f) + time_ * speed, H + 12.0f) - 10.0f;
+            const float x = std::fmod(hash(i * 13 + 3) * W + y * slant + W * 4.0f, static_cast<float>(W));
+            const float len = 5.0f + 5.0f * hash(i * 29 + 7);
+            const float a = (0.35f + 0.4f * hash(i * 31)) * L.rain;
+            for (int s = 0; s < static_cast<int>(len); ++s)
+                buf_.add(static_cast<int>(x - slant * s), static_cast<int>(y - s), RGB{95, 105, 125} * (a * (1.0f - s / len)));
+        }
+    }
     // Fewer flakes than drops: a dense flurry reads as a star field.
     precip_.set_max(static_cast<int>((260.0f - 130.0f * L.snow) * render_quality_scale()));
     const float seaY = static_cast<float>(horizon);
