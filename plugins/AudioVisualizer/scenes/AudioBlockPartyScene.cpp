@@ -229,7 +229,7 @@ bool AudioBlockPartyScene::render(rgb_matrix::FrameCanvas* canvas)
     if (events_.sectionHit)
         palette_.next();
     beat_.decay(dt, 0.18f);
-    kick_.decay(dt, 0.12f);
+    kick_.decay(dt, 0.2f);
     snare_.decay(dt, 0.12f);
     drop_.decay(dt, 3.0f);
     palette_.update(dt, 1.5f);

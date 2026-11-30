@@ -567,15 +567,19 @@ bool AudioGraffitiWallScene::render(rgb_matrix::FrameCanvas* canvas)
                     buf_.add(x, y, RGB{255, 255, 255} * (0.6f * shineEnv_.v * (1.0f - band / (3.5f * k))));
             }
     if (phase_ == Phase::Hold && outlinePulse_.v > 0.03f) {
-        const float reach = 26.0f * k;
+        // A broad section of the piece lights up: the outline flares, the
+        // fill glows softly.
+        const float reach = 34.0f * k;
         const RGB glowC = lerp(colors_.outline, RGB{255, 255, 255}, 0.35f);
         for (int y = top_; y < bottom_; ++y)
             for (int x = std::max(0, static_cast<int>(pulseX_ - reach)); x < std::min(W, static_cast<int>(pulseX_ + reach)); ++x) {
                 const size_t i = static_cast<size_t>(y * W + x);
-                if (dist_[i] > -1.3f && dist_[i] < 0.9f) {
-                    const float f = 1.0f - std::fabs(x - pulseX_) / reach;
-                    buf_.add(x, y, glowC * (0.8f * outlinePulse_.v * f));
-                }
+                const float u = (x - pulseX_) / reach;
+                const float f = std::exp(-u * u * 3.0f) * outlinePulse_.v;
+                if (dist_[i] > -1.3f && dist_[i] < 0.9f)
+                    buf_.add(x, y, glowC * (0.8f * f));
+                else if (dist_[i] <= -1.3f)
+                    buf_.add(x, y, lerp(paint_[i], RGB{255, 255, 255}, 0.3f) * (0.4f * f));
             }
     }
     for (const auto& d : drips_)
@@ -722,8 +726,10 @@ bool AudioGraffitiWallScene::render(rgb_matrix::FrameCanvas* canvas)
         // on a bent frame and a long pole down to the pavement.
         const float headH = 12.0f * k;
         const float ry = mid + std::max(0.0f, half - headH * 0.5f) * std::sin(roller_ * 0.22f / k);
-        rect(buf_, static_cast<int>(rx), static_cast<int>(ry - headH * 0.5f), static_cast<int>(rx + 4 * k),
-             static_cast<int>(ry + headH * 0.5f), RGB{150, 140, 128});
+        rect(buf_, static_cast<int>(rx - 1 * k), static_cast<int>(ry - headH * 0.5f), static_cast<int>(rx + 5 * k),
+             static_cast<int>(ry + headH * 0.5f), RGB{185, 175, 160});
+        rect(buf_, static_cast<int>(rx + 1 * k), static_cast<int>(ry - headH * 0.5f), static_cast<int>(rx + 2 * k),
+             static_cast<int>(ry + headH * 0.5f), RGB{230, 222, 205});  // a highlight down the wet nap
         rect(buf_, static_cast<int>(rx), static_cast<int>(ry - headH * 0.5f), static_cast<int>(rx + 4 * k),
              static_cast<int>(ry - headH * 0.5f + 1 * k), RGB{70, 66, 60});
         rect(buf_, static_cast<int>(rx), static_cast<int>(ry + headH * 0.5f - 1 * k), static_cast<int>(rx + 4 * k),
