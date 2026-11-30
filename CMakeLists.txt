@@ -1476,6 +1476,16 @@ if(ENABLE_EMULATOR)
             ${CMAKE_BINARY_DIR}/scene-manifest-test.json
     )
     set_tests_properties(scenery_eligibility_coverage PROPERTIES FIXTURES_REQUIRED scene_manifest)
+    # Every Automatic Mode scene and variant over 90 s of virtual time: complete
+    # by 3 s, never collapsing, near-black or frozen (#309).
+    add_test(NAME scene_startup_liveness
+        COMMAND ${CMAKE_COMMAND} -E env ${PREVIEW_TEST_ENV}
+            ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/scene_startup_liveness.py
+            $<TARGET_FILE:preview_gen>
+            ${CMAKE_BINARY_DIR}/scene-manifest-test.json
+            ${CMAKE_BINARY_DIR}/scene-startup-liveness
+    )
+    set_tests_properties(scene_startup_liveness PROPERTIES FIXTURES_REQUIRED scene_manifest TIMEOUT 900)
     add_test(NAME virtual_scene_preview_smoke
         COMMAND ${CMAKE_COMMAND} -E env ${PREVIEW_TEST_ENV}
             $<TARGET_FILE:preview_gen>
