@@ -439,10 +439,13 @@ bool AudioGraffitiWallScene::render(rgb_matrix::FrameCanvas* canvas)
     }
     if (events_.onsetHit && hihat > 0.4f)
         hat_.hit(hihat);
+    if (events_.onsetHit && kick > 0.35f)
+        kick_.hit(kick);
     if (events_.dropHit)
         drop_.hit();
     beat_.decay(dt, 0.22f);
     hat_.decay(dt, 0.12f);
+    kick_.decay(dt, 0.14f);
     drop_.decay(dt, 1.5f);
     shake_ *= std::exp(-dt / 0.18f);
 
@@ -472,7 +475,7 @@ bool AudioGraffitiWallScene::render(rgb_matrix::FrameCanvas* canvas)
         }
         case Phase::Paint: {
             // Spray bursts land on the beat; the mix keeps the can moving between them.
-            const float speed = 150.0f * k * paintSpeed_->get() *
+            const float speed = 210.0f * k * paintSpeed_->get() *
                                 (0.15f + 0.5f * energy + 3.0f * beat_.v + 0.8f * drop_.v);  // most paint lands in beat bursts
             const size_t before = stroke_;
             const bool wasTraveling = traveling_;
@@ -528,11 +531,13 @@ bool AudioGraffitiWallScene::render(rgb_matrix::FrameCanvas* canvas)
         d.length = std::min(d.max, d.length + step);
         const int x = static_cast<int>(d.x);
         const int y = static_cast<int>(d.y + d.length);
-        if (x >= 0 && x < W && y >= 0 && y < static_cast<int>(Ground * H / 128.0f)) {
-            const size_t i = static_cast<size_t>(y * W + x);
-            paint_[i] = d.color;
-            alpha_[i] = 1.0f;
-        }
+        // Two pixels wide, so a run reads from across the room.
+        for (int w = 0; w < std::max(2, static_cast<int>(2 * k)); ++w)
+            if (x + w >= 0 && x + w < W && y >= 0 && y < static_cast<int>(Ground * H / 128.0f)) {
+                const size_t i = static_cast<size_t>(y * W + x + w);
+                paint_[i] = d.color;
+                alpha_[i] = 1.0f;
+            }
     }
 
     // --- compose: wall, paint lit by the lamp ---------------------------------------------------
@@ -559,7 +564,8 @@ bool AudioGraffitiWallScene::render(rgb_matrix::FrameCanvas* canvas)
             }
     for (const auto& d : drips_)
         if (d.length < d.max)
-            buf_.add(static_cast<int>(d.x), static_cast<int>(d.y + d.length), lerp(d.color, RGB{255, 255, 255}, 0.5f) * 0.8f);
+            rect(buf_, static_cast<int>(d.x), static_cast<int>(d.y + d.length), static_cast<int>(d.x + std::max(2.0f, 2.0f * k)),
+                 static_cast<int>(d.y + d.length + std::max(2.0f, 2.0f * k)), lerp(d.color, RGB{255, 255, 255}, 0.55f));
 
     // Sparkles once the piece is done, twinkling with the hats.
     if (phase_ == Phase::Hold)
@@ -607,17 +613,68 @@ bool AudioGraffitiWallScene::render(rgb_matrix::FrameCanvas* canvas)
                  static_cast<int>(gy + 4 * k), caps[c] * lit);
         }
     }
+    // --- the boombox on the pavement, pumping with the kick -----------------------------------------
+    {
+        const float gy = Ground * H / 128.0f;
+        const float bx0 = 5.0f * k, bx1 = 35.0f * k, by0 = gy + 5.0f * k, by1 = gy + 17.0f * k;
+        const RGB accent = Colourways[paletteIndex_].outline;
+        line(buf_, bx0 + 5.0f * k, by0, bx0 + 7.0f * k, gy + 2.0f * k, RGB{60, 60, 66});  // handle
+        line(buf_, bx1 - 5.0f * k, by0, bx1 - 7.0f * k, gy + 2.0f * k, RGB{60, 60, 66});
+        line(buf_, bx0 + 7.0f * k, gy + 2.0f * k, bx1 - 7.0f * k, gy + 2.0f * k, RGB{60, 60, 66});
+        rect(buf_, static_cast<int>(bx0), static_cast<int>(by0), static_cast<int>(bx1), static_cast<int>(by1), RGB{34, 34, 40});
+        rect(buf_, static_cast<int>(bx0), static_cast<int>(by0), static_cast<int>(bx1), static_cast<int>(by0 + 1 * k), RGB{80, 80, 90});
+        for (int s = 0; s < 2; ++s) {
+            const float cx = bx0 + (s == 0 ? 7.5f : 22.5f) * k, cy = (by0 + by1) * 0.5f + 0.5f * k;
+            const float r = (4.0f + 1.3f * kick_.v) * k;
+            for (int y = static_cast<int>(cy - r - 1); y <= static_cast<int>(cy + r + 1); ++y)
+                for (int x = static_cast<int>(cx - r - 1); x <= static_cast<int>(cx + r + 1); ++x) {
+                    const float d = len(x + 0.5f - cx, y + 0.5f - cy) / r;
+                    if (d > 1.0f || !buf_.inside(x, y))
+                        continue;
+                    RGB c = RGB{20, 20, 24} + RGB{60, 60, 70} * (0.5f + 0.5f * std::cos(d * 9.0f));
+                    if (d > 0.82f)
+                        c = lerp(RGB{110, 110, 120}, accent, kick_.v);  // the rim lights up on the kick
+                    if (d < 0.3f)
+                        c = RGB{90, 90, 100} + accent * (0.6f * kick_.v);
+                    buf_.set(x, y, c);
+                }
+        }
+        // A small level meter between the speakers.
+        for (int b = 0; b < 3; ++b) {
+            const float lvl = std::clamp(spectrum_.band(b / 3.0f, (b + 1) / 3.0f) * 1.6f, 0.0f, 1.0f);
+            const float x = bx0 + (13.5f + b * 1.5f) * k;
+            const float top = by1 - 3.0f * k - lvl * 7.0f * k;
+            rect(buf_, static_cast<int>(x), static_cast<int>(top), static_cast<int>(x + 1 * k), static_cast<int>(by1 - 3.0f * k),
+                 lerp(RGB{80, 220, 120}, RGB{255, 90, 60}, lvl));
+        }
+        // Sound rings rolling off the speakers on each beat.
+        const float ringR = (6.0f + 16.0f * (1.0f - beat_.v)) * k;
+        for (int s = 0; s < 2; ++s) {
+            const float cx = bx0 + (s == 0 ? 7.5f : 22.5f) * k, cy = (by0 + by1) * 0.5f;
+            for (float a = -Pi * 0.95f; a < -Pi * 0.05f; a += 0.08f)
+                buf_.add(static_cast<int>(cx + std::cos(a) * ringR), static_cast<int>(cy + std::sin(a) * ringR * 0.8f),
+                         accent * (0.45f * beat_.v));
+        }
+        glow(buf_, (bx0 + bx1) * 0.5f, by0, 12.0f * k, accent * (0.25f * kick_.v));
+    }
     if (phase_ == Phase::Paint) {
         const RGB paintC = layer_color(static_cast<int>(canX_), static_cast<int>(canY_), layer);
         // Mist where the paint lands.
         if (spray_.v > 0.05f) {
-            glow(buf_, canX_, canY_, 4.0f * k, paintC * (0.8f * spray_.v));
+            glow(buf_, canX_, canY_, (4.0f + 4.0f * beat_.v) * k, paintC * (0.9f * spray_.v));
+            // Each beat puffs a cloud of paint that spreads and settles.
+            const float puffR = (3.0f + 9.0f * (1.0f - beat_.v)) * k;
+            for (int s = 0; s < 28; ++s) {
+                const float a = s * Tau / 28.0f + hash(static_cast<uint32_t>(s * 97)) * 0.4f;
+                const float r = puffR * (0.8f + 0.4f * hash(static_cast<uint32_t>(s * 31 + 7)));
+                buf_.splat(canX_ + std::cos(a) * r, canY_ + std::sin(a) * r, paintC * (0.7f * beat_.v * spray_.v));
+            }
             // Bright spray head right where the paint lands.
             buf_.disc(canX_, canY_, 1.3f * k, lerp(paintC, RGB{255, 255, 255}, 0.5f) * std::min(1.0f, 0.4f + spray_.v), true);
             // A fan of bright overspray around the tip, densest on the beat.
-            const int specks = static_cast<int>(6 + 12 * spray_.v);
+            const int specks = static_cast<int>(10 + 26 * spray_.v);
             for (int s = 0; s < specks; ++s) {
-                const float a = rnd() * Tau, r = (1.5f + rnd() * 4.5f) * k;
+                const float a = rnd() * Tau, r = (1.5f + rnd() * (4.5f + 4.0f * beat_.v)) * k;
                 buf_.splat(canX_ + std::cos(a) * r, canY_ + std::sin(a) * r, paintC * (0.9f * spray_.v));
             }
         }
@@ -645,12 +702,19 @@ bool AudioGraffitiWallScene::render(rgb_matrix::FrameCanvas* canvas)
         for (int f = 0; f < 3; ++f)
             buf_.set(static_cast<int>(rx + (2.0f + rnd() * 8.0f) * k), static_cast<int>(buffTop_ + rnd() * (buffBottom_ - buffTop_)),
                      BuffPaint * 1.3f);
-        rect(buf_, static_cast<int>(rx), static_cast<int>(mid - half), static_cast<int>(rx + 7 * k), static_cast<int>(mid + half),
-             RGB{150, 140, 128});
-        rect(buf_, static_cast<int>(rx + 7 * k), static_cast<int>(mid - half), static_cast<int>(rx + 8 * k), static_cast<int>(mid + half),
-             RGB{60, 56, 52});
+        // A short roller that works up and down the patch as it moves along,
+        // on a bent frame and a long pole down to the pavement.
+        const float headH = 12.0f * k;
+        const float ry = mid + std::max(0.0f, half - headH * 0.5f) * std::sin(roller_ * 0.22f / k);
+        rect(buf_, static_cast<int>(rx), static_cast<int>(ry - headH * 0.5f), static_cast<int>(rx + 4 * k),
+             static_cast<int>(ry + headH * 0.5f), RGB{150, 140, 128});
+        rect(buf_, static_cast<int>(rx), static_cast<int>(ry - headH * 0.5f), static_cast<int>(rx + 4 * k),
+             static_cast<int>(ry - headH * 0.5f + 1 * k), RGB{70, 66, 60});
+        rect(buf_, static_cast<int>(rx), static_cast<int>(ry + headH * 0.5f - 1 * k), static_cast<int>(rx + 4 * k),
+             static_cast<int>(ry + headH * 0.5f), RGB{70, 66, 60});
+        line(buf_, rx + 4.0f * k, ry, rx + 7.0f * k, ry, RGB{120, 120, 128});
         const float gy = Ground * H / 128.0f;
-        for (int t = 0; t < 2; ++t) line(buf_, rx + 8.0f * k + t, mid, rx + 22.0f * k + t, gy + 10.0f * k, RGB{140, 100, 60});
+        for (int t = 0; t < 2; ++t) line(buf_, rx + 7.0f * k + t, ry, rx + 24.0f * k + t, gy + 10.0f * k, RGB{140, 100, 60});
     }
 
     buf_.blit(canvas);

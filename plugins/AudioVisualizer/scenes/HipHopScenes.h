@@ -69,7 +69,7 @@ private:
     bool bold_ = false;  // alternates the piece silhouette
     float hold_ = 0.0f, roller_ = 0.0f, shake_ = 0.0f, shine_ = -1e3f;
     AudioKit::Envelope shineEnv_;
-    AudioKit::Envelope beat_, spray_, hat_, drop_;
+    AudioKit::Envelope beat_, spray_, hat_, drop_, kick_;
     PropertyPointer<float> paintSpeed_ = MAKE_PROPERTY_MINMAX("paint_speed", float, 1.0f, 0.3f, 3.0f);
 
     void init_world();
