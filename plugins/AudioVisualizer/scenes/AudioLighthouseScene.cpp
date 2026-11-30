@@ -187,13 +187,16 @@ bool AudioLighthouseScene::render(rgb_matrix::FrameCanvas* canvas)
                 crest = std::min(1.0f, crest + L.storm * 0.8f * (0.3f + 0.7f * far));
                 for (int f = 1; f <= 1 + static_cast<int>(depth * 2.0f); ++f)  // the near foam spills down the face
                     if (sy + f >= horizon)
-                        buf_.mix(x, static_cast<int>(std::floor(sy)) + f, RGB{170, 190, 215}, L.storm * 0.45f * far / static_cast<float>(f));
+                        buf_.mix(x, static_cast<int>(std::floor(sy)) + f, RGB{170, 190, 215},
+                                 L.storm * 0.45f * far / static_cast<float>(f));
             }
             // In a storm the unbroken crest line fades on the far swell; foam
             // patches carry the whitecaps instead.
             // The nearest crest breaks up too, so the tower stays the focus.
-            const float broken = hash(static_cast<uint32_t>((x + static_cast<int>(time_ * speedOf(k))) / 2) * 61 + static_cast<uint32_t>(k) * 7);
-            const float lineFade = (1.0f - 0.65f * L.storm * (1.0f - depth)) * (1.0f - 0.55f * L.storm * depth * depth * (broken < 0.45f ? 1.0f : 0.3f));
+            const float broken =
+                hash(static_cast<uint32_t>((x + static_cast<int>(time_ * speedOf(k))) / 2) * 61 + static_cast<uint32_t>(k) * 7);
+            const float lineFade =
+                (1.0f - 0.65f * L.storm * (1.0f - depth)) * (1.0f - 0.55f * L.storm * depth * depth * (broken < 0.45f ? 1.0f : 0.3f));
             if (sy >= horizon)
                 buf_.mix(x, static_cast<int>(std::floor(sy)), RGB{150, 180, 210} * (0.4f + 0.6f * depth),
                          std::min(1.0f, crest * (0.35f + 0.5f * depth) * (1.0f + 0.5f * L.storm * far) * lineFade));
