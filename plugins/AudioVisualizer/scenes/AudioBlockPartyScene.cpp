@@ -340,7 +340,7 @@ bool AudioBlockPartyScene::render(rgb_matrix::FrameCanvas* canvas)
         const float dx = 46.0f, base = 80.0f, ds = 1.35f;
         auto X = [&](float x) { return dx + (x - 36.0f) * ds; };
         auto Y = [&](float y) { return base + (y - base) * ds; };
-        glow(buf_, dx * sx, Y(70.0f) * sy, 24.0f * sx, RGB{255, 150, 70} * (0.55f + 0.35f * beat_.v));  // warm backlight
+        glow(buf_, dx * sx, Y(70.0f) * sy, 24.0f * sx, RGB{255, 150, 70} * (0.55f + 0.35f * beat_.v));       // warm backlight
         glow(buf_, (dx - 6.0f) * sx, 90.0f * sy, 26.0f * sx, RGB{255, 140, 60} * (0.35f + 0.3f * beat_.v));  // pool on the pavement
         const float nod = beat_.v * 3.4f;
         const float headY = Y(65.0f) + nod;
