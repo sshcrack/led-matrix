@@ -28,7 +28,7 @@ private:
         uint8_t life = 0;   // remaining life (gases, fire), growth (plants), hue (art sand)
         uint8_t flags = 0;  // bit 0: moved this step, bit 1: flower
     };
-    enum class Pattern : uint8_t { Spout, Rain, Vent, Drip, Fountain };
+    enum class Pattern : uint8_t { Spout, Rain, Vent, Drip, Fountain, Drain };
     struct Source {
         Mat mat = Sand;
         Pattern pattern = Pattern::Spout;
@@ -66,6 +66,7 @@ private:
     float fade_ = 0;  // seconds of cross-fade from the previous scenario left
     std::array<uint8_t, 3> sky_top_{}, sky_bottom_{};
     int last_scenario_ = -1;
+    uint8_t played_ = 0;  // bit per scenario shown in this AUTO round
     float wind_ = 0, wind_target_ = 0, wind_until_ = 0, next_gust_ = 20;
     float flash_ = 0;
     int glow_w_ = 0, glow_h_ = 0;

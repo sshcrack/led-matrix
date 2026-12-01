@@ -37,7 +37,7 @@ constexpr MaterialDef Materials[FallingSandScene::MatCount] = {
     /* Soil  */ {Kind::Powder, 29, 0, 0, 0, Mat::Empty, Mat::Empty, 0, 0, 108, 72, 44, 14, 0},
     /* Water */ {Kind::Liquid, 10, 4, 0, 0, Mat::Empty, Mat::Empty, 0, 0, 30, 96, 210, 10, 0},
     /* Oil   */ {Kind::Liquid, 8, 3, 0, 0, Mat::Empty, Mat::Empty, 0, 0, 104, 70, 28, 8, 0},
-    /* Lava  */ {Kind::Liquid, 14, 1, 0, 0, Mat::Stone, Mat::Empty, 0, 60, 255, 98, 18, 30, 200},
+    /* Lava  */ {Kind::Liquid, 14, 1, 0, 0, Mat::Stone, Mat::Empty, 0, 130, 255, 98, 18, 30, 200},
     /* Ice   */ {Kind::Solid, 255, 0, 0, 0, Mat::Empty, Mat::Empty, 0, 0, 120, 172, 210, 14, 0},
     /* Plant */ {Kind::Solid, 255, 0, 0, 0, Mat::Empty, Mat::Empty, 0, 0, 46, 152, 58, 26, 0},
     /* Seed  */ {Kind::Powder, 6, 0, 0, 0, Mat::Empty, Mat::Empty, 0, 0, 176, 144, 72, 16, 0},
@@ -270,9 +270,13 @@ void FallingSandScene::start_scenario(bool first)
 
     int pick = static_cast<int>(scenario_prop_->get().get());
     if (pick == static_cast<int>(SandScenario::AUTO)) {
+        // Every scenario once, in random order, before any repeats.
+        if ((played_ & 0x3E) == 0x3E)
+            played_ = 0;
         do {
             pick = 1 + rnd(5);
-        } while (pick == last_scenario_);
+        } while ((played_ & (1u << pick)) || pick == last_scenario_);
+        played_ |= static_cast<uint8_t>(1u << pick);
     }
     last_scenario_ = pick;
     scenario_ = static_cast<SandScenario>(pick);
@@ -340,14 +344,19 @@ void FallingSandScene::gen_volcano()
         const int t = top[static_cast<size_t>(x)];
         put(x, t, Mat::Soil);
         put(x, t + 1, Mat::Soil);
-        if ((x - static_cast<int>(peak_x)) % 4 == 0 && rnd(3) > 0)
-            grow_plant(x, t - 1, 4 + rnd(8));
+        if ((x - static_cast<int>(peak_x)) % 7 == 0 && rnd(3) > 0)
+            grow_plant(x, t - 1, 3 + rnd(7));
+    }
+    // A lava channel already runs from the crater down toward the lake.
+    for (int x = static_cast<int>(peak_x) - 5; x > static_cast<int>(peak_x) - 30 && x > 0; --x) {
+        const int t = top[static_cast<size_t>(x)];
+        for (int y = t - 2; y < t; ++y) put(x, y, Mat::Lava);
     }
     // The eruption: lava wells up in the crater, a fountain throws it onto
     // the slopes, smoke rises; it flows down, sets the plants alight and
     // meets the lake as steam and new stone.
-    add_source(Mat::Lava, Pattern::Vent, peak_x, peak_y + 5, 2, 1.2f, 24, settle_at_ - 6);
-    add_source(Mat::Lava, Pattern::Fountain, peak_x, peak_y + 1, 2, 0.9f, 30, settle_at_ - 14);
+    add_source(Mat::Lava, Pattern::Vent, peak_x, peak_y + 5, 2, 0.8f, 0, settle_at_ - 6);
+    add_source(Mat::Lava, Pattern::Fountain, peak_x, peak_y + 1, 2, 0.6f, 24, settle_at_ - 14);
     add_source(Mat::Smoke, Pattern::Vent, peak_x, peak_y - 1, 2, 0.8f, 22, settle_at_);
     add_source(Mat::Seed, Pattern::Rain, 0, 0, 1, 0.08f, 0, 24, peak_x + 6, W - 2.0f);
     add_source(Mat::Water, Pattern::Rain, 0, 0, 1, 0.9f, settle_at_ - 4, 1e9f);
@@ -370,60 +379,63 @@ void FallingSandScene::gen_garden()
         fill_column(x, rock, H - 1, Mat::Stone);
         if (std::abs(dp) < 1.0f)
             for (int y = rim + 1; y < t; ++y) put(x, y, liquid(Mat::Water));
-        else if (rnd(4) == 0 && std::abs(dp) > 1.3f)
-            grow_plant(x, t - 1, 5 + rnd(14));
+        else if (x % 9 == 4 && rnd(3) != 0 && std::abs(dp) > 1.3f)
+            grow_plant(x, t - 1, 5 + rnd(14));  // spaced clumps with sky between them
     }
-    add_source(Mat::Seed, Pattern::Rain, 0, 0, 1, 0.25f, 0, 30);
-    add_source(Mat::Water, Pattern::Spout, W * 0.5f, 0, 2, 0.8f, 4, 28);
+    add_source(Mat::Seed, Pattern::Rain, 0, 0, 1, 0.04f, 0, 24);
+    add_source(Mat::Water, Pattern::Spout, pond, 0, 1, 0.5f, 4, 28, pond - 8.0f, pond + 8.0f);
     events_.push_back({Event::Lightning, 32.0f + 4.0f * rndf()});
     events_.push_back({Event::Lightning, 46.0f + 6.0f * rndf()});
-    add_source(Mat::Water, Pattern::Rain, 0, 0, 1, 1.4f, 58, settle_at_ + 4);
+    add_source(Mat::Water, Pattern::Rain, 0, 0, 1, 0.5f, 58, settle_at_ + 4, pond - 22.0f, pond + 22.0f);
 }
 
 void FallingSandScene::gen_refinery()
 {
-    set_sky({14, 16, 24}, {34, 30, 36});
+    // Terraced pools on a cliff: a spring feeds the top basin, each basin
+    // spills through a notch into the next, oil seeps in and floats down
+    // the cascade, and later a lava drip sets the oil slick on fire.
+    set_sky({12, 12, 28}, {44, 30, 40});
     const int W = matrix_width, H = matrix_height;
-    const int floor_y = H - 12;
-    for (int x = 0; x < W; ++x) fill_column(x, floor_y + static_cast<int>(1.5f + 1.5f * std::sin(x * 0.2f)), H - 1, Mat::Stone);
-    // A pool on the floor collects whatever overflows.
-    for (int x = 2; x < W - 2; ++x)
-        for (int y = floor_y - 6; y < H; ++y)
-            if (at(x, y).type == Mat::Empty)
-                put(x, y, liquid(Mat::Water));
-    struct Cup {
-        float x0, x1, top, depth;
-    };
-    const Cup cups[3] = {{0.05f, 0.33f, 0.40f, 0.22f}, {0.37f, 0.63f, 0.56f, 0.18f}, {0.67f, 0.95f, 0.30f, 0.24f}};
-    for (int i = 0; i < 3; ++i) {
-        const int x0 = static_cast<int>(cups[i].x0 * W), x1 = static_cast<int>(cups[i].x1 * W);
-        const int top = static_cast<int>(cups[i].top * H), bottom = top + static_cast<int>(cups[i].depth * H);
-        cup(x0, x1, top, bottom);
-        for (int x : {x0 + 4, x1 - 4}) fill_column(x, bottom + 1, floor_y + 2, Mat::Stone);  // pillars
-        const int fill = top + 4;
-        for (int x = x0 + 2; x <= x1 - 2; ++x)
-            for (int y = fill; y < bottom - 1; ++y) {
-                if (i == 0)
-                    put(x, y, y > bottom - 6 ? Mat::Sand : liquid(Mat::Water));
-                else if (i == 1)
-                    put(x, y, y < fill + 5 ? Mat::Oil : liquid(Mat::Water));
-                else
-                    put(x, y, y > bottom - 9 ? Mat::Soil : Mat::Plant);
+    const bool flip = rnd() & 1;
+    auto fx = [&](int x) { return flip ? W - 1 - x : x; };
+    constexpr int Steps = 4;
+    const int step_w = W / Steps;
+    for (int i = 0; i < Steps; ++i) {
+        const int floor_y = static_cast<int>(H * (0.50f + 0.10f * i));
+        const int x0 = i * step_w, x1 = i == Steps - 1 ? W - 1 : (i + 1) * step_w - 1;
+        for (int x = x0; x <= x1; ++x) {
+            // Basin floor dips in the middle; the lip at the downhill end has a notch.
+            const float u = static_cast<float>(x - x0) / static_cast<float>(x1 - x0);
+            const int dip = static_cast<int>(10.0f * std::pow(std::sin(u * 3.14159f), 0.6f));
+            fill_column(fx(x), floor_y + dip, H - 1, Mat::Stone);
+            for (int y = floor_y + dip; y < H; ++y) at(fx(x), y).shade = static_cast<uint8_t>(90 + ((y / 3 + i) % 3) * 40 + rnd(16));
+            if (i < Steps - 1 && x >= x1 - 2) {
+                const int lip = floor_y - 2 + (x == x1 - 1 ? 1 : 0);
+                fill_column(fx(x), lip, floor_y + dip, Mat::Stone);
             }
-        const float cx = (x0 + x1) * 0.5f;
-        if (i == 0) {
-            add_source(Mat::Water, Pattern::Spout, cx, 0, 2, 0.8f, 0, 30, x0 + 4.0f, x1 - 4.0f);
-            add_source(Mat::Acid, Pattern::Drip, cx, 0, 1, 0.5f, 44, 58, x0 + 4.0f, x1 - 4.0f);
+            // Basins start full.
+            for (int y = floor_y - 1; y < floor_y + dip; ++y)
+                if (at(fx(x), y).type == Mat::Empty && i < Steps - 1)
+                    put(fx(x), y, liquid(Mat::Water));
         }
-        else if (i == 1) {
-            add_source(Mat::Oil, Pattern::Spout, cx, 0, 2, 0.7f, 0, 30, x0 + 4.0f, x1 - 4.0f);
-            add_source(Mat::Lava, Pattern::Drip, cx, 0, 1, 0.6f, 30, 40, cx - 3.0f, cx + 3.0f);
-        }
-        else {
-            add_source(Mat::Acid, Pattern::Spout, cx, 0, 2, 0.8f, 8, 50, x0 + 4.0f, x1 - 4.0f);
-        }
+        if (i == Steps - 1)
+            for (int x = x0; x <= x1; ++x)
+                for (int y = floor_y; y < H; ++y)
+                    if (at(fx(x), y).type == Mat::Empty)
+                        put(fx(x), y, liquid(Mat::Water));
+        // Moss and small plants on the terrace edges.
+        if (i > 0)
+            grow_plant(fx(x0 + 1), static_cast<int>(H * (0.50f + 0.10f * i)) - 5 + 1, 3 + rnd(4));
     }
-    add_source(Mat::Sand, Pattern::Spout, W * 0.5f, 0, 2, 0.5f, 16, 64);
+    const float spring = static_cast<float>(fx(3));
+    add_source(Mat::Water, Pattern::Spout, spring, static_cast<int>(H * 0.3f), 1, 1.8f, 0, 1e9f, spring - 1.0f, spring + 1.0f);
+    add_source(Mat::Oil, Pattern::Drip, static_cast<float>(fx(step_w / 2)), 0, 1, 0.5f, 8, 36, static_cast<float>(fx(step_w / 2)) - 4,
+               static_cast<float>(fx(step_w / 2)) + 4);
+    add_source(Mat::Lava, Pattern::Drip, static_cast<float>(fx(step_w + step_w / 2)), 0, 1, 0.3f, 42, 46,
+               static_cast<float>(fx(step_w + step_w / 2)) - 3, static_cast<float>(fx(step_w + step_w / 2)) + 3);
+    // The lowest pool drains off the panel edge so the cascade keeps flowing.
+    add_source(Mat::Empty, Pattern::Drain, static_cast<float>(fx(W - 6)), static_cast<int>(H * (0.50f + 0.10f * (Steps - 1))) + 8, 4, 1.5f, 0,
+               1e9f);
 }
 void FallingSandScene::gen_glacier()
 {
@@ -496,11 +508,16 @@ void FallingSandScene::gen_sand_art()
                     put(x, y, Mat::Sand, hue);
         }
     }
+    // Every pass pours one colour; the streams stop one by one until a single
+    // slow one finishes the crest.
     const int spouts = std::clamp(emitters_->get(), 1, 16);
+    const uint8_t pass_hue = static_cast<uint8_t>(static_cast<int>(base_hue + 6 * 34.0f + 17.0f) % 255 + 1);
     for (int i = 0; i < spouts; ++i) {
         const float lane = (i + 0.5f) * W / spouts;
-        add_source(Mat::Sand, Pattern::Spout, lane, 0, 2, 0.8f, 0, settle_at_, std::max(1.0f, lane - W * 0.3f),
+        const float off = i == 0 ? settle_at_ : settle_at_ * (0.35f + 0.5f * static_cast<float>(spouts - i) / spouts);
+        add_source(Mat::Sand, Pattern::Spout, lane, 0, 1, i == 0 ? 0.55f : 0.8f, 0, off, std::max(1.0f, lane - W * 0.3f),
                    std::min(W - 2.0f, lane + W * 0.3f));
+        sources_.back().hue = static_cast<uint8_t>(pass_hue + i * 6);
     }
     if (water_->get())
         add_source(Mat::Water, Pattern::Spout, W * rndf(), 0, 1, 0.35f, 18, settle_at_ - 10);
@@ -553,7 +570,7 @@ void FallingSandScene::emit_sources()
             if (rnd(200) == 0)
                 s.vx = (rnd() & 1 ? 1.0f : -1.0f) * (0.08f + 0.14f * rndf());
         }
-        if (s.mat == Mat::Sand && scenario_ == SandScenario::SAND_ART && rnd(6) == 0)
+        if (s.mat == Mat::Sand && scenario_ == SandScenario::SAND_ART && rnd(70) == 0)
             ++s.hue;
         s.acc += s.rate;
         while (s.acc >= 1.0f) {
@@ -566,10 +583,18 @@ void FallingSandScene::emit_sources()
             if (!inside(x, y))
                 continue;
             Cell& c = at(x, y);
+            if (s.pattern == Pattern::Drain) {
+                for (int dy = 0; dy < 8; ++dy)
+                    if (inside(x, y - dy) && kind(at(x, y - dy).type) == Kind::Liquid) {
+                        at(x, y - dy) = Cell{};
+                        break;
+                    }
+                continue;
+            }
             if (s.pattern == Pattern::Fountain) {
                 // Lava thrown up out of a vent, landing on the slopes around it.
                 if (debris_.size() < 1400)
-                    debris_.push_back({static_cast<float>(x), static_cast<float>(y), (rndf() - 0.5f) * 2.6f, -1.6f - 1.8f * rndf(),
+                    debris_.push_back({static_cast<float>(x), static_cast<float>(y), (rndf() - 0.5f) * 1.3f, -1.2f - 1.3f * rndf(),
                                        make(s.mat), static_cast<uint16_t>(200)});
                 continue;
             }
@@ -615,7 +640,7 @@ void FallingSandScene::lightning()
             if (inside(x, y) && (at(x, y).type == Mat::Plant || at(x, y).type == Mat::Empty))
                 at(x, y) = make(Mat::Fire);
         }
-    flash_ = 1.0f;
+    flash_ = 0.5f;
 }
 
 void FallingSandScene::blast()
@@ -649,7 +674,7 @@ void FallingSandScene::blast()
             if (c.type == Mat::Empty && rnd(3) == 0)
                 c = make(d < r * 0.4f ? Mat::Fire : Mat::Smoke);
         }
-    flash_ = 0.8f;
+    flash_ = 0.45f;
 }
 
 void FallingSandScene::update_debris()
@@ -779,10 +804,13 @@ void FallingSandScene::react_and_age()
             if ((rnd() & 255) >= rule.chance)
                 continue;
             const Mat mine = r > 0 ? rule.into_a : rule.into_b, theirs = r > 0 ? rule.into_b : rule.into_a;
+            const bool quench = (t == Mat::Water && o.type == Mat::Lava) || (t == Mat::Lava && o.type == Mat::Water);
             if (mine != t)
                 c = mine == Mat::Empty ? Cell{} : make(mine);
             if (theirs != o.type)
                 o = theirs == Mat::Empty ? Cell{} : make(theirs);
+            if (quench && rnd(4) == 0)  // boiling water off cools the lava
+                (c.type == Mat::Lava ? c : o) = make(Mat::Stone);
         }
 }
 
@@ -942,7 +970,16 @@ void FallingSandScene::compose(rgb_matrix::FrameCanvas* canvas)
             const float var = (static_cast<float>(c.shade) - 128.0f) / 128.0f * d.variation;
             float r = d.r + var, g = d.g + var, b = d.b + var;
             float alpha = 1.0f;
+            const Kind ck = kind(c.type);
+            if ((ck == Kind::Powder || (ck == Kind::Liquid && c.type != Mat::Lava)) && y > 0 && y + 1 < H && is_light(at(x, y + 1).type) &&
+                is_light(at(x, y - 1).type))
+                alpha = 0.55f;  // a grain or drop in mid-air: keep falling streams quieter than the deposits
             switch (c.type) {
+                case Mat::Stone:
+                    if (scenario_ == SandScenario::GLACIER && ((y * 2 + x) / 9) % 4 == 0) {
+                        r *= 0.76f, g *= 0.78f, b *= 0.84f;  // darker rock strata
+                    }
+                    break;
                 case Mat::Empty:
                     alpha = 0.0f;
                     break;
@@ -1035,8 +1072,10 @@ void FallingSandScene::compose(rgb_matrix::FrameCanvas* canvas)
     if (fade_ > 0 && fade_from_.size() == frame_rgb_.size()) {
         const float k = std::clamp(fade_ / FadeSeconds, 0.0f, 1.0f);
         const float e = k * k * (3.0f - 2.0f * k);
+        const float dip = 1.0f - 3.4f * k * (1.0f - k);  // dark midpoint so the two silhouettes don't overlap
         for (size_t i = 0; i < frame_rgb_.size(); ++i)
-            frame_rgb_[i] = static_cast<uint8_t>(frame_rgb_[i] + (static_cast<float>(fade_from_[i]) - frame_rgb_[i]) * e);
+            frame_rgb_[i] =
+                static_cast<uint8_t>((frame_rgb_[i] + (static_cast<float>(fade_from_[i]) - frame_rgb_[i]) * e) * dip);
     }
     canvas->SetRGB(0, 0, W, H, frame_rgb_.data());
 }
