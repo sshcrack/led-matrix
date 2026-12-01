@@ -15,4 +15,11 @@ register_plugin(AmbientScenes
         scenes/RainScene.h
         scenes/NeonTunnelScene.cpp
         scenes/NeonTunnelScene.h
+        scenes/ShaderPort.h
+        scenes/AuroraLakeScene.cpp
+        scenes/AuroraLakeScene.h
+        scenes/PlanetaryVistaScene.cpp
+        scenes/PlanetaryVistaScene.h
+        scenes/TidalAquariumScene.cpp
+        scenes/TidalAquariumScene.h
 )
