@@ -356,10 +356,12 @@ void FallingSandScene::gen_volcano()
     // the slopes, smoke rises; it flows down, sets the plants alight and
     // meets the lake as steam and new stone.
     add_source(Mat::Lava, Pattern::Vent, peak_x, peak_y + 5, 2, 0.8f, 0, settle_at_ - 6);
-    add_source(Mat::Lava, Pattern::Fountain, peak_x, peak_y + 1, 2, 0.6f, 24, settle_at_ - 14);
+    add_source(Mat::Lava, Pattern::Fountain, peak_x, peak_y + 1, 2, 0.4f, 24, settle_at_ - 24);
+    // Keeps the lava run on the left flank fed.
+    add_source(Mat::Lava, Pattern::Drip, peak_x - 6.0f, peak_y + 4, 1, 0.45f, 0, settle_at_ - 4, peak_x - 7.0f, peak_x - 5.0f);
     add_source(Mat::Smoke, Pattern::Vent, peak_x, peak_y - 1, 2, 0.8f, 22, settle_at_);
     add_source(Mat::Seed, Pattern::Rain, 0, 0, 1, 0.08f, 0, 24, peak_x + 6, W - 2.0f);
-    add_source(Mat::Water, Pattern::Rain, 0, 0, 1, 0.9f, settle_at_ - 4, 1e9f);
+    add_source(Mat::Water, Pattern::Rain, 0, 0, 1, 0.35f, settle_at_ + 2, 1e9f);
 }
 
 void FallingSandScene::gen_garden()
@@ -381,6 +383,16 @@ void FallingSandScene::gen_garden()
             for (int y = rim + 1; y < t; ++y) put(x, y, liquid(Mat::Water));
         else if (x % 9 == 4 && rnd(3) != 0 && std::abs(dp) > 1.3f)
             grow_plant(x, t - 1, 5 + rnd(14));  // spaced clumps with sky between them
+    }
+    // Two or three established bushes of different heights.
+    for (int k = 0; k < 3; ++k) {
+        const int bx = static_cast<int>(W * (0.12f + 0.36f * k + 0.08f * rndf()));
+        if (std::abs(bx - pond) < 16.0f)
+            continue;
+        int by = 0;
+        while (by < H - 1 && at(bx, by).type == Mat::Empty) ++by;
+        const int height = 12 + 5 * ((k + 1) % 3) + rnd(4);
+        for (int dx = -2; dx <= 2; dx += 2) grow_plant(bx + dx, by - 1, height - std::abs(dx) * 3);
     }
     add_source(Mat::Seed, Pattern::Rain, 0, 0, 1, 0.04f, 0, 24);
     add_source(Mat::Water, Pattern::Spout, pond, 0, 1, 0.5f, 4, 28, pond - 8.0f, pond + 8.0f);
@@ -500,7 +512,8 @@ void FallingSandScene::gen_sand_art()
     // Layered dunes of coloured sand already lie in the glass.
     for (int layer = 0; layer < 6; ++layer) {
         const float p = rndf() * 6.0f;
-        const uint8_t hue = static_cast<uint8_t>(static_cast<int>(base_hue + layer * 34.0f) % 255 + 1);
+        // Neighbouring hues, alternating light and deep, rather than a full rainbow.
+        const uint8_t hue = static_cast<uint8_t>(static_cast<int>(base_hue + layer * 9.0f + (layer % 2) * 14.0f) % 255 + 1);
         for (int x = 0; x < W; ++x) {
             const int t = static_cast<int>(H * (0.92f - 0.055f * layer) + 4.0f * std::sin(x * 0.04f * (1 + layer % 3) + p));
             for (int y = t; y < H; ++y)
@@ -511,7 +524,7 @@ void FallingSandScene::gen_sand_art()
     // Every pass pours one colour; the streams stop one by one until a single
     // slow one finishes the crest.
     const int spouts = std::clamp(emitters_->get(), 1, 16);
-    const uint8_t pass_hue = static_cast<uint8_t>(static_cast<int>(base_hue + 6 * 34.0f + 17.0f) % 255 + 1);
+    const uint8_t pass_hue = static_cast<uint8_t>(static_cast<int>(base_hue + 128.0f) % 255 + 1);  // the one accent
     for (int i = 0; i < spouts; ++i) {
         const float lane = (i + 0.5f) * W / spouts;
         const float off = i == 0 ? settle_at_ : settle_at_ * (0.35f + 0.5f * static_cast<float>(spouts - i) / spouts);
@@ -977,7 +990,7 @@ void FallingSandScene::compose(rgb_matrix::FrameCanvas* canvas)
             switch (c.type) {
                 case Mat::Stone:
                     if (scenario_ == SandScenario::GLACIER && ((y * 2 + x) / 9) % 4 == 0) {
-                        r *= 0.76f, g *= 0.78f, b *= 0.84f;  // darker rock strata
+                        r *= 0.86f, g *= 0.87f, b *= 0.9f;  // darker rock strata
                     }
                     break;
                 case Mat::Empty:
@@ -1072,7 +1085,7 @@ void FallingSandScene::compose(rgb_matrix::FrameCanvas* canvas)
     if (fade_ > 0 && fade_from_.size() == frame_rgb_.size()) {
         const float k = std::clamp(fade_ / FadeSeconds, 0.0f, 1.0f);
         const float e = k * k * (3.0f - 2.0f * k);
-        const float dip = 1.0f - 3.4f * k * (1.0f - k);  // dark midpoint so the two silhouettes don't overlap
+        const float dip = 1.0f - 2.4f * k * (1.0f - k);  // dark midpoint so the two silhouettes don't overlap
         for (size_t i = 0; i < frame_rgb_.size(); ++i)
             frame_rgb_[i] = static_cast<uint8_t>((frame_rgb_[i] + (static_cast<float>(fade_from_[i]) - frame_rgb_[i]) * e) * dip);
     }
