@@ -167,16 +167,16 @@ void AuroraLakeScene::build_static()
 
             const float peak =
                 0.085f * std::max(0.0f, 1.0f - std::abs(px - 0.16f) / 0.19f) + 0.045f * std::max(0.0f, 1.0f - std::abs(px + 0.30f) / 0.14f);
-            const float far = Horizon + 0.030f + peak + 0.040f * snoise1(px * 7.0f + 3.0f) + 0.014f * snoise1(px * 19.0f + 7.0f) +
+            const float far_ridge = Horizon + 0.030f + peak + 0.040f * snoise1(px * 7.0f + 3.0f) + 0.014f * snoise1(px * 19.0f + 7.0f) +
                               0.006f * snoise1(px * 47.0f);
-            float snow = smoothstep(0.075f, 0.115f, far - Horizon) * smoothstep(far - 0.035f, far - 0.004f, ym);
+            float snow = smoothstep(0.075f, 0.115f, far_ridge - Horizon) * smoothstep(far_ridge - 0.035f, far_ridge - 0.004f, ym);
             snow *= 0.6f + 0.4f * snoise1(px * 90.0f);
-            land_.paint(i, 1.0f - smoothstep(far - aa, far + aa, ym), mix(V3{0.012f, 0.030f, 0.046f}, V3{0.05f, 0.075f, 0.10f}, snow) * dim,
+            land_.paint(i, 1.0f - smoothstep(far_ridge - aa, far_ridge + aa, ym), mix(V3{0.012f, 0.030f, 0.046f}, V3{0.05f, 0.075f, 0.10f}, snow) * dim,
                         mixf(0.018f, 0.07f, snow) * dim);
 
-            const float near =
+            const float near_ridge =
                 Horizon + 0.018f + 0.022f * snoise1(px * 9.0f + 11.0f) + 0.010f * snoise1(px * 26.0f + 2.0f) + 0.004f * snoise1(px * 61.0f);
-            land_.paint(i, 1.0f - smoothstep(near - aa, near + aa, ym), V3{0.004f, 0.011f, 0.016f} * dim, 0.006f * dim);
+            land_.paint(i, 1.0f - smoothstep(near_ridge - aa, near_ridge + aa, ym), V3{0.004f, 0.011f, 0.016f} * dim, 0.006f * dim);
 
             for (int k = 0; k < 30; ++k) {
                 const float fk = static_cast<float>(k);
