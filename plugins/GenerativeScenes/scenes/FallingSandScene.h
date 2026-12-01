@@ -1,10 +1,11 @@
 #pragma once
 
-#include "shared/matrix/Scene.h"
-#include "shared/matrix/plugin/main.h"
 #include <array>
 #include <cstdint>
 #include <vector>
+
+#include "shared/matrix/Scene.h"
+#include "shared/matrix/plugin/main.h"
 
 namespace GenerativeScenes {
 
@@ -52,14 +53,14 @@ private:
     std::vector<Source> sources_;
     std::vector<Event> events_;
     std::vector<Debris> debris_;
-    std::vector<float> glow_;          // emissive light, quarter resolution
+    std::vector<float> glow_;  // emissive light, quarter resolution
     std::vector<float> glow_tmp_;
-    std::vector<uint8_t> frame_rgb_;   // last composed frame
-    std::vector<uint8_t> fade_from_;   // previous scenario's last frame
+    std::vector<uint8_t> frame_rgb_;                       // last composed frame
+    std::vector<uint8_t> fade_from_;                       // previous scenario's last frame
     std::array<int16_t, MatCount * MatCount> reaction_{};  // 1 + reaction index, negated when the pair is swapped, 0 none
     uint32_t rng_state_ = 0x9E3779B9u;
     uint32_t step_ = 0;
-    float scenario_time_ = 0;          // seconds into the current scenario
+    float scenario_time_ = 0;  // seconds into the current scenario
     float settle_at_ = 80, reset_at_ = 100;
     SandScenario scenario_ = SandScenario::SAND_ART;
     float fade_ = 0;  // seconds of cross-fade from the previous scenario left
@@ -70,8 +71,7 @@ private:
     int glow_w_ = 0, glow_h_ = 0;
     Scenes::FixedStepAccumulator simulation_{26.0, 3};
 
-    PropertyPointer<Plugins::EnumProperty<SandScenario>> scenario_prop_ =
-        MAKE_ENUM_PROPERTY("scenario", SandScenario, SandScenario::AUTO);
+    PropertyPointer<Plugins::EnumProperty<SandScenario>> scenario_prop_ = MAKE_ENUM_PROPERTY("scenario", SandScenario, SandScenario::AUTO);
     PropertyPointer<int> emitters_ = MAKE_PROPERTY_MINMAX("emitters", int, 3, 1, 16);
     PropertyPointer<int> spawn_rate_ = MAKE_PROPERTY_MINMAX("spawn_rate", int, 1, 1, 12);
     PropertyPointer<bool> water_ = MAKE_PROPERTY("water", bool, true);
