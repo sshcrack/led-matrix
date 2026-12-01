@@ -434,8 +434,8 @@ void FallingSandScene::gen_refinery()
     add_source(Mat::Lava, Pattern::Drip, static_cast<float>(fx(step_w + step_w / 2)), 0, 1, 0.3f, 42, 46,
                static_cast<float>(fx(step_w + step_w / 2)) - 3, static_cast<float>(fx(step_w + step_w / 2)) + 3);
     // The lowest pool drains off the panel edge so the cascade keeps flowing.
-    add_source(Mat::Empty, Pattern::Drain, static_cast<float>(fx(W - 6)), static_cast<int>(H * (0.50f + 0.10f * (Steps - 1))) + 8, 4, 1.5f, 0,
-               1e9f);
+    add_source(Mat::Empty, Pattern::Drain, static_cast<float>(fx(W - 6)), static_cast<int>(H * (0.50f + 0.10f * (Steps - 1))) + 8, 4, 1.5f,
+               0, 1e9f);
 }
 void FallingSandScene::gen_glacier()
 {
@@ -1074,8 +1074,7 @@ void FallingSandScene::compose(rgb_matrix::FrameCanvas* canvas)
         const float e = k * k * (3.0f - 2.0f * k);
         const float dip = 1.0f - 3.4f * k * (1.0f - k);  // dark midpoint so the two silhouettes don't overlap
         for (size_t i = 0; i < frame_rgb_.size(); ++i)
-            frame_rgb_[i] =
-                static_cast<uint8_t>((frame_rgb_[i] + (static_cast<float>(fade_from_[i]) - frame_rgb_[i]) * e) * dip);
+            frame_rgb_[i] = static_cast<uint8_t>((frame_rgb_[i] + (static_cast<float>(fade_from_[i]) - frame_rgb_[i]) * e) * dip);
     }
     canvas->SetRGB(0, 0, W, H, frame_rgb_.data());
 }
