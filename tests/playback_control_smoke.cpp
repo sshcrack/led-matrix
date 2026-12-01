@@ -85,7 +85,7 @@ int main()
         // Playback intents do restart, each with its reason.
         PlaybackControl::restart("power_toggle");
         check(PlaybackControl::restart_pending(), "restart() raises the flag the render loop polls");
-        check(&PlaybackControl::restart_flag() == &exit_canvas_update, "render loop polls one flag");
+        check(PlaybackControl::restart_flag().load(), "render loop polls one flag");
         auto diagnostics = PlaybackControl::diagnostics_json();
         check(diagnostics["pending"] == true, "diagnostics report the pending restart");
         check(diagnostics["last_restart"]["reason"] == "power_toggle", "diagnostics name the restart reason");

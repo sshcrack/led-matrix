@@ -4,7 +4,6 @@
 
 #include "nlohmann/json.hpp"
 #include "shared/common/utils/utils.h"
-#include "shared/matrix/canvas_consts.h"
 #include "shared/matrix/plugin/TransitionNameProperty.h"
 #include "shared/matrix/plugin_loader/loader.h"
 #include "shared/matrix/preview.h"

@@ -1,6 +1,5 @@
 #include "MusicDirectorScene.h"
 
-#include <shared/matrix/canvas_consts.h>
 #include <shared/matrix/diagnostics.h>
 #include <shared/matrix/music_style.h>
 #include <shared/matrix/plugin_loader/loader.h>

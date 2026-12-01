@@ -16,7 +16,6 @@
 #include "providers/Random.h"
 #include "scenes/ShadertoyScene.h"
 #include "shared/common/utils/utils.h"
-#include "shared/matrix/canvas_consts.h"
 #include "shared/matrix/utils/shared.h"
 #include "spdlog/spdlog.h"
 
@@ -140,13 +139,13 @@ bool ShadertoyPlugin::on_udp_packet(const uint8_t pluginId, const uint8_t *packe
 {
     if (pluginId != 0x02)
         return false; // Not destined for this plugin
-    return frames_.on_packet(packetData, size);
+    return frames_.on_packet(packetData, size, matrix_size().width, matrix_size().height);
 }
 
 std::optional<std::vector<std::string>> ShadertoyPlugin::on_websocket_open()
 {
-    std::shared_lock lock(Server::currSceneMutex);
-    std::string sizeMsg = "size:" + std::to_string(Constants::width) + "x" + std::to_string(Constants::height);
+    const auto size = matrix_size();
+    std::string sizeMsg = "size:" + std::to_string(size.width) + "x" + std::to_string(size.height);
     std::vector<std::string> v = {sizeMsg, std::string(FrameStream::CapabilityMessage)};
 
     std::lock_guard<std::mutex> lock2(lastMsgMutex);

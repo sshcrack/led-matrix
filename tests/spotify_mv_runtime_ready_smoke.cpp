@@ -64,25 +64,22 @@ int main()
         std::cerr << "SpotifyMV did not opt into single desktop producer ownership\n";
         return 11;
     }
-    Server::clear_desktop_producers();
+    Server::DesktopHub hub;
     constexpr std::uint64_t old_desktop = 1001;
     constexpr std::uint64_t new_desktop = 1002;
     constexpr std::uint64_t standby_desktop = 1003;
-    Server::register_desktop_producer(old_desktop, "desktop-a");
+    hub.register_producer(old_desktop, "desktop-a");
     // An unrelated healthy desktop remains standby; only a reconnect from the
     // current logical producer may supersede its old transport.
-    const auto standby = Server::register_desktop_producer(standby_desktop, "desktop-b");
-    if (standby.changed || standby.owner != old_desktop
-        || !Server::accepts_desktop_producer_message(old_desktop)
-        || Server::accepts_desktop_producer_message(standby_desktop)) {
+    const auto standby = hub.register_producer(standby_desktop, "desktop-b");
+    if (standby.changed || standby.owner != old_desktop || !hub.accepts_producer_message(old_desktop) ||
+        hub.accepts_producer_message(standby_desktop)) {
         std::cerr << "standby desktop displaced the healthy SpotifyMV producer\n";
         return 14;
     }
-    const auto ownership = Server::register_desktop_producer(new_desktop, "desktop-a");
-    if (!ownership.changed || ownership.previous_owner != old_desktop
-        || ownership.owner != new_desktop
-        || !Server::accepts_desktop_producer_message(new_desktop)
-        || Server::accepts_desktop_producer_message(old_desktop)) {
+    const auto ownership = hub.register_producer(new_desktop, "desktop-a");
+    if (!ownership.changed || ownership.previous_owner != old_desktop || ownership.owner != new_desktop ||
+        !hub.accepts_producer_message(new_desktop) || hub.accepts_producer_message(old_desktop)) {
         std::cerr << "reconnected desktop did not become the exclusive SpotifyMV producer\n";
         return 12;
     }
@@ -160,8 +157,7 @@ int main()
 
     // Model the server dispatcher: stale transports and standby desktops may
     // send late messages, but cannot mutate the elected producer's state.
-    if (Server::accepts_desktop_producer_message(old_desktop)
-        || Server::accepts_desktop_producer_message(standby_desktop))
+    if (hub.accepts_producer_message(old_desktop) || hub.accepts_producer_message(standby_desktop))
         (*it)->on_websocket_message("track:preparing:track-a");
     const auto duplicate_preparing = RuntimeInputs::snapshot();
     if (!duplicate_preparing.boolean(RuntimeInputIds::SpotifyMVReady, "first_frame_ready").value_or(false)) {
@@ -184,11 +180,9 @@ int main()
         return 9;
     }
 
-    const auto failover = Server::unregister_desktop_producer(new_desktop);
-    if (!failover.changed || failover.owner != standby_desktop
-        || !Server::accepts_desktop_producer_message(standby_desktop)
-        || Server::accepts_desktop_producer_message(old_desktop)
-        || Server::accepts_desktop_producer_message(new_desktop)) {
+    const auto failover = hub.unregister_producer(new_desktop);
+    if (!failover.changed || failover.owner != standby_desktop || !hub.accepts_producer_message(standby_desktop) ||
+        hub.accepts_producer_message(old_desktop) || hub.accepts_producer_message(new_desktop)) {
         std::cerr << "SpotifyMV producer ownership did not fail over to the remaining desktop\n";
         return 13;
     }
@@ -197,7 +191,7 @@ int main()
     mv.reset();
     cover.reset();
     manager->delete_references();
-    Server::clear_desktop_producers();
+    hub.clear_producers();
     RuntimeInputs::clear_all();
     std::cout << "SpotifyMV readiness persists until an explicit state change\n";
     return 0;

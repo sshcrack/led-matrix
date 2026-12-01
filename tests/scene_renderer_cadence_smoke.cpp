@@ -104,14 +104,17 @@ int main()
         std::cerr << "3 ms pacing wait rounded to " << median_wait << " ms\n";
         return 5;
     }
-    for (auto *flag : {&skip_image, &exit_canvas_update}) {
-        flag->store(true);
+    for (const bool restart : {false, true}) {
+        if (restart)
+            PlaybackControl::restart("cadence_smoke");
+        else
+            PlaybackControl::skip();
         const auto start = std::chrono::steady_clock::now();
         SleepMillis(500);
         const auto elapsed = std::chrono::duration<double, std::milli>(
             std::chrono::steady_clock::now() - start).count();
-        const bool skip_consumed = !skip_image.load();
-        flag->store(false);
+        const bool skip_consumed = !PlaybackControl::skip_requested();
+        PlaybackControl::acknowledge();
         if (elapsed > 80.0 || !skip_consumed) {
             std::cerr << "long wait ignored an interrupt\n";
             return 6;

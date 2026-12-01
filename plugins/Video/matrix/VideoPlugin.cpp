@@ -30,7 +30,7 @@ bool VideoPlugin::on_udp_packet(const uint8_t pluginId,
                                 const uint8_t *packetData, const size_t size) {
   if (pluginId != 0x03) return false;
 
-  return frames_.on_packet(packetData, size);
+  return frames_.on_packet(packetData, size, matrix_size().width, matrix_size().height);
 }
 
 std::optional<std::vector<std::string>> VideoPlugin::on_websocket_open() {
@@ -125,7 +125,7 @@ VideoPlugin::register_routes(std::unique_ptr<router_t> router) {
         const std::string query = param ? clean_query(*param) : std::string{};
         if (query.empty())
             return Server::reply_with_error(req, "Missing search query");
-        if (!Server::is_desktop_connected())
+        if (!is_desktop_connected())
             return Server::reply_with_error(req, "Desktop app is not connected. Start it to search YouTube.",
                                             restinio::status_service_unavailable());
         {

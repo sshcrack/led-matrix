@@ -13,17 +13,13 @@
 #include <spdlog/spdlog.h>
 
 namespace {
-std::unordered_set<restinio::connection_id_t> scene_worker_connections;
-
-void publish_desktop_runtime_input(bool availability_changed)
+void publish_desktop_runtime_input(const Server::DesktopHub& hub, bool availability_changed)
 {
-    const auto connections = std::max(0, Server::desktop_connection_count.load());
-    RuntimeInputs::set_available(
-        RuntimeInputIds::Desktop,
-        connections > 0,
-        {{"connected", connections > 0},
-         {"connections", static_cast<std::int64_t>(connections)},
-         {"producer_owner_connection", static_cast<std::int64_t>(Server::desktop_producer_owner())}});
+    const auto connections = hub.controller_count();
+    RuntimeInputs::set_available(RuntimeInputIds::Desktop, connections > 0,
+                                 {{"connected", connections > 0},
+                                  {"connections", static_cast<std::int64_t>(connections)},
+                                  {"producer_owner_connection", static_cast<std::int64_t>(hub.producer_owner())}});
     if (availability_changed)
         PlaybackControl::restart(connections > 0 ? "desktop_connected" : "desktop_disconnected");
 }
@@ -52,16 +48,9 @@ void send_control_message(const Server::rws::ws_handle_t& socket, const std::str
     socket->send_message(std::move(message));
 }
 
-Server::rws::ws_handle_t socket_for(const std::uint64_t connection_id)
+void send_producer_role(const Server::DesktopHub& hub, const std::uint64_t connection_id, const bool active)
 {
-    std::shared_lock lock(Server::registryMutex);
-    const auto it = Server::registry.find(connection_id);
-    return it == Server::registry.end() ? Server::rws::ws_handle_t{} : it->second;
-}
-
-void send_producer_role(const std::uint64_t connection_id, const bool active)
-{
-    const auto socket = socket_for(connection_id);
+    const auto socket = hub.socket(connection_id);
     if (!socket)
         return;
 
@@ -76,20 +65,11 @@ void send_producer_role(const std::uint64_t connection_id, const bool active)
     }
 }
 
-void publish_scene_worker_producer_roles()
+void publish_scene_worker_producer_roles(const Server::DesktopHub& hub)
 {
-    std::vector<std::uint64_t> workers;
-    {
-        std::shared_lock lock(Server::registryMutex);
-        workers.reserve(scene_worker_connections.size());
-        for (const auto connection_id : scene_worker_connections)
-            workers.push_back(connection_id);
-    }
-    for (const auto connection_id : workers)
-        send_control_message(
-            socket_for(connection_id),
-            DesktopControlProtocol::desktop_producer(
-                Server::accepts_desktop_producer_message(connection_id)));
+    for (const auto connection_id : hub.scene_workers())
+        send_control_message(hub.socket(connection_id),
+                             DesktopControlProtocol::desktop_producer(hub.accepts_producer_message(connection_id)));
 }
 
 void send_initial_plugin_messages(const Server::rws::ws_handle_t& socket,
@@ -113,50 +93,38 @@ void send_initial_plugin_messages(const Server::rws::ws_handle_t& socket,
     }
 }
 
-void apply_producer_change(const Server::DesktopProducerChange& change,
-                           const bool replay_new_owner)
+void apply_producer_change(const Server::DesktopHub& hub, const Server::DesktopProducerChange& change, const bool replay_new_owner)
 {
     if (!change.changed)
         return;
 
     if (change.previous_owner != 0 && change.previous_owner != change.owner)
-        send_producer_role(change.previous_owner, false);
+        send_producer_role(hub, change.previous_owner, false);
 
     if (change.owner != 0) {
-        send_producer_role(change.owner, true);
-        publish_scene_worker_producer_roles();
+        send_producer_role(hub, change.owner, true);
+        publish_scene_worker_producer_roles(hub);
         if (replay_new_owner) {
-            for (const auto connection_id : Server::desktop_producer_targets())
-                send_initial_plugin_messages(socket_for(connection_id), true, true);
+            for (const auto connection_id : hub.producer_targets()) send_initial_plugin_messages(hub.socket(connection_id), true, true);
         }
     }
 
     // The connection count may be unchanged when ownership moves, but expose
     // the new owner in Runtime Inputs/diagnostics immediately.
-    publish_desktop_runtime_input(false);
+    publish_desktop_runtime_input(hub, false);
 }
 } // namespace
 
-void Server::broadcast_matrix_enabled(bool enabled)
+void Server::broadcast_matrix_enabled(const DesktopHub& hub, bool enabled)
 {
-    std::shared_lock lock(registryMutex);
-    for (const auto &[connection_id, handle] : registry) {
-        if (scene_worker_connections.contains(connection_id))
-            continue;
-
-        rws::message_t message;
-        message.set_opcode(rws::opcode_t::text_frame);
-        message.set_final_flag(rws::final_frame_flag_t::final_frame);
-        message.set_payload(DesktopControlProtocol::matrix_enabled(enabled));
-        handle->send_message(message);
-    }
+    hub.broadcast(DesktopControlProtocol::matrix_enabled(enabled), true);
 }
 
-std::unique_ptr<router_t> Server::add_desktop_routes(std::unique_ptr<router_t> router, ws_registry_t& registry, Config::MainConfig* cfg)
+std::unique_ptr<router_t> Server::add_desktop_routes(std::unique_ptr<router_t> router, DesktopHub& hub, Config::MainConfig* cfg)
 {
-    clear_desktop_producers();
-    publish_desktop_runtime_input(false);
-    router->http_get("/desktopWebsocket", [&registry, cfg](auto req, auto) {
+    hub.clear_producers();
+    publish_desktop_runtime_input(hub, false);
+    router->http_get("/desktopWebsocket", [&hub, cfg](auto req, auto) {
         spdlog::info("WebSocket connection request received.");
         if (restinio::http_connection_header_t::upgrade == req->header().connection()) {
             const auto query = restinio::parse_query(req->header().query());
@@ -168,17 +136,17 @@ std::unique_ptr<router_t> Server::add_desktop_routes(std::unique_ptr<router_t> r
                 if (desktop_client_id.size() > 128)
                     desktop_client_id.resize(128);
             }
-            auto wsh = rws::upgrade<traits_t>(*req, rws::activation_t::delayed, [&registry, is_scene_worker](auto conn, auto m) {
+            auto wsh = rws::upgrade<traits_t>(*req, rws::activation_t::delayed, [&hub, is_scene_worker](auto conn, auto m) {
                 if (rws::opcode_t::text_frame == m->opcode()) {
                     const std::string mStr = m->payload();
                     if (!is_scene_worker) {
                         if (const auto relevance = DesktopControlProtocol::parse_desktop_relevance(mStr)) {
                             // A clearly more relevant standby desktop (e.g. the one that
                             // actually has audio) takes over the producer role.
-                            const auto change = Server::report_desktop_relevance(conn->connection_id(), *relevance);
+                            const auto change = hub.report_relevance(conn->connection_id(), *relevance);
                             if (change.changed)
                                 spdlog::info("Desktop producer moved to connection {} (more relevant)", change.owner);
-                            apply_producer_change(change, true);
+                            apply_producer_change(hub, change, true);
                             return;
                         }
                     }
@@ -194,8 +162,7 @@ std::unique_ptr<router_t> Server::add_desktop_routes(std::unique_ptr<router_t> r
                             if (plugin->get_plugin_name() != pluginName)
                                 continue;
 
-                            if (plugin->requires_single_desktop_producer() &&
-                                !Server::accepts_desktop_producer_message(conn->connection_id())) {
+                            if (plugin->requires_single_desktop_producer() && !hub.accepts_producer_message(conn->connection_id())) {
                                 spdlog::debug("Ignoring {} message from standby desktop connection {}", pluginName, conn->connection_id());
                                 break;
                             }
@@ -211,70 +178,37 @@ std::unique_ptr<router_t> Server::add_desktop_routes(std::unique_ptr<router_t> r
                     conn->send_message(resp);
                 }
                 else if (rws::opcode_t::connection_close_frame == m->opcode()) {
-                    bool removed_regular_desktop = false;
-                    int previous_count = 0;
-                    {
-                        std::unique_lock lock(registryMutex);
-                        if (registry.erase(conn->connection_id()) > 0) {
-                            if (scene_worker_connections.erase(conn->connection_id()) == 0) {
-                                removed_regular_desktop = true;
-                                previous_count = desktop_connection_count.fetch_sub(1);
-                                if (previous_count <= 1)
-                                    desktop_connection_count.store(0);
-                            }
-                            else {
-                                unregister_desktop_worker(conn->connection_id());
-                            }
-                        }
-                    }
+                    const auto removed = hub.remove(conn->connection_id());
+                    if (removed.removed && removed.role == DesktopHub::Role::SceneWorker)
+                        hub.unregister_worker(conn->connection_id());
 
-                    if (removed_regular_desktop) {
-                        const auto change = unregister_desktop_producer(conn->connection_id());
-                        publish_desktop_runtime_input(previous_count == 1);
+                    if (removed.removed && removed.role == DesktopHub::Role::Controller) {
+                        const auto change = hub.unregister_producer(conn->connection_id());
+                        publish_desktop_runtime_input(hub, removed.previous_controllers == 1);
                         // A clean owner disconnect promotes the newest remaining
                         // controller and replays the current producer request.
-                        apply_producer_change(change, true);
+                        apply_producer_change(hub, change, true);
                     }
                 }
             });
             // Store websocket handle to registry object to prevent closing of the websocket
             // on exit from this request handler.
 
-            bool inserted_regular_desktop = false;
-            bool inserted_scene_worker = false;
-            int previous_count = 0;
-            {
-                std::unique_lock lock(registryMutex);
-                const auto [_, inserted] = registry.emplace(wsh->connection_id(), wsh);
-                if (inserted) {
-                    if (is_scene_worker) {
-                        scene_worker_connections.insert(wsh->connection_id());
-                        inserted_scene_worker = true;
-                    }
-                    else {
-                        inserted_regular_desktop = true;
-                        previous_count = desktop_connection_count.fetch_add(1);
-                    }
-                }
-            } // Release registryMutex here
+            const auto role = is_scene_worker ? DesktopHub::Role::SceneWorker : DesktopHub::Role::Controller;
+            const auto added = hub.add(wsh->connection_id(), wsh, role);
 
-            if (inserted_scene_worker)
-                register_desktop_worker(wsh->connection_id(), desktop_client_id);
+            if (added.inserted && role == DesktopHub::Role::SceneWorker)
+                hub.register_worker(wsh->connection_id(), desktop_client_id);
 
-            if (inserted_regular_desktop) {
+            if (added.inserted && role == DesktopHub::Role::Controller) {
                 // Keep the current producer sticky. A reconnect carrying the
                 // same logical desktop id may replace only its own stale socket.
-                const auto change = register_desktop_producer(wsh->connection_id(), desktop_client_id);
-                publish_desktop_runtime_input(previous_count == 0);
-                apply_producer_change(change, false);
+                const auto change = hub.register_producer(wsh->connection_id(), desktop_client_id);
+                publish_desktop_runtime_input(hub, added.previous_controllers == 0);
+                apply_producer_change(hub, change, false);
             }
 
-            std::string sceneName;
-            {
-                std::unique_lock lock1(currSceneMutex);
-                if(currScene != nullptr)
-                    sceneName = currScene->get_name();
-            } // Release currSceneMutex here
+            const std::string sceneName = hub.active_scene();
 
             namespace rws = restinio::websocket::basic;
             rws::message_t message;
@@ -284,7 +218,7 @@ std::unique_ptr<router_t> Server::add_desktop_routes(std::unique_ptr<router_t> r
 
             wsh->send_message(message);
 
-            const bool producer_owner = accepts_desktop_producer_message(wsh->connection_id());
+            const bool producer_owner = hub.accepts_producer_message(wsh->connection_id());
             // Producer ownership must precede matrix_enabled/plugin replay.
             // Scene workers use the same control to stop their UDP loop as soon
             // as their parent desktop becomes standby.
@@ -296,10 +230,10 @@ std::unique_ptr<router_t> Server::add_desktop_routes(std::unique_ptr<router_t> r
 
             send_initial_plugin_messages(wsh, producer_owner);
 
-            // Start reading only after the connection is in the registry and
+            // Start reading only after the connection is in the hub and
             // producer bookkeeping. With immediate activation a fast close
             // frame could be handled before registration, leaving a dead
-            // socket in the registry and desktop_connection_count inflated.
+            // socket in the hub and its controller count inflated.
             activate(*wsh);
 
             return restinio::request_accepted();

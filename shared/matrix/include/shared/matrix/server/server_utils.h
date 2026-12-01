@@ -43,7 +43,5 @@ namespace Server {
     std::optional<std::string> request_param(const restinio::request_handle_t& req, std::string_view name);
 
     // Handle CORS preflight requests
-    restinio::request_handling_status_t handle_cors_preflight(const restinio::request_handle_t &req);
-
-    [[nodiscard]] bool is_desktop_connected();
+    restinio::request_handling_status_t handle_cors_preflight(const restinio::request_handle_t& req);
 }

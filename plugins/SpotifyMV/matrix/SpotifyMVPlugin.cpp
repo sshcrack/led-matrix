@@ -22,7 +22,7 @@ SpotifyMVPlugin::create_image_providers() {
 
 bool SpotifyMVPlugin::on_udp_packet(uint8_t pluginId, const uint8_t* data, size_t size) {
   if (pluginId != 0x04) return false;
-  return frames_.on_packet(data, size);
+  return frames_.on_packet(data, size, matrix_size().width, matrix_size().height);
 }
 
 std::optional<std::vector<std::string>> SpotifyMVPlugin::on_websocket_open() {

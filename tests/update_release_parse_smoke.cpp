@@ -94,7 +94,7 @@ int main() {
 
         for (const char* digest : {"", "887d1a2c", "sha256-ish"}) {
             std::filesystem::remove_all(state);
-            UpdateManager manager(nullptr);
+            UpdateManager manager(nullptr, {});
             Update::UpdateInfo info;
             info.version = Common::Version::fromString("1.18.0");
             info.download_url = "https://github.com/sshcrack/led-matrix/releases/download/v1.18.0/led-matrix-1.18.0_arm64.deb";

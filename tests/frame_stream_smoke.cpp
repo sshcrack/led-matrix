@@ -3,7 +3,6 @@
 #include <emulator.h>
 #include <led-matrix.h>
 #include <shared/common/frame_stream.h>
-#include <shared/matrix/canvas_consts.h>
 #include <shared/matrix/diagnostics.h>
 #include <shared/matrix/frame_stream.h>
 
@@ -45,13 +44,12 @@ std::vector<std::vector<std::uint8_t>> payloads(FrameStream::Sender& sender, std
 
 void feed(FrameStream::Receiver& receiver, const std::vector<std::vector<std::uint8_t>>& packets)
 {
-    for (const auto& p : packets) receiver.on_packet(p.data(), p.size());
+    for (const auto& p : packets) receiver.on_packet(p.data(), p.size(), 32, 32);
 }
 }  // namespace
 
 int main()
 {
-    Constants::width = Constants::height = 32;
     auto& diagnostics = Diagnostics::RuntimeDiagnostics::instance();
 
     {  // Until the matrix announces chunks, the desktop sends the legacy whole frame.
@@ -79,16 +77,16 @@ int main()
         FrameStream::Receiver receiver("smoke-chunks");
         const auto a = payloads(sender, frame_of(30));
         const auto b = payloads(sender, frame_of(40));
-        receiver.on_packet(a[0].data(), a[0].size());
-        receiver.on_packet(b[0].data(), b[0].size());
-        receiver.on_packet(b[1].data(), b[1].size());
-        receiver.on_packet(a[1].data(), a[1].size());
-        receiver.on_packet(a[1].data(), a[1].size());  // duplicate
-        receiver.on_packet(a[2].data(), a[2].size());
+        receiver.on_packet(a[0].data(), a[0].size(), 32, 32);
+        receiver.on_packet(b[0].data(), b[0].size(), 32, 32);
+        receiver.on_packet(b[1].data(), b[1].size(), 32, 32);
+        receiver.on_packet(a[1].data(), a[1].size(), 32, 32);
+        receiver.on_packet(a[1].data(), a[1].size(), 32, 32);  // duplicate
+        receiver.on_packet(a[2].data(), a[2].size(), 32, 32);
         expect(receiver.latest() && receiver.latest()->rgb == frame_of(30), "reordered older frame still completes");
-        receiver.on_packet(b[2].data(), b[2].size());
+        receiver.on_packet(b[2].data(), b[2].size(), 32, 32);
         expect(receiver.latest()->rgb == frame_of(40) && receiver.latest()->sequence == 2, "newer frame wins");
-        receiver.on_packet(a[0].data(), a[0].size());  // late
+        receiver.on_packet(a[0].data(), a[0].size(), 32, 32);  // late
         expect(receiver.latest()->sequence == 2, "a late chunk changes nothing");
         const auto counts = diagnostics.frame_stream_json("smoke-chunks");
         expect(counts["completed"] == 2 && counts["reorder_recovered"] == 1 && counts["duplicate_chunks"] == 1 &&
@@ -98,7 +96,7 @@ int main()
         FrameStream::Receiver lossy("smoke-loss");
         const auto c = payloads(sender, frame_of(50));
         const auto d = payloads(sender, frame_of(60));
-        lossy.on_packet(c[0].data(), c[0].size());  // c loses two chunks
+        lossy.on_packet(c[0].data(), c[0].size(), 32, 32);  // c loses two chunks
         feed(lossy, d);
         expect(lossy.latest()->rgb == frame_of(60) && diagnostics.frame_stream_json("smoke-loss")["incomplete"] == 1,
                "a frame with lost chunks is dropped and counted once the next completes");
@@ -116,7 +114,7 @@ int main()
         FrameStream::Receiver receiver("smoke-flip", true);
         std::vector<std::uint8_t> bottom_up(32 * 32 * 3, 0);
         bottom_up[31 * 32 * 3] = 200;  // bottom-up row 31 = top row
-        receiver.on_packet(bottom_up.data(), bottom_up.size());
+        receiver.on_packet(bottom_up.data(), bottom_up.size(), 32, 32);
         const auto frame = receiver.latest();
         expect(frame && frame->rgb[0] == 200, "legacy bottom-up frame is stored top-down");
 
@@ -157,16 +155,16 @@ int main()
             chunk[17] = chunk[18] = chunk[19] = chunk[20] = 0;
         };
         header(100, 5);
-        receiver.on_packet(chunk.data(), chunk.size());
+        receiver.on_packet(chunk.data(), chunk.size(), 32, 32);
         header(200, 1);
-        receiver.on_packet(chunk.data(), chunk.size());
+        receiver.on_packet(chunk.data(), chunk.size(), 32, 32);
         expect(receiver.latest() && receiver.latest()->sequence == 1 && receiver.latest()->width == 20,
                "a newer desktop session restarts the sequence");
         header(100, 6);
-        expect(receiver.on_packet(chunk.data(), chunk.size()) && receiver.latest()->sequence == 1,
+        expect(receiver.on_packet(chunk.data(), chunk.size(), 32, 32) && receiver.latest()->sequence == 1,
                "chunks of an older session are ignored");
         chunk[0] = 99;
-        expect(!receiver.on_packet(chunk.data(), chunk.size()), "a malformed chunk is rejected");
+        expect(!receiver.on_packet(chunk.data(), chunk.size(), 32, 32), "a malformed chunk is rejected");
     }
 
     if (failures == 0)

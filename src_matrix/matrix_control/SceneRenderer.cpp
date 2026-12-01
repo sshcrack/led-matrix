@@ -48,12 +48,12 @@ bool SceneRenderer::render_scene_phase(
         // VSync already consumes part (or all) of the frame budget. Wait only
         // for the remainder of the absolute deadline, in cancellable slices.
         while (time_source_->now_us() < cadence.deadline_us()) {
-            if (*exit_flag_ || *interrupt_flag_ || exit_canvas_update || skip_image.exchange(false))
+            if (*exit_flag_ || *interrupt_flag_ || PlaybackControl::restart_pending() || PlaybackControl::consume_skip())
                 return true;
             time_source_->sleep_us(std::min<std::int64_t>(10000,
                 cadence.deadline_us() - time_source_->now_us()));
         }
-        if (*exit_flag_ || *interrupt_flag_ || exit_canvas_update || skip_image.exchange(false))
+        if (*exit_flag_ || *interrupt_flag_ || PlaybackControl::restart_pending() || PlaybackControl::consume_skip())
             return true;
         const auto now_ms = time_source_->now_ms();
         if (now_ms >= end_ms) break;

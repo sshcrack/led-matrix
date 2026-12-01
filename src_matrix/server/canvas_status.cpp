@@ -9,19 +9,20 @@
 #include "shared/matrix/server/server_utils.h"
 #include "shared/matrix/utils/shared.h"
 
-std::unique_ptr<Server::router_t> Server::add_canvas_status_routes(std::unique_ptr<router_t> router, Config::MainConfig* cfg)
+std::unique_ptr<Server::router_t> Server::add_canvas_status_routes(std::unique_ptr<router_t> router, Config::MainConfig* cfg,
+                                                                   DesktopHub* hub)
 {
     // Routes that change state take POST; GET answers 405 (docs/API.md).
     router->http_get("/skip", [](auto req, auto) { return reply_use_post(req); });
     router->http_post("/skip", [](auto req, auto) {
-        skip_image.store(true);
+        PlaybackControl::skip();
         return reply_success(req);
     });
 
     router->http_get("/toggle", [](auto req, auto) { return reply_use_post(req); });
-    router->http_post("/toggle", [cfg](auto req, auto) {
+    router->http_post("/toggle", [cfg, hub](auto req, auto) {
         const bool saved = cfg->set_turned_off(!cfg->is_turned_off());
-        Server::broadcast_matrix_enabled(!cfg->is_turned_off());
+        Server::broadcast_matrix_enabled(*hub, !cfg->is_turned_off());
         PlaybackControl::restart("power_toggle");
         if (!saved)
             return reply_with_error(req, "Could not save the power state", restinio::status_internal_server_error());
@@ -30,12 +31,12 @@ std::unique_ptr<Server::router_t> Server::add_canvas_status_routes(std::unique_p
 
     // enabled=true|false: query, JSON body or form body (the desktop app sends a form).
     router->http_get("/set_enabled", [](auto req, auto) { return reply_use_post(req); });
-    router->http_post("/set_enabled", [cfg](auto req, auto) {
+    router->http_post("/set_enabled", [cfg, hub](auto req, auto) {
         const auto enabled = request_param(req, "enabled");
         if (!enabled || (*enabled != "true" && *enabled != "false"))
             return reply_with_error(req, "enabled must be true or false");
         const bool saved = cfg->set_turned_off(*enabled == "false");
-        Server::broadcast_matrix_enabled(!cfg->is_turned_off());
+        Server::broadcast_matrix_enabled(*hub, !cfg->is_turned_off());
         PlaybackControl::restart("power_set");
         if (!saved)
             return reply_with_error(req, "Could not save the power state", restinio::status_internal_server_error());

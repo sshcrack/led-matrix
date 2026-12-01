@@ -108,7 +108,7 @@ void probe_deezer_genres()
 
 void probe_update_download(Config::MainConfig& main_config, bool download)
 {
-    Update::UpdateManager updates(&main_config);
+    Update::UpdateManager updates(&main_config, {});
     const auto info = updates.get_update_info();
     check(info.has_value(), "GitHub latest release " + (info ? info->version.toString() + " " + info->download_url : info.error()));
     if (!info || !download)

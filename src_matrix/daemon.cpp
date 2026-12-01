@@ -16,7 +16,6 @@
 #include "server/live_frame_ws.h"
 #include "server/request_guard.h"
 #include "server/server.h"
-#include "shared/matrix/canvas_consts.h"
 #include "shared/matrix/config/MainConfig.h"
 #include "shared/matrix/diagnostics.h"
 #include "shared/matrix/environment/service.h"
@@ -312,13 +311,16 @@ Daemon::Daemon(int argc, char* argv[])
     config_ = make_unique<Config::MainConfig>(string(LED_MATRIX_DATA_DIR) + "/config.json", Config::MainConfig::LoadMode::Recover);
     // config_ is destroyed with the Daemon, after shutdown() unloads plugins.
     PluginManager::instance()->attach_host_config(config_.get());
+    // desktop_hub_ lives as long as the Daemon; shutdown() detaches it.
+    PluginManager::instance()->attach_desktop_hub(&desktop_hub_);
+    PluginManager::instance()->attach_matrix_size(matrix_->width(), matrix_->height());
     refresh_monitor_->attach_config(config_.get());
 
     // -------------------------------------------------------------------
     // 9. Update manager
     // -------------------------------------------------------------------
     debug("Initializing UpdateManager...");
-    update_manager_ = make_shared<Update::UpdateManager>(config_.get());
+    update_manager_ = make_shared<Update::UpdateManager>(config_.get(), [] { Shutdown::request(); });
     update_manager_->start();
     info("UpdateManager initialized and started");
     update_manager_->check_and_handle_update_completion();
@@ -394,17 +396,14 @@ Daemon::Daemon(int argc, char* argv[])
     // 13. HTTP server + control thread
     // -------------------------------------------------------------------
     string host = "0.0.0.0";
-    http_server_ = make_unique<server_t>(
-        restinio::own_io_context(),
-        [this, host](auto &settings)
-        {
-            unique_lock lock(Server::registryMutex);
-            auto router = Server::server_handler(Server::registry,
-                                                 {post_processor_.get(), transition_manager_.get(), config_.get(), update_manager_});
+    http_server_ =
+        make_unique<server_t>(restinio::own_io_context(), [this, host](auto& settings) {
+            auto router = Server::server_handler({post_processor_.get(), transition_manager_.get(), config_.get(), update_manager_,
+                                                  &desktop_hub_, matrix_->width(), matrix_->height()});
             if (is_debugging_)
                 router->http_post("/exit_debug", [](auto req, auto) {
-                    interrupt_received = true;
                     PlaybackControl::restart("debug_exit");
+                    Shutdown::request();
                     return req->create_response().set_body("Sent interrupt.").done();
                 });
 
@@ -419,14 +418,8 @@ Daemon::Daemon(int argc, char* argv[])
                     return (*shared_router)(std::move(req));
                 });
             settings.write_http_response_timelimit(30s);
-            settings.cleanup_func([]
-            {
-                {
-                    unique_lock registry_lock(Server::registryMutex);
-                    Server::registry.clear();
-                }
-                Server::desktop_connection_count.store(0);
-                Server::clear_desktop_producers();
+            settings.cleanup_func([this] {
+                desktop_hub_.clear();
                 Server::clear_live_frame_connections();
             });
         });
@@ -538,16 +531,6 @@ void Daemon::shutdown(bool persist_config) noexcept
 #endif
     SceneLabRuntime::instance().stop();
 
-    // Server::currScene is another owning reference to the scene currently
-    // rendered by the hardware loop. Scene implementations live in plugin
-    // DSOs, so this global must release its object before destroy_plugins()
-    // unloads those DSOs. Otherwise its static destructor later calls through
-    // an already-unmapped scene vtable and crashes during process teardown.
-    {
-        std::unique_lock lock(Server::currSceneMutex);
-        Server::currScene.reset();
-    }
-
     if (config_) {
         try { config_->release_scene_references(); }
         catch (...) { error("Releasing configured scene references failed"); }
@@ -558,6 +541,10 @@ void Daemon::shutdown(bool persist_config) noexcept
     // still loaded.
     post_processor_.reset();
     transition_manager_.reset();
+
+    // The HTTP server is gone, so no socket is left; plugins stop seeing the
+    // hub before they are destroyed (desktop_hub_ itself dies with the Daemon).
+    pl->attach_desktop_hub(nullptr);
 
     // External wrappers and configured scene instances must disappear before
     // their plugin DSOs are unloaded.
@@ -580,8 +567,9 @@ Daemon::~Daemon()
 int Daemon::run()
 {
 #ifdef ENABLE_EMULATOR
-    return start_hardware_mainloop(matrix_.get(), post_processor_.get(), transition_manager_.get(), config_.get(), pinned_scene_);
+    return start_hardware_mainloop(matrix_.get(), post_processor_.get(), transition_manager_.get(), config_.get(), &desktop_hub_,
+                                   pinned_scene_);
 #else
-    return start_hardware_mainloop(matrix_.get(), post_processor_.get(), transition_manager_.get(), config_.get());
+    return start_hardware_mainloop(matrix_.get(), post_processor_.get(), transition_manager_.get(), config_.get(), &desktop_hub_);
 #endif
 }

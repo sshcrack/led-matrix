@@ -11,7 +11,6 @@
 #include "led-matrix.h"
 #include "server/desktop_ws.h"
 #include "shared/common/timesource/TimeSource.h"
-#include "shared/matrix/canvas_consts.h"
 #include "shared/matrix/config/MainConfig.h"
 #include "shared/matrix/interrupt.h"
 #include "shared/matrix/runtime_inputs.h"
@@ -31,42 +30,34 @@ static std::unique_ptr<MatrixPresenter> create_presenter(RGBMatrixBase *matrix)
 }
 
 void hardware_mainloop(rgb_matrix::RGBMatrixBase* matrix, PostProcessor* post_processor, TransitionManager* transition_manager,
-                       Config::MainConfig* cfg, std::shared_ptr<Scenes::Scene> pinned_scene)
+                       Config::MainConfig* cfg, Server::DesktopHub* desktop_hub, std::shared_ptr<Scenes::Scene> pinned_scene)
 {
     info("Press Ctrl+C to quit");
 
     WallClock wall_clock;
     auto presenter = create_presenter(matrix);
 
-    auto set_curr_scene = [](std::shared_ptr<Scenes::Scene> scene) {
-        std::unique_lock lock(Server::currSceneMutex);
-        Server::currScene = std::move(scene);
+    // Desktops learn the active scene by name: on connect (active_scene())
+    // and on every change (broadcast). No scene object is kept here, so no
+    // reference to plugin code outlives the hardware loop.
+    auto set_curr_scene = [desktop_hub](const std::shared_ptr<Scenes::Scene>& scene) {
+        desktop_hub->set_active_scene(scene ? scene->get_name() : std::string{});
     };
 
-    auto broadcast = [](const std::string &name) {
-        std::shared_lock lock(Server::registryMutex);
-        for (const auto &entry : Server::registry) {
-            restinio::websocket::basic::message_t msg;
-            msg.set_opcode(restinio::websocket::basic::opcode_t::text_frame);
-            msg.set_payload("active:" + name);
-            entry.second->send_message(msg);
-        }
-    };
+    auto broadcast = [desktop_hub](const std::string& name) { desktop_hub->broadcast("active:" + name); };
 
     CanvasCoordinator coordinator(matrix, &wall_clock, post_processor, transition_manager, presenter.get(), cfg,
-                                  &PlaybackControl::restart_flag(), &interrupt_received, RuntimeInputs::snapshot, set_curr_scene,
-                                  broadcast);
+                                  &PlaybackControl::restart_flag(), &Shutdown::flag(), RuntimeInputs::snapshot, set_curr_scene, broadcast);
 
     string last_scheduled_preset = "";
 
-    while (!interrupt_received)
-    {
+    while (!Shutdown::requested()) {
         // Consume pending restart requests before sampling schedule, power and
         // playback state: a request made after this point (e.g. power off right
         // after the check below) stays set and ends the next run() instead of
         // being lost.
         PlaybackControl::acknowledge();
-        if (interrupt_received)
+        if (Shutdown::requested())
             break;  // a shutdown signal may have landed right before the clear
 
         if (cfg->is_scheduling_enabled()) {
@@ -77,7 +68,7 @@ void hardware_mainloop(rgb_matrix::RGBMatrixBase* matrix, PostProcessor* post_pr
                 cfg->set_curr(active_preset.value());
                 last_scheduled_preset = active_preset.value();
                 cfg->set_turned_off(false);
-                Server::broadcast_matrix_enabled(true);
+                Server::broadcast_matrix_enabled(*desktop_hub, true);
             }
             else if (!active_preset.has_value() && !last_scheduled_preset.empty())
             {
@@ -85,7 +76,7 @@ void hardware_mainloop(rgb_matrix::RGBMatrixBase* matrix, PostProcessor* post_pr
                 debug("No active schedule, clearing scheduled preset and turning off canvas");
                 last_scheduled_preset = "";
                 cfg->set_turned_off(true);
-                Server::broadcast_matrix_enabled(false);
+                Server::broadcast_matrix_enabled(*desktop_hub, false);
             }
         }
 
@@ -102,26 +93,17 @@ void hardware_mainloop(rgb_matrix::RGBMatrixBase* matrix, PostProcessor* post_pr
         SleepMillis(1000);
     }
 
-    if (const int signo = interrupt_signal.load())
+    if (const int signo = Shutdown::last_signal())
         info("Interrupt signal received: {}", signo);
     info("Finished, shutting down...");
 }
 
 int start_hardware_mainloop(rgb_matrix::RGBMatrixBase* matrix, PostProcessor* post_processor, TransitionManager* transition_manager,
-                            Config::MainConfig* cfg, std::shared_ptr<Scenes::Scene> pinned_scene)
+                            Config::MainConfig* cfg, Server::DesktopHub* desktop_hub, std::shared_ptr<Scenes::Scene> pinned_scene)
 {
-
-    Constants::height = matrix->height();
-    Constants::width = matrix->width();
-
-    struct sigaction action{};
-    action.sa_handler = InterruptHandler;
-    sigemptyset(&action.sa_mask);
-    action.sa_flags = SA_RESTART;
-    sigaction(SIGTERM, &action, nullptr);
-    sigaction(SIGINT, &action, nullptr);
+    Shutdown::install_signal_handlers(true);
 
     debug("Running hardware mainloop...");
-    hardware_mainloop(matrix, post_processor, transition_manager, cfg, pinned_scene);
+    hardware_mainloop(matrix, post_processor, transition_manager, cfg, desktop_hub, pinned_scene);
     return 0;
 }

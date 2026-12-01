@@ -13,7 +13,6 @@ add_library(${PROJECT_NAME} SHARED
         src/shared/matrix/post_processor.cpp
         src/shared/matrix/utils/utils.cpp
         src/shared/matrix/utils/LoadingAnimation.cpp
-        src/shared/matrix/utils/shared.cpp
         src/shared/matrix/utils/image_fetch.cpp
         src/shared/matrix/utils/FrameTimer.cpp
         src/shared/matrix/utils/canvas_image.cpp
@@ -27,8 +26,7 @@ add_library(${PROJECT_NAME} SHARED
         src/shared/matrix/playback_control.cpp
         src/shared/matrix/server/server_utils.cpp
         src/shared/matrix/server/MimeTypes.cpp
-        src/shared/matrix/server/common.cpp
-        src/shared/matrix/canvas_consts.cpp
+        src/shared/matrix/server/desktop_hub.cpp
         src/shared/matrix/audio_state.cpp
         src/shared/matrix/music_style.cpp
         src/shared/matrix/music_layer.cpp

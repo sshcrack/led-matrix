@@ -1,5 +1,5 @@
 #include "SpotifyMVScene.h"
-#include <shared/matrix/canvas_consts.h>
+
 #include <shared/matrix/plugin_loader/loader.h>
 #include <shared/matrix/runtime_inputs.h>
 #include <shared/matrix/utils/LoadingAnimation.h>
@@ -138,7 +138,7 @@ bool SpotifyMVScene::render(rgb_matrix::FrameCanvas *canvas)
     return true;
   }
 
-  if (plugin_->frames().copy_latest(canvas, Constants::width, Constants::height)) {
+  if (plugin_->frames().copy_latest(canvas, canvas->width(), canvas->height())) {
       auto status = plugin_->get_status();
       if (status == "pending" || status == "searching" || status == "downloading" || status == "processing") {
           LoadingAnimation::render_overlay(canvas, loading_frame_++, 30, 215, 96);

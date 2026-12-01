@@ -12,9 +12,9 @@
 #include "matrix_control/LiveFrameSnapshot.h"
 #include "matrix_control/SceneLabRuntime.h"
 #include "nlohmann/json.hpp"
+#include "server.h"
 #include "shared/common/utils/utils.h"
 #include "shared/matrix/audio_state.h"
-#include "shared/matrix/canvas_consts.h"
 #include "shared/matrix/diagnostics.h"
 #include "shared/matrix/interrupt.h"
 #include "shared/matrix/music_layer.h"
@@ -24,6 +24,7 @@
 #include "shared/matrix/runtime_inputs.h"
 #include "shared/matrix/server/MimeTypes.h"
 #include "shared/matrix/server/common.h"
+#include "shared/matrix/server/desktop_hub.h"
 #include "shared/matrix/server/server_utils.h"
 #include "shared/matrix/utils/canvas_image.h"
 #include "shared/matrix/utils/consts.h"
@@ -70,8 +71,12 @@ std::filesystem::path plugin_ui_dir(const Plugins::BasicPlugin &plugin)
 }
 } // namespace
 
-std::unique_ptr<Server::router_t> Server::add_other_routes(std::unique_ptr<router_t> router, Config::MainConfig* cfg)
+std::unique_ptr<Server::router_t> Server::add_other_routes(std::unique_ptr<router_t> router, const Dependencies& deps)
 {
+    Config::MainConfig* cfg = deps.config;
+    DesktopHub* hub = deps.desktop_hub;
+    const int matrix_width = deps.matrix_width;
+    const int matrix_height = deps.matrix_height;
     // Root redirect
     router->http_get("/", [](auto req, auto)
                      {
@@ -184,9 +189,9 @@ std::unique_ptr<Server::router_t> Server::add_other_routes(std::unique_ptr<route
         }
         return reply_with_error(req, "Not found", restinio::status_not_found()); });
 
-    router->http_get("/diagnostics", [cfg](auto req, auto) {
+    router->http_get("/diagnostics", [cfg, hub](auto req, auto) {
         auto result = Diagnostics::RuntimeDiagnostics::instance().snapshot();
-        result["desktop_connections"] = Server::desktop_connection_count.load();
+        result["desktop_connections"] = hub->controller_count();
         const auto runtime_inputs = RuntimeInputs::snapshot();
         result["runtime_inputs"] = RuntimeInputs::to_json(runtime_inputs);
         result["operation_mode"] = cfg->get_operation_mode();
@@ -398,8 +403,7 @@ std::unique_ptr<Server::router_t> Server::add_other_routes(std::unique_ptr<route
 
         return reply_with_json(req, file_list); });
 
-    router->http_get("/image", [](auto req, auto)
-                     {
+    router->http_get("/image", [matrix_width, matrix_height](auto req, auto) {
         const auto qp = restinio::parse_query(req->header().query());
         if (!qp.has("url")) {
             return reply_with_error(req, "No url given");
@@ -412,7 +416,7 @@ std::unique_ptr<Server::router_t> Server::add_other_routes(std::unique_ptr<route
 
         auto post = std::make_unique<Post>(remote_url, true, true);
         // process_images keeps its own content-addressed cache of the scaled frames.
-        auto frames = post->process_images(Constants::width, Constants::height, true);
+        auto frames = post->process_images(matrix_width, matrix_height, true);
         if (!frames.has_value() || frames->empty()) {
             return reply_with_error(req, "Could not get file", restinio::status_internal_server_error());
         }
@@ -424,13 +428,15 @@ std::unique_ptr<Server::router_t> Server::add_other_routes(std::unique_ptr<route
                 for (auto &frame : *frames) frame.magick("GIF");
                 Magick::writeImages(frames->begin(), frames->end(), &blob);
                 content_type = "image/gif";
-            } else {
+            }
+            else {
                 auto frame = frames->front();
                 frame.magick("PNG");
                 frame.write(&blob);
                 content_type = "image/png";
             }
-        } catch (const std::exception &e) {
+        }
+        catch (const std::exception& e) {
             spdlog::error("Could not encode preview for {}: {}", remote_url, e.what());
             return reply_with_error(req, "Could not encode image", restinio::status_internal_server_error());
         }
@@ -439,7 +445,8 @@ std::unique_ptr<Server::router_t> Server::add_other_routes(std::unique_ptr<route
                 .append_header_date_field()
                 .append_header(restinio::http_field::content_type, content_type);
         Server::add_cors_headers(response);
-        return response.set_body(string(static_cast<const char *>(blob.data()), blob.length())).done(); });
+        return response.set_body(string(static_cast<const char*>(blob.data()), blob.length())).done();
+    });
 
     return router;
 }

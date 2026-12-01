@@ -19,7 +19,6 @@
 #include "matrix_control/AutomaticDirector.h"
 #include "shared/common/audio_protocol.h"
 #include "shared/matrix/audio_state.h"
-#include "shared/matrix/canvas_consts.h"
 #include "shared/matrix/config/MainConfig.h"
 #include "shared/matrix/input_ids.h"
 #include "shared/matrix/music_style.h"
@@ -90,13 +89,12 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    Constants::width = 128;
-    Constants::height = 128;
     const fs::path cfg_path = fs::temp_directory_path() / ("director_sim-" + std::to_string(std::random_device{}()) + ".json");
     auto* config = new Config::MainConfig(cfg_path.string());
     const auto pl = Plugins::PluginManager::instance();
     pl->initialize();
     pl->attach_host_config(config);
+    pl->attach_matrix_size(128, 128);
 
     std::vector<std::shared_ptr<Scenes::Scene>> catalog;
     for (const auto& wrapper : pl->get_scenes()) {
