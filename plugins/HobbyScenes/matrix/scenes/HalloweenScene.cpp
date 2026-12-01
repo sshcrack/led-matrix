@@ -41,7 +41,7 @@ float lane_half(float y)
 float hill_top(float x)
 {
     const float roll = Horizon - 4.0f * hill(x, 1.7f);
-    const float knoll = 22.0f * std::exp(-((x - 27.0f) * (x - 27.0f)) / 380.0f);
+    const float knoll = 22.0f * std::exp(-((x - 41.0f) * (x - 41.0f)) / 380.0f);
     return roll - knoll;
 }
 
@@ -136,7 +136,7 @@ void HalloweenLaneScene::initialize(int width, int height)
         auto& b = bats_[i];
         b.phase = 0.18f + 0.11f * static_cast<float>(i) + 0.05f * rnd();
         b.speed = 0.075f + 0.02f * rnd();
-        b.lane = rnd();
+        b.lane = 0.5f + 0.3f * (rnd() - 0.5f);
         b.flap = kTau * rnd();
         b.dir = i % 2 == 0 ? 1 : -1;
     }
@@ -146,7 +146,7 @@ void HalloweenLaneScene::initialize(int width, int height)
     ghost_.age = 2.2f;
     ghost_.x0 = 70.0f;
     ghost_.x1 = 108.0f;
-    ghost_.y = 72.0f;
+    ghost_.y = 62.0f;
     ghost_.size = 0.9f;
     ghostWait_ = 14.0f;
 }
@@ -237,14 +237,21 @@ void HalloweenLaneScene::build_backdrop()
             for (int yy = static_cast<int>(y * sy); yy < static_cast<int>((y + h) * sy); ++yy)
                 for (int xx = static_cast<int>(x * sx); xx < static_cast<int>((x + w) * sx); ++xx) bg.set(xx, yy, Silhouette);
         };
-        rect(18.0f, 47.0f, 15.0f, 9.0f);
-        fill_tri(bg, sx, sy, {16.5f, 47.5f}, {34.5f, 47.5f}, {24.0f, 38.5f}, Silhouette, 1.0f);
-        rect(31.0f, 39.0f, 5.0f, 17.0f);
-        fill_tri(bg, sx, sy, {30.0f, 39.5f}, {37.0f, 39.5f}, {33.8f, 30.0f}, Silhouette, 1.0f);
-        rect(21.0f, 41.0f, 1.5f, 4.0f);  // chimney
-        rect(33.6f, 27.0f, 0.6f, 3.5f);  // weathervane
+        rect(32.0f, 47.0f, 15.0f, 9.0f);
+        fill_tri(bg, sx, sy, {30.5f, 47.5f}, {48.5f, 47.5f}, {38.0f, 38.5f}, Silhouette, 1.0f);
+        rect(45.0f, 39.0f, 5.0f, 17.0f);
+        fill_tri(bg, sx, sy, {44.0f, 39.5f}, {51.0f, 39.5f}, {47.8f, 30.0f}, Silhouette, 1.0f);
+        rect(35.0f, 41.0f, 1.5f, 4.0f);  // chimney
+        rect(47.6f, 27.0f, 0.6f, 3.5f);  // weathervane
+        // Moonlight catches the edges that face the moon, so the house reads
+        // as a building and not just two lit windows.
+        const Rgb rim = scale(Rgb{0.42f, 0.38f, 0.58f}, 0.35f + 0.65f * moonVis);
+        bg.capsule(38.2f * sx, 38.8f * sy, 0.35f * k, 48.3f * sx, 47.3f * sy, 0.35f * k, rim, 0.85f);
+        bg.capsule(48.0f * sx, 30.4f * sy, 0.35f * k, 50.8f * sx, 39.2f * sy, 0.35f * k, rim, 0.85f);
+        bg.capsule(49.6f * sx, 40.0f * sy, 0.3f * k, 49.6f * sx, 55.5f * sy, 0.3f * k, rim, 0.6f);
+        bg.capsule(46.6f * sx, 47.6f * sy, 0.3f * k, 46.6f * sx, 55.5f * sy, 0.3f * k, rim, 0.35f);
         // A dead tree beside the house.
-        branch(bg, sx, sy, 41.0f, 57.0f, -kPi * 0.5f + 0.15f, 7.0f, 0.75f, 3, 77u, Silhouette);
+        branch(bg, sx, sy, 27.0f, 58.0f, -kPi * 0.5f - 0.15f, 7.0f, 0.75f, 3, 77u, Silhouette);
     }
 
     // Gravestones in the field on the right, leaning a little.
@@ -319,12 +326,12 @@ void HalloweenLaneScene::update_bats(float dt)
         return;
     batPause_ = 4.0f + 6.0f * rnd();
     const int dir = rnd() < 0.5f ? 1 : -1;
-    const float lane = rnd();
+    const float lane = 0.45f + 0.2f * rnd();
     for (size_t i = 0; i < bats_.size(); ++i) {
         auto& b = bats_[i];
         b.phase = -0.04f * static_cast<float>(i) - 0.05f * rnd();
         b.speed = 0.075f + 0.025f * rnd();
-        b.lane = std::clamp(lane + 0.35f * (rnd() - 0.5f), 0.0f, 1.0f);
+        b.lane = std::clamp(lane + (i == 0 ? 0.0f : 0.4f * (rnd() - 0.5f)), 0.0f, 1.0f);
         b.flap = kTau * rnd();
         b.dir = dir;
     }
@@ -349,7 +356,7 @@ void HalloweenLaneScene::update_ghost(float dt)
     ghost_.size = 0.75f + 0.3f * rnd();
     ghost_.x0 = right ? 76.0f + 30.0f * rnd() : 12.0f + 30.0f * rnd();
     ghost_.x1 = ghost_.x0 + (right ? -1.0f : 1.0f) * (28.0f + 14.0f * rnd());
-    ghost_.y = 70.0f + 8.0f * rnd();
+    ghost_.y = 59.0f + 6.0f * rnd();
 }
 
 void HalloweenLaneScene::draw_ghost()
@@ -511,7 +518,8 @@ void HalloweenLaneScene::draw_bats()
             continue;
         const float u = b.dir > 0 ? b.phase : 1.0f - b.phase;
         const float x = -10.0f + 148.0f * u;
-        const float y = 12.0f + 34.0f * b.lane + 5.0f * std::sin(b.phase * 11.0f + b.flap) - 6.0f * std::sin(u * kPi);
+        // Flights cross at moon height, so most bats pass in front of the disc.
+        const float y = Moon.y - 1.0f + 22.0f * (b.lane - 0.5f) + 3.0f * std::sin(b.phase * 11.0f + b.flap) - 3.0f * std::sin(u * kPi);
         const float beat = std::sin(t_ * 15.0f + b.flap);
         const float span = 3.6f, lift = 2.3f * beat;
         const Point body{x * sx, y * sy};
@@ -534,12 +542,12 @@ void HalloweenLaneScene::draw_house_light()
     const float walk = 0.5f + 0.5f * std::sin(t_ * 0.21f);
     const Rgb lamp{1.0f, 0.70f, 0.30f};
     for (int yy = static_cast<int>(49.0f * sy); yy < static_cast<int>(52.0f * sy); ++yy)
-        for (int xx = static_cast<int>(22.0f * sx); xx < static_cast<int>(25.0f * sx); ++xx)
+        for (int xx = static_cast<int>(36.0f * sx); xx < static_cast<int>(39.0f * sx); ++xx)
             cv_.set(xx, yy, scale(lamp, 0.45f + 0.45f * f * walk));
     for (int yy = static_cast<int>(42.0f * sy); yy < static_cast<int>(44.5f * sy); ++yy)
-        for (int xx = static_cast<int>(32.6f * sx); xx < static_cast<int>(34.2f * sx); ++xx)
+        for (int xx = static_cast<int>(46.6f * sx); xx < static_cast<int>(48.2f * sx); ++xx)
             cv_.set(xx, yy, scale(lamp, 0.35f + 0.5f * f * (1.0f - walk)));
-    cv_.glow(23.5f * sx, 50.5f * sy, 5.0f * sx, lamp, 0.10f * f * walk);
+    cv_.glow(37.5f * sx, 50.5f * sy, 5.0f * sx, lamp, 0.10f * f * walk);
 }
 
 bool HalloweenLaneScene::render(rgb_matrix::FrameCanvas* canvas)
@@ -561,6 +569,9 @@ bool HalloweenLaneScene::render(rgb_matrix::FrameCanvas* canvas)
     draw_mist();
     draw_pumpkin_light();
     draw_bats();
+    // Fewer drops than the default: splashes would turn the dark foreground
+    // into glitter around the pumpkins.
+    precip_.set_max(static_cast<int>(110 * render_quality_scale()));
     paint_weather(raw, Horizon * sy, [&](float) { return static_cast<float>(cv_.h); });
     present(canvas);
     wait_until_next_frame();
