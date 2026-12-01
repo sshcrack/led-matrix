@@ -1,59 +1,78 @@
 #pragma once
 
-#include "shared/matrix/Scene.h"
-#include "shared/matrix/plugin/main.h"
+#include <array>
 #include <cstdint>
-#include <random>
 #include <vector>
 
+#include "shared/matrix/Scene.h"
+#include "shared/matrix/plugin/main.h"
+
 namespace GenerativeScenes {
+
+enum class SandScenario { AUTO = 0, VOLCANO = 1, GARDEN = 2, REFINERY = 3, GLACIER = 4, SAND_ART = 5 };
+
+/// A small falling-sand physics simulator. Materials (sand, soil, stone,
+/// water, oil, lava, ice, plants, seeds, fire, smoke, steam, acid) and their
+/// reactions are table-driven (see the tables at the top of the .cpp).
+/// Each cycle generates a scenario procedurally (terrain, containers,
+/// sources) and runs it through build-up, interaction and settling, then
+/// cross-fades into the next one, so the panel never starts or ends empty.
 class FallingSandScene final : public Scenes::Scene {
+public:
+    enum Mat : uint8_t { Empty, Stone, Sand, Soil, Water, Oil, Lava, Ice, Plant, Seed, Fire, Smoke, Steam, Acid, MatCount };
+
+private:
     struct Cell {
-        uint8_t type = 0; // 0 empty, 1 sand, 2 water
-        uint8_t hue = 0;
+        uint8_t type = Empty;
+        uint8_t shade = 0;  // per-grain colour variation
+        uint8_t life = 0;   // remaining life (gases, fire), growth (plants), hue (art sand)
+        uint8_t flags = 0;  // bit 0: moved this step, bit 1: flower
     };
-    struct Emitter {
-        float x = 0.0f;
-        float velocity = 0.0f;
-        float phase = 0.0f;
-        uint8_t mode = 0;
-        uint8_t hue_offset = 0;
-        uint32_t mode_until = 0;
+    enum class Pattern : uint8_t { Spout, Rain, Vent, Drip, Fountain, Drain };
+    struct Source {
+        Mat mat = Sand;
+        Pattern pattern = Pattern::Spout;
+        float x = 0, vx = 0, min_x = 0, max_x = 0;
+        int y = 0, width = 1;
+        float rate = 1, acc = 0;
+        uint8_t hue = 0;
+        float on = 0, off = 1e9f;  // active between these scenario seconds
+    };
+    struct Event {
+        enum Kind : uint8_t { Lightning, Blast } kind;
+        float at;
+        bool done = false;
     };
     struct Debris {
-        float x = 0.0f, y = 0.0f;
-        float vx = 0.0f, vy = 0.0f;
-        Cell cell{};
-        uint16_t life = 0;
-    };
-    struct Dust {
-        float x = 0.0f, y = 0.0f;
-        float vx = 0.0f, vy = 0.0f;
-        uint16_t life = 0;
-        uint16_t max_life = 1;
-        uint8_t warmth = 0;
+        float x, y, vx, vy;
+        Cell cell;
+        uint16_t life;
     };
 
     std::vector<Cell> cells_;
-    std::vector<Emitter> emitter_state_;
+    std::vector<Source> sources_;
+    std::vector<Event> events_;
     std::vector<Debris> debris_;
-    std::vector<Dust> dust_;
-    std::mt19937 rng_{std::random_device{}()};
-    uint32_t frame_ = 0;
+    std::vector<float> glow_;  // emissive light, quarter resolution
+    std::vector<float> glow_tmp_;
+    std::vector<uint8_t> frame_rgb_;                       // last composed frame
+    std::vector<uint8_t> fade_from_;                       // previous scenario's last frame
+    std::array<int16_t, MatCount * MatCount> reaction_{};  // 1 + reaction index, negated when the pair is swapped, 0 none
+    uint32_t rng_state_ = 0x9E3779B9u;
+    uint32_t step_ = 0;
+    float scenario_time_ = 0;  // seconds into the current scenario
+    float settle_at_ = 80, reset_at_ = 100;
+    SandScenario scenario_ = SandScenario::SAND_ART;
+    float fade_ = 0;  // seconds of cross-fade from the previous scenario left
+    std::array<uint8_t, 3> sky_top_{}, sky_bottom_{};
+    int last_scenario_ = -1;
+    uint8_t played_ = 0;  // bit per scenario shown in this AUTO round
+    float wind_ = 0, wind_target_ = 0, wind_until_ = 0, next_gust_ = 20;
+    float flash_ = 0;
+    int glow_w_ = 0, glow_h_ = 0;
     Scenes::FixedStepAccumulator simulation_{26.0, 3};
-    bool draining_ = false;
-    uint32_t drain_frames_ = 0;
-    float wind_ = 0.0f;
-    float wind_target_ = 0.0f;
-    uint32_t next_wind_change_ = 0;
-    uint32_t wind_end_frame_ = 0;
-    uint32_t next_explosion_ = 0;
-    uint32_t effect_cooldown_until_ = 0;
-    bool wind_active_ = false;
-    uint32_t flash_until_ = 0;
-    uint32_t flash_started_ = 0;
-    float flash_x_ = 0.0f, flash_y_ = 0.0f, flash_radius_ = 0.0f;
 
+    PropertyPointer<Plugins::EnumProperty<SandScenario>> scenario_prop_ = MAKE_ENUM_PROPERTY("scenario", SandScenario, SandScenario::AUTO);
     PropertyPointer<int> emitters_ = MAKE_PROPERTY_MINMAX("emitters", int, 3, 1, 16);
     PropertyPointer<int> spawn_rate_ = MAKE_PROPERTY_MINMAX("spawn_rate", int, 1, 1, 12);
     PropertyPointer<bool> water_ = MAKE_PROPERTY("water", bool, true);
@@ -63,29 +82,56 @@ class FallingSandScene final : public Scenes::Scene {
     PropertyPointer<bool> explosions_enabled_ = MAKE_PROPERTY("explosions", bool, true);
     PropertyPointer<int> explosion_frequency_ = MAKE_PROPERTY_MINMAX("explosion_frequency", int, 10, 0, 100);
 
-    int index(int x, int y) const { return y * matrix_width + x; }
-    bool inside(int x, int y) const { return x >= 0 && y >= 0 && x < matrix_width && y < matrix_height; }
-    void reset();
-    void update_emitters();
-    void update_wind();
-    void trigger_explosion();
+    uint32_t rnd();
+    int rnd(int n) { return static_cast<int>(rnd() % static_cast<uint32_t>(std::max(1, n))); }
+    float rndf() { return static_cast<float>(rnd() & 0xFFFFFF) / 16777216.0f; }
+    [[nodiscard]] int index(int x, int y) const { return y * matrix_width + x; }
+    [[nodiscard]] bool inside(int x, int y) const { return x >= 0 && y >= 0 && x < matrix_width && y < matrix_height; }
+    Cell& at(int x, int y) { return cells_[static_cast<size_t>(index(x, y))]; }
+    Cell make(Mat m, uint8_t hue = 0);
+    void put(int x, int y, Mat m, uint8_t hue = 0);
+
+    void build_reactions();
+    void start_scenario(bool first);
+    void set_sky(std::array<uint8_t, 3> top, std::array<uint8_t, 3> bottom);
+    void add_source(Mat m, Pattern p, float x, int y, int width, float rate, float on, float off, float min_x = -1, float max_x = -1);
+    void cup(int x0, int x1, int top, int bottom);
+    void gen_volcano();
+    void gen_garden();
+    void gen_refinery();
+    void gen_glacier();
+    void gen_sand_art();
+    void grow_plant(int x, int base_y, int height);
+    void fill_column(int x, int from_y, int to_y, Mat m);
+    [[nodiscard]] Mat liquid(Mat m) const;
+
+    void step();
+    void emit_sources();
+    void run_events();
+    void react_and_age();
+    void move_dense();
+    void move_light();
+    bool can_enter(const Cell& c, const Cell& target, bool down) const;
+    void swap_cells(int x, int y, int nx, int ny);
+    void lightning();
+    void blast();
     void update_debris();
-    void update_dust();
-    void simulate_step();
-    void draw(rgb_matrix::FrameCanvas *canvas);
+    void update_wind();
+    [[nodiscard]] int occupied_percent() const;
+
+    void compose(rgb_matrix::FrameCanvas* canvas);
+    void update_glow();
 
 public:
     void initialize(int width, int height) override;
-    bool render(rgb_matrix::FrameCanvas *canvas) override;
+    bool render(rgb_matrix::FrameCanvas* canvas) override;
     void register_properties() override;
+    void set_random_seed(uint32_t seed) override { rng_state_ = seed ? seed : 0x9E3779B9u; }
     [[nodiscard]] std::string get_name() const override { return "falling_sand"; }
     [[nodiscard]] std::string get_category() const override { return "Generative"; }
     [[nodiscard]] Scenes::SceneDescriptor get_descriptor() const override;
-    Scenes::SceneCapabilities get_capabilities() const override {
-        auto caps = Scenes::Scene::get_capabilities();
-        return caps;
-    }
     [[nodiscard]] bool supports_virtual_time() const override { return true; }
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
     tmillis_t get_default_duration() override { return 90000; }
     int get_default_weight() override { return 6; }
 };
@@ -94,4 +140,4 @@ class FallingSandSceneWrapper final : public Plugins::SceneWrapper {
 public:
     std::unique_ptr<Scenes::Scene> create() override;
 };
-}
+}  // namespace GenerativeScenes
