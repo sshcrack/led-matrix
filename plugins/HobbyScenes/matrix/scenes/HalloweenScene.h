@@ -22,9 +22,12 @@ class HalloweenLaneScene final : public HobbySceneBase {
     };
 
     std::vector<float> backdrop_;  // sky, moon, hills, trees, lane, pumpkin bodies
-    std::vector<uint8_t> sky_;
-    std::vector<float>
-        mistCols_;  // per column: sin/cos of the two mist waves     // 1 where open sky shows (clouds and music bars only there)
+    std::vector<uint8_t> sky_;     // 1 where open sky shows (clouds and music bars only there)
+    std::vector<float> mistCols_;  // per column: sin/cos of the mist waves and patch gates
+    struct Streak {
+        float x, y, speed, len, near;
+    };
+    std::vector<Streak> rain_;
     std::array<float, 12> backdropKey_{};
     std::array<Bat, 5> bats_{};
     float batPause_ = 0.0f;  // seconds until the next flight crosses
@@ -39,6 +42,8 @@ class HalloweenLaneScene final : public HobbySceneBase {
     void draw_pumpkin_light();
     void draw_bats();
     void draw_house_light();
+    void draw_rain(float dt);
+    void draw_wet_reflections();
 
 public:
     HalloweenLaneScene();

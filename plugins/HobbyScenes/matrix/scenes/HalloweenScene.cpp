@@ -250,6 +250,13 @@ void HalloweenLaneScene::build_backdrop()
         bg.capsule(48.0f * sx, 30.4f * sy, 0.35f * k, 50.8f * sx, 39.2f * sy, 0.35f * k, rim, 0.85f);
         bg.capsule(49.6f * sx, 40.0f * sy, 0.3f * k, 49.6f * sx, 55.5f * sy, 0.3f * k, rim, 0.6f);
         bg.capsule(46.6f * sx, 47.6f * sy, 0.3f * k, 46.6f * sx, 55.5f * sy, 0.3f * k, rim, 0.35f);
+        // A fainter cool edge runs along the far roof slope, down the outer
+        // wall and along the eaves, so the whole outline stays separate from the hill.
+        const Rgb edge = scale(Rgb{0.30f, 0.30f, 0.50f}, 0.45f + 0.55f * moonVis);
+        bg.capsule(30.8f * sx, 47.4f * sy, 0.32f * k, 37.9f * sx, 38.9f * sy, 0.32f * k, edge, 0.75f);
+        bg.capsule(32.3f * sx, 47.8f * sy, 0.3f * k, 32.3f * sx, 55.8f * sy, 0.3f * k, edge, 0.65f);
+        bg.capsule(30.8f * sx, 47.6f * sy, 0.25f * k, 45.0f * sx, 47.6f * sy, 0.25f * k, edge, 0.35f);
+        bg.capsule(32.3f * sx, 55.8f * sy, 0.3f * k, 49.6f * sx, 55.8f * sy, 0.3f * k, edge, 0.3f);
         // A dead tree beside the house.
         branch(bg, sx, sy, 27.0f, 58.0f, -kPi * 0.5f - 0.15f, 7.0f, 0.75f, 3, 77u, Silhouette);
     }
@@ -375,7 +382,7 @@ void HalloweenLaneScene::draw_ghost()
     const Rgb sheet{0.82f, 0.88f, 1.0f};
     const float a = 0.62f * fade;
 
-    cv_.glow(x * sx, (y + 4.0f * s) * sy, 13.0f * s * k, {0.55f, 0.65f, 0.95f}, 0.16f * fade);
+    cv_.glow(x * sx, (y + 1.0f * s) * sy, 11.0f * s * k, {0.55f, 0.65f, 0.95f}, 0.14f * fade);
     // Head, then the sheet widening down to a hem that ripples.
     cv_.ellipse(x * sx, y * sy, 3.6f * s * k, 3.9f * s * k, 0.0f, sheet, a);
     const float bodyLen = 11.0f * s;
@@ -389,7 +396,8 @@ void HalloweenLaneScene::draw_ghost()
             const float edge = std::min(half - std::fabs(px - cx), hem - row / sy);
             if (edge <= -0.5f)
                 continue;
-            cv_.blend(col, row, sheet, a * std::clamp(edge + 0.5f, 0.0f, 1.0f) * (1.0f - 0.45f * d));
+            // The lower sheet thins out into the mist instead of ending in a bright hem.
+            cv_.blend(col, row, sheet, a * std::clamp(edge + 0.5f, 0.0f, 1.0f) * (1.0f - 0.9f * smoothstep(0.25f, 1.05f, d)));
         }
     }
     // Little arms raised as it floats.
@@ -417,16 +425,16 @@ void HalloweenLaneScene::draw_mist()
     const float amount = 0.20f + 0.55f * L.fog;
     const float y0 = Horizon - 9.0f;
     // sin(a·x + b) = sin(a·x)·cos(b) + cos(a·x)·sin(b): the per-column parts
-    // are fixed, so each pixel costs a few multiplies instead of two sin().
-    if (mistCols_.size() != static_cast<size_t>(cv_.w) * 4) {
-        mistCols_.resize(static_cast<size_t>(cv_.w) * 4);
-        for (int col = 0; col < cv_.w; ++col) {
-            const float x = (col + 0.5f) / sx;
-            mistCols_[col * 4 + 0] = std::sin(x * 0.07f);
-            mistCols_[col * 4 + 1] = std::cos(x * 0.07f);
-            mistCols_[col * 4 + 2] = std::sin(x * 0.161f);
-            mistCols_[col * 4 + 3] = std::cos(x * 0.161f);
-        }
+    // are fixed, so each pixel costs a few multiplies instead of four sin().
+    constexpr std::array<float, 4> Waves{0.07f, 0.161f, 0.045f, 0.083f};
+    if (mistCols_.size() != static_cast<size_t>(cv_.w) * 8) {
+        mistCols_.resize(static_cast<size_t>(cv_.w) * 8);
+        for (int col = 0; col < cv_.w; ++col)
+            for (size_t i = 0; i < Waves.size(); ++i) {
+                const float x = (col + 0.5f) / sx;
+                mistCols_[col * 8 + i * 2] = std::sin(x * Waves[i]);
+                mistCols_[col * 8 + i * 2 + 1] = std::cos(x * Waves[i]);
+            }
     }
     for (int y = static_cast<int>(y0 * sy); y < cv_.h; ++y) {
         const float dy = (y + 0.5f) / sy;
@@ -436,14 +444,31 @@ void HalloweenLaneScene::draw_mist()
             continue;
         const float drift = t_ * (1.2f + 0.6f * v);
         const float b1 = drift * 0.11f + dy * 0.31f, b2 = -drift * 0.07f + dy * 0.13f;
-        const float c1 = 0.25f * std::cos(b1), s1 = 0.25f * std::sin(b1), c2 = 0.25f * std::cos(b2), s2 = 0.25f * std::sin(b2);
+        // Two sets of slanted patches drifting at different speeds: where they
+        // overlap the mist is thick, between them it thins, so it never forms
+        // one even ribbon at a fixed height.
+        const float g1 = t_ * 0.05f + dy * 0.09f, g2 = 2.0f - t_ * 0.035f - dy * 0.11f;
+        const float w[8] = {0.25f * std::cos(b1), 0.25f * std::sin(b1), 0.25f * std::cos(b2), 0.25f * std::sin(b2),
+                            std::cos(g1),         std::sin(g1),         std::cos(g2),         std::sin(g2)};
         const float a = amount * profile;
         const float* m = mistCols_.data();
-        for (int col = 0; col < cv_.w; ++col, m += 4) {
-            const float n = 0.5f + m[0] * c1 + m[1] * s1 + m[2] * c2 + m[3] * s2;
-            cv_.blend(col, y, mist, a * n * n);
+        for (int col = 0; col < cv_.w; ++col, m += 8) {
+            const float n = 0.5f + m[0] * w[0] + m[1] * w[1] + m[2] * w[2] + m[3] * w[3];
+            const float p1 = m[4] * w[4] + m[5] * w[5], p2 = m[6] * w[6] + m[7] * w[7];
+            const float patch = 0.25f + 0.75f * smoothstep(-0.4f, 0.8f, std::max(p1, p2));
+            cv_.blend(col, y, mist, a * n * n * patch);
         }
     }
+    // One bank drifts slowly back and forth across the foot of the graves.
+    const float bank = 0.5f + 0.5f * std::sin(t_ * 0.045f);
+    const float bx = (84.0f + 30.0f * bank) * sx, by = 87.5f * sy, rx = 15.0f * sx, ry = 2.6f * sy;
+    for (int y = static_cast<int>(by - ry); y <= static_cast<int>(by + ry); ++y)
+        for (int x = static_cast<int>(bx - rx); x <= static_cast<int>(bx + rx); ++x) {
+            const float ex = (x + 0.5f - bx) / rx, ey = (y + 0.5f - by) / ry;
+            const float d2 = ex * ex + ey * ey;
+            if (d2 < 1.0f)
+                cv_.blend(x, y, mist, 0.45f * (0.5f + amount) * (1.0f - d2) * (1.0f - d2));
+        }
 }
 
 void HalloweenLaneScene::draw_pumpkin_light()
@@ -550,6 +575,85 @@ void HalloweenLaneScene::draw_house_light()
     cv_.glow(37.5f * sx, 50.5f * sy, 5.0f * sx, lamp, 0.10f * f * walk);
 }
 
+void HalloweenLaneScene::draw_rain(float dt)
+{
+    // Few, long, slanted streaks instead of the shared fine rain: on this dark
+    // scene fine drops read as specks among the stars and branches.
+    const auto& L = env();
+    const size_t want =
+        L.rain > 0.02f ? static_cast<size_t>((12.0f + 30.0f * std::min(1.0f, L.rain)) * (0.6f + 0.4f * render_quality_scale())) : 0;
+    if (want == 0) {
+        rain_.clear();
+        return;
+    }
+    const float sx = cv_.w / 128.0f, sy = cv_.h / 128.0f;
+    const auto ground = [](const Streak& r) { return 84.0f + 44.0f * r.near; };  // nearer drops land lower
+    const auto spawn = [&](Streak& r, bool anywhere) {
+        r.near = rnd();
+        r.near *= r.near;
+        r.speed = 75.0f + 55.0f * r.near;
+        r.len = 7.0f + 6.0f * r.near;
+        r.x = -20.0f + 156.0f * rnd();
+        r.y = anywhere ? ground(r) * rnd() : -r.len * rnd();
+    };
+    while (rain_.size() < want) {
+        rain_.push_back({});
+        spawn(rain_.back(), true);
+    }
+    rain_.resize(want);
+    const float slant = (L.wind < 0.0f ? -1.0f : 1.0f) * (0.16f + 0.18f * std::min(1.0f, std::fabs(L.wind)));
+    const float norm = 1.0f / std::sqrt(1.0f + slant * slant);
+    const Rgb drop{0.52f, 0.54f, 0.72f};
+    for (auto& r : rain_) {
+        r.y += r.speed * dt;
+        r.x += r.speed * slant * dt;
+        if (r.y - r.len > ground(r)) {
+            spawn(r, false);
+            continue;
+        }
+        const int steps = static_cast<int>(r.len * sy) + 1;
+        for (int i = 0; i < steps; ++i) {
+            const float f = static_cast<float>(i) / static_cast<float>(steps);
+            const float d = f * r.len;
+            const float y = r.y - d * norm;
+            if (y > ground(r))
+                continue;
+            cv_.blend(static_cast<int>((r.x - d * slant * norm) * sx), static_cast<int>(y * sy), drop,
+                      (0.12f + 0.26f * r.near) * (1.0f - f));
+        }
+    }
+}
+
+void HalloweenLaneScene::draw_wet_reflections()
+{
+    // On wet ground the nearest lanterns leave a broken amber streak below them.
+    const float wet = env().wetness;
+    if (wet < 0.05f)
+        return;
+    const float sx = cv_.w / 128.0f, sy = cv_.h / 128.0f;
+    for (const auto& p : Pumpkins) {
+        if (p.r < 4.0f)
+            continue;
+        const float f = flicker(t_, p.phase);
+        const float step = 0.9f + 0.18f * p.r;
+        for (int j = 0; j < 6; ++j) {
+            const float y = p.y + 1.15f * p.r + static_cast<float>(j) * step;
+            if (y * sy >= cv_.h)
+                break;
+            // Ripples break the streak into dashes that come and go.
+            if (hash01(static_cast<uint32_t>(j * 131 + static_cast<int>(t_ * 3.0f + p.phase * 5.0f) * 17)) < 0.25f)
+                continue;
+            const float half = p.r * (0.55f - 0.07f * static_cast<float>(j));
+            const float cx = p.x + 0.7f * std::sin(t_ * 1.6f + static_cast<float>(j) * 2.1f + p.phase);
+            const float a = 0.48f * std::min(1.0f, wet * 1.3f) * f * (1.0f - static_cast<float>(j) / 6.5f);
+            for (int x = static_cast<int>((cx - half) * sx); x <= static_cast<int>((cx + half) * sx); ++x) {
+                const float u = std::fabs((x + 0.5f) / sx - cx) / half;
+                cv_.add(x, static_cast<int>(y * sy), Ember, a * (1.0f - u * u));
+            }
+        }
+    }
+}
+
 bool HalloweenLaneScene::render(rgb_matrix::FrameCanvas* canvas)
 {
     float dt = 0.0f;
@@ -568,11 +672,9 @@ bool HalloweenLaneScene::render(rgb_matrix::FrameCanvas* canvas)
     draw_ghost();
     draw_mist();
     draw_pumpkin_light();
+    draw_wet_reflections();
     draw_bats();
-    // Fewer drops than the default: splashes would turn the dark foreground
-    // into glitter around the pumpkins.
-    precip_.set_max(static_cast<int>(110 * render_quality_scale()));
-    paint_weather(raw, Horizon * sy, [&](float) { return static_cast<float>(cv_.h); });
+    draw_rain(raw);
     present(canvas);
     wait_until_next_frame();
     return true;
