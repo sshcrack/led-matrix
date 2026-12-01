@@ -31,6 +31,8 @@ register_plugin(HobbyScenes
         matrix/scenes/MurmurationScene.cpp
         matrix/scenes/MurmurationScene.h
         matrix/scenes/NewYearScene.cpp
+        matrix/scenes/HalloweenScene.cpp
+        matrix/scenes/HalloweenScene.h
         matrix/scenes/NewYearScene.h
         matrix/scenes/AllotmentScene.cpp
         matrix/scenes/AllotmentScene.h
