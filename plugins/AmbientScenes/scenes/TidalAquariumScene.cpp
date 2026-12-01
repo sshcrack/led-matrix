@@ -164,8 +164,10 @@ void TidalAquariumScene::build_static()
             // Rocks half buried in the sand, top-lit, with moss and a contact shadow.
             for (int k = 0; k < 3; ++k) {
                 const float fk = static_cast<float>(k);
-                const float cx = 0.17f + 0.33f * fk + 0.02f * std::sin(fk * 5.0f), cy = 0.040f;
-                const float rx = 0.12f + 0.015f * std::sin(fk), ry = 0.070f + 0.020f * hash(fk + 3.0f);
+                // Two groups (a big and a small rock on the left, one on the
+                // right) with open sand between them.
+                const float cx = k == 0 ? 0.13f : (k == 1 ? 0.31f : 0.81f), cy = 0.040f;
+                const float rx = (k == 1 ? 0.085f : 0.125f) + 0.01f * std::sin(fk), ry = 0.070f + 0.020f * hash(fk + 3.0f);
                 const float px = u - cx, py = v - cy;
                 const float d = ellipse(px, py, rx, ry) + 0.004f * std::sin(px * 61.0f + fk * 3.0f) + 0.003f * std::sin(px * 23.0f - fk);
                 const float shadow = (1.0f - smoothstep(0.0f, 0.035f, d)) * (1.0f - smoothstep(0.07f, 0.16f, v));
@@ -535,21 +537,22 @@ bool TidalAquariumScene::render(rgb_matrix::FrameCanvas* canvas)
         const float dx = pos.x - wander(t * 0.8f - 0.4f, 61.0f).x;
         draw_fish(t, pos.x, 0.50f + 0.10f * std::sin(t * 0.05f), 0.036f, facing_from(dx), 13.0f, 0.62f, Cichlid);
     }
-    // Neon tetra school: members lag the leader, so a turn ripples through;
+    // Neon tetra school (a little tighter and larger than in the shader, so it
+    // reads as one group on the panel): members lag the leader, so a turn ripples through;
     // they part around the visitor.
     const float visitor_age = fmodp(t + 48.0f, VisitorPeriod);
     const float vx = -0.30f + visitor_age * 0.08f;
     const float vy = 0.57f + 0.04f * std::sin(visitor_age * 0.22f);
     for (int i = 0; i < 14; ++i) {
         const float k = static_cast<float>(i);
-        const float lt = t - 2.2f * hash(k + 50.0f);
+        const float lt = t - 1.4f * hash(k + 50.0f);
         const P2 c = school_center(lt);
-        float x = c.x + (hash(k + 11.0f) - 0.5f) * 0.24f + 0.010f * std::sin(t * 0.53f + k);
-        float y = c.y + (hash(k + 23.0f) - 0.5f) * 0.12f + 0.010f * std::sin(t * 0.71f + k * 1.9f);
+        float x = c.x + (hash(k + 11.0f) - 0.5f) * 0.15f + 0.010f * std::sin(t * 0.53f + k);
+        float y = c.y + (hash(k + 23.0f) - 0.5f) * 0.075f + 0.010f * std::sin(t * 0.71f + k * 1.9f);
         const float dx = c.x - school_center(lt - 0.4f).x;
         const float pd = (x - vx) * 6.0f;
         y += std::exp(-pd * pd) * 0.08f * (y > vy ? 1.0f : -1.0f);
-        draw_fish(t, x, y, 0.026f + 0.003f * hash(k), facing_from(dx), k + 21.0f, 0.30f, Tetra);
+        draw_fish(t, x, y, 0.030f + 0.003f * hash(k), facing_from(dx), k + 21.0f, 0.30f, Tetra);
     }
     if (vx > -0.2f && vx < 1.2f + x_off_)
         draw_fish(t, vx, vy, 0.098f, 1.0f, 5.0f, 0.20f, Cichlid);

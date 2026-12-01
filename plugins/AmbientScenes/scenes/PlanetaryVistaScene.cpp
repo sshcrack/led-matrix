@@ -187,6 +187,9 @@ void PlanetaryVistaScene::build_static()
                 const float below = std::max(0.0f, ridge - py);
                 V3 rock = mix(V3{0.050f, 0.066f, 0.10f}, V3{0.009f, 0.014f, 0.022f}, layer * 0.5f);
                 rock += V3{0.020f, 0.026f, 0.034f} * (std::exp(-below * 60.0f) * (1.0f - 0.5f * layer));
+                // The far ridge gets a broader cool face so the layers separate on the panel.
+                if (layer_i == 0)
+                    rock += V3{0.022f, 0.034f, 0.058f} * std::exp(-below * 22.0f);
                 rock += V3{0.16f, 0.11f, 0.065f} * (std::exp(-below * 70.0f) * facing * facing * facing * (0.55f + 0.35f * layer));
                 rock *= 0.92f + 0.08f * snoise(px * 60.0f, py * 60.0f, layer);
                 if (layer_i > 0)

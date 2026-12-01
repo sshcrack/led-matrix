@@ -183,7 +183,8 @@ void AuroraLakeScene::build_static()
                 const float tx = -0.54f + fk * 0.037f + 0.014f * (hash21(fk, 2.0f) - 0.5f);
                 if (std::abs(px - tx) > 0.04f)
                     continue;
-                const float height = 0.022f + 0.048f * seed * seed + 0.010f * hash21(fk, 4.0f);
+                // A little taller than in the shader so the spruces break the ridge line on the panel.
+                const float height = (0.022f + 0.048f * seed * seed + 0.010f * hash21(fk, 4.0f)) * (seed > 0.55f ? 1.45f : 1.1f);
                 const float ty = ym - Horizon;
                 float width = (0.010f + 0.008f * seed) * (1.0f - clamp01(ty / height));
                 width *= 0.74f + 0.26f * std::sin(ty * 520.0f + fk);
