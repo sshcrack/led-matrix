@@ -22,9 +22,9 @@ namespace AmbientScenes {
 class PlanetaryVistaScene : public Scenes::Scene {
     struct PlanetPixel {
         int index;
-        float lon;   // texture column at rotation 0
-        float lat;   // texture row
-        float a;     // surface multiplier (diffuse, band shadow, ring shadow)
+        float lon;         // texture column at rotation 0
+        float lat;         // texture row
+        float a;           // surface multiplier (diffuse, band shadow, ring shadow)
         ShaderPort::V3 b;  // additive limb light
     };
     struct StarPixel {
@@ -39,16 +39,16 @@ class PlanetaryVistaScene : public Scenes::Scene {
     ShaderPort::Sin sin_;
     int w_ = 0, h_ = 0;
     std::vector<ShaderPort::V3> px_;
-    std::vector<ShaderPort::V3> sky_;     // background + nebula + atmosphere (non-planet pixels)
-    std::vector<ShaderPort::V3> atmo_;    // atmosphere part of sky_
-    std::vector<float> nebula_band_;      // per pixel: diagonal band weight of the nebula
+    std::vector<ShaderPort::V3> sky_;   // background + nebula + atmosphere (non-planet pixels)
+    std::vector<ShaderPort::V3> atmo_;  // atmosphere part of sky_
+    std::vector<float> nebula_band_;    // per pixel: diagonal band weight of the nebula
     std::vector<uint8_t> is_planet_;
-    std::vector<uint8_t> hidden_;         // fully covered by terrain: no need to refresh
+    std::vector<uint8_t> hidden_;  // fully covered by terrain: no need to refresh
     std::vector<PlanetPixel> planet_;
     std::vector<StarPixel> stars_;
-    std::vector<float> bands_;            // TexW × TexH band mix factor
-    ShaderPort::Overlay rings_;           // rings in front of the planet
-    ShaderPort::Overlay land_;            // ridges, valley mist and vignette
+    std::vector<float> bands_;   // TexW × TexH band mix factor
+    ShaderPort::Overlay rings_;  // rings in front of the planet
+    ShaderPort::Overlay land_;   // ridges, valley mist and vignette
     int nebula_row_ = 0;
     double time_ = 0.0;
 

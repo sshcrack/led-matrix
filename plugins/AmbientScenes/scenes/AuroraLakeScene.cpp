@@ -26,7 +26,10 @@ float hash21(float x, float y)
     c += d;
     return fract((a + b) * c);
 }
-float hash11(float n) { return fract(std::sin(n * 127.1f) * 43758.5453f); }
+float hash11(float n)
+{
+    return fract(std::sin(n * 127.1f) * 43758.5453f);
+}
 float snoise1(float x)
 {
     const float i = std::floor(x);
@@ -146,8 +149,8 @@ void AuroraLakeScene::build_static()
             const float p1 = py * 230.0f + std::sin(px * 17.0f);
             const float p2 = py * 71.0f - px * 9.0f;
             // ripple = .88 + .08 sin(p1 + .5t) + .04 sin(p2 - .3t), times the lake's .48
-            ripple_.push_back({0.48f * 0.08f * std::sin(p1), 0.48f * 0.08f * std::cos(p1), 0.48f * 0.04f * std::sin(p2),
-                               0.48f * 0.04f * std::cos(p2)});
+            ripple_.push_back(
+                {0.48f * 0.08f * std::sin(p1), 0.48f * 0.08f * std::cos(p1), 0.48f * 0.04f * std::sin(p2), 0.48f * 0.04f * std::cos(p2)});
         }
     }
 
@@ -162,17 +165,17 @@ void AuroraLakeScene::build_static()
             const size_t i = static_cast<size_t>(y * w_ + x);
             const float px = col_x_[static_cast<size_t>(x)];
 
-            const float peak = 0.085f * std::max(0.0f, 1.0f - std::abs(px - 0.16f) / 0.19f) +
-                               0.045f * std::max(0.0f, 1.0f - std::abs(px + 0.30f) / 0.14f);
+            const float peak =
+                0.085f * std::max(0.0f, 1.0f - std::abs(px - 0.16f) / 0.19f) + 0.045f * std::max(0.0f, 1.0f - std::abs(px + 0.30f) / 0.14f);
             const float far = Horizon + 0.030f + peak + 0.040f * snoise1(px * 7.0f + 3.0f) + 0.014f * snoise1(px * 19.0f + 7.0f) +
                               0.006f * snoise1(px * 47.0f);
             float snow = smoothstep(0.075f, 0.115f, far - Horizon) * smoothstep(far - 0.035f, far - 0.004f, ym);
             snow *= 0.6f + 0.4f * snoise1(px * 90.0f);
-            land_.paint(i, 1.0f - smoothstep(far - aa, far + aa, ym),
-                        mix(V3{0.012f, 0.030f, 0.046f}, V3{0.05f, 0.075f, 0.10f}, snow) * dim, mixf(0.018f, 0.07f, snow) * dim);
+            land_.paint(i, 1.0f - smoothstep(far - aa, far + aa, ym), mix(V3{0.012f, 0.030f, 0.046f}, V3{0.05f, 0.075f, 0.10f}, snow) * dim,
+                        mixf(0.018f, 0.07f, snow) * dim);
 
-            const float near = Horizon + 0.018f + 0.022f * snoise1(px * 9.0f + 11.0f) + 0.010f * snoise1(px * 26.0f + 2.0f) +
-                               0.004f * snoise1(px * 61.0f);
+            const float near =
+                Horizon + 0.018f + 0.022f * snoise1(px * 9.0f + 11.0f) + 0.010f * snoise1(px * 26.0f + 2.0f) + 0.004f * snoise1(px * 61.0f);
             land_.paint(i, 1.0f - smoothstep(near - aa, near + aa, ym), V3{0.004f, 0.011f, 0.016f} * dim, 0.006f * dim);
 
             for (int k = 0; k < 30; ++k) {
@@ -214,8 +217,8 @@ void AuroraLakeScene::update_columns(float t, float storm, float storm_phase)
         for (int i = 0; i < Layers; ++i) {
             const float fi = static_cast<float>(i);
             const float phase = t * (0.105f + fi * 0.014f) + fi * 1.51f + storm_phase * (0.6f + 0.1f * fi);
-            c.center[static_cast<size_t>(i)] = 0.34f - fi * 0.125f + 0.070f * sin_(px * (2.2f + fi * 0.24f) + phase) +
-                                               0.026f * sin_(px * 5.8f - phase * 1.55f + fi);
+            c.center[static_cast<size_t>(i)] =
+                0.34f - fi * 0.125f + 0.070f * sin_(px * (2.2f + fi * 0.24f) + phase) + 0.026f * sin_(px * 5.8f - phase * 1.55f + fi);
             float folds = 0.58f + 0.42f * sin_(px * (4.1f + fi * 0.31f) + phase * 1.3f + wobble);
             folds *= folds;
             const V3 tint = palette(fract(0.13f * fi + uvx * 0.24f + t * 0.014f)) * boost;
@@ -263,8 +266,7 @@ void AuroraLakeScene::render_aurora(int step)
         for (int x : cols) line[x] = aurora_at(x, y);
         for (size_t k = 0; k + 1 < cols.size(); ++k) {
             const int x0 = cols[k], x1 = cols[k + 1];
-            for (int x = x0 + 1; x < x1; ++x)
-                line[x] = mix(line[x0], line[x1], static_cast<float>(x - x0) / static_cast<float>(x1 - x0));
+            for (int x = x0 + 1; x < x1; ++x) line[x] = mix(line[x0], line[x1], static_cast<float>(x - x0) / static_cast<float>(x1 - x0));
         }
     }
     for (size_t k = 0; k + 1 < rows.size(); ++k) {
@@ -305,8 +307,7 @@ bool AuroraLakeScene::render(rgb_matrix::FrameCanvas* canvas)
     size_t r = 0;
     for (size_t row = 0; row < water_.size(); ++row) {
         const WaterRow& wr = water_[row];
-        const float shift =
-            static_cast<float>(h_) * (0.006f * sin_(wr.py * 170.0f + t * 0.7f) + 0.003f * sin_(wr.py * 390.0f - t * 0.4f));
+        const float shift = static_cast<float>(h_) * (0.006f * sin_(wr.py * 170.0f + t * 0.7f) + 0.003f * sin_(wr.py * 390.0f - t * 0.4f));
         const int ix = static_cast<int>(std::floor(shift));
         const float fx = shift - static_cast<float>(ix);
         const V3* a = &sky_[static_cast<size_t>(wr.y0 * w_)];
@@ -331,7 +332,8 @@ Scenes::SceneDescriptor AuroraLakeScene::get_descriptor() const
     auto d = Scene::get_descriptor();
     d.automatic_eligible = true;
     d.family = "aurora";
-    d.tags = {"ambient", "aurora", "scenic", "scenery", "flow", "calm", "night", "fits:night", "fits:clear", "fits:winter", "mountains", "lake"};
+    d.tags = {"ambient", "aurora",     "scenic",     "scenery",     "flow",      "calm",
+              "night",   "fits:night", "fits:clear", "fits:winter", "mountains", "lake"};
     d.intensity = 0.32f;
     d.motion = 0.25f;
     d.music_affinity = 0.10f;
@@ -339,6 +341,9 @@ Scenes::SceneDescriptor AuroraLakeScene::get_descriptor() const
     return d;
 }
 
-std::unique_ptr<Scenes::Scene> AuroraLakeSceneWrapper::create() { return std::make_unique<AuroraLakeScene>(); }
+std::unique_ptr<Scenes::Scene> AuroraLakeSceneWrapper::create()
+{
+    return std::make_unique<AuroraLakeScene>();
+}
 
 }  // namespace AmbientScenes

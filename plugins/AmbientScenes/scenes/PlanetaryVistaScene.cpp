@@ -7,9 +7,18 @@ namespace AmbientScenes {
 using namespace ShaderPort;
 
 namespace {
-float dot(const V3& a, const V3& b) { return a.r * b.r + a.g * b.g + a.b * b.b; }
-float length(const V3& a) { return std::sqrt(dot(a, a)); }
-V3 normalize(const V3& a) { return a * (1.0f / length(a)); }
+float dot(const V3& a, const V3& b)
+{
+    return a.r * b.r + a.g * b.g + a.b * b.b;
+}
+float length(const V3& a)
+{
+    return std::sqrt(dot(a, a));
+}
+V3 normalize(const V3& a)
+{
+    return a * (1.0f / length(a));
+}
 
 // The shader's sin hash and noise, for the static parts (same stars and ridges).
 float shash(float x, float y, float z)
@@ -358,6 +367,9 @@ Scenes::SceneDescriptor PlanetaryVistaScene::get_descriptor() const
     return d;
 }
 
-std::unique_ptr<Scenes::Scene> PlanetaryVistaSceneWrapper::create() { return std::make_unique<PlanetaryVistaScene>(); }
+std::unique_ptr<Scenes::Scene> PlanetaryVistaSceneWrapper::create()
+{
+    return std::make_unique<PlanetaryVistaScene>();
+}
 
 }  // namespace AmbientScenes

@@ -42,15 +42,27 @@ struct V3 {
     }
 };
 
-inline V3 mix(const V3& a, const V3& b, float t) { return a + (b - a) * t; }
-inline float mixf(float a, float b, float t) { return a + (b - a) * t; }
-inline float clamp01(float x) { return std::clamp(x, 0.0f, 1.0f); }
+inline V3 mix(const V3& a, const V3& b, float t)
+{
+    return a + (b - a) * t;
+}
+inline float mixf(float a, float b, float t)
+{
+    return a + (b - a) * t;
+}
+inline float clamp01(float x)
+{
+    return std::clamp(x, 0.0f, 1.0f);
+}
 inline float smoothstep(float a, float b, float x)
 {
     const float t = clamp01((x - a) / (b - a));
     return t * t * (3.0f - 2.0f * t);
 }
-inline float fract(float x) { return x - std::floor(x); }
+inline float fract(float x)
+{
+    return x - std::floor(x);
+}
 
 // Stable 0..1 hash of integers (cheap stand-in for the shaders' sin hashes).
 inline float hash(uint32_t x)
@@ -205,10 +217,7 @@ struct Overlay {
             light_weight[i] *= f;
     }
     [[nodiscard]] V3 apply(size_t i, const V3& below) const { return below * keep[i] + add[i]; }
-    [[nodiscard]] V3 apply(size_t i, const V3& below, const V3& light) const
-    {
-        return below * keep[i] + add[i] + light * light_weight[i];
-    }
+    [[nodiscard]] V3 apply(size_t i, const V3& below, const V3& light) const { return below * keep[i] + add[i] + light * light_weight[i]; }
 };
 
 }  // namespace AmbientScenes::ShaderPort

@@ -39,9 +39,9 @@ private:
         float speed, phase;
     };
     struct WaterRow {
-        float py;   // shader y of the row
-        int y0;     // reflected sky row
-        float fy;   // weight of the row below y0
+        float py;  // shader y of the row
+        int y0;    // reflected sky row
+        float fy;  // weight of the row below y0
     };
 
     ShaderPort::ExpNeg exp_;
@@ -54,9 +54,9 @@ private:
     std::vector<ShaderPort::V3> sky_;       // aurora, then the finished sky, rows [0, sky_rows_)
     std::vector<ShaderPort::V3> sky_base_;  // static sky (gradient, horizon glow), vignetted
     std::vector<float> vignette_;
-    std::vector<float> sky_y_;   // per sky row: curtain-space y
-    std::vector<float> col_x_;   // per column: shader x
-    std::vector<ShaderPort::V3> light_;  // per column: aurora light on the land
+    std::vector<float> sky_y_;                  // per sky row: curtain-space y
+    std::vector<float> col_x_;                  // per column: shader x
+    std::vector<ShaderPort::V3> light_;         // per column: aurora light on the land
     std::vector<std::array<float, 4>> ripple_;  // per water pixel
     std::vector<WaterRow> water_;
     std::vector<StarPixel> stars_;
