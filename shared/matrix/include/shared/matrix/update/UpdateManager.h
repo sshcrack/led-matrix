@@ -52,6 +52,9 @@ namespace Update
         std::string repo_owner_;
         std::string repo_name_;
         std::function<void()> pre_restart_callback_;
+        // Asks the host process to exit once an update is staged (stop() then
+        // hands it to the updater).
+        std::function<void()> request_exit_;
 
         // Added for deferred update script launch
         std::atomic<bool> pending_update_{false};
@@ -66,7 +69,9 @@ namespace Update
         static bool is_platform_supported();
 
     public:
-        explicit UpdateManager(Config::MainConfig *config);
+        /// `request_exit` runs once an update is ready to install; the host
+        /// stops and calls stop(), which hands the package to the updater.
+        UpdateManager(Config::MainConfig* config, std::function<void()> request_exit);
 
         ~UpdateManager();
 

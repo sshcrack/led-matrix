@@ -84,8 +84,4 @@ namespace Server {
         return req->create_response(status_method_not_allowed()).done();
 #endif
     }
-
-    [[nodiscard]] bool is_desktop_connected() {
-        return desktop_connection_count > 0;
-    }
 }

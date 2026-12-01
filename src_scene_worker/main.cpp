@@ -52,7 +52,6 @@
 #include <shared/common/utils/utils.h>
 #include <shared/matrix/Scene.h>
 #include <shared/matrix/audio_state.h>
-#include <shared/matrix/canvas_consts.h>
 #include <shared/matrix/execution_mode.h>
 #include <shared/matrix/media_artwork_state.h>
 #include <shared/matrix/plugin/lifecycle.h>
@@ -374,8 +373,6 @@ int main(int argc, char **argv)
             if (images_ec)
                 spdlog::warn("Scene worker: cannot create '{}': {}", Constants::root_dir.string(), images_ec.message());
         }
-        Constants::width = 128;
-        Constants::height = 128;
         TransitionManager transition_manager;
 
         const auto temp_config = fs::temp_directory_path() / ("led-matrix-scene-worker-" + std::to_string(args.port) + ".json");
@@ -384,6 +381,8 @@ int main(int argc, char **argv)
         auto *plugins = Plugins::PluginManager::instance();
         plugins->initialize();
         plugins->attach_host_config(config);
+        // Until a render session names its size.
+        plugins->attach_matrix_size(128, 128);
         for (auto *plugin : plugins->get_plugins())
             for (auto &effect : plugin->create_transitions())
                 transition_manager.register_transition(std::move(effect));
@@ -627,8 +626,7 @@ int main(int argc, char **argv)
                 try {
                     if (op == "start") {
                         runtime.start(command);
-                        Constants::width = runtime.width;
-                        Constants::height = runtime.height;
+                        plugins->attach_matrix_size(runtime.width, runtime.height);
                     } else if (op == "stop" && session == runtime.session) {
                         runtime.reset();
                     } else if (op == "state" && session == runtime.session) {

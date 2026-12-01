@@ -177,12 +177,12 @@ public:
         std::thread([this] {
             try {
                 config_ = std::make_unique<Config::MainConfig>((data_dir / "config.json").string(), Config::MainConfig::LoadMode::Recover);
-                manager_ = std::make_shared<Update::UpdateManager>(config_.get());
+                manager_ = std::make_shared<Update::UpdateManager>(config_.get(), [] { Shutdown::request(); });
                 auto info = manager_->get_update_info();
                 if (!info)
                     return fail("Could not find the latest release: " + info.error());
                 set_message("Downloading " + info->version.toString() + "…");
-                // Sets interrupt_received once the package is ready; run() then
+                // Requests shutdown once the package is ready; run() then
                 // hands it to the updater (UpdateManager::stop) and exits.
                 manager_->begin_manual_install();
                 auto result = manager_->manual_download_and_install(*info);
@@ -416,11 +416,7 @@ int run(int argc, char** argv, Reason reason)
         return 1;
     }
 
-    struct sigaction action{};
-    action.sa_handler = InterruptHandler;
-    sigemptyset(&action.sa_mask);
-    sigaction(SIGTERM, &action, nullptr);
-    sigaction(SIGINT, &action, nullptr);
+    Shutdown::install_signal_handlers(false);
 
     rgb_matrix::Font font;
     const auto font_path = get_share_dir("led-matrix", LED_MATRIX_SHARE_DIR) / "7x13.bdf";
@@ -460,7 +456,7 @@ int run(int argc, char** argv, Reason reason)
 
     auto* canvas = matrix->CreateFrameCanvas();
     const std::size_t max_chars = std::max(1, canvas->width() / std::max(1, font.CharacterWidth('0')));
-    while (!interrupt_received.load()) {
+    while (!Shutdown::requested()) {
         const auto screen = screen_for(reason, local_ip(), port, read_action_state(), max_chars);
         draw(canvas, font, screen);
         canvas = matrix->SwapOnVSync(canvas);

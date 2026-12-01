@@ -5,10 +5,11 @@
 #include <mutex>
 #include <string>
 
-#include "shared/matrix/utils/shared.h"
-
 namespace PlaybackControl {
 namespace {
+// Lock-free so interrupt() and skip() stay signal- and allocation-safe.
+std::atomic<bool> restart_requested{false};
+std::atomic<bool> skip_pending{false};
 std::mutex reason_mutex;
 std::string last_reason;
 std::int64_t last_unix_ms = 0;
@@ -23,7 +24,7 @@ void restart(std::string_view reason)
         last_unix_ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
     }
     restart_count.fetch_add(1, std::memory_order_relaxed);
-    exit_canvas_update.store(true);
+    restart_requested.store(true);
 }
 
 void reload_preset(std::string_view preset_id)
@@ -35,22 +36,37 @@ void reload_preset(std::string_view preset_id)
 
 void interrupt() noexcept
 {
-    exit_canvas_update.store(true);
+    restart_requested.store(true);
 }
 
 const std::atomic<bool>& restart_flag() noexcept
 {
-    return exit_canvas_update;
+    return restart_requested;
 }
 
 bool restart_pending() noexcept
 {
-    return exit_canvas_update.load(std::memory_order_relaxed);
+    return restart_requested.load(std::memory_order_relaxed);
+}
+
+void skip() noexcept
+{
+    skip_pending.store(true);
+}
+
+bool skip_requested() noexcept
+{
+    return skip_pending.load(std::memory_order_relaxed);
+}
+
+bool consume_skip() noexcept
+{
+    return skip_pending.exchange(false);
 }
 
 void acknowledge() noexcept
 {
-    exit_canvas_update.store(false);
+    restart_requested.store(false);
 }
 
 nlohmann::json diagnostics_json()

@@ -1,9 +1,10 @@
-#include "plugins/Video/matrix/VideoPlugin.h"
-#include <shared/matrix/plugin_loader/loader.h>
-#include <shared/matrix/canvas_consts.h>
 #include <emulator.h>
+#include <shared/matrix/plugin_loader/loader.h>
+
 #include <algorithm>
 #include <iostream>
+
+#include "plugins/Video/matrix/VideoPlugin.h"
 
 int main() {
     auto* manager = Plugins::PluginManager::instance();
@@ -30,7 +31,7 @@ int main() {
     std::unique_ptr<rgb_matrix::EmulatorMatrix> matrix(rgb_matrix::EmulatorMatrix::Create(options, emulator));
     if (!matrix) { std::cerr << "Cannot create headless matrix\n"; return 1; }
     auto* canvas = matrix->CreateFrameCanvas();
-    Constants::width = Constants::height = 32;
+    plugin->set_matrix_size(32, 32);
     auto first = make_scene("https://example.invalid/A");
     auto next = make_scene("https://example.invalid/B");
     first->render(canvas);

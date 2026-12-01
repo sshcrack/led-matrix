@@ -15,7 +15,6 @@
 #include <vector>
 
 #include "shared/common/Version.h"
-#include "shared/matrix/interrupt.h"
 #include "shared/matrix/update/UpdateManager.h"
 #include "shared/matrix/utils/shared.h"
 #include "spdlog/spdlog.h"
@@ -78,23 +77,22 @@ namespace Update
             state_dir_override() = std::move(dir);
         }
 
-    UpdateManager::UpdateManager(Config::MainConfig* mainConfig)
-        : running_(false),
-          should_stop_(false),
-          status_(UpdateStatus::IDLE),
-          config_(mainConfig),
-          repo_owner_("sshcrack"),
-          repo_name_("led-matrix")
-    {
-
-        // Check if the platform supports updates
-        if (!is_updates_supported())
+        UpdateManager::UpdateManager(Config::MainConfig* mainConfig, std::function<void()> request_exit)
+            : running_(false),
+              should_stop_(false),
+              status_(UpdateStatus::IDLE),
+              config_(mainConfig),
+              repo_owner_("sshcrack"),
+              repo_name_("led-matrix"),
+              request_exit_(std::move(request_exit))
         {
-            warn("Update system disabled - not running on supported platform");
-            status_.store(UpdateStatus::DISABLED);
-            return;
+            // Check if the platform supports updates
+            if (!is_updates_supported()) {
+                warn("Update system disabled - not running on supported platform");
+                status_.store(UpdateStatus::DISABLED);
+                return;
+            }
         }
-    }
 
     UpdateManager::~UpdateManager()
     {
@@ -388,7 +386,8 @@ namespace Update
             pending_update_filename_ = filename;
             pending_update_.store(true);
             PlaybackControl::restart("update_install");
-            interrupt_received = true;
+            if (request_exit_)
+                request_exit_();
 
             return {};
         }

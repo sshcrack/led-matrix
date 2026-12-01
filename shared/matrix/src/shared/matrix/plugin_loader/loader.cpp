@@ -442,6 +442,16 @@ void PluginManager::attach_host_config(Config::MainConfig* config)
     for (auto* plugin : get_plugins()) plugin->set_host_config(config);
 }
 
+void PluginManager::attach_desktop_hub(Server::DesktopHub* hub)
+{
+    for (auto* plugin : get_plugins()) plugin->set_desktop_hub(hub);
+}
+
+void PluginManager::attach_matrix_size(int width, int height)
+{
+    for (auto* plugin : get_plugins()) plugin->set_matrix_size(width, height);
+}
+
 void PluginManager::delete_references() {
     std::lock_guard<std::mutex> lock(scenes_mutex);
     all_scenes.clear();

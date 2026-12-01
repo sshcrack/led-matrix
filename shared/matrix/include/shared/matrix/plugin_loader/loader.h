@@ -58,6 +58,15 @@ namespace Plugins {
         /// the config must outlive destroy_plugins().
         void attach_host_config(Config::MainConfig* config);
 
+        /// Hands the daemon's desktop connections to every loaded plugin
+        /// (BasicPlugin::desktop_hub()). The daemon attaches it before the
+        /// before_server_init() hooks and attaches nullptr before it destroys
+        /// the hub; other hosts attach none.
+        void attach_desktop_hub(Server::DesktopHub* hub);
+
+        /// Tells every loaded plugin the matrix size (BasicPlugin::matrix_size()).
+        void attach_matrix_size(int width, int height);
+
         std::vector<std::shared_ptr<SceneWrapper>> get_scenes();
         void add_scene(std::shared_ptr<SceneWrapper> scene);
         void remove_scene(const std::string& name);

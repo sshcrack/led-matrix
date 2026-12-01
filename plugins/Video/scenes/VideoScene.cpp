@@ -1,9 +1,10 @@
 #include "VideoScene.h"
-#include <random>
-#include <shared/matrix/canvas_consts.h>
+
 #include <shared/matrix/plugin_loader/loader.h>
 #include <shared/matrix/utils/LoadingAnimation.h>
 #include <spdlog/spdlog.h>
+
+#include <random>
 
 using namespace Scenes;
 
@@ -153,7 +154,7 @@ bool VideoScene::render(rgb_matrix::FrameCanvas *canvas)
   }
 
   // Render Frame
-  if (!plugin->frames().copy_latest(canvas, Constants::width, Constants::height)) {
+  if (!plugin->frames().copy_latest(canvas, canvas->width(), canvas->height())) {
       // loading or waiting
       render_loading_animation(canvas);
   }

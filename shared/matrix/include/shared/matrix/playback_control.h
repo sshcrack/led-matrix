@@ -33,6 +33,16 @@ SHARED_MATRIX_API void interrupt() noexcept;
 
 [[nodiscard]] SHARED_MATRIX_API bool restart_pending() noexcept;
 
+/// Ask the current image or animation to move on to the next one (`/skip`).
+/// Lock-free; the request stays pending until a waiter consumes it.
+SHARED_MATRIX_API void skip() noexcept;
+
+/// A skip is pending (does not consume it).
+[[nodiscard]] SHARED_MATRIX_API bool skip_requested() noexcept;
+
+/// Take a pending skip: true once per request.
+[[nodiscard]] SHARED_MATRIX_API bool consume_skip() noexcept;
+
 /// Called by the outer playback loop before it samples schedule/power state, so
 /// every request made after that point ends the run it can no longer affect.
 SHARED_MATRIX_API void acknowledge() noexcept;

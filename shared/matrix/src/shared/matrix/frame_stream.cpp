@@ -6,7 +6,6 @@
 #include "led-matrix.h"
 #include "shared/common/frame_stream.h"
 #include "shared/common/remote_render_protocol.h"
-#include "shared/matrix/canvas_consts.h"
 #include "shared/matrix/diagnostics.h"
 
 namespace FrameStream {
@@ -185,7 +184,7 @@ void Receiver::publish(std::uint32_t sequence, int width, int height, std::span<
     latest_.store(std::move(frame), std::memory_order_release);
 }
 
-bool Receiver::on_packet(const std::uint8_t* data, std::size_t size)
+bool Receiver::on_packet(const std::uint8_t* data, std::size_t size, const int legacy_width, const int legacy_height)
 {
     if (!data)
         return false;
@@ -208,8 +207,8 @@ bool Receiver::on_packet(const std::uint8_t* data, std::size_t size)
         return true;
     }
 
-    const int width = Constants::width;
-    const int height = Constants::height;
+    const int width = legacy_width;
+    const int height = legacy_height;
     const auto frame_bytes = static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 3U;
     if (width <= 0 || height <= 0 || size < frame_bytes)
         return false;

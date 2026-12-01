@@ -105,9 +105,10 @@ public:
     /// bottom-up (OpenGL readback) and get flipped on receipt.
     Receiver(std::string name, bool legacy_bottom_up = false);
 
-    /// A chunk or a legacy whole frame (Constants::width x height). False when
-    /// the payload is neither.
-    bool on_packet(const std::uint8_t* data, std::size_t size);
+    /// A chunk or a legacy whole frame of legacy_width x legacy_height (the
+    /// matrix size; older desktops send no size). False when the payload is
+    /// neither.
+    bool on_packet(const std::uint8_t* data, std::size_t size, int legacy_width, int legacy_height);
 
     [[nodiscard]] std::shared_ptr<const Frame> latest() const;
     /// Milliseconds since the newest frame arrived, empty without one.

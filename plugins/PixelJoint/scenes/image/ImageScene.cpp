@@ -16,7 +16,7 @@ using rgb_matrix::StreamReader;
 
 
 bool ImageScene::DisplayAnimation(rgb_matrix::FrameCanvas *canvas) {
-    if (skip_image || GetTimeInMillis() > curr_animation->get()->end_time_ms) {
+    if (PlaybackControl::skip_requested() || GetTimeInMillis() > curr_animation->get()->end_time_ms) {
         this->curr_animation.reset();
         hold_current_frame();
         return true;

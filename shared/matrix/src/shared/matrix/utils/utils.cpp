@@ -17,10 +17,10 @@
 #else
 #include <unistd.h>
 #endif
-#include "spdlog/spdlog.h"
-#include "shared/matrix/canvas_consts.h"
-#include <random>
 #include <algorithm>
+#include <random>
+
+#include "spdlog/spdlog.h"
 
 using namespace spdlog;
 using std::string;
@@ -48,11 +48,8 @@ void SleepMillis(tmillis_t milli_seconds)
             break;
         }
 
-        if (skip_image || exit_canvas_update)
-        {
-            skip_image.store(false);
+        if (PlaybackControl::restart_pending() || PlaybackControl::consume_skip())
             break;
-        }
     }
 }
 

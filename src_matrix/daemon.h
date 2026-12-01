@@ -1,15 +1,14 @@
 #pragma once
 
 #include <memory>
+#include <nlohmann/json.hpp>
+#include <restinio/core.hpp>
+#include <restinio/websocket/websocket.hpp>
 #include <string>
 #include <thread>
 
-#include <nlohmann/json.hpp>
-
-#include <restinio/core.hpp>
-#include <restinio/websocket/websocket.hpp>
-
 #include "shared/matrix/server/common.h"
+#include "shared/matrix/server/desktop_hub.h"
 
 namespace rgb_matrix { class RGBMatrixBase; }
 namespace RefreshMonitor {
@@ -52,6 +51,9 @@ private:
     std::unique_ptr<TransitionManager> transition_manager_;
     std::unique_ptr<Config::MainConfig> config_;
     std::shared_ptr<Update::UpdateManager> update_manager_;
+    // Desktop sockets and producer election. Declared before http_server_ so
+    // the server (whose routes and sockets reference it) goes first.
+    Server::DesktopHub desktop_hub_;
 
     std::unique_ptr<server_t> http_server_;
     std::thread control_thread_;

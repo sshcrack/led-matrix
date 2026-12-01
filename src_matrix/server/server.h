@@ -5,6 +5,9 @@
 
 class PostProcessor;
 class TransitionManager;
+namespace Server {
+class DesktopHub;
+}
 
 namespace Config {
 class MainConfig;
@@ -28,7 +31,10 @@ namespace Server
         TransitionManager* transition_manager = nullptr;
         Config::MainConfig* config = nullptr;
         std::shared_ptr<Update::UpdateManager> update_manager;
+        DesktopHub* desktop_hub = nullptr;
+        int matrix_width = 0;
+        int matrix_height = 0;
     };
 
-    std::unique_ptr<router_t> server_handler(ws_registry_t& registry, const Dependencies& deps);
+    std::unique_ptr<router_t> server_handler(const Dependencies& deps);
 }

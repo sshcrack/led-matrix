@@ -53,7 +53,6 @@
 #include "emulator.h"
 #include "led-matrix.h"
 #include "matrix-factory.h"
-#include "shared/matrix/canvas_consts.h"
 #include "shared/matrix/plugin/lifecycle.h"
 #include "shared/matrix/plugin_loader/loader.h"
 #include "shared/matrix/preview.h"
@@ -369,10 +368,6 @@ int main(int argc, char* argv[])
         std::filesystem::create_directory(Constants::root_dir);
     }
 
-    // ---- initialise shared globals expected by SharedToolsMatrix ----------
-    Constants::width = args.matrix_width;
-    Constants::height = args.matrix_height;
-
     // Provide a minimal config so nothing derefs a null pointer. Each run gets
     // its own fresh file: concurrent runs (ctest -j) sharing one path used to
     // interleave writes and leave a corrupt config that broke every later run.
@@ -391,6 +386,7 @@ int main(int argc, char* argv[])
     const auto pl = Plugins::PluginManager::instance();
     pl->initialize();
     pl->attach_host_config(config);
+    pl->attach_matrix_size(args.matrix_width, args.matrix_height);
 
     // Same contract as the daemon: a plugin whose init hook fails would
     // render broken previews, so stop instead of silently continuing.

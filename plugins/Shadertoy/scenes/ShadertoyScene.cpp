@@ -1,14 +1,15 @@
 #include "ShadertoyScene.h"
-#include "ShaderMetadata.h"
-#include "spdlog/spdlog.h"
-#include <shared/matrix/canvas_consts.h>
+
 #include <shared/matrix/utils/LoadingAnimation.h>
 
-#include "shared/matrix/plugin_loader/loader.h"
-#include "shared/matrix/config/shader_providers/general.h"
 #include <algorithm>
 #include <filesystem>
 #include <string_view>
+
+#include "ShaderMetadata.h"
+#include "shared/matrix/config/shader_providers/general.h"
+#include "shared/matrix/plugin_loader/loader.h"
+#include "spdlog/spdlog.h"
 
 #ifdef SHADERTOY_PREVIEW_RENDERER
 #include "matrix/preview/ShaderPreviewRenderer.h"
@@ -32,7 +33,7 @@ ShadertoyPlugin *get_shadertoy_plugin() {
 
 void render_plugin_pixels(ShadertoyPlugin *plugin, rgb_matrix::FrameCanvas *canvas) {
     // The receiver stores frames top-down (legacy bottom-up datagrams are flipped on receipt).
-    if (!plugin->frames().copy_latest(canvas, Constants::width, Constants::height))
+    if (!plugin->frames().copy_latest(canvas, canvas->width(), canvas->height()))
         canvas->Fill(0, 0, 255);
 }
 }

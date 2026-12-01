@@ -1,9 +1,11 @@
 #pragma once
 
 #include <shared/matrix/server/common.h>
+#include <shared/matrix/server/desktop_hub.h>
 #include <shared/matrix/wrappers.h>
 
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <vector>
@@ -31,6 +33,10 @@ namespace Plugins
         vector<std::shared_ptr<SceneWrapper>> scenes;
         vector<std::shared_ptr<Previews::DataProvider>> preview_data_providers;
         std::atomic<Config::MainConfig*> host_config_{nullptr};
+        std::atomic<Server::DesktopHub*> desktop_hub_{nullptr};
+        // width in the high, height in the low 32 bits: one atomic, so a
+        // reader never sees the width of one size and the height of another.
+        std::atomic<std::uint64_t> matrix_size_{0};
 
         virtual vector<std::unique_ptr<ImageProviderWrapper>>
         create_image_providers() = 0;
@@ -81,6 +87,43 @@ namespace Plugins
         [[nodiscard]] Config::MainConfig* host_config() const noexcept { return host_config_.load(std::memory_order_acquire); }
 
         void set_host_config(Config::MainConfig* config) noexcept { host_config_.store(config, std::memory_order_release); }
+
+        /// The daemon's desktop connections. Attached through
+        /// PluginManager::attach_desktop_hub() before before_server_init() and
+        /// detached (null) before the daemon destroys it. Null in hosts without
+        /// desktop sockets (scene worker, preview generator): messages to the
+        /// desktop are then dropped and no desktop counts as connected.
+        [[nodiscard]] Server::DesktopHub* desktop_hub() const noexcept { return desktop_hub_.load(std::memory_order_acquire); }
+
+        void set_desktop_hub(Server::DesktopHub* hub) noexcept { desktop_hub_.store(hub, std::memory_order_release); }
+
+        struct MatrixSize {
+            int width = 0;
+            int height = 0;
+        };
+
+        /// The size of the matrix the host renders for. Attached through
+        /// PluginManager::attach_matrix_size() before before_server_init()
+        /// (the scene worker re-attaches it per render session); 0x0 until
+        /// then. Scenes use their canvas size instead.
+        [[nodiscard]] MatrixSize matrix_size() const noexcept
+        {
+            const auto packed = matrix_size_.load(std::memory_order_acquire);
+            return {static_cast<int>(packed >> 32), static_cast<int>(packed & 0xffffffffU)};
+        }
+
+        void set_matrix_size(int width, int height) noexcept
+        {
+            const auto packed = (static_cast<std::uint64_t>(static_cast<std::uint32_t>(width)) << 32) | static_cast<std::uint32_t>(height);
+            matrix_size_.store(packed, std::memory_order_release);
+        }
+
+        /// True while at least one desktop controller is connected.
+        [[nodiscard]] bool is_desktop_connected() const noexcept
+        {
+            const auto* hub = desktop_hub();
+            return hub != nullptr && hub->has_controller();
+        }
 
         virtual ~BasicPlugin() = default;
 
@@ -201,30 +244,8 @@ namespace Plugins
         {
             if (deliver_to_message_sink(get_plugin_name(), msg))
                 return;
-            namespace rb = restinio::websocket::basic;
-
-            rb::message_t message;
-            message.set_final_flag(rb::final_frame_flag_t::final_frame);
-            message.set_opcode(rb::opcode_t::text_frame);
-            message.set_payload("msg:" + get_plugin_name() + ":" + msg);
-
-            if (requires_single_desktop_producer())
-            {
-                const auto targets = Server::desktop_producer_targets();
-                std::shared_lock lock(Server::registryMutex);
-                for (const auto connection_id : targets) {
-                    const auto it = Server::registry.find(connection_id);
-                    if (it != Server::registry.end())
-                        it->second->send_message(message);
-                }
-                return;
-            }
-
-            std::shared_lock lock(Server::registryMutex);
-            for (const auto &val : Server::registry | std::views::values)
-            {
-                val->send_message(message);
-            }
+            if (const auto* hub = desktop_hub())
+                hub->send_plugin_message(get_plugin_name(), msg, requires_single_desktop_producer());
         }
 
     };

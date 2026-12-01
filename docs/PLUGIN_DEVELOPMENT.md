@@ -429,7 +429,7 @@ std::unique_ptr<router_t> register_routes(std::unique_ptr<router_t> router) over
 
 Initialize objects used by HTTP routes in `before_server_init()`: requests may arrive before `after_server_init()` finishes. Keep startup hooks non-blocking when user setup is incomplete. SpotifyScenes leaves its scenes and setup routes registered without credentials, exposes setup status to the web UI, and waits for authorization in its background polling loop.
 
-Use `send_msg_to_desktop()` for plugin-scoped WebSocket messages.
+Use `send_msg_to_desktop()` for plugin-scoped WebSocket messages and `is_desktop_connected()` to check for a desktop controller. Both go through `desktop_hub()`, which only the daemon attaches; in the scene worker and preview generator messages are dropped.
 
 Worker execution is marked by `SceneExecution::Mode::RemoteWorker`; preview execution uses `SceneExecution::Mode::Preview`. Plugins that normally start network/background services can use `SceneExecution::is_headless_fixture_host()` to suppress those services while still initializing scene-required state/resources.
 
