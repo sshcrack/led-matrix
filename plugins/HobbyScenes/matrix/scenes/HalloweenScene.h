@@ -25,7 +25,7 @@ class HalloweenLaneScene final : public HobbySceneBase {
     std::vector<uint8_t> sky_;     // 1 where open sky shows (clouds and music bars only there)
     std::vector<float> mistCols_;  // per column: sin/cos of the mist waves and patch gates
     struct Streak {
-        float x, y, speed, len, near;
+        float x, y, speed, len, closeness;  // not "near": a macro on Windows
     };
     std::vector<Streak> rain_;
     std::array<float, 12> backdropKey_{};

@@ -587,12 +587,12 @@ void HalloweenLaneScene::draw_rain(float dt)
         return;
     }
     const float sx = cv_.w / 128.0f, sy = cv_.h / 128.0f;
-    const auto ground = [](const Streak& r) { return 84.0f + 44.0f * r.near; };  // nearer drops land lower
+    const auto ground = [](const Streak& r) { return 84.0f + 44.0f * r.closeness; };  // nearer drops land lower
     const auto spawn = [&](Streak& r, bool anywhere) {
-        r.near = rnd();
-        r.near *= r.near;
-        r.speed = 75.0f + 55.0f * r.near;
-        r.len = 7.0f + 6.0f * r.near;
+        r.closeness = rnd();
+        r.closeness *= r.closeness;
+        r.speed = 75.0f + 55.0f * r.closeness;
+        r.len = 7.0f + 6.0f * r.closeness;
         r.x = -20.0f + 156.0f * rnd();
         r.y = anywhere ? ground(r) * rnd() : -r.len * rnd();
     };
@@ -619,7 +619,7 @@ void HalloweenLaneScene::draw_rain(float dt)
             if (y > ground(r))
                 continue;
             cv_.blend(static_cast<int>((r.x - d * slant * norm) * sx), static_cast<int>(y * sy), drop,
-                      (0.18f + 0.40f * r.near) * (1.0f - f));
+                      (0.18f + 0.40f * r.closeness) * (1.0f - f));
         }
     }
 }
