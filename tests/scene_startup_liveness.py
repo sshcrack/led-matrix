@@ -38,9 +38,7 @@ MIN_LUMA = 0.008
 MIN_ANY_CHANGE = 0.0004
 
 # Scene name (all its variants) or "scene--variant" -> reason it is exempt.
-OPT_OUT: dict[str, str] = {
-    "falling_sand": "starts empty and fills over ~90 s; storm drains to near-black. Rewrite tracked in #269",
-}
+OPT_OUT: dict[str, str] = {}
 
 
 def opt_out_reason(output: str) -> str | None:
