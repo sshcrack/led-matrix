@@ -252,9 +252,9 @@ void HalloweenLaneScene::build_backdrop()
         bg.capsule(46.6f * sx, 47.6f * sy, 0.3f * k, 46.6f * sx, 55.5f * sy, 0.3f * k, rim, 0.35f);
         // A fainter cool edge runs along the far roof slope, down the outer
         // wall and along the eaves, so the whole outline stays separate from the hill.
-        const Rgb edge = scale(Rgb{0.30f, 0.30f, 0.50f}, 0.45f + 0.55f * moonVis);
-        bg.capsule(30.8f * sx, 47.4f * sy, 0.32f * k, 37.9f * sx, 38.9f * sy, 0.32f * k, edge, 0.75f);
-        bg.capsule(32.3f * sx, 47.8f * sy, 0.3f * k, 32.3f * sx, 55.8f * sy, 0.3f * k, edge, 0.65f);
+        const Rgb edge = scale(Rgb{0.40f, 0.40f, 0.64f}, 0.55f + 0.45f * moonVis);
+        bg.capsule(30.8f * sx, 47.4f * sy, 0.32f * k, 37.9f * sx, 38.9f * sy, 0.4f * k, edge, 1.0f);
+        bg.capsule(32.3f * sx, 47.8f * sy, 0.3f * k, 32.3f * sx, 55.8f * sy, 0.38f * k, edge, 0.9f);
         bg.capsule(30.8f * sx, 47.6f * sy, 0.25f * k, 45.0f * sx, 47.6f * sy, 0.25f * k, edge, 0.35f);
         bg.capsule(32.3f * sx, 55.8f * sy, 0.3f * k, 49.6f * sx, 55.8f * sy, 0.3f * k, edge, 0.3f);
         // A dead tree beside the house.
@@ -461,13 +461,13 @@ void HalloweenLaneScene::draw_mist()
     }
     // One bank drifts slowly back and forth across the foot of the graves.
     const float bank = 0.5f + 0.5f * std::sin(t_ * 0.045f);
-    const float bx = (84.0f + 30.0f * bank) * sx, by = 87.5f * sy, rx = 15.0f * sx, ry = 2.6f * sy;
+    const float bx = (84.0f + 30.0f * bank) * sx, by = 89.0f * sy, rx = 15.0f * sx, ry = 1.8f * sy;
     for (int y = static_cast<int>(by - ry); y <= static_cast<int>(by + ry); ++y)
         for (int x = static_cast<int>(bx - rx); x <= static_cast<int>(bx + rx); ++x) {
             const float ex = (x + 0.5f - bx) / rx, ey = (y + 0.5f - by) / ry;
             const float d2 = ex * ex + ey * ey;
             if (d2 < 1.0f)
-                cv_.blend(x, y, mist, 0.45f * (0.5f + amount) * (1.0f - d2) * (1.0f - d2));
+                cv_.blend(x, y, mist, 0.32f * (0.5f + amount) * (1.0f - d2) * (1.0f - d2));
         }
 }
 
@@ -603,7 +603,7 @@ void HalloweenLaneScene::draw_rain(float dt)
     rain_.resize(want);
     const float slant = (L.wind < 0.0f ? -1.0f : 1.0f) * (0.16f + 0.18f * std::min(1.0f, std::fabs(L.wind)));
     const float norm = 1.0f / std::sqrt(1.0f + slant * slant);
-    const Rgb drop{0.52f, 0.54f, 0.72f};
+    const Rgb drop{0.62f, 0.66f, 0.86f};
     for (auto& r : rain_) {
         r.y += r.speed * dt;
         r.x += r.speed * slant * dt;
@@ -619,7 +619,7 @@ void HalloweenLaneScene::draw_rain(float dt)
             if (y > ground(r))
                 continue;
             cv_.blend(static_cast<int>((r.x - d * slant * norm) * sx), static_cast<int>(y * sy), drop,
-                      (0.12f + 0.26f * r.near) * (1.0f - f));
+                      (0.18f + 0.40f * r.near) * (1.0f - f));
         }
     }
 }
@@ -632,20 +632,20 @@ void HalloweenLaneScene::draw_wet_reflections()
         return;
     const float sx = cv_.w / 128.0f, sy = cv_.h / 128.0f;
     for (const auto& p : Pumpkins) {
-        if (p.r < 4.0f)
+        if (p.r < 6.0f)
             continue;
         const float f = flicker(t_, p.phase);
-        const float step = 0.9f + 0.18f * p.r;
-        for (int j = 0; j < 6; ++j) {
-            const float y = p.y + 1.15f * p.r + static_cast<float>(j) * step;
+        const float step = 1.25f;
+        for (int j = 0; j < 9; ++j) {
+            const float y = p.y + 0.95f * p.r + static_cast<float>(j) * step;
             if (y * sy >= cv_.h)
                 break;
             // Ripples break the streak into dashes that come and go.
             if (hash01(static_cast<uint32_t>(j * 131 + static_cast<int>(t_ * 3.0f + p.phase * 5.0f) * 17)) < 0.25f)
                 continue;
-            const float half = p.r * (0.55f - 0.07f * static_cast<float>(j));
+            const float half = p.r * (0.30f - 0.02f * static_cast<float>(j));
             const float cx = p.x + 0.7f * std::sin(t_ * 1.6f + static_cast<float>(j) * 2.1f + p.phase);
-            const float a = 0.48f * std::min(1.0f, wet * 1.3f) * f * (1.0f - static_cast<float>(j) / 6.5f);
+            const float a = 0.6f * std::min(1.0f, wet * 1.3f) * f * (1.0f - static_cast<float>(j) / 9.5f);
             for (int x = static_cast<int>((cx - half) * sx); x <= static_cast<int>((cx + half) * sx); ++x) {
                 const float u = std::fabs((x + 0.5f) / sx - cx) / half;
                 cv_.add(x, static_cast<int>(y * sy), Ember, a * (1.0f - u * u));
