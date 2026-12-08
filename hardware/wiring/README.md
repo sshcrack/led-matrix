@@ -8,7 +8,7 @@ Bought modules wired by hand, no custom PCB. Display: 2 × 2 Waveshare P3 64 × 
 (one per panel, one for Pi + halo) on the inside of the plywood back
 ([`../oak-panel/`](../oak-panel/README.md), `v08.py`). The bench build of 2026-11-23 used two
 20 A modules and an LM2596 and ran both panel groups and the halo; [`schematic.html`](schematic.html)
-still shows that bench build. Not yet fitted, soak-tested or hot-plug-tested (checklist in
+still shows that bench build and is marked outdated: wire v0.8 from this page. Not yet fitted, soak-tested or hot-plug-tested (checklist in
 [#172](https://github.com/sshcrack/led-matrix/issues/172)).
 
 ```mermaid
