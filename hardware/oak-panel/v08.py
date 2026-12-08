@@ -348,7 +348,13 @@ def build_pod():
     for i in range(7):
         x = px0 + 8 + i * 11
         pod = pod.cut(box(x, x + 5, py0 + 8, py1 - 8, top - POD_ROOF, top))
-    pod = pod.cut(v07.cyl_x(HALO_EXIT[0], Z_PLY + POD_BOSS_H + 4.0, HALO_EXIT[1], x0, x0 + w))
+    # halo cable exit through wall and ledge slope, teardrop pointing at the plywood (prints roof-down)
+    hy, hz, hr = HALO_EXIT[0], Z_PLY + POD_BOSS_H + 4.0, HALO_EXIT[1] / 2
+    hl = w + POD_LEDGE + 1.0
+    tip = (cq.Workplane("YZ").polyline([(-hr / math.sqrt(2), -hr / math.sqrt(2)), (0, -hr * math.sqrt(2)),
+                                         (hr / math.sqrt(2), -hr / math.sqrt(2))]).close().extrude(hl)
+           .translate((x0, hy, hz)))
+    pod = pod.cut(v07.cyl_x(hy, hz, 2 * hr, x0, x0 + hl).union(tip))
     return pod
 
 
