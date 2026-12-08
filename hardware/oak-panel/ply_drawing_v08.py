@@ -192,6 +192,12 @@ lines(156, 180, [
     "1 Auftrag: Halo-Teile",
     "1 Auftrag: Gehäuse, Schienen, Puffer und Röhrchen",
     "",
+    "## Online bestellen",
+    "16 x M3 x 30 ISO 7380 (in keinem Baumarkt; + Reserve)",
+    "2 x HUB75-Flachbandkabel 16-polig, 30 cm",
+    "   (Pi -> obere und untere linke Panel; die",
+    "   kurzen Kabel zwischen den Panels sind dabei)",
+    "",
     "## Unterlagen",
     "Bohrtabelle S. 4, A4-Schablonen S. 5-10.",
 ], 9, 4.7)

@@ -200,9 +200,11 @@ clearances in `../oak-panel/v08.py` and the drill plan:
 v0.8: Mean Well GST160A24-R7B, Kycon KPJX-PM-4S-S, 5 × Hailege H-1-1543 24→5.2 V 5 A (6 with a
 spare), 2 × TRU Components 1587493 inline blade fuse holders with 7.5 A and 3 A blade fuses,
 1000 µF 35 V capacitor (halo), WAGO 221-415 (5-way) × 2 and 221-413 (3-way) × 4 plus the two
-that join the socket leads.
+that join the socket leads, 2 × 16-pin HUB75 ribbon 30 cm (Pi to the two left panels; the CAD
+estimates 125 and 143 mm straight runs, so the 15 cm jumpers that came with the panels are too
+short).
 
-Already owned: Raspberry Pi 3B, four panels, Electrodragon MPC1119, HUB75 ribbons, panel power
+Already owned: Raspberry Pi 3B, four panels, Electrodragon MPC1119, 15 cm HUB75 jumpers, panel power
 cables, 1.5 mm² wire, Pro Micro 5 V, WS2812B strip (30/m, 5 m), resistors, heat-shrink, cable
 ties, IEC C13 mains cord. From the bench build: 2 × Weishuo Y2-T2405 (24→5 V 20 A) and an
 LM2596 HW-411, not used in v0.8.
