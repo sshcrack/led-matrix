@@ -73,7 +73,8 @@ load before wiring it in.
 | Overheating | boards' current limit and thermal shutdown (unverified); check in the soak test |
 
 The halo, Pro Micro and the strip's GND return through the WAGO **GND Pi/halo**; the halo lead
-leaves the pod through its side hole and runs to the strip's feed point.
+leaves the pod through the hole in its top wall (left end), runs up between the left halo piece and
+rail-left and enters the strip at the top-left corner gap, where the strip's data and power start.
 
 ## Connections
 

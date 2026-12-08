@@ -51,7 +51,9 @@ the pine box and the HDF.
 
 - One 383 × 383 × 6 mm poplar plywood sheet on 16 printed spacer tubes (Ø9 × 19 mm), one per
   panel insert, held by 16 M3 × 30 through Ø6 holes. The panels are strapped together face down
-  first; the ±1.3 mm play lets the sheet follow the closed seams.
+  first; the ±1.3 mm play lets the sheet follow the closed seams. Each tube has a 3 mm M3 pilot
+  at one end: the screws go through the sheet from the back, a tube is threaded onto each, and
+  the sheet is lowered with them (the tubes cannot be placed blind under a wired sheet).
 - Under the sheet (Z 16–34): five Hailege 24 V → 5.2 V buck boards (measured 63.3 × 27.6 ×
   11.8 mm, leads clipped to 1.5 mm; 67 × 30 × 13 mm envelope on 2 mm foam tape, two ties each),
   two fuse holders (7.5 A input, 3 A halo; their tie holes are marked at the dry fit), two WAGO 221-415 and four 221-413 (each 24 V polarity
@@ -77,7 +79,9 @@ the pine box and the HDF.
   display is assembled elsewhere and arrives finished), then tighten them. With the keyholes' own ±1 mm the screw
   spacing (`WALL_SCREW["spacing"]`, nominal 260 mm) may be off by about ±5 mm. The v0.7
   M5 keepers are gone: with the halo fitted they could not be inserted or turned.
-- Halo pieces come in two mirror-image pairs per edge type (`halo-*-a` / `-b`, 2 of each). The
+- Halo pieces come in two mirror-image pairs per edge type (`halo-*-a` / `-b`, 2 of each),
+  debossed TA/TB (top and bottom) and SA/SB (sides) on the bed face: the two types share their
+  fixing pilots, so a swapped piece would screw on and cover a panel-screw hole. The
   panel screw under each piece and its 9 mm washer drop through a Ø10.5 bore and sit straight on
   the plywood like the other eight (±0.75 mm for template and seam errors; a printed seat would
   span the Ø6 plywood hole unsupported). All 16 panel screws get the same 4.2 mm thread.

@@ -74,8 +74,12 @@ def inserts():
     return out
 
 
+TUBE_PILOT = 3.0  # M3 pilot at one end: the tube threads onto the screw and is carried in blind
+
+
 def build_tube():
-    return cyl(0, 0, TUBE[0], 0, TUBE[1]).cut(cyl(0, 0, M3_CLEAR, 0, TUBE[1]))
+    t = cyl(0, 0, TUBE[0], 0, TUBE[1]).cut(cyl(0, 0, M3_CLEAR, 0, TUBE[1] - TUBE_PILOT))
+    return t.cut(cyl(0, 0, M3_PILOT, TUBE[1] - TUBE_PILOT, TUBE[1]))
 
 
 # --- Electronics on the plywood's inner face (foam tape + cable ties) -------------------------
@@ -253,7 +257,8 @@ DC_SOCKET_X = -45.0
 DC_SOCKET_Z = Z_PLY + 8.5  # 48.5: plug envelope clears the plywood, body clears the roof
 DC_SOCKET_PAD = (34.0, 15.0)  # width along X, thickness from the outer face
 DC_PLUG = (16.0, 40.0)  # envelope: diameter, length outside the socket (ESTIMATES)
-HALO_EXIT = (60.0, 6.0)  # y and diameter: halo cable leaves through the pod's -X wall
+HALO_EXIT = (-165.0, 6.0)  # x and diameter: halo cable leaves through the pod's +Y wall, up the free lane
+# between the left halo piece and rail-left to the top-left corner gap (strip feed and data start)
 
 
 def pod_window():
@@ -350,12 +355,12 @@ def build_pod():
         x = px0 + 8 + i * 11
         pod = pod.cut(box(x, x + 5, py0 + 8, py1 - 8, top - POD_ROOF, top))
     # halo cable exit through wall and ledge slope, teardrop pointing at the plywood (prints roof-down)
-    hy, hz, hr = HALO_EXIT[0], Z_PLY + POD_BOSS_H + 4.0, HALO_EXIT[1] / 2
+    hx, hz, hr = HALO_EXIT[0], Z_PLY + POD_BOSS_H + 4.0, HALO_EXIT[1] / 2
     hl = w + POD_LEDGE + 1.0
-    tip = (cq.Workplane("YZ").polyline([(-hr / math.sqrt(2), -hr / math.sqrt(2)), (0, -hr * math.sqrt(2)),
+    tip = (cq.Workplane("XZ").polyline([(-hr / math.sqrt(2), -hr / math.sqrt(2)), (0, -hr * math.sqrt(2)),
                                          (hr / math.sqrt(2), -hr / math.sqrt(2))]).close().extrude(hl)
-           .translate((x0, hy, hz)))
-    pod = pod.cut(v07.cyl_x(hy, hz, 2 * hr, x0, x0 + hl).union(tip))
+           .translate((hx, y1, hz)))
+    pod = pod.cut(cyl_y(hx, hz, 2 * hr, y1 - hl, y1).union(tip))
     return pod
 
 
@@ -421,6 +426,17 @@ def build_halo_piece(bore):
     for a in HALO_FIX:
         p = p.cut(cyl(a, HALO_FIX_U, M3_PILOT, Z_PLY, Z_PLY + 12.0 - PLY_T + 0.5))
     return p
+
+
+HALO_LABEL_AT = (95.0, 182.0)  # along, u: on the bed face, clear of bores and pilots
+
+
+def label_halo(shape, text, sx):
+    """Deboss `text` (T/S = top-bottom/side, A/B = hand) 0.6 mm into the bed face, readable from below."""
+    a, u = HALO_LABEL_AT
+    t = cq.Workplane("XY").text(text, 6.0, 0.6, combine=False, halign="center", valign="center")
+    t = t.mirror("YZ").translate((sx * a, u, Z_PLY))
+    return shape.cut(t)
 
 
 def _to_edge(shape, rot, mirror):

@@ -56,8 +56,10 @@ for bore in v08.halo_variants():
     shape = v08.build_halo_piece(bore)
     kind = "side" if bore[1] > 180 else "topbottom"
     for mir in (False, True):  # each edge has one piece and its mirror image; a mirror cannot be printed by turning
-        placed = [v08._to_edge(shape, rot, m) for _, b, rot, m in v08.halo_layout() if b == bore and m == mir]
-        printed = shape.mirror("YZ") if mir else shape
+        piece = v08.label_halo(shape.mirror("YZ") if mir else shape, ("S" if kind == "side" else "T") + ("B" if mir else "A"),
+                               -1 if mir else 1)
+        placed = [v08._to_edge(piece, rot, False) for _, b, rot, m in v08.halo_layout() if b == bore and m == mir]
+        printed = piece
         bb = printed.val().BoundingBox()
         parts[f"halo-{kind}-{'b' if mir else 'a'}"] = dict(asm=placed, print=printed.translate((-bb.xmin, 0, -v08.Z_PLY)),
                                                           qty=len(placed))
@@ -92,6 +94,9 @@ refs += [(n, "steel", s) for n, s in v08.wall_screws()]
 refs += [(n, "steel", s) for n, s in v08.screw_shapes()]
 refs += [(f"vent {x:.0f},{y:.0f}", "vent", v07.cyl(x, y, v08.VENT_D, v08.Z_CEIL - 1.0, v08.Z_PLY + 1.0))
          for x, y in v08.vent_holes()]
+# halo feed: from the pod's +Y exit up between the left halo piece and rail-left to the top-left corner gap
+refs.append(("halo feed lane", "corridor", v07.box(v08.HALO_EXIT[0] - 4.0, v08.HALO_EXIT[0] + 6.0, v08.POD["y1"],
+                                                  v08.HALO_SPAN[1] + 1.0, v08.Z_PLY, v08.Z_PLY + 6.0)))
 refs.append(("wall", "wall", v07.box(-300, 300, -300, 300, v08.Z_WALL, v08.Z_WALL + 5)))
 
 # --- Interference ----------------------------------------------------------------------------
@@ -106,7 +111,8 @@ solids += [(n, k, s.val()) for n, k, s in refs]
 ALLOWED_KINDS = {frozenset(p) for p in [("zone",), ("zone", "corridor"), ("corridor",), ("corridor", "plug"),
                                         ("lever", "panel"), ("lever", "plug"), ("lever", "corridor"), ("lever", "zone"),
                                         ("vent", "zone"), ("vent", "corridor"), ("vent", "plug"), ("vent", "lever")]}
-ALLOWED_NAMES = [("DC plug", "DC socket"), ("wall screw shank", "wall"), ("wall screw head", "wall screw shank")]
+ALLOWED_NAMES = [("spacer-tube", "shank"),  # the tube's end pilot threads onto the panel screw
+                 ("DC plug", "DC socket"), ("wall screw shank", "wall"), ("wall screw head", "wall screw shank")]
 
 
 def overlap(a, b):
