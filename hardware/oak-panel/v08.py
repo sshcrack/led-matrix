@@ -62,6 +62,7 @@ WASHER = (9.0, 0.8)  # DIN 9021 3.2 x 9
 PANEL_SCREW_L = 30.0
 M3_BUTTON = (5.7, 1.7)  # ISO 7380 head
 M3_PAN = (5.6, 3.0)  # pan / cylinder head of the M3 x 20 the owner has
+RAIL_WASHER = (12.0, 1.0)  # DIN 9021 M4 (4.3 x 12) under the rail screws: Ø6 holes let each rail slide +-1.5 mm
 
 
 def inserts():
@@ -549,7 +550,8 @@ def inside_screws():
     out = [(f"halo fix {x:.0f},{y:.0f}", x, y, 12.0, M3_BUTTON) for x, y in halo_fix_points()]
     out += [(f"pod {x:.0f},{y:.0f}", x, y, 12.0, M3_BUTTON) for x, y in pod_screws()]
     out += [(f"bumper {x:.0f},{y:.0f}", x, y, 12.0, M3_BUTTON) for x, y in BUMPERS]
-    out += [(f"rail {x:.0f},{y:.0f}", x, y, RAIL_SCREW_L, M3_PAN) for x, y in rail_screws()]
+    rail_head = (RAIL_WASHER[0], M3_PAN[1] + RAIL_WASHER[1])
+    out += [(f"rail {x:.0f},{y:.0f}", x, y, RAIL_SCREW_L, rail_head) for x, y in rail_screws()]
     return out
 
 
@@ -586,7 +588,8 @@ def screw_checks():
         tip = seat - PANEL_SCREW_L
         out[f"panel M3 x 30 ({'washer' if washer else 'through halo'})"] = (tip, Z_INSERT - tip)
     out["inside M3 x 12 (halo, pod, bumpers)"] = (Z_PLY + 12.0 - PLY_T, 12.0 - PLY_T)
-    out["inside M3 x 20 (rails)"] = (Z_PLY + RAIL_SCREW_L - PLY_T, RAIL_SCREW_L - PLY_T)
+    grip = RAIL_SCREW_L - PLY_T - RAIL_WASHER[1]
+    out["inside M3 x 20 (rails)"] = (Z_PLY + grip, grip)
     return out
 
 
@@ -643,7 +646,8 @@ def vent_holes():
 def ply_holes():
     """[(x, y, what, d)] global."""
     holes = [(x, y, "panel screw", PLY_HOLE) for x, y in inserts()]
-    holes += [(x, y, f"M3 {name.split()[0]}", M3_CLEAR) for name, x, y, _, _ in inside_screws()]
+    holes += [(x, y, f"M3 {name.split()[0]}", PLY_HOLE if name.startswith("rail") else M3_CLEAR)
+              for name, x, y, _, _ in inside_screws()]
     holes += [(x, y, "cable tie", TIE_HOLE) for x, y in tie_holes()]
     holes += [(x, y, "vent", VENT_D) for x, y in vent_holes()]
     return holes

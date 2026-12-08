@@ -143,7 +143,7 @@ lines(lx, 170, [
     f"P  Panelschraube: 16 x Ø {fmt(v08.PLY_HOLE)} (M3 x 30 mit Spiel ±1,3)",
     f"H  Halo-Teile: {sum(1 for h in holes if h[2] == 'M3 halo')} x Ø 3,5",
     f"G  Pi-Gehäuse: {sum(1 for h in holes if h[2] == 'M3 pod')} x Ø 3,5",
-    f"S  Aufhängeschienen: {sum(1 for h in holes if h[2] == 'M3 rail')} x Ø 3,5",
+    f"S  Aufhängeschienen: {sum(1 for h in holes if h[2] == 'M3 rail')} x Ø 6 (Spiel zum Ausrichten)",
     f"U  Puffer: {sum(1 for h in holes if h[2] == 'M3 bumper')} x Ø 3,5",
     f"o  Kabelbinder: {sum(1 for h in holes if h[2] == 'cable tie')} x Ø 4",
     f"L  Lüftung: {sum(1 for h in holes if h[2] == 'vent')} x Ø {fmt(v08.VENT_D)} (unten Luft rein, oben raus)",
@@ -183,6 +183,7 @@ lines(12, 180, [
     "8 x Unterlegscheibe DIN 9021 3,2 x 9 (vorhanden)",
     f"{n_m3_12} x M3 x 12 Linsenkopf (vorhanden: Halo, Gehäuse, Puffer)",
     f"{n_m3_20} x M3 x 20 (vorhanden: Schienen)",
+    f"{n_m3_20} x Unterlegscheibe DIN 9021 M4 (4,3 x 12) unter die Schienenschrauben",
     "4 x M2,5 x 10 (vorhanden: Pi ans Gehäusedach)",
     "2 x M3 x 16 Linsenkopf (DC-Buchse; Flanschlöcher auf Ø 3,5 aufbohren)",
 ], 9, 4.7)
@@ -207,8 +208,10 @@ lines(12, 180, [
     "   Fenster nach gestrichelter Kontur aussägen, Kanten schleifen.",
     "",
     "## Zusammenbau",
-    "2  Auf dem Tisch, Innenseite nach oben: Halo-Teile, Schienen, Puffer und",
-    "   Pi-Gehäuse von der Innenseite mit M3 x 12 / M3 x 20 anschrauben.",
+    "2  Auf dem Tisch, Innenseite nach oben: Halo-Teile, Puffer und Pi-Gehäuse",
+    "   von der Innenseite mit M3 x 12 anschrauben. Schienen mit M3 x 20 und",
+    "   großer Scheibe nur locker anschrauben, die leere Platte an die Wand-",
+    "   schrauben hängen (siehe 9), Schienen festziehen, wieder abnehmen.",
     "3  Pi kopfüber mit 4 x M2,5 x 10 ans Gehäusedach, Pro Micro mit",
     "   Klebeband daneben. DC-Buchse ins Gehäuse.",
     "4  Wandler, Sicherung und WAGOs mit Schaumband auf die Innenseite,",
@@ -257,7 +260,7 @@ for i, (hx, hy, what, d) in enumerate(rows):
     txt(x + 60, y, fmt(hy), 7.5, anchor="right")
 
 # --- Pages 5-10: templates at 1:1 ------------------------------------------------------------------
-LABEL = {"panel screw": "P6", "M3 halo": "H3,5", "M3 pod": "G3,5", "M3 bumper": "U3,5", "M3 rail": "S3,5",
+LABEL = {"panel screw": "P6", "M3 halo": "H3,5", "M3 pod": "G3,5", "M3 bumper": "U3,5", "M3 rail": "S6",
          "cable tie": "K4", "vent": "L10"}
 
 for row in range(ROWS - 1, -1, -1):
@@ -359,7 +362,7 @@ for row in range(ROWS - 1, -1, -1):
         for i in range(11):
             mline(MX + 120 + 10 * i, 14, MX + 120 + 10 * i, 14 + (3 if i % 5 == 0 else 1.6), 0.3)
         txt(MX + 170, 18.5, "100 mm: nachmessen", 7, anchor="centre")
-        txt(MX, 26, "P6 Panelschraube Ø6 · H/G/U/S Ø3,5 · K4 Kabelbinder Ø4 · L10 Lüftung Ø10", 7)
+        txt(MX, 26, "P6 Panelschraube Ø6 · S6 Schiene Ø6 · H/G/U Ø3,5 · K4 Kabelbinder Ø4 · L10 Lüftung Ø10", 7)
 
 c.save()
 print(args.output, Counter(h[2] for h in holes))
