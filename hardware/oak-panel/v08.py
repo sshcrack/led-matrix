@@ -362,6 +362,8 @@ HALO_LIFT = 2.0  # outer floor corner above the plywood
 HALO_SPAN = (0.25, 169.5)  # from the edge centre; the corner washers stay clear
 HALO_SEAT = 1.2  # panel-screw head seat above the plywood (head under the strip)
 HALO_BORE = 6.6  # access for the ISO 7380 head and a 2 mm hex key, through the channel floor
+HALO_SEAT_HOLE = 4.5  # panel screw through the seat: +-0.75 mm for template and seam errors, head 5.7 still bears
+HALO_LIP_ANGLE = 65.0  # lip underside from the channel floor: >= 45 deg from horizontal on both sides at 20 deg tilt
 HALO_FIX = (50.0, 140.0)  # along the edge: M3 x 12 from the plywood's inner face
 HALO_FIX_U = 176.5  # outward position of those pilots: thickest part under the channel
 
@@ -389,7 +391,9 @@ def halo_profile_pts():
     utop, ztop = m(W / 2, D + HALO_SHIELD)
     filler = [(uil, Z_PLY), (E, Z_PLY), (E, ztop), (ulo, zlo), (uil, zil)]
     iw, ow = HALO["inner_w"], HALO["inner_w"] - 2 * lip
-    cavity = [m(-iw / 2, f), m(iw / 2, f), m(iw / 2, f + ih), m(-iw / 2, f + ih)]
+    c = lip * math.tan(math.radians(HALO_LIP_ANGLE))  # chamfer under each lip: prints without support
+    cavity = [m(-iw / 2, f), m(iw / 2, f), m(iw / 2, f + ih - c), m(ow / 2, f + ih), m(-ow / 2, f + ih),
+              m(-iw / 2, f + ih - c)]
     opening = [m(-ow / 2, f + ih - 0.01), m(ow / 2, f + ih - 0.01), m(ow / 2, D + 0.01), m(-ow / 2, D + 0.01)]
     return outer, filler, cavity, opening
 
@@ -402,7 +406,7 @@ def build_halo_piece(bore):
     p = _uz_prism(outer, x0, x1).union(_uz_prism(filler, x0, x1))
     p = p.cut(_uz_prism(cavity, x0, x1)).cut(_uz_prism(opening, x0, x1))
     a, u = bore
-    p = p.cut(cyl(a, u, M3_CLEAR, Z_PLY, Z_PLY + HALO_SEAT))
+    p = p.cut(cyl(a, u, HALO_SEAT_HOLE, Z_PLY, Z_PLY + HALO_SEAT))
     p = p.cut(cyl(a, u, HALO_BORE, Z_PLY + HALO_SEAT, Z_PLY + 20))
     for a in HALO_FIX:
         p = p.cut(cyl(a, HALO_FIX_U, M3_PILOT, Z_PLY, Z_PLY + 12.0 - PLY_T + 0.5))
@@ -448,11 +452,12 @@ def halo_fix_points():
 
 
 def halo_strip_envelope():
-    """Strip in the top-right channel (10 x 2.63 mm on the channel floor)."""
-    w, t = 10.0, 2.63
+    """Strip in the top-right channel: 10 x 0.8 mm PCB with tape, 5.4 mm wide LEDs to 2.63 mm."""
+    w, t, pcb, led = 10.0, 2.63, 0.8, 5.4
     f = HALO["floor"]
     m = _halo_map
-    pts = [m(-w / 2, f), m(w / 2, f), m(w / 2, f + t), m(-w / 2, f + t)]
+    pts = [m(-w / 2, f), m(w / 2, f), m(w / 2, f + pcb), m(led / 2, f + pcb), m(led / 2, f + t), m(-led / 2, f + t),
+           m(-led / 2, f + pcb), m(-w / 2, f + pcb)]
     return _uz_prism(pts, HALO_SPAN[0] + 2, HALO_SPAN[1] - 2)
 
 

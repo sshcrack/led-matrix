@@ -169,7 +169,7 @@ c.setPageSize(landscape(A4))
 n_m3_12 = sum(1 for *_, L, _ in v08.inside_screws() if L == 12.0)
 n_m3_20 = sum(1 for *_, L, _ in v08.inside_screws() if L == 20.0)
 n_ties = 2 * (len(v08.BOARDS) + len(v08.FUSES))  # two ties per board and fuse holder
-header("Einkaufsliste Bauhaus", "Holzzuschnitt im Baumarkt. Bohrungen und Fenster machst du zu Hause.")
+header("Einkaufsliste Bauhaus", "Holzzuschnitt im Baumarkt. Bohrungen und Fenster in der Werkstatt.")
 lines(12, 180, [
     "## Bauhaus / Baumarkt",
     f"Pappelsperrholz {fmt(v08.PLY_T)} mm, Zuschnitt {fmt(2 * E)} x {fmt(2 * E)} mm (Toleranz lieber -1 als +1)",
@@ -200,12 +200,11 @@ c.showPage()
 header("Arbeitsablauf", "Die Schablonen zeigen die Wandseite. Die Innenseite der Rückwand liegt beim Anzeichnen unten.")
 lines(12, 180, [
     "## Rückwand vorbereiten",
-    "1  Schablonen S. 5-10 in A4 quer bei 100 % drucken. Jeden 100-mm-Balken",
-    "   nachmessen. Blätter nach dem Kachelplan anordnen, eine Papierkante je Stoß",
-    "   am Kachelrahmen abschneiden und die 10-mm-Streifen deckungsgleich kleben.",
-    "   Die Außenkanten der Schablone bündig an der Rückwand ausrichten.",
-    "   Lochmitten durchstechen, Ø 2 vorbohren und nach Kennung aufbohren.",
-    "   Fenster nach gestrichelter Kontur aussägen, Kanten schleifen.",
+    "1  Schablonen S. 5-10 in A4 quer bei 100 % drucken, beide 100-mm-Balken je",
+    "   Seite nachmessen. Blätter nach Kachelplan kleben (10-mm-Streifen deckungs-",
+    "   gleich). Schablone mittig auflegen: Überstand links = rechts, oben = unten.",
+    "   Lochmitten durchstechen, Ø 2 vorbohren, nach Kennung aufbohren. Löcher K",
+    "   neben den Sicherungen erst nach dem Probelegen (4). Fenster aussägen.",
     "",
     "## Zusammenbau",
     "2  Auf dem Tisch, Innenseite nach oben: Halo-Teile, Puffer und Pi-Gehäuse",
@@ -214,8 +213,10 @@ lines(12, 180, [
     "   schrauben drücken und die Kopfmitten markieren. Streifen auf die Schienen",
     "   legen, Schienen schieben bis die Marken mittig über den Schlitzen liegen,",
     "   dann festziehen.",
+    "   Probehängen: zwei Schrauben im Papierabstand 10 mm vorstehend in ein Brett.",
     "3  Pi kopfüber mit 4 x M2,5 x 10 ans Gehäusedach, Pro Micro mit",
-    "   Klebeband daneben. DC-Buchse ins Gehäuse.",
+    "   Klebeband daneben. DC-Buchse ins Gehäuse, Stecker vor dem Aufhängen rein;",
+    "   Kabel hinten zur unteren linken Ecke führen (Lücke zwischen den Halo-Teilen).",
     "4  Wandler, Sicherung und WAGOs mit Schaumband auf die Innenseite,",
     "   Wandler und Sicherung zusätzlich mit Kabelbindern. Komplett verdrahten,",
     "   solange das Holz frei liegt (die WAGO-Hebel brauchen Platz zum Öffnen).",
@@ -227,9 +228,8 @@ lines(12, 180, [
     "   Scheibe, 8 x M3 x 30 durch die Halo-Teile (Inbus durch die Bohrung).",
     "   Erst alle locker, Fugen prüfen, dann über Kreuz festziehen.",
     "8  LED-Streifen zuletzt in den Halo-Kanal legen (deckt die 8 Schrauben).",
-    "9  Aufhängen: Display ca. 12 mm zu hoch halten, die Schraubenköpfe durch die",
-    "   runden Löcher der Schienen stecken und das Display absenken. Zum Abnehmen",
-    "   ca. 12 mm anheben und nach vorn abziehen.",
+    "9  Aufhängen: Display 13-14 mm zu hoch halten, Schraubenköpfe durch die runden",
+    "   Löcher stecken, absenken. Zum Abnehmen 13-14 mm anheben, nach vorn ziehen.",
     "",
     "Zum Abnehmen später: Streifen an den 8 Stellen anheben, 16 Schrauben raus.",
 ], 9, 4.7)
@@ -273,7 +273,7 @@ for row in range(ROWS - 1, -1, -1):
         ty0 = row * (TH - OVER)
         name = f"{'ABC'[ROWS - 1 - row]}{col + 1}"
         header(f"Schablone {name} (1:1)  -  links {fmt(tx0)} bis {fmt(tx0 + TW)}, unten {fmt(ty0)} bis {fmt(ty0 + TH)}",
-               "Mit 100 % drucken (nicht 'an Seite anpassen'), Balken unten nachmessen. Grau: 10 mm Überlappung "
+               "Mit 100 % drucken (nicht 'an Seite anpassen'), beide 100-mm-Balken nachmessen. Grau: 10 mm Überlappung "
                "mit der Nachbarschablone. A oben, C unten; 1 links, 2 rechts.")
         tile_map(237, 113, 17, name)
 
@@ -364,6 +364,14 @@ for row in range(ROWS - 1, -1, -1):
         for i in range(11):
             mline(MX + 120 + 10 * i, 14, MX + 120 + 10 * i, 14 + (3 if i % 5 == 0 else 1.6), 0.3)
         txt(MX + 170, 18.5, "100 mm: nachmessen", 7, anchor="centre")
+        mline(222, 35, 222, 135, 0.5)  # vertical bar: printers can scale the two axes differently
+        for i in range(11):
+            mline(222, 35 + 10 * i, 222 + (3 if i % 5 == 0 else 1.6), 35 + 10 * i, 0.3)
+        c.saveState()
+        c.translate(219 * mm, 85 * mm)
+        c.rotate(90)
+        txt(0, 0, "100 mm: nachmessen", 7, anchor="centre")
+        c.restoreState()
         txt(MX, 26, "P6 Panelschraube Ø6 · S6 Schiene Ø6 · H/G/U Ø3,5 · K4 Kabelbinder Ø4 · L10 Lüftung Ø10", 7)
 
 c.save()

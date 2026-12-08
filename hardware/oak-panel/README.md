@@ -70,14 +70,20 @@ the pine box and the HDF.
   face. Eight of the panel screws pass through the halo pieces under the strip (ISO 7380 button
   heads only; a DIN 912 head leaves 0.26 mm to the strip).
 - **Hanging**: each rail has a keyhole plate between screw head and wall (Ø11 entry, 6.5 mm slot,
-  12 mm drop). Hold the display about 12 mm high, push the heads through the entry holes and let
+  12 mm drop). Hold the display 13–14 mm high, push the heads through the entry holes and let
   it down; the slot tops rest on the shanks. It unhooks only after a lift of about 10 mm. The
   rail screws sit in Ø6 holes under DIN 9021 M4 washers, so each rail slides ±1.5 mm: screw the
   rails on loosely and set them to a paper strip pressed over both wall-screw heads at home (the
   display is assembled elsewhere and arrives finished), then tighten them. With the keyholes' own ±1 mm the screw
   spacing (`WALL_SCREW["spacing"]`, nominal 260 mm) may be off by about ±5 mm. The v0.7
   M5 keepers are gone: with the halo fitted they could not be inserted or turned.
-- Halo pieces come in two mirror-image pairs per edge type (`halo-*-a` / `-b`, 2 of each).
+- Halo pieces come in two mirror-image pairs per edge type (`halo-*-a` / `-b`, 2 of each). The
+  panel screw passes their seat through Ø4.5 (±0.75 mm for template and seam errors); the lips have
+  a 65° chamfer underneath so they print without support.
+- Hanging lift: 13–14 mm (at 12 mm a 1 mm offset can catch the rail; at 16 mm the left head reaches
+  the pod). Test-hang at the workshop on two screws in a board, set from the paper strip.
+- The DC plug goes in before hanging; its cable runs down the back to the bottom-left corner gap
+  between the halo pieces (the gap behind a halo piece to the wall is only 4.7 mm).
 - Two print jobs, PETG, no supports (every overhang ≤ 45° or a short bridge; rails print wall side
   down): halo pieces (~€17) and pod + rails + bumpers + tubes (~€18), PrusaSlicer 0.2 mm,
   4 perimeters, 25 % infill at €25/kg + €1/h.

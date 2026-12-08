@@ -69,8 +69,11 @@ load before wiring it in.
 | Short or overload after a panel board | the board's current limit (unverified); 1.5 mm² and the panel cable carry more than it delivers |
 | Short in the halo lead or strip (thin wires, laid in the channel near screws) | 3 A blade fuse in the halo +5 V lead |
 | Reverse polarity | keyed, latching DIN plug; meter-check the socket wiring once |
-| Hot-plugging the brick | fine: the capacitor-charging spike is short and the input fuse has margin |
+| Hot-plugging the brick | not tested with the five boards; plug the brick into the display first, then into mains |
 | Overheating | boards' current limit and thermal shutdown (unverified); check in the soak test |
+
+The halo, Pro Micro and the strip's GND return through the WAGO **GND Pi/halo**; the halo lead
+leaves the pod through its side hole and runs to the strip's feed point.
 
 ## Connections
 
@@ -116,7 +119,7 @@ panel, Pi/halo) are stacked in the top-right quadrant, one board sits in each bo
 | Board 5 OUT+ | WAGO **5 V Pi/halo** (221-413) | ports: board in, Electrodragon VIN, halo fuse |
 | Board 5 OUT− | WAGO **GND Pi/halo** (221-413) | ports: board in, Electrodragon GND, halo GND |
 | WAGO 5 V Pi/halo | Electrodragon **VIN** screw terminal | max 5.5 V; the board gives 5.2–5.3 V |
-| WAGO GND Pi/halo | Electrodragon **GND** screw terminal | |
+| WAGO GND Pi/halo | Electrodragon **GND** screw terminal | also takes the Pro Micro GND wire (two wires in the terminal, twisted or in a twin ferrule) |
 
 - VIN feeds the Pi's 5 V rail past its micro-USB input protection, so never connect a board
   that reads above 5.4 V.
@@ -132,9 +135,9 @@ Micro drives the strip from its 5 V pin 6.
 |---|---|---|
 | Electrodragon **IO14** (Pi GPIO14, header pin 8) | 730 Ω → Pro Micro **RXI** (pin 0, `Serial1`) | 3.3 V UART TX; leave the Pro Micro TX pin unconnected |
 | Electrodragon **GND** | Pro Micro **GND** | common signal reference |
-| Halo +5 V (after the 3 A fuse) | Pro Micro **RAW** and strip +5 V | unplug the RAW wire before connecting USB to flash |
+| Halo +5 V (after the 3 A fuse, 0.75 mm²) | strip +5 V; solder the Pro Micro **RAW** wire to the same strip input pad | unplug the RAW wire before connecting USB to flash. RAW at 5.2 V is below SparkFun's 6 V spec; it worked on the bench (2026-11-23), the Pro Micro then runs at about 4.9 V |
 | Pro Micro **pin 6** | 330 Ω → strip **DIN** | 5 V data |
-| — | 1000 µF / ≥ 10 V electrolytic across strip +5 V/GND at the strip input | absorbs the switch-on surge |
+| — | 1000 µF / ≥ 10 V electrolytic across strip +5 V/GND at the strip input | absorbs the switch-on surge; solder it at the strip's feed pads in the halo corner gap and tape it to the plywood |
 
 The WS2812 libraries turn interrupts off while sending (≈1.2 ms for 40 LEDs), so UART bytes
 arriving then are lost. The firmware only updates the LEDs after a complete, checksummed frame,
@@ -178,8 +181,10 @@ clearances in `../oak-panel/v08.py` and the drill plan:
 3. Connect the Electrodragon and Pi to board 5.
 4. Connect the panels one at a time; run a dim scene, then a bright one.
 5. Add the halo and Pro Micro last.
-6. Soak with the back closed: a bright scene for 10 minutes, then feel (or measure) the boards
-   and fuse holders, and measure 5 V at a panel and at the Electrodragon during full white.
+6. Soak with the back closed and the display about 22 mm off a wall (or on its bumpers against a
+   board): full white until the board temperatures stop rising, at least 30 minutes. Record the
+   hottest board's temperature and the 5 V at a panel and at the Electrodragon. Do it at the
+   workshop before carrying the display home.
 
 ## Troubleshooting
 
