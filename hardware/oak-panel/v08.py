@@ -210,9 +210,10 @@ def cable_zones():
 
 
 def tie_holes():
-    """[(x, y)] global: pairs of tie holes across each board and the fuse."""
+    """[(x, y)] global: pairs of tie holes across each board. The fuse holders get theirs drilled at
+    the dry fit, where the wired holder actually lies and both faces of the hole are free."""
     out = []
-    for x0, x1, y0, y1 in list(board_rects().values()) + [fuse_rect(n) for n in FUSES]:
+    for x0, x1, y0, y1 in board_rects().values():
         xm = (x0 + x1) / 2
         for dx in (-(x1 - x0) / 4, (x1 - x0) / 4):
             out += [(xm + dx, y0 - 3.0), (xm + dx, y1 + 3.0)]
@@ -359,17 +360,21 @@ def build_pod():
 
 
 # --- Halo pieces (printed): channel tilted 20 deg outward with a shield above the outer wall --
-HALO = v07.HALO  # channel profile from the v0.7 coupon (10.7 inner width fits the strip)
-HALO_W = v07.HALO_BAND_W  # 15.5
-HALO_D = v07.HALO_DEPTH  # 6.1
+HALO_LIP_ANGLE = 65.0  # lip underside from the channel floor: >= 45 deg from horizontal on both sides at 20 deg tilt
+HALO_STRIP_ROOM = 2.95  # full-width height above the floor: the measured 10.0 x 2.63 sleeve + 0.3
+_lip = 1.0  # lip overhang (and thickness): the 8.7 opening still holds the 10 mm strip 0.65 per side
+# Coupon profile (#170: 10.7 wide, flat 1.2 lips) with the walls kept full width up to the strip's top and
+# the support-free chamfer above it, so the chamfer never narrows the room the strip needs.
+HALO = dict(v07.HALO, lip=_lip, inner_h=HALO_STRIP_ROOM + _lip * math.tan(math.radians(HALO_LIP_ANGLE)))
+HALO_W = HALO["inner_w"] + 2 * HALO["wall"]  # 15.5
+HALO_D = HALO["floor"] + HALO["inner_h"] + HALO["lip"]  # 7.7
 HALO_TILT = 20.0
 HALO_SHIELD = 4.5  # outer wall extended past the opening: hides the LEDs from the side
 HALO_LIFT = 2.0  # outer floor corner above the plywood
 HALO_SPAN = (0.25, 169.5)  # from the edge centre; the corner washers stay clear
-HALO_SEAT = 1.2  # panel-screw head seat above the plywood (head under the strip)
-HALO_BORE = 6.6  # access for the ISO 7380 head and a 2 mm hex key, through the channel floor
-HALO_SEAT_HOLE = 4.5  # panel screw through the seat: +-0.75 mm for template and seam errors, head 5.7 still bears
-HALO_LIP_ANGLE = 65.0  # lip underside from the channel floor: >= 45 deg from horizontal on both sides at 20 deg tilt
+# The panel screw under each piece gets the same 9 mm washer as the others, straight on the plywood:
+# the halo keeps no seat (a printed ring over the 6 mm plywood hole would carry the clamp load unsupported).
+HALO_BORE = 10.5  # washer 9 + head pass through; +-0.75 mm for template and seam errors
 HALO_FIX = (50.0, 140.0)  # along the edge: M3 x 12 from the plywood's inner face
 HALO_FIX_U = 176.5  # outward position of those pilots: thickest part under the channel
 
@@ -412,8 +417,7 @@ def build_halo_piece(bore):
     p = _uz_prism(outer, x0, x1).union(_uz_prism(filler, x0, x1))
     p = p.cut(_uz_prism(cavity, x0, x1)).cut(_uz_prism(opening, x0, x1))
     a, u = bore
-    p = p.cut(cyl(a, u, HALO_SEAT_HOLE, Z_PLY, Z_PLY + HALO_SEAT))
-    p = p.cut(cyl(a, u, HALO_BORE, Z_PLY + HALO_SEAT, Z_PLY + 20))
+    p = p.cut(cyl(a, u, HALO_BORE, Z_PLY, Z_PLY + 20))
     for a in HALO_FIX:
         p = p.cut(cyl(a, HALO_FIX_U, M3_PILOT, Z_PLY, Z_PLY + 12.0 - PLY_T + 0.5))
     return p
@@ -458,12 +462,11 @@ def halo_fix_points():
 
 
 def halo_strip_envelope():
-    """Strip in the top-right channel: 10 x 0.8 mm PCB with tape, 5.4 mm wide LEDs to 2.63 mm."""
-    w, t, pcb, led = 10.0, 2.63, 0.8, 5.4
+    """Strip in the top-right channel: the measured sleeve, a full 10.0 x 2.63 mm rectangle."""
+    w, t = 10.0, 2.63
     f = HALO["floor"]
     m = _halo_map
-    pts = [m(-w / 2, f), m(w / 2, f), m(w / 2, f + pcb), m(led / 2, f + pcb), m(led / 2, f + t), m(-led / 2, f + t),
-           m(-led / 2, f + pcb), m(-w / 2, f + pcb)]
+    pts = [m(-w / 2, f), m(w / 2, f), m(w / 2, f + t), m(-w / 2, f + t)]
     return _uz_prism(pts, HALO_SPAN[0] + 2, HALO_SPAN[1] - 2)
 
 
@@ -571,10 +574,8 @@ def panel_screws():
     bores = halo_bores()
     out = []
     for x, y in inserts():
-        if (round(x, 3), round(y, 3)) in bores:
-            out.append((f"panel screw {x:.0f},{y:.0f} (through halo)", x, y, Z_PLY + HALO_SEAT, False))
-        else:
-            out.append((f"panel screw {x:.0f},{y:.0f}", x, y, Z_PLY + WASHER[1], True))
+        tag = " (through halo)" if (round(x, 3), round(y, 3)) in bores else ""
+        out.append((f"panel screw {x:.0f},{y:.0f}{tag}", x, y, Z_PLY + WASHER[1], True))
     return out
 
 
@@ -595,9 +596,8 @@ def screw_shapes():
 def screw_checks():
     """{what: (tip z, thread engagement mm)}."""
     out = {}
-    for washer, seat in ((True, Z_PLY + WASHER[1]), (False, Z_PLY + HALO_SEAT)):
-        tip = seat - PANEL_SCREW_L
-        out[f"panel M3 x 30 ({'washer' if washer else 'through halo'})"] = (tip, Z_INSERT - tip)
+    tip = Z_PLY + WASHER[1] - PANEL_SCREW_L
+    out["panel M3 x 30 (washer)"] = (tip, Z_INSERT - tip)
     out["inside M3 x 12 (halo, pod, bumpers)"] = (Z_PLY + 12.0 - PLY_T, 12.0 - PLY_T)
     grip = RAIL_SCREW_L - PLY_T - RAIL_WASHER[1]
     out["inside M3 x 20 (rails)"] = (Z_PLY + grip, grip)

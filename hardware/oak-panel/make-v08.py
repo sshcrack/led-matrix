@@ -192,8 +192,8 @@ behind = {n: round(s.BoundingBox().zmax, 2) for n, k, s in solids if n.startswit
 for n, z in behind.items():
     assert v08.Z_WALL - z >= 1.5, (n, z)
 corner_gap = 2 * (v08.E - v08.HALO_SPAN[1])
-# every halo piece carries exactly one panel screw, and those are the screws without a washer
-assert len(v08.halo_bores()) == 8 and sum(1 for *_, w in v08.panel_screws() if not w) == 8
+# every halo piece carries exactly one panel screw, on a washer straight on the plywood
+assert len(v08.halo_bores()) == 8 and sum(1 for n, *_ in v08.panel_screws() if "through halo" in n) == 8
 
 # HUB75 ribbons: straight-line distance from the Pi stack centre to each chain input, + 30 mm
 # for the fold down to the plug. The real path is longer; the owner plans 30 cm ribbons.

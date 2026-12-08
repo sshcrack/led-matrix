@@ -54,7 +54,7 @@ the pine box and the HDF.
   first; the ±1.3 mm play lets the sheet follow the closed seams.
 - Under the sheet (Z 16–34): five Hailege 24 V → 5.2 V buck boards (measured 63.3 × 27.6 ×
   11.8 mm, leads clipped to 1.5 mm; 67 × 30 × 13 mm envelope on 2 mm foam tape, two ties each),
-  two fuse holders (7.5 A input, 3 A halo), two WAGO 221-415 and four 221-413 (each 24 V polarity
+  two fuse holders (7.5 A input, 3 A halo; their tie holes are marked at the dry fit), two WAGO 221-415 and four 221-413 (each 24 V polarity
   needs six ports; board 5's output splits to the Pi and the halo). Wiring:
   [`../wiring/README.md`](../wiring/README.md). `make-v08.py` keeps free: wire room at both board
   ends (20 mm), fuse leads (12 + 30 mm), WAGO wire entry (20 mm), the DC socket pigtail (25 mm),
@@ -68,7 +68,7 @@ the pine box and the HDF.
   133 × 62 mm window, the Pro Micro and the DC socket (teardrop bore, M3 × 16 through the opened
   flange holes); halo pieces, keyhole rails and bumpers, all screwed on from the sheet's inner
   face. Eight of the panel screws pass through the halo pieces under the strip (ISO 7380 button
-  heads only; a DIN 912 head leaves 0.26 mm to the strip).
+  heads only: a taller head reaches the strip).
 - **Hanging**: each rail has a keyhole plate between screw head and wall (Ø11 entry, 6.5 mm slot,
   12 mm drop). Hold the display 13–14 mm high, push the heads through the entry holes and let
   it down; the slot tops rest on the shanks. It unhooks only after a lift of about 10 mm. The
@@ -78,12 +78,17 @@ the pine box and the HDF.
   spacing (`WALL_SCREW["spacing"]`, nominal 260 mm) may be off by about ±5 mm. The v0.7
   M5 keepers are gone: with the halo fitted they could not be inserted or turned.
 - Halo pieces come in two mirror-image pairs per edge type (`halo-*-a` / `-b`, 2 of each). The
-  panel screw passes their seat through Ø4.5 (±0.75 mm for template and seam errors); the lips have
-  a 65° chamfer underneath so they print without support.
+  panel screw under each piece and its 9 mm washer drop through a Ø10.5 bore and sit straight on
+  the plywood like the other eight (±0.75 mm for template and seam errors; a printed seat would
+  span the Ø6 plywood hole unsupported). All 16 panel screws get the same 4.2 mm thread.
+- Channel profile: the v6 coupon's 10.7 mm width (#170) stays full width up to 2.95 mm above the
+  floor, so the measured 10.0 × 2.63 mm strip fits with its full rectangular section, and only
+  above that the 1.0 mm lips get a 65° chamfer (support-free at the 20° tilt). Opening 8.7 mm,
+  channel 7.7 mm deep. The strip runs over the eight bores (locally no lips for 10.5 mm).
 - Hanging lift: 13–14 mm (at 12 mm a 1 mm offset can catch the rail; at 16 mm the left head reaches
   the pod). Test-hang at the workshop on two screws in a board, set from the paper strip.
 - The DC plug goes in before hanging; its cable runs down the back to the bottom-left corner gap
-  between the halo pieces (the gap behind a halo piece to the wall is only 4.7 mm).
+  between the halo pieces (the gap behind a halo piece to the wall is 7.5 mm).
 - Two print jobs, PETG, no supports (every overhang ≤ 45° or a short bridge; rails print wall side
   down): halo pieces (~€17) and pod + rails + bumpers + tubes (~€18), PrusaSlicer 0.2 mm,
   4 perimeters, 25 % infill at €25/kg + €1/h.
@@ -204,7 +209,8 @@ Measured by the owner; details and confidence in `measurement-basis.json` and th
   All four panels hang the same way up. The plugs sit in the carrier's open middle; ribbon and
   power cables pass a 6 mm notch. HUB75 IN is upper left seen from the back.
 - **Halo strip** (owner's WS2812B 5 V, 30 LEDs/m, IP65): 10.0 × 2.63 mm; holds well in a
-  10.7 mm channel. Eight 5-LED segments (167 mm each).
+  10.7 mm channel with flat lips (v6 coupon; the v0.8 profile keeps that width up to the strip's
+  top). Eight 5-LED segments (167 mm each).
 
 ## Rebuild the files
 
