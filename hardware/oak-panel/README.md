@@ -73,7 +73,8 @@ the pine box and the HDF.
   12 mm drop). Hold the display about 12 mm high, push the heads through the entry holes and let
   it down; the slot tops rest on the shanks. It unhooks only after a lift of about 10 mm. The
   rail screws sit in Ø6 holes under DIN 9021 M4 washers, so each rail slides ±1.5 mm: screw the
-  rails on loosely, hang the bare sheet, tighten them. With the keyholes' own ±1 mm the screw
+  rails on loosely and set them to a paper strip pressed over both wall-screw heads at home (the
+  display is assembled elsewhere and arrives finished), then tighten them. With the keyholes' own ±1 mm the screw
   spacing (`WALL_SCREW["spacing"]`, nominal 260 mm) may be off by about ±5 mm. The v0.7
   M5 keepers are gone: with the halo fitted they could not be inserted or turned.
 - Halo pieces come in two mirror-image pairs per edge type (`halo-*-a` / `-b`, 2 of each).
