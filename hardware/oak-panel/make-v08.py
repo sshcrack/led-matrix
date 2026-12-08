@@ -198,6 +198,11 @@ behind = {n: round(s.BoundingBox().zmax, 2) for n, k, s in solids if n.startswit
 for n, z in behind.items():
     assert v08.Z_WALL - z >= 1.5, (n, z)
 corner_gap = 2 * (v08.E - v08.HALO_SPAN[1])
+# a 3 mm cylinder head (DIN 912) also fits under the strip, so either M3 x 30 head type works
+strip_piece = v08.halo_strip_envelope()
+for _, (a, u), _, _ in v08.halo_layout():
+    din912 = v08.cyl(a, u, 5.5, v08.Z_PLY + v08.WASHER[1], v08.Z_PLY + v08.WASHER[1] + 3.0 + 0.5)
+    assert strip_piece.intersect(din912).val().Volume() < 1e-3, ("DIN 912 head + 0.5 reaches the strip", a, u)
 # every halo piece carries exactly one panel screw, on a washer straight on the plywood
 assert len(v08.halo_bores()) == 8 and sum(1 for n, *_ in v08.panel_screws() if "through halo" in n) == 8
 

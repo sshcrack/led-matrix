@@ -69,8 +69,9 @@ the pine box and the HDF.
 - On the back: a printed pod (Z 40–58) with the Pi hanging upside down from its roof through a
   133 × 62 mm window, the Pro Micro and the DC socket (teardrop bore, M3 × 16 through the opened
   flange holes); halo pieces, keyhole rails and bumpers, all screwed on from the sheet's inner
-  face. Eight of the panel screws pass through the halo pieces under the strip (ISO 7380 button
-  heads only: a taller head reaches the strip).
+  face. Eight of the panel screws pass through the halo pieces under the strip. ISO 7380 button
+  heads or DIN 912 cylinder heads both fit (a 3 mm head leaves 0.7 mm to the strip at the side
+  pieces; `make-v08.py` checks it).
 - **Hanging**: each rail has a keyhole plate between screw head and wall (Ø11 entry, 6.5 mm slot,
   12 mm drop). Hold the display 13–14 mm high, push the heads through the entry holes and let
   it down; the slot tops rest on the shanks. It unhooks only after a lift of about 10 mm. The

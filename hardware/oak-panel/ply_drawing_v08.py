@@ -179,7 +179,7 @@ lines(12, 180, [
     "Spanngurt oder Zurrgurt, mind. 1,6 m (hält die Panels beim Verschrauben)",
     "",
     "## Schrauben",
-    "16 x M3 x 30 Linsenkopf ISO 7380 (neu kaufen; kein Zylinderkopf, der stößt am Streifen an)",
+    "16 x M3 x 30 Linsenkopf ISO 7380 oder Zylinderkopf DIN 912 (beide passen unter den Streifen)",
     "16 x Unterlegscheibe DIN 9021 3,2 x 9 (8 vorhanden, 8 dazu)",
     f"{n_m3_12} x M3 x 12 Linsenkopf (vorhanden: Halo, Gehäuse, Puffer)",
     f"{n_m3_20} x M3 x 20 (vorhanden: Schienen)",
@@ -193,7 +193,7 @@ lines(156, 180, [
     "1 Auftrag: Gehäuse, Schienen, Puffer und Röhrchen",
     "",
     "## Online bestellen",
-    "16 x M3 x 30 ISO 7380 (in keinem Baumarkt; + Reserve)",
+    "16 x M3 x 30 (falls nicht vorhanden): ISO 7380 oder DIN 912",
     "2 x HUB75-Flachbandkabel 16-polig, 30 cm",
     "   (Pi -> obere und untere linke Panel; die",
     "   kurzen Kabel zwischen den Panels sind dabei)",
@@ -242,7 +242,7 @@ lines(12, 181, [
     "9  Aufhängen: DC-Stecker rein, Kabel zur Ecke unten links. Display 13-14 mm zu",
     "   hoch halten, Köpfe durch die runden Löcher, absenken. Abnehmen: 13-14 mm",
     "   anheben, nach vorn ziehen. Öffnen später: Streifen an 8 Stellen anheben,",
-    "   16 Schrauben raus (2-mm-Inbus).",
+    "   16 Schrauben raus (Inbus 2 mm, bei DIN 912 2,5 mm).",
 ], 8.5, 4.2)
 tile_map(221, 112, 23)
 lines(199, 98, [
