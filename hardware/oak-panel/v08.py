@@ -78,7 +78,7 @@ def build_tube():
 
 
 # --- Electronics on the plywood's inner face (foam tape + cable ties) -------------------------
-BOARD = (66.0, 27.0, 10.0)  # envelope, long axis along X; terminals at both short ends (ESTIMATES)
+BOARD = (67.0, 30.0, 15.0)  # measured 63.3 x 27.6 x 11.8, leads clipped to 1.5 (2026-12-08) + room; long axis along X; VIN screw terminal by the DC jack, 5 V by the USB
 BOARD_BEND = 20.0  # wire room beyond each short end: straight run + bend toward the corridors
 FOAM_T = 1.0
 WAGO_5 = v07.WAGO_5  # (30.1 across the 5 levers, 21.1 along the wires, 8.4)
@@ -89,8 +89,8 @@ FUSE_LEAD = (12.0 + 30.0, 15.0)  # length beyond each end (12 straight + 30 for 
 TIE_HOLE = 4.0
 # name: (quadrant, x, y) quadrant-local centre, long axis along X.
 BOARDS = {
-    "panel top-right": ((1, 1), 0.0, -76.0),
-    "panel top-left": ((1, 1), 0.0, -40.0),
+    "panel top-right": ((1, 1), 0.0, -74.0),
+    "panel top-left": ((1, 1), 0.0, -39.0),
     "pi + halo": ((1, 1), 0.0, -4.0),
     "panel bottom-left": ((-1, -1), 0.0, -20.0),
     "panel bottom-right": ((1, -1), 0.0, -20.0),

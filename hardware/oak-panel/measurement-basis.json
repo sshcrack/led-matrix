@@ -256,7 +256,22 @@
       },
       "basis": "Read from owner ruler photos 2026-11-15 (about +-3 mm): (x0, x1, y0, y1) from the panel centre, rear view, connector half as +Y"
     },
-    "orientation": "Owner photo of the 2x2 array 2026-11-15: all four panels the same way up, data arrows the same direction, connectors in the same half of every panel"
+    "orientation": "Owner photo of the 2x2 array 2026-11-15: all four panels the same way up, data arrows the same direction, connectors in the same half of every panel",
+    "replacement_panels_2026_12_05": {
+      "basis": "Owner photo of a newly delivered panel rear and owner fit report, 2026-12-05",
+      "silkscreen": "21)64X64-32S-6.0, P3(2121)-64x64-32S",
+      "fit": "Owner reports the printed v6 trial carrier still fits (174 x 158 mm corner inserts unchanged)",
+      "connectors": "Same layout as connectors_xy_mm read from the photo (about +-4 mm, perspective): HUB75 IN -62..-52, power +9..+21, HUB75 OUT +52..+62, all in the connector half; populated 4-pin power header and two IDC headers, the other half carries unpopulated pads only",
+      "not_rechecked": "Plugged HUB75 height",
+      "led_tip_to_insert_face_mm": {
+        "value": 15,
+        "basis": "Owner measurement on a new panel 2026-12-05, approximate; matches led_tip_to_insert_face_mm"
+      },
+      "grid_height": {
+        "value": "flush with the insert faces",
+        "basis": "Owner straightedge check on a new panel 2026-12-05"
+      }
+    }
   },
   "print_service_pricing": {
     "minimum_per_print_eur": 5.0,
