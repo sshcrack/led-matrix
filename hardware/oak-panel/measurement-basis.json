@@ -291,5 +291,12 @@
     "terminals": "Screw terminal at each short end: VIN beside the DC jack, 5 V beside the USB-A socket",
     "no_load_output_v": 5.27,
     "basis": "Owner measurement of one board, 2026-12-08 (height includes the unclipped ~2.8 mm leads)"
+  },
+  "dc_plug": {
+    "part": "Mean Well GST160A24-R7B output plug (4-pin power DIN)",
+    "diameter_mm": 13.6,
+    "length_mm_rough": 40,
+    "basis": "Owner caliper measurement 2026-12-08, side to side across the moulded body",
+    "fit": "socket centre 8.5 mm above the plywood: 1.7 mm clearance; v0.8 keeps a 16 x 40 envelope"
   }
 }

@@ -48,10 +48,11 @@ WALL_GAP = 22.0  # plywood to wall; set by the rails and bumpers, the wall screw
 Z_WALL = Z_PLY + WALL_GAP  # 62
 
 ESTIMATES = {
-    "buck_board_mm": "Hailege H-1-1543 (amazon.de B07XFMMY1F) listing: 63 x 27 x 10; envelope 66 x 27 x 10 for the "
-                     "jack/USB overhang; screw terminals at both short ends. Measure the real boards.",
+    "buck_board_mm": "Hailege H-1-1543 measured 63.3 x 27.6 x 11.8 with leads clipped to 1.5 (owner 2026-12-08); "
+                     "BOARD envelope 67 x 30 x 13",
     "pi_stack_mm": "27 from the Pi underside to the highest wired fold (owner, rough)",
-    "dc_plug_mm": "16 diameter, 40 long envelope for the brick's 4-pin plug; not measured",
+    "dc_plug_mm": "measured 13.6 diameter (owner 2026-12-08, caliper side to side), about 40 long; the 16 x 40 "
+                  "envelope is kept, 1.7 mm of the real plug's clearance to the plywood",
     "pro_micro_mm": "33 x 18, 23 tall with the Dupont plugs on top",
     "panel_insert_thread_mm": "4 mm of thread assumed usable in the panel inserts (same as the v0.7 carriers)",
 }
@@ -256,7 +257,7 @@ WINDOW_MARGIN = 3.0
 DC_SOCKET_X = -45.0
 DC_SOCKET_Z = Z_PLY + 8.5  # 48.5: plug envelope clears the plywood, body clears the roof
 DC_SOCKET_PAD = (34.0, 15.0)  # width along X, thickness from the outer face
-DC_PLUG = (16.0, 40.0)  # envelope: diameter, length outside the socket (ESTIMATES)
+DC_PLUG = (16.0, 40.0)  # envelope: diameter, length outside the socket (real plug 13.6 mm, ESTIMATES)
 HALO_EXIT = (-165.0, 6.0)  # x and diameter: halo cable leaves through the pod's +Y wall, up the free lane
 # between the left halo piece and rail-left to the top-left corner gap (strip feed and data start)
 
