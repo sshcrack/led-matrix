@@ -150,7 +150,7 @@ lines(lx, 170, [
     "",
     "## Fenster",
     f"{fmt(wx1 - wx0)} x {fmt(wy1 - wy0)} mm, links {fmt(wx0)}, unten {fmt(wy0)}.",
-    "In den Ecken Ø 8 vorbohren, dann aussägen.",
+    "Ecken: Ø 8 an den Kreisen im Fenster vorbohren, dann aussägen.",
     "",
     "## Seiten",
     "S. 2  Einkaufsliste Bauhaus",
@@ -168,22 +168,23 @@ c.showPage()
 c.setPageSize(landscape(A4))
 n_m3_12 = sum(1 for *_, L, _ in v08.inside_screws() if L == 12.0)
 n_m3_20 = sum(1 for *_, L, _ in v08.inside_screws() if L == 20.0)
-n_ties = 2 * (len(v08.BOARDS) + 1)  # two ties per board and the fuse
+n_ties = 2 * (len(v08.BOARDS) + len(v08.FUSES))  # two ties per board and fuse holder
 header("Einkaufsliste Bauhaus", "Holzzuschnitt im Baumarkt. Bohrungen und Fenster machst du zu Hause.")
 lines(12, 180, [
     "## Bauhaus / Baumarkt",
     f"Pappelsperrholz {fmt(v08.PLY_T)} mm, Zuschnitt {fmt(2 * E)} x {fmt(2 * E)} mm (Toleranz lieber -1 als +1)",
     "Bohrer Ø 2, 3,5, 4, 6, 8 und 10 mm (Holz), Stichsäge mit feinem Blatt",
     f"Kabelbinder 2,5 mm breit, ca. 200 mm lang: {n_ties} Stück",
-    "Doppelseitiges Schaumklebeband ca. 1 mm (Montageband)",
+    "Doppelseitiges Schaumklebeband ca. 2 mm (Montageband)",
+    "Spanngurt oder Zurrgurt, mind. 1,6 m (hält die Panels beim Verschrauben)",
     "",
     "## Schrauben",
-    "16 x M3 x 30 Linsenkopf ISO 7380 (neu kaufen; Zylinderkopf DIN 912 geht auch)",
+    "16 x M3 x 30 Linsenkopf ISO 7380 (neu kaufen; kein Zylinderkopf, der stößt am Halo an)",
     "8 x Unterlegscheibe DIN 9021 3,2 x 9 (vorhanden)",
     f"{n_m3_12} x M3 x 12 Linsenkopf (vorhanden: Halo, Gehäuse, Puffer)",
     f"{n_m3_20} x M3 x 20 (vorhanden: Schienen)",
     "4 x M2,5 x 10 (vorhanden: Pi ans Gehäusedach)",
-    "2 x M5 x 45 + Mutter (Sicherung an den Wandschrauben, wie v0.7)",
+    "2 x M3 x 16 Linsenkopf (DC-Buchse; Flanschlöcher auf Ø 3,5 aufbohren)",
 ], 9, 4.7)
 lines(156, 180, [
     "## Druckaufträge",
@@ -221,6 +222,9 @@ lines(12, 180, [
     "   Scheibe, 8 x M3 x 30 durch die Halo-Teile (Inbus durch die Bohrung).",
     "   Erst alle locker, Fugen prüfen, dann über Kreuz festziehen.",
     "8  LED-Streifen zuletzt in den Halo-Kanal legen (deckt die 8 Schrauben).",
+    "9  Aufhängen: Display ca. 12 mm zu hoch halten, die Schraubenköpfe durch die",
+    "   runden Löcher der Schienen stecken und das Display absenken. Zum Abnehmen",
+    "   ca. 12 mm anheben und nach vorn abziehen.",
     "",
     "Zum Abnehmen später: Streifen an den 8 Stellen anheben, 16 Schrauben raus.",
 ], 9, 4.7)
@@ -320,6 +324,13 @@ for row in range(ROWS - 1, -1, -1):
         c.restoreState()
         if inside((wx0 + wx1) / 2, (wy0 + wy1) / 2):
             txt(*T((wx0 + wx1) / 2, (wy0 + wy1) / 2), "Fenster aussägen (Ecken Ø 8)", 8, anchor="centre")
+        for ex, ey in ((wx0 + 4, wy0 + 4), (wx1 - 4, wy0 + 4), (wx0 + 4, wy1 - 4), (wx1 - 4, wy1 - 4)):
+            if inside(ex, ey):  # starter holes just inside the cut lines, clear of the pod screws
+                px, py = T(ex, ey)
+                c.setDash()
+                c.circle(px * mm, py * mm, 4 * mm, stroke=1, fill=0)
+                mline(px - 1.5, py, px + 1.5, py, 0.2)
+                mline(px, py - 1.5, px, py + 1.5, 0.2)
         # Dashed lines show the inside edge of each grey overlap strip.
         if col > 0:
             mline(MX + OVER, MY, MX + OVER, MY + TH, dash=(2, 2), col=GREY)

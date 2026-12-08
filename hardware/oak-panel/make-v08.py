@@ -54,12 +54,17 @@ pod = v08.build_pod()
 parts["pi-pod"] = dict(asm=[pod], print=flip(pod, v08.POD_TOP), qty=1)
 for bore in v08.halo_variants():
     shape = v08.build_halo_piece(bore)
-    placed = [v08._to_edge(shape, rot, mir) for _, b, rot, mir in v08.halo_layout() if b == bore]
-    parts[f"halo-{'side' if bore[1] > 180 else 'topbottom'}"] = dict(asm=placed, print=shape.translate((0, 0, -v08.Z_PLY)),
-                                                                     qty=len(placed))
+    kind = "side" if bore[1] > 180 else "topbottom"
+    for mir in (False, True):  # each edge has one piece and its mirror image; a mirror cannot be printed by turning
+        placed = [v08._to_edge(shape, rot, m) for _, b, rot, m in v08.halo_layout() if b == bore and m == mir]
+        printed = shape.mirror("YZ") if mir else shape
+        bb = printed.val().BoundingBox()
+        parts[f"halo-{kind}-{'b' if mir else 'a'}"] = dict(asm=placed, print=printed.translate((-bb.xmin, 0, -v08.Z_PLY)),
+                                                          qty=len(placed))
 for sx, n in ((-1, "rail-left"), (1, "rail-right")):
     r = v08.build_rail(sx)
-    parts[n] = dict(asm=[at(r, sx, 1)], print=r.translate((0, 0, -v08.Z_PLY)), qty=1)
+    # printed wall side down: the lip then grows from the bed instead of overhanging 14 mm
+    parts[n] = dict(asm=[at(r, sx, 1)], print=flip(r, v08.rail_z()[1]), qty=1)
 bumpers = [v08.build_bumper(x, y) for x, y in v08.BUMPERS]
 b0 = bumpers[0].val().BoundingBox()
 parts["bumper"] = dict(asm=bumpers, print=bumpers[0].translate((-b0.center.x, -b0.center.y, -v08.Z_PLY)), qty=2)
@@ -84,7 +89,6 @@ strip = v08.halo_strip_envelope()
 for name, _, rot, mir in v08.halo_layout():
     refs.append((f"halo strip {name}", "strip", v08._to_edge(strip, rot, mir)))
 refs += [(n, "steel", s) for n, s in v08.wall_screws()]
-refs += [(f"keeper bolt {sx}", "steel", v08.keeper_shank(sx)) for sx in (-1, 1)]
 refs += [(n, "steel", s) for n, s in v08.screw_shapes()]
 refs += [(f"vent {x:.0f},{y:.0f}", "vent", v07.cyl(x, y, v08.VENT_D, v08.Z_CEIL - 1.0, v08.Z_PLY + 1.0))
          for x, y in v08.vent_holes()]
@@ -148,27 +152,31 @@ for what, (tip, grip) in checks.items():
     else:
         assert grip >= 6.0, (what, grip)
 
-# --- Hanging (same rules as v0.7, #171) ------------------------------------------------------
+# --- Hanging: keyhole rails on the two wall screws (#171) -----------------------------------
 ws = v08.WS
 screw_y = v08.wall_screw_y()
-lip_overlap = (screw_y + ws["head_d"] / 2) - (v08.PITCH / 2 + v08.RAIL_LIP_Y0)
-assert lip_overlap >= 2.0, lip_overlap  # how far the lip reaches down behind the head
-head_room = (v08.PITCH / 2 + v08.RAIL_WEB_Y[0]) - (screw_y + ws["head_d"] / 2)
-assert head_room >= 5.0, head_room  # room above the head to lift the display on
 head_front = v08.Z_WALL - ws["head_gap"] - ws["head_t"]
 assert head_front - v08.Z_PLY >= 3.0, head_front  # head clears the plywood
 rail_back = v08.rail_z()[1]
 assert v08.Z_WALL - rail_back >= 5.0
-sideways = (-8.0, 8.0)
+top, entry = v08.keyhole_y()
+sideways = (-1.0, 1.0)  # screw spacing tolerance
+lift_off = v08.KH_DROP - (v08.KH_ENTRY - ws["head_d"]) / 2 - max(sideways)  # least lift that frees a head
+assert lift_off >= 8.0, lift_off
 for sx, rn in ((-1, "rail-left"), (1, "rail-right")):
     rail = parts[rn]["asm"][0].val()
-    keeper = v08.keeper_shank(sx).val()
     for shift in sideways:
-        for n, scr in v08.wall_screws(shift):
+        for n, scr in v08.wall_screws(shift, 1.0):  # hanging (off-centre shanks settle up to 1 mm lower)
             if n.split()[-1] == str(sx):
                 assert rail.intersect(scr.val()).Volume() < 1e-3, (rn, shift, n)
-                if "shank" in n:  # lifting by the lip overlap makes the keeper hit the shank
-                    assert keeper.translate((0, lip_overlap, 0)).intersect(scr.val()).Volume() > 1e-3, (rn, shift)
+        heads = [s.val() for n, s in v08.wall_screws(shift) if "head" in n and n.split()[-1] == str(sx)]
+        # pulled 2 mm away from the wall at any lift short of lift_off, the plate catches the head
+        for lift in np.arange(0.0, lift_off, 1.0):
+            moved = rail.translate(cq.Vector(0, lift, -2.0))
+            assert moved.intersect(heads[0]).Volume() > 1e-3, (rn, shift, lift)
+        # at the entry the whole head passes the plate
+        disc = v08.cyl(sx * ws["spacing"] / 2 + shift, v08.PITCH / 2 + entry, ws["head_d"], *v08.rail_z()).val()
+        assert rail.intersect(disc).Volume() < 1e-3, (rn, shift, "entry")
 
 # --- Clearances ------------------------------------------------------------------------------
 by_kind = {}
@@ -198,7 +206,7 @@ for q in [(-1, 1), (-1, -1)]:
     ribbon[v08.QNAME[q]] = round(float(np.linalg.norm(np.array([cx + (x0 + x1) / 2, cy + (y0_ + y1_) / 2]) - pc)) + 30.0)
 
 # --- Probes ----------------------------------------------------------------------------------
-hp = parts["halo-topbottom"]["asm"][0].val()
+hp = parts["halo-topbottom-a"]["asm"][0].val()
 u, z = v08._halo_map(0, v08.HALO["floor"] + 1.0)
 assert not hp.isInside((100.0, u, z))  # cavity
 u, z = v08._halo_map(0, v08.HALO_D - 0.3)
@@ -207,7 +215,7 @@ u, z = v08._halo_map(v08.HALO["inner_w"] / 2 - 0.3, v08.HALO_D - 0.5)
 assert hp.isInside((100.0, u, z))  # lip
 assert hp.isInside((100.0, v08.E - 0.5, v08.Z_PLY + 5.0))  # vertical outer wall
 podv = pod.val()
-assert not podv.isInside((sx, y0 + 5.0, sz))  # socket bore
+assert not podv.isInside((v08.DC_SOCKET_X, v08.POD["y0"] + 5.0, v08.DC_SOCKET_Z))  # socket bore
 ply = wood["plywood-back"].val()
 wx0, wx1, wy0, wy1 = v08.pod_window()
 assert not ply.isInside(((wx0 + wx1) / 2, (wy0 + wy1) / 2, v08.Z_CEIL + 3))
@@ -226,8 +234,9 @@ manifest = {
         "wall": v08.Z_WALL,
     },
     "hanging": {"wall_screws": "existing pair, ~260 mm apart, heads set 10 mm off the wall (#171)",
-                "lip_overlap_mm": round(lip_overlap, 2), "head_room_above_mm": round(head_room, 2),
-                "sideways_adjust_mm": list(sideways), "screw_height_above_centre_mm": round(screw_y, 1)},
+                "keyhole": {"slot_mm": v08.KH_SLOT, "entry_mm": v08.KH_ENTRY, "drop_mm": v08.KH_DROP},
+                "lift_to_unhook_mm": round(lift_off, 1),
+                "sideways_tolerance_mm": list(sideways), "screw_height_above_centre_mm": round(screw_y, 1)},
     "under_plywood_z": under_ply,
     "pod_lowest_z": pod_low,
     "halo_corner_gap_mm": round(corner_gap, 1),

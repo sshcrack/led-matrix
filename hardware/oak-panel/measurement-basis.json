@@ -279,5 +279,17 @@
     "time_eur_per_hour": 1.0,
     "basis": "Owner, 2026-11-16, from the print service (Medienzentrum) price list; cost is quoted after slicing",
     "owner_preference": "Minimise print rounds: one trial job, then the final parts"
+  },
+  "buck_boards": {
+    "part": "Hailege H-1-1543, amazon.de/dp/B07XFMMY1F, 9-36 V in, 5.2 V / 5 A out",
+    "size_mm": [
+      63.3,
+      27.6,
+      11.8
+    ],
+    "leads_clipped_mm": 1.52,
+    "terminals": "Screw terminal at each short end: VIN beside the DC jack, 5 V beside the USB-A socket",
+    "no_load_output_v": 5.27,
+    "basis": "Owner measurement of one board, 2026-12-08 (height includes the unclipped ~2.8 mm leads)"
   }
 }

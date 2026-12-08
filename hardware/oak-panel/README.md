@@ -24,7 +24,7 @@ table is the one place for measured results), [#171](https://github.com/sshcrack
 | v0.7 rear print jobs | Designed and CAD-checked, **not yet ordered** |
 | Wood box, crossbar, HDF back | Drawn (German cut and drill plan), not built |
 | v0.8 plywood rear (62 mm deep, replaces the v0.7 box) | CAD-checked candidate, see below; not ordered |
-| Front (frame + diffuser) | Frame bought; canvas vs. black acrylic still open |
+| Front (frame + diffuser) | Frame bought; 9H04 SC diffuser chosen, 399 × 399 mm sheet ordered; retention not designed |
 | Heat, wall load, final harness fit | Not tested |
 
 ## Layout
@@ -52,21 +52,38 @@ the pine box and the HDF.
 - One 383 × 383 × 6 mm poplar plywood sheet on 16 printed spacer tubes (Ø9 × 19 mm), one per
   panel insert, held by 16 M3 × 30 through Ø6 holes. The panels are strapped together face down
   first; the ±1.3 mm play lets the sheet follow the closed seams.
-- Under the sheet (Z 16–34): five Hailege 24 V → 5.2 V buck boards (listing size, 66 × 27 × 10 mm
-  envelope), the fuse holder and two WAGO 221-415, on foam tape, boards and fuse also tied.
-  `make-v08.py` keeps free: wire room at both board ends (20 mm), fuse leads (12 + 30 mm),
-  WAGO wire entry (20 mm), the DC socket pigtail (25 mm), and paths between the quadrants along
-  both seams and for the four HUB75 ribbons. WAGO levers only open with the sheet off the panels.
+- Under the sheet (Z 16–34): five Hailege 24 V → 5.2 V buck boards (measured 63.3 × 27.6 ×
+  11.8 mm, leads clipped to 1.5 mm; 67 × 30 × 13 mm envelope on 2 mm foam tape, two ties each),
+  two fuse holders (7.5 A input, 3 A halo), two WAGO 221-415 and four 221-413 (each 24 V polarity
+  needs six ports; board 5's output splits to the Pi and the halo). Wiring:
+  [`../wiring/README.md`](../wiring/README.md). `make-v08.py` keeps free: wire room at both board
+  ends (20 mm), fuse leads (12 + 30 mm), WAGO wire entry (20 mm), the DC socket pigtail (25 mm),
+  and paths between the quadrants along both seams and for the four HUB75 ribbons. WAGO levers
+  only open with the sheet off the panels.
 - Vents work as a chimney: a row of Ø10 holes near the bottom edge lets air in, a row near the top
   lets it out into the gap behind the display. The boards' PCBs lie flat on the wood, so holes
   over them would not help. `v08.vent_holes()` places the holes wherever nothing sits on either
   face of the sheet.
 - On the back: a printed pod (Z 40–58) with the Pi hanging upside down from its roof through a
-  133 × 62 mm window, the Pro Micro and the DC socket; halo pieces, hanging rails and bumpers
-  as before, all screwed on from the sheet's inner face. Eight of the panel screws pass through
-  the halo pieces under the strip.
-- Two print jobs: halo pieces (~€20) and pod + rails + bumpers + tubes (~€17), PrusaSlicer
-  0.2 mm, 4 perimeters, 25 % infill at €25/kg + €1/h.
+  133 × 62 mm window, the Pro Micro and the DC socket (teardrop bore, M3 × 16 through the opened
+  flange holes); halo pieces, keyhole rails and bumpers, all screwed on from the sheet's inner
+  face. Eight of the panel screws pass through the halo pieces under the strip (ISO 7380 button
+  heads only; a DIN 912 head leaves 0.26 mm to the strip).
+- **Hanging**: each rail has a keyhole plate between screw head and wall (Ø11 entry, 6.5 mm slot,
+  12 mm drop). Hold the display about 12 mm high, push the heads through the entry holes and let
+  it down; the slot tops rest on the shanks. It unhooks only after a lift of about 10 mm. The
+  screw spacing must match the keyholes within ±1 mm (`WALL_SCREW["spacing"]`, 260 mm). The v0.7
+  M5 keepers are gone: with the halo fitted they could not be inserted or turned.
+- Halo pieces come in two mirror-image pairs per edge type (`halo-*-a` / `-b`, 2 of each).
+- Two print jobs, PETG, no supports (every overhang ≤ 45° or a short bridge; rails print wall side
+  down): halo pieces (~€17) and pod + rails + bumpers + tubes (~€18), PrusaSlicer 0.2 mm,
+  4 perimeters, 25 % infill at €25/kg + €1/h.
+
+Downloads (release `hardware-oak-panel`):
+[`sperrholz-bohrplan-v08.pdf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/sperrholz-bohrplan-v08.pdf)
+(drill plan, 1:1 templates),
+[`v08-job-halo-pieces.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-job-halo-pieces.3mf),
+[`v08-job-pod-rails-tubes.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-job-pod-rails-tubes.3mf).
 
 ## Downloads
 
@@ -154,9 +171,12 @@ Frame: boesner Pears aluminium frame 40 × 40 cm, black satin, PE124040: 9 mm fa
 sample plus canvas. The panel block is about 383–384 mm square; plan the opening at about
 385 mm with shims.
 
-Diffuser: open (#171). The pixel grid was tried and rejected. Candidates are canvas directly on
-the LEDs and matte black LED acrylic (PLEXIGLAS 9H04 SC sample in hand). Measure the frame's
-usable pocket before ordering a full sheet.
+Diffuser (owner, 2026-11-26; #171): PLEXIGLAS GS LED black & white 9H04 SC, 3 mm, satin on one
+side, from acrylglas-shop (SKU 61300). It softens each pixel slightly while the pixels stay
+visible. Transparent tinted GS sheets (7C83, 7C82, 8C01, 7C22, unbranded black) only darkened the
+colours, and the pixel grid was rejected (#170). One 399 × 399 mm sheet (saw tolerance ±0.5 mm)
+replaces the 400 × 400 × 2 mm glass, satin side toward the room. The blur depends on the gap, so
+the retention must hold the sheet flat against the LED tips across all four modules.
 
 ## Panel facts
 
@@ -195,7 +215,7 @@ On Windows use `.venv/Scripts/python.exe`. No application build is needed.
 - Converter and panel temperatures in a closed box after a long bright scene (see Material).
 - Rails and keepers on the empty rear first, then the wall anchors under the full display.
 - All 64 rows and no timing artefacts with the final harness (GPIO15 is the E line).
-- Front: diffuser choice, frame pocket size, sheet cut size.
+- Front: the 399 mm sheet fits the pocket; retention keeps it flat on the LED tips.
 
 ## History
 

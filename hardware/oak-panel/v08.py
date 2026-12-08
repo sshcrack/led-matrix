@@ -32,7 +32,7 @@ import cadquery as cq
 
 import electronics_plates as ep
 import v07
-from v07 import M3_CLEAR, M3_PILOT, M25_PILOT, PATTERN, PITCH, box, cyl, cyl_x, cyl_y, quadrant_centre
+from v07 import M3_CLEAR, M3_PILOT, M25_PILOT, PATTERN, PITCH, box, cyl, cyl_y, quadrant_centre
 
 QUADRANTS = [(-1, 1), (1, 1), (-1, -1), (1, -1)]
 QNAME = {(-1, 1): "top-left", (1, 1): "top-right", (-1, -1): "bottom-left", (1, -1): "bottom-right"}
@@ -78,9 +78,9 @@ def build_tube():
 
 
 # --- Electronics on the plywood's inner face (foam tape + cable ties) -------------------------
-BOARD = (67.0, 30.0, 15.0)  # measured 63.3 x 27.6 x 11.8, leads clipped to 1.5 (2026-12-08) + room; long axis along X; VIN screw terminal by the DC jack, 5 V by the USB
+BOARD = (67.0, 30.0, 13.0)  # measured 63.3 x 27.6 x 11.8, leads clipped to 1.5 (2026-12-08) + room; long axis along X; VIN screw terminal by the DC jack, 5 V by the USB
 BOARD_BEND = 20.0  # wire room beyond each short end: straight run + bend toward the corridors
-FOAM_T = 1.0
+FOAM_T = 2.0  # buries the clipped 1.5 mm board leads
 WAGO_5 = v07.WAGO_5  # (30.1 across the 5 levers, 21.1 along the wires, 8.4)
 WAGO_ENTRY = 20.0  # wires straight into the clamps
 WAGO_LEVER = 12.0  # levers swing toward the panels: wire them with the back off the panels
@@ -95,11 +95,20 @@ BOARDS = {
     "panel bottom-left": ((-1, -1), 0.0, -20.0),
     "panel bottom-right": ((1, -1), 0.0, -20.0),
 }
-FUSE_AT = ((-1, -1), 8.0, -62.0)  # leads along X
-# name: (quadrant, x, y, entry direction (dx, dy)); body turned so the wires come in along X.
+FUSES = {  # name: (quadrant, x, y); inline blade holders on their side, leads along X
+    "input fuse 7.5 A": ((-1, -1), 8.0, -62.0),
+    "halo fuse 3 A": ((-1, 1), 6.0, 14.5),  # in the halo +5 V lead, above the pod window
+}
+# name: (quadrant, x, y, entry direction (dx, dy), ways). Each 24 V polarity needs six ports (feed + five
+# boards): a 221-413 takes the feed, board 5 and a jumper to a 221-415 for the four panel boards. A second
+# pair of 221-413 splits board 5's output to the Pi and the halo (the halo lead carries its own fuse).
 WAGOS = {
-    "+24 V": ((1, -1), -35.0, -58.0, (-1, 0)),
-    "24 V return": ((1, -1), 8.0, -58.0, (-1, 0)),
+    "+24 V": ((1, -1), -35.0, -58.0, (-1, 0), 5),
+    "24 V return": ((1, -1), 8.0, -58.0, (-1, 0), 5),
+    "+24 V feed": ((1, -1), -35.0, 11.0, (-1, 0), 3),
+    "24 V return feed": ((1, -1), 8.0, 11.0, (-1, 0), 3),
+    "5 V Pi/halo": ((1, 1), -74.0, 4.0, (0, -1), 3),
+    "GND Pi/halo": ((1, 1), -74.0, -41.0, (0, -1), 3),
 }
 
 
@@ -118,15 +127,16 @@ def board_rects():
     return out
 
 
-def wago_rect(quad, x, y, entry):
+def wago_rect(quad, x, y, entry, ways=5):
     ww, wd, _ = WAGO_5
+    ww = ww * ways / 5  # 6 mm per lever
     a, b = (wd, ww) if entry[0] else (ww, wd)  # along X, along Y
     cx, cy = quadrant_centre(*quad)
     return cx + x - a / 2, cx + x + a / 2, cy + y - b / 2, cy + y + b / 2
 
 
-def fuse_rect():
-    quad, x, y = FUSE_AT
+def fuse_rect(name="input fuse 7.5 A"):
+    quad, x, y = FUSES[name]
     fw, fl, _ = FUSE_BODY
     cx, cy = quadrant_centre(*quad)
     return cx + x - fl / 2, cx + x + fl / 2, cy + y - fw / 2, cy + y + fw / 2
@@ -138,11 +148,12 @@ def component_envelopes():
     zf = Z_CEIL - FOAM_T
     for name, (x0, x1, y0, y1) in board_rects().items():
         out.append((f"buck board {name}", "board", box(x0, x1, y0, y1, zf - BOARD[2], zf)))
-    for name, (quad, x, y, entry) in WAGOS.items():
-        x0, x1, y0, y1 = wago_rect(quad, x, y, entry)
+    for name, (quad, x, y, entry, ways) in WAGOS.items():
+        x0, x1, y0, y1 = wago_rect(quad, x, y, entry, ways)
         out.append((f"WAGO {name}", "wago", box(x0, x1, y0, y1, zf - WAGO_5[2], zf)))
-    x0, x1, y0, y1 = fuse_rect()
-    out.append(("input fuse 7.5 A", "fuse", box(x0, x1, y0, y1, zf - FUSE_BODY[2], zf)))
+    for name in FUSES:
+        x0, x1, y0, y1 = fuse_rect(name)
+        out.append((name, "fuse", box(x0, x1, y0, y1, zf - FUSE_BODY[2], zf)))
     return out
 
 
@@ -156,8 +167,8 @@ def cable_zones():
         z0 = zf - BOARD[2]
         out.append((f"board wires in {name}", "zone", box(x0 - BOARD_BEND, x0, y0, y1, z0, Z_CEIL)))
         out.append((f"board wires out {name}", "zone", box(x1, x1 + BOARD_BEND, y0, y1, z0, Z_CEIL)))
-    for name, (quad, x, y, entry) in WAGOS.items():
-        x0, x1, y0, y1 = wago_rect(quad, x, y, entry)
+    for name, (quad, x, y, entry, ways) in WAGOS.items():
+        x0, x1, y0, y1 = wago_rect(quad, x, y, entry, ways)
         z0 = zf - WAGO_5[2]
         dx, dy = entry
         if dx:
@@ -167,12 +178,13 @@ def cable_zones():
             ey0, ey1 = (y0 - WAGO_ENTRY, y0) if dy < 0 else (y1, y1 + WAGO_ENTRY)
             out.append((f"WAGO wires {name}", "zone", box(x0, x1, ey0, ey1, z0, Z_CEIL)))
         out.append((f"WAGO levers {name}", "lever", box(x0, x1, y0, y1, z0 - WAGO_LEVER, z0)))
-    x0, x1, y0, y1 = fuse_rect()
-    ym = (y0 + y1) / 2
-    ll, lw = FUSE_LEAD
-    z0 = zf - FUSE_BODY[2]
-    out.append(("fuse lead in", "zone", box(x0 - ll, x0, ym - lw / 2, ym + lw / 2, z0, Z_CEIL)))
-    out.append(("fuse lead out", "zone", box(x1, x1 + ll, ym - lw / 2, ym + lw / 2, z0, Z_CEIL)))
+    for name in FUSES:
+        x0, x1, y0, y1 = fuse_rect(name)
+        ym = (y0 + y1) / 2
+        ll, lw = FUSE_LEAD
+        z0 = zf - FUSE_BODY[2]
+        out.append((f"{name} lead in", "zone", box(x0 - ll, x0, ym - lw / 2, ym + lw / 2, z0, Z_CEIL)))
+        out.append((f"{name} lead out", "zone", box(x1, x1 + ll, ym - lw / 2, ym + lw / 2, z0, Z_CEIL)))
     # DC socket pigtail inside the pod: solder cups + 25 mm before the wires turn down
     sx, sz = dc_socket_x(), DC_SOCKET_Z
     y = POD["y0"] + ep.DC_SOCKET["body_cutout"]
@@ -199,16 +211,16 @@ def cable_zones():
 def tie_holes():
     """[(x, y)] global: pairs of tie holes across each board and the fuse."""
     out = []
-    for x0, x1, y0, y1 in list(board_rects().values()) + [fuse_rect()]:
+    for x0, x1, y0, y1 in list(board_rects().values()) + [fuse_rect(n) for n in FUSES]:
         xm = (x0 + x1) / 2
         for dx in (-(x1 - x0) / 4, (x1 - x0) / 4):
             out += [(xm + dx, y0 - 3.0), (xm + dx, y1 + 3.0)]
     merged = []  # stacked boards share the hole between them
     for x, y in out:
-        near = [i for i, (mx, my) in enumerate(merged) if abs(mx - x) < 1 and abs(my - y) < 6.0]
+        near = [i for i, (mx, my) in enumerate(merged) if math.hypot(mx - x, my - y) < 8.0]
         if near:
             mx, my = merged[near[0]]
-            merged[near[0]] = (mx, (my + y) / 2)
+            merged[near[0]] = ((mx + x) / 2, (my + y) / 2)
         else:
             merged.append((x, y))
     return merged
@@ -230,7 +242,7 @@ PI_STANDOFF = (6.0, 6.5)  # M2.5 x 10 through the 1.6 mm board needs 8.4 mm: 6.5
 PRO_MICRO = (33.0, 18.0, 23.0)
 POD_WALL, POD_LEDGE, POD_ROOF, POD_BOSS_H = 2.5, 8.0, 2.0, 7.0
 POD_TOP = 58.0
-# Pi board (85 x 56, hole pattern 10 mm toward -X of the board centre... see ep.PI_HOLES) and Pro
+# Pi board (85 x 56, hole pattern 10 mm toward +X (SD card end) of the board centre... see ep.PI_HOLES) and Pro
 # Micro, global rectangles. Both reach through the plywood window down to >= 7 mm above the panels.
 PI_BOARD = (-158.0, -73.0, 30.0, 86.0)
 PRO_MICRO_RECT = (-64.0, -31.0, 62.0, 80.0)
@@ -320,12 +332,16 @@ def build_pod():
     sx, sz = DC_SOCKET_X, DC_SOCKET_Z
     pw, pt = DC_SOCKET_PAD
     pod = pod.union(box(sx - pw / 2, sx + pw / 2, y0, y0 + pt, Z_PLY, top - POD_ROOF))
-    pod = pod.cut(cyl_y(sx, sz, ep.DC_SOCKET["body_cutout"], y0, y0 + pt))
+    # teardrop pointing at the plywood: the pod prints roof-down, so the hole's top (in print) is a 45 deg roof
+    r = ep.DC_SOCKET["body_cutout"] / 2
+    tip = cq.Workplane("XZ").polyline([(-r / math.sqrt(2), -r / math.sqrt(2)), (0, -r * math.sqrt(2)),
+                                       (r / math.sqrt(2), -r / math.sqrt(2))]).close().extrude(-pt)
+    pod = pod.cut(cyl_y(sx, sz, 2 * r, y0, y0 + pt).union(tip.translate((sx, y0, sz))))
     s = ep.DC_SOCKET["screw_spacing"] / 2
     bd, bdepth = v07.DC_SOCKET_BOSS_POCKET
     for dx in (-s, s):
         pod = pod.cut(cyl_y(sx + dx, sz, bd, y0, y0 + bdepth))
-        pod = pod.cut(cyl_y(sx + dx, sz, M3_PILOT, y0, y0 + bdepth + 7.0))
+        pod = pod.cut(cyl_y(sx + dx, sz, M3_PILOT, y0, y0 + pt))  # M3 x 16 through the opened flange hole and boss
     # roof vents over the Pi, halo cable exit
     px0, px1, py0, py1 = PI_BOARD
     for i in range(7):
@@ -445,18 +461,22 @@ def halo_bores():
 
 # --- Hanging rails on the two existing wall screws (#171) -------------------------------------
 # The wall already has two level countersunk screws in plugs, about 260 mm apart. The owner set
-# their heads 10 mm off the wall (8.8 mm head, 5.2 mm thick, 4.37 mm shank, measured; #170). Two
-# printed rails with a lip drop over the heads, picture-frame style, as in v0.7; a side-inserted
-# M5 x 45 steel keeper under each head stops the display lifting off. Two bumpers at the bottom
-# hold the display parallel to the wall. Rails: M3 x 20 from the plywood's inner face; bumpers M3 x 12.
+# their heads 10 mm off the wall (8.8 mm head, 5.2 mm thick, 4.37 mm shank, measured; #170). Each
+# printed rail has a keyhole plate between head and wall: push the heads through the round entry
+# holes, let the display drop, and the shanks ride up the slots until the slot tops rest on them.
+# Taking it off needs a deliberate lift of about 10 mm. Two bumpers at the bottom hold the display
+# parallel to the wall. Rails: M3 x 20 from the plywood's inner face; bumpers M3 x 12.
 WS = v07.WALL_SCREW
 RAIL_X = v07.RAIL_X_IN, v07.RAIL_X_OUT  # quadrant-local along +sx: -88..60
 RAIL_WEB_Y = v07.RAIL_WEB_Y  # quadrant-local, 40..48
-RAIL_LIP_Y0 = v07.RAIL_LIP_Y0
+RAIL_LIP_Y0 = v07.RAIL_LIP_Y0  # 26: slot top, rests on the shank
 RAIL_LIP_T = v07.RAIL_LIP_T
 RAIL_SCREWS_X = (-55.0, -30.0, 42.0)  # rail-local; heads clear the ribbon corridor and power plugs
 RAIL_SCREW_L = 20.0
-KEEPER_X, KEEPER_Y, KEEPER_Z_OFFSET, KEEPER_LENGTH = v07.KEEPER_X, v07.KEEPER_Y, v07.KEEPER_Z_OFFSET, v07.KEEPER_LENGTH
+KH_SLOT = 6.5  # shank 4.37: +-1 mm for the screw spacing, head 8.8 still bears 1.1 mm each side
+KH_ENTRY = 11.0  # head 8.8 passes with +-1.1 mm
+KH_DROP = 12.0  # entry centre below the slot's top circle
+KH_PAD = 4.5  # material beside the keyhole; the entry is open at the bottom (clears the pod)
 BUMPERS = [(-160.0, -150.0), (160.0, -150.0)]
 BUMPER_D = v07.BUMPER["d"]
 
@@ -464,6 +484,17 @@ BUMPER_D = v07.BUMPER["d"]
 def rail_z():
     lip_front = Z_WALL - WS["head_gap"]  # bears on the head's underside
     return lip_front, lip_front + RAIL_LIP_T
+
+
+def keyhole_x(sx):
+    """Quadrant-local x of the keyhole in the top quadrant sx."""
+    return sx * (WS["spacing"] / 2 - PITCH / 2)
+
+
+def keyhole_y():
+    """(slot top circle centre, entry centre), quadrant-local."""
+    top = RAIL_LIP_Y0 - KH_SLOT / 2
+    return top, top - KH_DROP
 
 
 def build_rail(sx):
@@ -475,12 +506,13 @@ def build_rail(sx):
     ym = sum(RAIL_WEB_Y) / 2
     for x in RAIL_SCREWS_X:
         rail = rail.cut(cyl(sx * x, ym, M3_PILOT, Z_PLY, Z_PLY + RAIL_SCREW_L - PLY_T + 0.5))
-    inner, outer = KEEPER_X
-    kz = lip_front - KEEPER_Z_OFFSET
-    rail = rail.union(box(sx * inner, sx * outer, 9.0, 34.0, kz - 6.0, back))
-    rail = rail.cut(cyl_x(KEEPER_Y, kz, 5.5, sx * inner, sx * outer))
-    rail = rail.cut(box(sx * (inner + 4), sx * (inner + 8.5), 8.0, KEEPER_Y + 4.15, kz - 4.15, kz + 4.15))
-    return rail
+    kx = keyhole_x(sx)
+    top, entry = keyhole_y()
+    hw = KH_ENTRY / 2 + KH_PAD
+    rail = rail.union(box(kx - hw, kx + hw, entry, RAIL_LIP_Y0 + 1.0, lip_front, back))
+    hole = cyl(kx, top, KH_SLOT, lip_front, back).union(cyl(kx, entry, KH_ENTRY, lip_front, back))
+    hole = hole.union(box(kx - KH_SLOT / 2, kx + KH_SLOT / 2, entry, top, lip_front, back))
+    return rail.cut(hole)
 
 
 def rail_screws():
@@ -489,13 +521,14 @@ def rail_screws():
 
 
 def wall_screw_y():
-    return PITCH / 2 + RAIL_LIP_Y0 - WS["shank_d"] / 2  # shank top touches the lip
+    return PITCH / 2 + RAIL_LIP_Y0 - WS["shank_d"] / 2  # shank top touches the slot top
 
 
-def wall_screws(shift=0.0):
-    """[(name, shape)] measured countersunk wall screws at their set 10 mm gap."""
+def wall_screws(shift=0.0, lift=0.0):
+    """[(name, shape)] measured countersunk wall screws at their set 10 mm gap; shift and lift move
+    the screws relative to the display (lift > 0: display raised, screws lower in its frame)."""
     out = []
-    y = wall_screw_y()
+    y = wall_screw_y() - lift
     for s in (-1, 1):
         x = s * WS["spacing"] / 2 + shift
         out.append((f"wall screw shank {s}", cyl(x, y, WS["shank_d"], Z_WALL - WS["head_gap"], Z_WALL)))
@@ -503,12 +536,6 @@ def wall_screws(shift=0.0):
             WS["head_d"] / 2, WS["shank_d"] / 2, WS["head_t"],
             cq.Vector(x, y, Z_WALL - WS["head_gap"] - WS["head_t"])))))
     return out
-
-
-def keeper_shank(sx):
-    cx, cy = quadrant_centre(sx, 1)
-    x = cx + sx * KEEPER_X[1]
-    return cyl_x(cy + KEEPER_Y, rail_z()[0] - KEEPER_Z_OFFSET, 5.0, x, x - sx * KEEPER_LENGTH)
 
 
 def build_bumper(x, y):
@@ -583,7 +610,7 @@ def _rect_dist(x, y, r):
 
 def vent_obstacles():
     """(rects, circles) global: everything on either face of the plywood a vent must clear."""
-    rects = list(board_rects().values()) + [fuse_rect()]
+    rects = list(board_rects().values()) + [fuse_rect(n) for n in FUSES]
     rects += [wago_rect(*w) for w in WAGOS.values()]
     rects.append((POD["x0"], POD["x1"], POD["y0"], POD["y1"]))
     for sx in (-1, 1):

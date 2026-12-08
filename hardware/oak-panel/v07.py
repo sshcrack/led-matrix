@@ -11,8 +11,8 @@ identical. The rear box is wood (cheaper than the printed trays it replaced, 202
 pine strips stand on the carriers' outer bands and a 3 mm HDF back closes it; small printed
 channel pieces on the HDF hold the halo strip. wood_drawings.py makes the cut and drill sheets.
 
-The front (black metal picture frame, diffuser retention) is NOT designed here: it waits for
-the canvas vs. acrylic comparison and the bought frame's profile.
+The front (black metal picture frame, diffuser retention) is NOT designed here. The diffuser is
+a 399 x 399 x 3 mm PLEXIGLAS 9H04 SC sheet in place of the frame glass (README "Front").
 
 Stack along Z (owner measurements, measurement-basis.json):
   0      LED tips
