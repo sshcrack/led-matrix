@@ -194,6 +194,7 @@ lines(156, 180, [
     "",
     "## Online bestellen",
     "16 x M3 x 30 (falls nicht vorhanden): ISO 7380 oder DIN 912",
+    "   oder die M3 x 40 von v0.7 auf 30 mm (± 0,5) kürzen",
     "2 x HUB75-Flachbandkabel 16-polig, 30 cm",
     "   (Pi -> obere und untere linke Panel; die",
     "   kurzen Kabel zwischen den Panels sind dabei)",
