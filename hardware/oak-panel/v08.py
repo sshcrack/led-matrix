@@ -80,7 +80,21 @@ TUBE_PILOT = 3.0  # M3 pilot at one end: the tube threads onto the screw and is 
 
 def build_tube():
     t = cyl(0, 0, TUBE[0], 0, TUBE[1]).cut(cyl(0, 0, M3_CLEAR, 0, TUBE[1] - TUBE_PILOT))
-    return t.cut(cyl(0, 0, M3_PILOT, TUBE[1] - TUBE_PILOT, TUBE[1]))
+    t = t.cut(cyl(0, 0, M3_PILOT, TUBE[1] - TUBE_PILOT, TUBE[1]))
+    # 45 deg step from the clearance bore to the pilot: no flat ring to bridge (prints pilot up)
+    dr = (M3_CLEAR - M3_PILOT) / 2
+    cone = cq.Solid.makeCone(M3_CLEAR / 2, M3_PILOT / 2, dr, cq.Vector(0, 0, TUBE[1] - TUBE_PILOT))
+    return t.cut(cq.Workplane("XY").add(cone))
+
+
+def teardrop_y(x, z, d, y0, y1):
+    """Hole along Y with a 45 deg tip toward the plywood (-Z): the pod prints roof-down."""
+    y0, y1 = sorted((y0, y1))
+    r = d / 2
+    q = r / math.sqrt(2)
+    tip = (cq.Workplane("XZ").polyline([(-q, -q), (0, -r * math.sqrt(2)), (q, -q)]).close()
+           .extrude(-(y1 - y0)).translate((x, y0, z)))
+    return cyl_y(x, z, d, y0, y1).union(tip)
 
 
 # --- Electronics on the plywood's inner face (foam tape + cable ties) -------------------------
@@ -340,16 +354,16 @@ def build_pod():
     sx, sz = DC_SOCKET_X, DC_SOCKET_Z
     pw, pt = DC_SOCKET_PAD
     pod = pod.union(box(sx - pw / 2, sx + pw / 2, y0, y0 + pt, Z_PLY, top - POD_ROOF))
-    # teardrop pointing at the plywood: the pod prints roof-down, so the hole's top (in print) is a 45 deg roof
-    r = ep.DC_SOCKET["body_cutout"] / 2
-    tip = cq.Workplane("XZ").polyline([(-r / math.sqrt(2), -r / math.sqrt(2)), (0, -r * math.sqrt(2)),
-                                       (r / math.sqrt(2), -r / math.sqrt(2))]).close().extrude(-pt)
-    pod = pod.cut(cyl_y(sx, sz, 2 * r, y0, y0 + pt).union(tip.translate((sx, y0, sz))))
+    # teardrops pointing at the plywood: the pod prints roof-down, so every hole top (in print) is a 45 deg roof
+    pod = pod.cut(teardrop_y(sx, sz, ep.DC_SOCKET["body_cutout"], y0, y0 + pt))
     s = ep.DC_SOCKET["screw_spacing"] / 2
     bd, bdepth = v07.DC_SOCKET_BOSS_POCKET
     for dx in (-s, s):
-        pod = pod.cut(cyl_y(sx + dx, sz, bd, y0, y0 + bdepth))
-        pod = pod.cut(cyl_y(sx + dx, sz, M3_PILOT, y0, y0 + pt))  # M3 x 16 through the opened flange hole and boss
+        pod = pod.cut(teardrop_y(sx + dx, sz, bd, y0, y0 + bdepth))
+        pod = pod.cut(teardrop_y(sx + dx, sz, M3_PILOT, y0, y0 + pt))  # M3 x 16 through the opened flange hole and boss
+    # The boss pockets overlap the bore's edge; the slivers between them would start in mid-air (print
+    # review 2026-12-09). Clear the band between the pocket centres down to the plywood face instead.
+    pod = pod.cut(box(sx - s, sx + s, y0, y0 + bdepth, Z_PLY - 1.0, sz))
     # roof vents over the Pi, halo cable exit
     px0, px1, py0, py1 = PI_BOARD
     for i in range(7):
@@ -433,7 +447,10 @@ def build_halo_piece(bore):
     W, f, m = HALO_W, HALO["floor"], _halo_map
     p = p.union(_uz_prism([m(-W / 2, 0), m(W / 2, 0), m(W / 2, HALO_FIN_N), m(-W / 2, HALO_FIN_N)], x1 - HALO_CAP, x1))
     sw = HALO["inner_w"] / 2
-    p = p.cut(_uz_prism([m(-sw, f), m(sw, f), m(sw, f + HALO_SLOT), m(-sw, f + HALO_SLOT)], x1 - HALO_CAP - 0.5, x1 + 0.5))
+    # roof at 45 deg in print (bed = plywood face): rises across the slot by tan(45 - tilt) per mm
+    rise = 2 * sw * math.tan(math.radians(45.0 - HALO_TILT))
+    p = p.cut(_uz_prism([m(-sw, f), m(sw, f), m(sw, f + HALO_SLOT), m(-sw, f + HALO_SLOT + rise)],
+                        x1 - HALO_CAP - 0.5, x1 + 0.5))
     a, u = bore
     r = HALO_BORE / 2
     p = p.cut(cyl(a, u, HALO_BORE, Z_PLY, Z_PLY + 20))
