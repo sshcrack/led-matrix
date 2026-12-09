@@ -379,6 +379,12 @@ HALO_SHIELD = 2.5  # outer wall extended past the opening: hides the LEDs from t
 HALO_SHIFT = 0.51  # whole profile outward: keeps the inner edge at 172.7 (vents, halo feed lane)
 HALO_LIFT = 2.0  # outer floor corner above the plywood
 HALO_SPAN = (0.25, 169.5)  # from the edge centre; the corner washers stay clear
+# Corner end cap + fin (#208 renders): the open channel ends threw light streaks along the edge lines
+# past the corners. The cap closes the channel end; the fin carries on toward the wall and stops the
+# light running along the gap. A notch at the channel floor passes the strip wires (and the feed).
+HALO_CAP = 1.6  # cap thickness along the channel
+HALO_FIN_N = 19.9  # fin top along the channel normal: 3 mm short of the wall at WALL_GAP 30
+HALO_NOTCH = (7.0, 3.5)  # across, above the floor: wires leave the end pads straight out
 # The panel screw under each piece gets the same 9 mm washer as the others, straight on the plywood:
 # the halo keeps no seat (a printed ring over the 6 mm plywood hole would carry the clamp load unsupported).
 HALO_BORE = 10.5  # washer 9 + head pass through; +-0.75 mm for template and seam errors
@@ -423,6 +429,10 @@ def build_halo_piece(bore):
     outer, filler, cavity, opening = halo_profile_pts()
     p = _uz_prism(outer, x0, x1).union(_uz_prism(filler, x0, x1))
     p = p.cut(_uz_prism(cavity, x0, x1)).cut(_uz_prism(opening, x0, x1))
+    W, f, m = HALO_W, HALO["floor"], _halo_map
+    p = p.union(_uz_prism([m(-W / 2, 0), m(W / 2, 0), m(W / 2, HALO_FIN_N), m(-W / 2, HALO_FIN_N)], x1 - HALO_CAP, x1))
+    nw, nh = HALO_NOTCH
+    p = p.cut(_uz_prism([m(-nw / 2, f), m(nw / 2, f), m(nw / 2, f + nh), m(-nw / 2, f + nh)], x1 - HALO_CAP - 0.5, x1 + 0.5))
     a, u = bore
     p = p.cut(cyl(a, u, HALO_BORE, Z_PLY, Z_PLY + 20))
     for a in HALO_FIX:

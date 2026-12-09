@@ -144,7 +144,7 @@ The WS2812 libraries turn interrupts off while sending (≈1.2 ms for 40 LEDs), 
 arriving then are lost. The firmware only updates the LEDs after a complete, checksummed frame,
 and the Pi sends short frames at 15 Hz, so sending and receiving don't overlap.
 
-Strip: eight 5-LED segments on the rear frame edges facing the wall, in the halo channels,
+Strip: four 10-LED segments (one per edge, uncut across the centre joint) facing the wall in the halo channels,
 daisy-chained into one data loop, power fed at the start.
 
 ## Grounds

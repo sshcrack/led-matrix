@@ -96,7 +96,11 @@ the pine box and the HDF.
   behind the panel (~4 cd/m² just outside the frame); at 30 mm with a 30° tilt the band reaches
   about 50 mm past the frame (~290 cd/m² at full cap, so plan 20–40 % drive). Steeper tilts gave
   no more light. The open corners stay darker; corner pieces were rejected (more parts and LEDs,
-  dimmer edges under the 2.5 A cap).
+  dimmer edges under the 2.5 A cap). Instead each piece's corner end has a 1.6 mm cap and a fin
+  toward the wall (3 mm short of it): the open channel ends threw faint streaks along the edge
+  lines past the corners (render: 1.5 → 0.5 cd/m², below the room-lit wall). A 7 × 3.5 mm notch at
+  the channel floor passes the strip wires and, at the top left, the feed. The DC cable and the halo
+  feed must pass through the corner gaps between the fins, not over a piece end.
 - Hanging lift: 13–14 mm (at 12 mm a 1 mm offset can catch the rail; at 16 mm the left head reaches
   the pod). Test-hang at the workshop on two screws in a board, set from the paper strip.
 - The DC plug goes in before hanging; its cable runs down the back to the bottom-left corner gap
@@ -104,15 +108,15 @@ the pine box and the HDF.
 - Wall gap 30 mm: the rails and bumpers set it. The rail lip still bears on the wall-screw heads
   10 mm off the wall, so the wall screws stick out as before.
 - Three plates, PETG, no supports (every overhang ≤ 45° or a short bridge; rails print wall side
-  down): pod + tubes (~7–8 h), halo pieces + bumpers (~12–15 h), rails (~4–6 h); estimated, not
+  down): pod + tubes (~7–8 h), halo pieces (~13–16 h), rails + bumpers (~5–7 h); estimated, not
   sliced. PrusaSlicer 0.2 mm, 4 perimeters, 25 % infill at €25/kg + €1/h.
 
 Downloads (release `hardware-oak-panel`):
 [`sperrholz-bohrplan-v08.pdf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/sperrholz-bohrplan-v08.pdf)
 (drill plan, 1:1 templates),
 [`v08-job-pod-tubes.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-job-pod-tubes.3mf),
-[`v08-job-halo-bumpers.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-job-halo-bumpers.3mf),
-[`v08-job-rails.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-job-rails.3mf).
+[`v08-job-halo.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-job-halo.3mf),
+[`v08-job-rails-bumpers.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-job-rails-bumpers.3mf).
 
 ## Downloads
 
@@ -225,7 +229,8 @@ Measured by the owner; details and confidence in `measurement-basis.json` and th
   power cables pass a 6 mm notch. HUB75 IN is upper left seen from the back.
 - **Halo strip** (owner's WS2812B 5 V, 30 LEDs/m, IP65): 10.0 × 2.63 mm; holds well in a
   10.7 mm channel with flat lips (v6 coupon; the v0.8 profile keeps that width up to the strip's
-  top). Eight 5-LED segments (167 mm each).
+  top). Four 10-LED segments (333 mm), one per edge, uncut across the centre joint between the two
+  pieces; the capped channel per edge is 335.8 mm, so about 1.2 mm is left at each corner end.
 
 ## Rebuild the files
 

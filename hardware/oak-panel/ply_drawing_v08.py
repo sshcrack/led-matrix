@@ -189,8 +189,8 @@ lines(12, 180, [
 ], 9, 4.7)
 lines(156, 180, [
     "## Druckaufträge",
-    "3 Druckplatten: Gehäuse + Röhrchen, Halo + Puffer,",
-    "   Schienen",
+    "3 Druckplatten: Gehäuse + Röhrchen, Halo-Teile,",
+    "   Schienen + Puffer",
     "",
     "## Online bestellen",
     "16 x M3 x 30 (falls nicht vorhanden): ISO 7380 oder DIN 912",

@@ -11,6 +11,7 @@ clearances to the panels and the wall; HUB75 ribbon distances from the Pi.
 
 import argparse
 import hashlib
+import math
 import json
 from itertools import combinations
 from pathlib import Path
@@ -285,8 +286,12 @@ for name, p in parts.items():
 def layout(job, items):
     scene = trimesh.Scene()
     boxes = []
-    for i, (name, (x, y)) in enumerate(items):
+    for i, (name, (x, y), *turn) in enumerate(items):
         m = meshes[name]
+        if turn:  # quarter turn about Z, back to the origin
+            m = m.copy()
+            m.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2, [0, 0, 1]))
+            m.apply_translation(-m.bounds[0])
         scene.add_geometry(m, geom_name=f"{name}@{i}", transform=trimesh.transformations.translation_matrix([x, y, 0]))
         boxes.append((name, x, y, x + m.extents[0], y + m.extents[1]))
     for n, x0, y0, x1, y1 in boxes:
@@ -294,7 +299,7 @@ def layout(job, items):
     for (na, *a), (nb, *b) in combinations(boxes, 2):
         assert max(b[0] - a[2], a[0] - b[2], b[1] - a[3], a[1] - b[3]) >= 4.0, (job, na, nb)
     (out / f"job-{job}.3mf").write_bytes(export_3MF(scene))
-    manifest["jobs"][f"job-{job}.3mf"] = {"objects": [n for n, _ in items]}
+    manifest["jobs"][f"job-{job}.3mf"] = {"objects": [n for n, *_ in items]}
 
 
 def column(names, x=5.0, y=5.0, gap=5.5):
@@ -305,14 +310,17 @@ def column(names, x=5.0, y=5.0, gap=5.5):
     return res
 
 
-# Three plates: pod + tubes (independent of the halo and the wall gap), halo + bumpers, rails.
+# Three plates: pod + tubes (independent of the halo and the wall gap), halo pieces, rails + bumpers.
 pe = meshes["pi-pod"].extents
 x0 = 5 + pe[0] + 8
 layout("pod-tubes", [("pi-pod", (5, 5))] + [("spacer-tube", (x0 + (i % 4) * 15, 5 + (i // 4) * 15)) for i in range(16)])
 halo_names = [n for n in parts if n.startswith("halo-") for _ in range(parts[n]["qty"])]
-x0 = 5 + meshes[halo_names[0]].extents[0] + 6
-layout("halo-bumpers", column(halo_names) + [("bumper", (x0, 5)), ("bumper", (x0, 27))])
-layout("rails", column(["rail-left", "rail-right"]))
+# The corner fins make the pieces too wide for a column of eight: stand them side by side along X.
+hw = meshes[halo_names[0]].extents[1]
+halo_items = [(n, (5 + i * (hw + 5), 5), True) for i, n in enumerate(halo_names)]
+layout("halo", halo_items)
+x0 = 5 + meshes["rail-left"].extents[0] + 6
+layout("rails-bumpers", column(["rail-left", "rail-right"]) + [("bumper", (x0, 5)), ("bumper", (x0, 27))])
 manifest["total_solid_volume_cm3"] = round(sum(p["volume_cm3"] * p["quantity"] for p in manifest["parts"].values()), 1)
 
 # --- Coloured assembly (STEP for FreeCAD, GLB for the browser) ------------------------------
