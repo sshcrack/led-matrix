@@ -72,6 +72,8 @@ bumpers = [v08.build_bumper(x, y) for x, y in v08.BUMPERS]
 b0 = bumpers[0].val().BoundingBox()
 parts["bumper"] = dict(asm=bumpers, print=bumpers[0].translate((-b0.center.x, -b0.center.y, -v08.Z_PLY)), qty=2)
 shoe = v08.build_clamp_shoe()
+for t in v08.CLAMP_SHIMS:
+    parts[f"clamp-shim-{t}"] = dict(asm=[], print=v08.clamp_shim(t), qty=16)
 # printed back face down: plate on the bed, cheeks and foot grow up; only the head recess roof bridges
 parts["frame-clamp-shoe"] = dict(asm=[v08.place_clamp(shoe, a, x) for _, a, x in v08.clamp_layout()],
                                  print=flip(shoe, v08.CLAMP_Z["top"]), qty=8)
@@ -106,7 +108,7 @@ refs.append(("aluminium frame", "frame", v08.build_frame()))
 refs.append(("diffuser", "diffuser", v08.build_diffuser()))
 for name, a, x in v08.clamp_layout():
     for part, shape in v08.clamp_hardware():
-        refs.append((f"front clamp {name} {part}", "pad" if part == "pad" else "steel", v08.place_clamp(shape, a, x)))
+        refs.append((f"front clamp {name} {part}", "pad" if part in ("pad", "heel shim") else "steel", v08.place_clamp(shape, a, x)))
 refs.append(("wall", "wall", v07.box(-300, 300, -300, 300, v08.Z_WALL, v08.Z_WALL + 5)))
 
 # --- Interference ----------------------------------------------------------------------------
@@ -188,6 +190,13 @@ assert v08.FRAME["z_hang"] - FRAME_TOL - v08.CLAMP_TAB[2] >= tip_eng and tip_eng
 assert v08.CLAMP_Z["top"] - v08.CLAMP_SCREW[0] + v08.CLAMP_TAB[2] <= v08.FRAME["z_hang"] - FRAME_TOL - 0.3  # loose tab slides under
 assert v08.CLAMP_Z["plate"] - v08.FRAME["z_back"] >= FRAME_TOL + 1.5
 assert v08.CLAMP_IN - (v08.PITCH / 2 + v07.HALF) >= 0.3
+# heel shims: the needed stack (gap to the real edge - 0.12) for the edge 1 mm higher .. 1 mm lower is
+# buildable from the shim sizes, and the thickest stack still clears the loose tab
+need = [v08.CLAMP_HEEL + dz - 0.12 for dz in (-FRAME_TOL, 0.0, FRAME_TOL)]
+s0, s1 = v08.CLAMP_SHIMS
+stacks = sorted({a * s0 + b * s1 for a in range(3) for b in range(3)})
+assert all(min(abs(n - t) for t in stacks) <= s0 / 2 + 1e-6 for n in need), (need, stacks)
+assert v08.CLAMP_Z["top"] - v08.CLAMP_SCREW[0] + v08.CLAMP_TAB[2] <= v08.FRAME["z_hang"] + v08.CLAMP_HEEL - max(need) - 0.3
 
 # --- Inside screws: each lands in a printed pilot deep enough, with material around it ---------
 printed = [(n, s) for n, k, s in solids if k == "print"]
@@ -380,6 +389,10 @@ rails = column(["rail-left", "rail-right"])
 se = meshes["frame-clamp-shoe"].extents
 y0 = 5 + 2 * (meshes["rail-left"].extents[1] + 5.5) + 2
 shoes = [("frame-clamp-shoe", (5 + (i % 5) * (se[0] + 8), y0 + (i // 5) * (se[1] + 8))) for i in range(10)]  # 8 + 2 spares
+sy = y0 + 2 * (se[1] + 8)
+for k, t in enumerate(v08.CLAMP_SHIMS):  # 16 of each, flat
+    ex = meshes[f"clamp-shim-{t}"].extents
+    shoes += [(f"clamp-shim-{t}", (5 + (i % 8) * (ex[0] + 5), sy + (2 * k + i // 8) * (ex[1] + 5))) for i in range(16)]
 layout("rails-bumpers", rails + [("bumper", (x0, 5)), ("bumper", (x0, 27))] + shoes)
 manifest["total_solid_volume_cm3"] = round(sum(p["volume_cm3"] * p["quantity"] for p in manifest["parts"].values()), 1)
 

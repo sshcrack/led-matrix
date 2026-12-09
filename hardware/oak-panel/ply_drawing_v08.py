@@ -190,7 +190,7 @@ lines(12, 180, [
 lines(156, 180, [
     "## Druckaufträge",
     "3 Druckplatten: Gehäuse + Röhrchen, Halo-Teile,",
-    "   Schienen + Puffer + Rahmenschuhe (8 + 2 Reserve)",
+    "   Schienen + Puffer + Rahmenschuhe (8 + 2 Reserve) + 32 Plättchen",
     "",
     "## Online bestellen",
     "16 x M3 x 30 (falls nicht vorhanden): ISO 7380 oder DIN 912",
@@ -242,16 +242,18 @@ lines(12, 181, [
     "   Halo-Kanal schieben (über die 8 Schrauben), Drähte durch die Schlitze.",
     "8  Probelauf in der Werkstatt, Rückwand zu: 30+ min Vollweiß mit Halo, WLAN prüfen.",
     "9  Front (alle 8 in der Werkstatt einmal probieren): 10 Stahlplättchen 10 x 7 aus Flachstahl",
-    "   10 x 2, M3-Gewinde 2,6 vom inneren Ende. Rahmen Sichtseite auf ein Tuch, Diffusor rein (matt",
-    "   unten), Display drauf. Je Kante 2 Schuhe mittig am Panel, 1-mm-Filz unter den Fuß. Plättchen",
-    "   (inneres Ende zum Panel) auf M3 x 16, bis die Spitze bündig ist; Schuh flach unters Holz,",
-    "   absenken, Schraube im Schlitz nach außen (Kopf fällt in die Mulde), ca. 5 Umdr. handfest.",
+    "   10 x 2, M3-Gewinde 2,6 vom inneren Ende. Rahmen Sichtseite auf ein Tuch, Diffusor rein",
+    "   (matt unten), Display drauf. Messen: wie weit steht der Panelrand über die Rahmenrückseite (d)?",
+    "   Unter jeden Absatz im Schuh Distanzstücke (0,5/1,0) von d + 0,2 mm kleben (Sekundenkleber).",
+    "   Je Kante 2 Schuhe mittig am Panel, 1-mm-Filz unter den Fuß. Stahlplättchen (inneres Ende",
+    "   zum Panel) auf M3 x 16, bis die Spitze bündig ist; Schuh flach unters Holz, absenken, Schraube",
+    "   im Schlitz nach außen (Kopf fällt in die Mulde), anziehen bis der Filz leicht drückt (4-8 Umdr.).",
     "   Lösen: ca. 4 Umdr. auf, Schraube leicht anheben, nach innen schieben, Schuh heraus.",
     "10 Aufhängen: DC-Stecker rein, Kabel zur Ecke unten links. Display 13-14 mm zu",
     "   hoch halten, Köpfe durch die runden Löcher, absenken. Abnehmen: 13-14 mm",
     "   anheben, nach vorn ziehen. Öffnen später: Streifen an 8 Stellen anheben,",
     "   16 Schrauben raus (Inbus 2 mm, bei DIN 912 2,5 mm).",
-], 8.2, 3.95)
+], 8.0, 3.75)
 tile_map(221, 112, 23)
 lines(199, 98, [
     "A1 beginnt oben links (S. 5).",

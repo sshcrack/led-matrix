@@ -112,7 +112,7 @@ the pine box and the HDF.
 - Three plates, PETG, no supports (every overhang ≤ 45° or a short bridge; rails print wall side
   down), sliced in PrusaSlicer 2.9 (0.2 mm, 4 perimeters, 25 % gyroid, MK3S-like speeds): pod +
   tubes 8 h 03 / 97 g, halo pieces 17 h 44 / 227 g, rails + bumpers + 10 frame clamp shoes
-  (8 + 2 spares) 8 h 14 / 92 g.
+  (8 + 2 spares) + 32 heel shims 8 h 22 / 93 g.
 
 Downloads (release `hardware-oak-panel`):
 [`sperrholz-bohrplan-v08.pdf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/sperrholz-bohrplan-v08.pdf)
@@ -222,17 +222,21 @@ comparison, 2026-12-09). Each one has three parts:
 
 Tightening pulls the tab's outer end up against the underside of the hanging edge, so the screw
 takes up any depth error and nothing on the frame is drilled. A heel over the tab's inner end
-keeps it from tilting more than a few degrees; the cheeks keep it from turning. The head sits in a
+keeps it from tilting; it is shimmed to 0.1–0.15 mm above the real edge with printed U-shims
+(0.5 and 1.0 mm, 16 of each, on the same plate). The cheeks keep the tab from turning. The head sits in a
 recess at the outer end of the slot, so a tightened tab cannot slide back in. Clearances allow the
 hanging edge to sit 1 mm further in, out or lower than measured (`make-v08.py` checks this and
 the whole slide-in, lowering and slide-out path against frame, plywood, halo and panels). The
 frame's own spring clips are unused: their rivet sits ≈45 mm in from the frame, over the panels.
 
 Fitting (display face down in the frame), at the workshop for all eight before the trip home:
+measure once with the caliper's depth rod how far the panel rim stands out behind the frame's
+back face (d, nominal 1.0 mm; negative if it sits lower); glue a shim stack of d + 0.2 mm
+(rounded to 0.5) under each heel with a drop of superglue, open side toward the slot's end. Then
 screw the tab on, inner end toward the panel, until the screw tip is flush with its underside;
 slide the shoe in flat over the frame's back edge and under the plywood (gap 20 mm); lower it onto
 the panel rim; push the screw outward along its slot, so the tab slides under the hanging edge
-and the head drops into its recess; tighten (about 5 turns) until the pad is gently squeezed.
+and the head drops into its recess; tighten until the pad is lightly compressed (4–8 turns).
 Snug, not hard: the clamp only has to hold the frame and keep the diffuser flat. Use a slim PH1
 driver (shaft ≤ Ø5). Opening: loosen about 4 turns, lift the screw slightly out of its recess,
 push it inward, lift the shoe out.

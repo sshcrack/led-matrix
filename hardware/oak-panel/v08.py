@@ -682,7 +682,11 @@ CLAMP_FOOT_IN = 188.3  # foot over the panel rim
 CLAMP_LOW_OUT = 199.2  # everything below the frame back stays 1.2 inside the hanging edge
 CLAMP_PLATE_OUT = 202.6  # the plate is behind the frame back (3 mm clear), so it may reach further out
 CLAMP_PAD = 1.0  # felt or rubber pad (or a layer of foam tape) under the foot
-CLAMP_HEEL = 0.5  # heel above the tab's inner end, this far behind the hanging edge's bottom: limits tilt
+CLAMP_HEEL = 1.4  # bare heel underside this far behind the measured hanging edge's bottom; printed shims
+CLAMP_SHIMS = (0.5, 1.0)  # (16 of each, stackable) bring it to 0.1-0.15 above the real edge: shim = d + 0.2,
+# d = how far the panel rim stands out behind the frame's back face (nominal 1.0, measured once at the workshop)
+CLAMP_SHIM_NOMINAL = 1.2
+CLAMP_HEEL_END = 196.7  # heel reach outward (the slot keeps it clear of the engaged shank)
 CLAMP_Z = dict(cheek=5.5, plate=17.0, seat=20.5, top=21.7)  # cheek bottoms, plate front, head seat, plate back
 
 
@@ -694,7 +698,7 @@ def clamp_tab_u(engaged=True):
 def build_clamp_shoe():
     """Top-edge shoe centred at x = 0, assembly position. The screw pulls the tab's outer end up
     against the hanging edge; the heel over its inner end keeps it from tilting more than a few
-    degrees, and the cheeks keep it from turning."""
+    degrees once shimmed to the real frame, and the cheeks keep it from turning."""
     L, z, cw = CLAMP_LEN / 2, CLAMP_Z, CLAMP_TAB[0] / 2 + 0.3
     pad_top = Z_INSERT + CLAMP_PAD
     s = box(-L, L, CLAMP_FOOT_IN, CLAMP_PLATE_OUT, z["plate"], z["top"])
@@ -702,8 +706,7 @@ def build_clamp_shoe():
     for a, b in ((-L, -cw), (cw, L)):
         s = s.union(box(a, b, CLAMP_IN, CLAMP_LOW_OUT, z["cheek"], z["plate"]))
     u0, u1 = CLAMP_SCREW_U
-    heel_end = u1 - 1.5 - 0.4  # clear of the engaged shank
-    s = s.union(box(-cw - 0.01, cw + 0.01, CLAMP_IN, heel_end, FRAME["z_hang"] + CLAMP_HEEL, z["plate"]))
+    s = s.union(box(-cw - 0.01, cw + 0.01, CLAMP_IN, CLAMP_HEEL_END, FRAME["z_hang"] + CLAMP_HEEL, z["plate"]))
     slot = box(-CLAMP_SLOT_W / 2, CLAMP_SLOT_W / 2, u0, u1, z["cheek"] - 1, z["top"] + 1)
     for u in (u0, u1):
         slot = slot.union(cyl(0, u, CLAMP_SLOT_W, z["cheek"] - 1, z["top"] + 1))
@@ -715,8 +718,9 @@ def build_clamp_shoe():
 
 
 def clamp_hardware(engaged=True, tab_top=None):
-    """[(part, shape)] top edge at x = 0: tab, screw shank and head, pad. Engaged: tab on the
-    hanging edge, head in its recess. Loose: head on the plate, tab screwed on flush with the tip."""
+    """[(part, shape)] top edge at x = 0: tab, screw shank and head, heel shim (nominal), pad.
+    Engaged: tab on the hanging edge, head in its recess. Loose: head on the plate, tab screwed on
+    flush with the tip."""
     u0, u1 = clamp_tab_u(engaged)
     seat = CLAMP_Z["seat"] if engaged else CLAMP_Z["top"]
     tip = seat - CLAMP_SCREW[0]
@@ -727,7 +731,17 @@ def clamp_hardware(engaged=True, tab_top=None):
     return [("tab", box(-w, w, u0, u1, top - CLAMP_TAB[2], top)),
             ("shank", cyl(0, su, 2.9, tip, seat)),
             ("head", cyl(0, su, CLAMP_SCREW[1], seat, seat + CLAMP_SCREW[2])),
+            ("heel shim", clamp_shim(CLAMP_SHIM_NOMINAL)),
             ("pad", box(-L, L, CLAMP_FOOT_IN, CLAMP_IN, Z_INSERT, Z_INSERT + CLAMP_PAD))]
+
+
+def clamp_shim(t):
+    """U-shaped shim under the heel (top edge at x = 0), open toward the slot's outer end."""
+    cw, z1 = CLAMP_TAB[0] / 2 + 0.3, FRAME["z_hang"] + CLAMP_HEEL
+    a = CLAMP_SLOT_W / 2 + 0.2
+    u_end = CLAMP_HEEL_END - 0.2
+    sh = box(-cw + 0.2, cw - 0.2, CLAMP_IN + 0.2, u_end, z1 - t, z1)
+    return sh.cut(box(-a, a, CLAMP_SCREW_U[0] - 1.7, u_end + 1, z1 - t - 1, z1 + 1))  # clears the retracted shank
 
 
 def clamp_layout():
