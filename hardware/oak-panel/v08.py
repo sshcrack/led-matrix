@@ -44,7 +44,7 @@ TUBE = (9.0, 19.0)  # spacer tube outer diameter, length (M3 clearance bore)
 Z_CEIL = Z_INSERT + TUBE[1]  # 34: plywood inner face, ceiling for everything under it
 PLY_T = 6.0  # poplar plywood
 Z_PLY = Z_CEIL + PLY_T  # 40: plywood rear face
-WALL_GAP = 22.0  # plywood to wall; set by the rails and bumpers, the wall screws are adjustable
+WALL_GAP = 30.0  # plywood to wall; set by the rails and bumpers. 30 lets the halo light reach past the frame (#208 renders)
 Z_WALL = Z_PLY + WALL_GAP  # 62
 
 ESTIMATES = {
@@ -365,17 +365,18 @@ def build_pod():
     return pod
 
 
-# --- Halo pieces (printed): channel tilted 20 deg outward with a shield above the outer wall --
-HALO_LIP_ANGLE = 65.0  # lip underside from the channel floor: >= 45 deg from horizontal on both sides at 20 deg tilt
+# --- Halo pieces (printed): channel tilted 30 deg outward with a shield above the outer wall --
+HALO_TILT = 30.0  # renders (#208): 30 is as bright at the frame as 35/40, with a shallower channel
+HALO_LIP_ANGLE = 45.0 + HALO_TILT  # lip underside from the channel floor: the inner one stays at 45 deg from horizontal in print
 HALO_STRIP_ROOM = 2.95  # full-width height above the floor: the measured 10.0 x 2.63 sleeve + 0.3
 _lip = 1.0  # lip overhang (and thickness): the 8.7 opening still holds the 10 mm strip 0.65 per side
 # Coupon profile (#170: 10.7 wide, flat 1.2 lips) with the walls kept full width up to the strip's top and
 # the support-free chamfer above it, so the chamfer never narrows the room the strip needs.
 HALO = dict(v07.HALO, lip=_lip, inner_h=HALO_STRIP_ROOM + _lip * math.tan(math.radians(HALO_LIP_ANGLE)))
 HALO_W = HALO["inner_w"] + 2 * HALO["wall"]  # 15.5
-HALO_D = HALO["floor"] + HALO["inner_h"] + HALO["lip"]  # 7.7
-HALO_TILT = 20.0
-HALO_SHIELD = 4.5  # outer wall extended past the opening: hides the LEDs from the side
+HALO_D = HALO["floor"] + HALO["inner_h"] + HALO["lip"]  # 9.3
+HALO_SHIELD = 2.5  # outer wall extended past the opening: hides the LEDs from the side, lets the glow spread
+HALO_SHIFT = 0.51  # whole profile outward: keeps the inner edge at 172.7 (vents, halo feed lane)
 HALO_LIFT = 2.0  # outer floor corner above the plywood
 HALO_SPAN = (0.25, 169.5)  # from the edge centre; the corner washers stay clear
 # The panel screw under each piece gets the same 9 mm washer as the others, straight on the plywood:
@@ -390,7 +391,7 @@ def _halo_map(s, n):
     t = math.radians(HALO_TILT)
     uc = E - (HALO_W / 2 * math.cos(t) + (HALO_D + HALO_SHIELD) * math.sin(t))
     zc = Z_PLY + HALO_LIFT + HALO_W / 2 * math.sin(t)
-    return uc + s * math.cos(t) + n * math.sin(t), zc - s * math.sin(t) + n * math.cos(t)
+    return uc + HALO_SHIFT + s * math.cos(t) + n * math.sin(t), zc - s * math.sin(t) + n * math.cos(t)
 
 
 def _uz_prism(pts, x0, x1):

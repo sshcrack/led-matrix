@@ -182,7 +182,7 @@ clearances in `../oak-panel/v08.py` and the drill plan:
 3. Connect the Electrodragon and Pi to board 5.
 4. Connect the panels one at a time; run a dim scene, then a bright one.
 5. Add the halo and Pro Micro last.
-6. Soak with the back closed and the display about 22 mm off a wall (or on its bumpers against a
+6. Soak with the back closed and the display about 30 mm off a wall (or on its bumpers against a
    board): full white until the board temperatures stop rising, at least 30 minutes. Record the
    hottest board's temperature and the 5 V at a panel and at the Electrodragon. Do it at the
    workshop before carrying the display home.

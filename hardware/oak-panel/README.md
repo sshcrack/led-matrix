@@ -88,21 +88,31 @@ the pine box and the HDF.
   span the Ø6 plywood hole unsupported). All 16 panel screws get the same 4.2 mm thread.
 - Channel profile: the v6 coupon's 10.7 mm width (#170) stays full width up to 2.95 mm above the
   floor, so the measured 10.0 × 2.63 mm strip fits with its full rectangular section, and only
-  above that the 1.0 mm lips get a 65° chamfer (support-free at the 20° tilt). Opening 8.7 mm,
-  channel 7.7 mm deep. The strip runs over the eight bores (locally no lips for 10.5 mm).
+  above that the 1.0 mm lips get a 75° chamfer (45 + tilt, so the inner lip prints support-free at
+  the 30° tilt). Opening 8.7 mm, channel 9.3 mm deep, 2.5 mm shield above the outer wall. The strip
+  runs over the eight bores (locally no lips for 10.5 mm).
+- Halo tilt and wall gap come from Blender renders with the aluminium frame (#208, 2026-12-09;
+  LED flux, frame position and wall reflectance estimated): at a 22 mm gap almost all light stayed
+  behind the panel (~4 cd/m² just outside the frame); at 30 mm with a 30° tilt the band reaches
+  about 50 mm past the frame (~290 cd/m² at full cap, so plan 20–40 % drive). Steeper tilts gave
+  no more light. The open corners stay darker; corner pieces were rejected (more parts and LEDs,
+  dimmer edges under the 2.5 A cap).
 - Hanging lift: 13–14 mm (at 12 mm a 1 mm offset can catch the rail; at 16 mm the left head reaches
   the pod). Test-hang at the workshop on two screws in a board, set from the paper strip.
 - The DC plug goes in before hanging; its cable runs down the back to the bottom-left corner gap
-  between the halo pieces (the gap behind a halo piece to the wall is 7.5 mm).
-- Two print jobs, PETG, no supports (every overhang ≤ 45° or a short bridge; rails print wall side
-  down): halo pieces (~€17) and pod + rails + bumpers + tubes (~€18), PrusaSlicer 0.2 mm,
-  4 perimeters, 25 % infill at €25/kg + €1/h.
+  between the halo pieces (the gap behind a halo piece to the wall is 12 mm).
+- Wall gap 30 mm: the rails and bumpers set it. The rail lip still bears on the wall-screw heads
+  10 mm off the wall, so the wall screws stick out as before.
+- Three plates, PETG, no supports (every overhang ≤ 45° or a short bridge; rails print wall side
+  down): pod + tubes (~7–8 h), halo pieces + bumpers (~12–15 h), rails (~4–6 h); estimated, not
+  sliced. PrusaSlicer 0.2 mm, 4 perimeters, 25 % infill at €25/kg + €1/h.
 
 Downloads (release `hardware-oak-panel`):
 [`sperrholz-bohrplan-v08.pdf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/sperrholz-bohrplan-v08.pdf)
 (drill plan, 1:1 templates),
-[`v08-job-halo-pieces.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-job-halo-pieces.3mf),
-[`v08-job-pod-rails-tubes.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-job-pod-rails-tubes.3mf).
+[`v08-job-pod-tubes.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-job-pod-tubes.3mf),
+[`v08-job-halo-bumpers.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-job-halo-bumpers.3mf),
+[`v08-job-rails.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-job-rails.3mf).
 
 ## Downloads
 

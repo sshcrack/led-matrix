@@ -305,14 +305,14 @@ def column(names, x=5.0, y=5.0, gap=5.5):
     return res
 
 
+# Three plates: pod + tubes (independent of the halo and the wall gap), halo + bumpers, rails.
+pe = meshes["pi-pod"].extents
+x0 = 5 + pe[0] + 8
+layout("pod-tubes", [("pi-pod", (5, 5))] + [("spacer-tube", (x0 + (i % 4) * 15, 5 + (i // 4) * 15)) for i in range(16)])
 halo_names = [n for n in parts if n.startswith("halo-") for _ in range(parts[n]["qty"])]
-layout("halo-pieces", column(halo_names))
-pe, re_ = meshes["pi-pod"].extents, meshes["rail-left"].extents
-items = [("pi-pod", (5, 5)), ("rail-left", (5, 5 + pe[1] + 6)), ("rail-right", (5, 5 + pe[1] + re_[1] + 12))]
-x0 = 5 + max(pe[0], re_[0]) + 6  # bumpers, then the tubes in rows of five, right of the pod and rails
-items += [("bumper", (x0, 5)), ("bumper", (x0 + 22, 5))]
-items += [("spacer-tube", (x0 + (i % 5) * 14, 27 + (i // 5) * 14)) for i in range(16)]
-layout("pod-rails-tubes", items)
+x0 = 5 + meshes[halo_names[0]].extents[0] + 6
+layout("halo-bumpers", column(halo_names) + [("bumper", (x0, 5)), ("bumper", (x0, 27))])
+layout("rails", column(["rail-left", "rail-right"]))
 manifest["total_solid_volume_cm3"] = round(sum(p["volume_cm3"] * p["quantity"] for p in manifest["parts"].values()), 1)
 
 # --- Coloured assembly (STEP for FreeCAD, GLB for the browser) ------------------------------
