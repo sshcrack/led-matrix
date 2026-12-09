@@ -109,18 +109,18 @@ the pine box and the HDF.
   between the halo pieces (the gap behind a halo piece to the wall is 12 mm).
 - Wall gap 30 mm: the rails and bumpers set it. The rail lip still bears on the wall-screw heads
   10 mm off the wall, so the wall screws stick out as before.
-- Four plates, PETG, no supports (every overhang ≤ 45° or a short bridge; rails print wall side
+- Three plates, PETG, no supports (every overhang ≤ 45° or a short bridge; rails print wall side
   down), sliced in PrusaSlicer 2.9 (0.2 mm, 4 perimeters, 25 % gyroid, MK3S-like speeds): pod +
-  tubes 8 h 03 / 97 g, halo pieces 17 h 44 / 227 g, rails + bumpers 5 h 40 / 70 g, frame
-  clamp shoes (8 + 2 spares) 2 h 28 / 22 g.
+  tubes 8 h 03 / 97 g, halo pieces 17 h 44 / 227 g, rails + bumpers + 10 frame clamp shoes
+  (8 + 2 spares) 8 h 14 / 92 g.
 
 Downloads (release `hardware-oak-panel`):
 [`sperrholz-bohrplan-v08.pdf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/sperrholz-bohrplan-v08.pdf)
 (drill plan, 1:1 templates),
 [`v08-job-pod-tubes.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-job-pod-tubes.3mf),
 [`v08-job-halo.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-job-halo.3mf),
-[`v08-job-rails-bumpers.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-job-rails-bumpers.3mf),
-[`v08-job-frame-clamp-shoes.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-job-frame-clamp-shoes.3mf).
+[`v08-job-rails-bumpers.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-job-rails-bumpers.3mf)
+(with the frame clamp shoes).
 
 ## Downloads
 
@@ -214,21 +214,28 @@ between the panels (383.6 mm) and the hanging edges.
 
 Retention: eight screw clamps, two per edge at the middle of each panel (`build_clamp_shoe`,
 picked over printed snaps, side-wall screws, the original clips, magnets and tape in a gpt-6.2-sol
-comparison, 2026-12-09). Each one: a printed shoe (18 × 14 × 16 mm) whose foot presses the panel rim
-through a 1 mm pad (felt, rubber or a layer of foam tape) and whose cheeks sit against the panel
-edge; a steel tab 10 × 6.4 × 2 mm cut from 10 × 2 flat bar, M3 thread 2.2 mm from its inner end;
-an M3 × 16 pan-head screw through a slot in the shoe. Tightening pulls the tab up against the
-underside of the hanging edge, so the screw takes up any depth error and nothing on the frame is
-drilled. The head drops into a recess at the outer end of the slot: a tightened tab cannot slide
-back in. The cheeks keep the tab from turning and keep the frame centred (0.6 mm play). The frame's
-own spring clips are unused: their rivet sits ≈45 mm in from the frame, over the panels.
+comparison, 2026-12-09). Each one has three parts:
+- a printed shoe (18 × 14 × 16 mm) whose foot presses the panel rim through a 1 mm pad (felt,
+  rubber or a layer of foam tape) and whose cheeks sit against the panel edge;
+- a steel tab 10 × 7 × 2 mm cut from 10 × 2 flat bar, with an M3 thread 2.6 mm from its inner end;
+- an M3 × 16 pan-head screw (DIN 7985, head ≤ Ø6) in a 3.6 mm slot through the shoe.
 
-Fitting (display face down in the frame): screw the tab on until the screw tip is flush with its
-underside, slide the shoe in flat over the frame's back edge and under the plywood (gap 20 mm),
-lower it onto the panel rim, push the screw out along its slot (the tab slides under the hanging
-edge), tighten about four turns until the head sits in its recess. Opening: loosen, slide the
-screw in, lift out. `make-v08.py` checks the slide-in, lowering and slide-out path against frame,
-plywood, halo and panels. Fit all eight once at the workshop.
+Tightening pulls the tab's outer end up against the underside of the hanging edge, so the screw
+takes up any depth error and nothing on the frame is drilled. A heel over the tab's inner end
+keeps it from tilting more than a few degrees; the cheeks keep it from turning. The head sits in a
+recess at the outer end of the slot, so a tightened tab cannot slide back in. Clearances allow the
+hanging edge to sit 1 mm further in, out or lower than measured (`make-v08.py` checks this and
+the whole slide-in, lowering and slide-out path against frame, plywood, halo and panels). The
+frame's own spring clips are unused: their rivet sits ≈45 mm in from the frame, over the panels.
+
+Fitting (display face down in the frame), at the workshop for all eight before the trip home:
+screw the tab on, inner end toward the panel, until the screw tip is flush with its underside;
+slide the shoe in flat over the frame's back edge and under the plywood (gap 20 mm); lower it onto
+the panel rim; push the screw outward along its slot, so the tab slides under the hanging edge
+and the head drops into its recess; tighten (about 5 turns) until the pad is gently squeezed.
+Snug, not hard: the clamp only has to hold the frame and keep the diffuser flat. Use a slim PH1
+driver (shaft ≤ Ø5). Opening: loosen about 4 turns, lift the screw slightly out of its recess,
+push it inward, lift the shoe out.
 
 Diffuser (owner, 2026-11-26; #171): PLEXIGLAS GS LED black & white 9H04 SC, 3 mm, satin on one
 side, from acrylglas-shop (SKU 61300). It softens each pixel slightly while the pixels stay

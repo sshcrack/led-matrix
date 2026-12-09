@@ -671,18 +671,19 @@ DIFFUSER = (399.0, 3.0)
 # tab cannot slide back in. The frame's own spring clips are unused (rivet ~45 mm in, over the panels).
 CLAMP_AT = 96.0  # along the edge from the centre: the middle of each panel edge, clear of the tubes
 CLAMP_LEN = 18.0  # shoe along the edge
-CLAMP_TAB = (10.0, 6.4, 2.0)  # steel tab cut from 10 x 2 flat bar: along the edge, outward, thick
-CLAMP_TAB_HOLE = 2.2  # M3 thread centre from the tab's inner end
-CLAMP_SCREW_U = (195.0, 197.7)  # screw axis: retracted (tab clears the hanging edge), engaged
-CLAMP_SCREW = (16.0, 5.6, 2.4)  # M3 x 16 pan head (DIN 7985): length, head diameter, head height
-CLAMP_SLOT_W = 3.4
-CLAMP_RECESS = (6.4, 1.2)  # head pocket at the engaged end
+CLAMP_TAB = (10.0, 7.0, 2.0)  # steel tab cut from 10 x 2 flat bar: along the edge, outward, thick
+CLAMP_TAB_HOLE = 2.6  # M3 thread centre from the tab's inner end: 1.1 mm of steel past the thread
+CLAMP_SCREW_U = (194.8, 197.8)  # screw axis: retracted (tab 1.2 inside the hanging edge), engaged (tab 1.0 past it)
+CLAMP_SCREW = (16.0, 6.0, 2.4)  # M3 x 16 pan head (DIN 7985): length, largest head diameter, head height
+CLAMP_SLOT_W = 3.6
+CLAMP_RECESS = (6.6, 1.2, 0.4)  # head pocket at the engaged end: diameter, depth, chamfer at its mouth
 CLAMP_IN = 192.2  # cheeks' inner face, 0.4 off the panel edges: locates the shoe
 CLAMP_FOOT_IN = 188.3  # foot over the panel rim
-CLAMP_LOW_OUT = 199.8  # everything below the frame back stays 0.6 inside the hanging edge
-CLAMP_PLATE_OUT = 202.5  # the plate is behind the frame back, so it may reach further out
+CLAMP_LOW_OUT = 199.2  # everything below the frame back stays 1.2 inside the hanging edge
+CLAMP_PLATE_OUT = 202.6  # the plate is behind the frame back (3 mm clear), so it may reach further out
 CLAMP_PAD = 1.0  # felt or rubber pad (or a layer of foam tape) under the foot
-CLAMP_Z = dict(cheek=6.0, plate=17.0, seat=21.0, top=22.2)  # cheek bottoms, plate front, head seat, plate back
+CLAMP_HEEL = 0.5  # heel above the tab's inner end, this far behind the hanging edge's bottom: limits tilt
+CLAMP_Z = dict(cheek=5.5, plate=17.0, seat=20.5, top=21.7)  # cheek bottoms, plate front, head seat, plate back
 
 
 def clamp_tab_u(engaged=True):
@@ -691,33 +692,40 @@ def clamp_tab_u(engaged=True):
 
 
 def build_clamp_shoe():
-    """Top-edge shoe centred at x = 0, assembly position."""
-    L, z, cw = CLAMP_LEN / 2, CLAMP_Z, CLAMP_TAB[0] / 2 + 0.2  # channel for the tab: it cannot turn
+    """Top-edge shoe centred at x = 0, assembly position. The screw pulls the tab's outer end up
+    against the hanging edge; the heel over its inner end keeps it from tilting more than a few
+    degrees, and the cheeks keep it from turning."""
+    L, z, cw = CLAMP_LEN / 2, CLAMP_Z, CLAMP_TAB[0] / 2 + 0.3
     pad_top = Z_INSERT + CLAMP_PAD
-    s = box(-L, L, CLAMP_FOOT_IN, CLAMP_LOW_OUT, z["plate"], z["top"])
-    s = s.union(box(-L, L, CLAMP_LOW_OUT - 0.01, CLAMP_PLATE_OUT, z["plate"], z["top"]))
+    s = box(-L, L, CLAMP_FOOT_IN, CLAMP_PLATE_OUT, z["plate"], z["top"])
     s = s.union(box(-L, L, CLAMP_FOOT_IN, CLAMP_IN, pad_top, z["plate"]))
     for a, b in ((-L, -cw), (cw, L)):
         s = s.union(box(a, b, CLAMP_IN, CLAMP_LOW_OUT, z["cheek"], z["plate"]))
     u0, u1 = CLAMP_SCREW_U
-    slot = box(-CLAMP_SLOT_W / 2, CLAMP_SLOT_W / 2, u0, u1, z["plate"] - 1, z["top"] + 1)
+    heel_end = u1 - 1.5 - 0.4  # clear of the engaged shank
+    s = s.union(box(-cw - 0.01, cw + 0.01, CLAMP_IN, heel_end, FRAME["z_hang"] + CLAMP_HEEL, z["plate"]))
+    slot = box(-CLAMP_SLOT_W / 2, CLAMP_SLOT_W / 2, u0, u1, z["cheek"] - 1, z["top"] + 1)
     for u in (u0, u1):
-        slot = slot.union(cyl(0, u, CLAMP_SLOT_W, z["plate"] - 1, z["top"] + 1))
+        slot = slot.union(cyl(0, u, CLAMP_SLOT_W, z["cheek"] - 1, z["top"] + 1))
     s = s.cut(slot)
-    return s.cut(cyl(0, u1, CLAMP_RECESS[0], z["seat"], z["top"] + 1))
+    d, depth, ch = CLAMP_RECESS
+    s = s.cut(cyl(0, u1, d, z["seat"], z["top"] + 1))
+    cone = cq.Solid.makeCone(d / 2, d / 2 + ch + 0.5, ch + 0.5, cq.Vector(0, u1, z["top"] - ch))
+    return s.cut(cq.Workplane().add(cone))
 
 
 def clamp_hardware(engaged=True, tab_top=None):
-    """[(part, shape)] top edge at x = 0: tab, screw shank and head, pad. The tab sits on the hanging
-    edge when engaged; `tab_top` overrides its z."""
+    """[(part, shape)] top edge at x = 0: tab, screw shank and head, pad. Engaged: tab on the
+    hanging edge, head in its recess. Loose: head on the plate, tab screwed on flush with the tip."""
     u0, u1 = clamp_tab_u(engaged)
-    top = FRAME["z_hang"] if tab_top is None else tab_top
+    seat = CLAMP_Z["seat"] if engaged else CLAMP_Z["top"]
+    tip = seat - CLAMP_SCREW[0]
+    top = (FRAME["z_hang"] if engaged else tip + CLAMP_TAB[2]) if tab_top is None else tab_top
     w = CLAMP_TAB[0] / 2
     su = CLAMP_SCREW_U[1 if engaged else 0]
-    seat = CLAMP_Z["seat"] if engaged else CLAMP_Z["top"]
     L = CLAMP_LEN / 2
     return [("tab", box(-w, w, u0, u1, top - CLAMP_TAB[2], top)),
-            ("shank", cyl(0, su, 2.9, seat - CLAMP_SCREW[0], seat)),
+            ("shank", cyl(0, su, 2.9, tip, seat)),
             ("head", cyl(0, su, CLAMP_SCREW[1], seat, seat + CLAMP_SCREW[2])),
             ("pad", box(-L, L, CLAMP_FOOT_IN, CLAMP_IN, Z_INSERT, Z_INSERT + CLAMP_PAD))]
 

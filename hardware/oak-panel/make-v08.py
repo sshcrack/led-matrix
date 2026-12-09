@@ -149,33 +149,45 @@ assert not clashes, "\n".join(map(str, clashes))
 
 # --- Front clamps: shoe with the tab retracted slid in between the frame back and the plywood,
 # lowered, then the screw pushed out along its slot (tab under the hanging edge) and tightened.
-TAB_LOOSE = v08.FRAME["z_hang"] - 0.6  # tab hanging below the edge while it slides out
-loose = [s for p, s in v08.clamp_hardware(False, TAB_LOOSE) if p != "pad"]
+# Frame tolerance: the hanging edge may sit FRAME_TOL off its measured place in u and in z.
+FRAME_TOL = 1.0
+loose = [s for p, s in v08.clamp_hardware(False) if p != "pad"]
 low = min(sh.val().BoundingBox().zmin for sh in [shoe] + loose)
-hover = v08.FRAME["z_back"] + 0.2 - low
+hover = v08.FRAME["z_back"] + 0.5 - low
 others = [(n, s) for n, k, s in solids if not n.startswith(("frame-clamp-shoe", "front clamp"))]
 
 
-def clamp_clear(shapes, ang, x, dz, what):
+def clamp_clear(shapes, ang, x, dz, what, du=0.0):
     for sh in shapes:
-        moved = v08.place_clamp(sh, ang, x, dz).val()
+        moved = v08.place_clamp(sh.translate((0, du, 0)), ang, x, dz).val()
         for n, o in others:
             v = overlap(moved, o)
             assert v < 1e-2, ("clamp path", what, round(float(dz), 1), n, v)
 
 
+travel = v08.CLAMP_SCREW_U[1] - v08.CLAMP_SCREW_U[0]
 for name, ang, x in v08.clamp_layout():
-    for dz in [hover] + list(np.arange(0.0, hover, 1.0)):
+    for du in (6.0, 3.0, 0.0):  # sliding in from outside at hover height
+        clamp_clear([shoe] + loose, ang, x, hover, name + " in", du)
+    for dz in np.arange(0.0, hover, 1.0):
         clamp_clear([shoe] + loose, ang, x, dz, name)
     for f in (0.25, 0.5, 0.75, 1.0):  # sliding the screw out with the tab still low
-        du = f * (v08.CLAMP_SCREW_U[1] - v08.CLAMP_SCREW_U[0])
-        clamp_clear([s.translate((0, du, 0)) for s in loose], ang, x, 0.0, name + " slide")
-# the tab's thread still holds with the hanging edge 1.2 mm off its measured z either way
-tip = v08.CLAMP_Z["seat"] - v08.CLAMP_SCREW[0]
-assert v08.FRAME["z_hang"] - 1.2 - v08.CLAMP_TAB[2] >= tip, tip
+        clamp_clear(loose, ang, x, 0.0, name + " slide", f * travel)
+# the frame at its tolerance extremes: hanging edge FRAME_TOL inward and lower; shoe and loose tab must pass
+inner = v08._ring(v08.FRAME["ridge"] - FRAME_TOL, v08.FRAME["ridge"] + v08.FRAME["edge_t"] - FRAME_TOL,
+                  v08.FRAME["z_hang"] - FRAME_TOL, v08.FRAME["z_back"]).val()
+for name, ang, x in v08.clamp_layout()[:1]:
+    for sh in [shoe] + loose:
+        assert overlap(v08.place_clamp(sh, ang, x).val(), inner) < 1e-3, ("frame tolerance", name)
 tu0, tu1 = v08.clamp_tab_u(True)
-assert tu1 >= v08.FRAME["ridge"] + v08.FRAME["edge_t"] + 0.6 and tu1 <= v08.FRAME["out"] - v08.FRAME["wall_t"] - 1.5
-assert v08.clamp_tab_u(False)[1] <= v08.FRAME["ridge"] - 1.0 and v08.CLAMP_IN - (v08.PITCH / 2 + v07.HALF) >= 0.3
+assert tu1 - (v08.FRAME["ridge"] + v08.FRAME["edge_t"]) >= FRAME_TOL - 0.05  # tab still under the edge 1 mm further out
+assert v08.CLAMP_SCREW_U[1] + 1.5 <= v08.FRAME["ridge"] - FRAME_TOL + 0.05  # engaged shank clear 1 mm further in
+assert v08.clamp_tab_u(False)[1] <= v08.FRAME["ridge"] - FRAME_TOL - 0.2
+tip_eng = v08.CLAMP_Z["seat"] - v08.CLAMP_SCREW[0]
+assert v08.FRAME["z_hang"] - FRAME_TOL - v08.CLAMP_TAB[2] >= tip_eng and tip_eng >= 1.5  # thread held, tip off the diffuser
+assert v08.CLAMP_Z["top"] - v08.CLAMP_SCREW[0] + v08.CLAMP_TAB[2] <= v08.FRAME["z_hang"] - FRAME_TOL - 0.3  # loose tab slides under
+assert v08.CLAMP_Z["plate"] - v08.FRAME["z_back"] >= FRAME_TOL + 1.5
+assert v08.CLAMP_IN - (v08.PITCH / 2 + v07.HALF) >= 0.3
 
 # --- Inside screws: each lands in a printed pilot deep enough, with material around it ---------
 printed = [(n, s) for n, k, s in solids if k == "print"]
@@ -298,6 +310,7 @@ manifest = {
     "front_clamps": {"count": 8, "along_edge_mm": v08.CLAMP_AT, "hover_lift_mm": round(hover, 1),
                      "steel_tab_mm": list(v08.CLAMP_TAB), "tab_hole_from_inner_end_mm": v08.CLAMP_TAB_HOLE,
                      "screw": "M3 x 16 pan head", "screw_u_mm": list(v08.CLAMP_SCREW_U), "pad_mm": v08.CLAMP_PAD,
+                     "frame_tolerance_checked_mm": FRAME_TOL,
                         "frame": v08.FRAME, "diffuser_mm": list(v08.DIFFUSER)},
     "plywood": {"size_mm": [round(2 * E, 1), round(2 * E, 1), v08.PLY_T],
                 "window_mm": {"from_left": [round(wx0 + E, 1), round(wx1 + E, 1)],
@@ -353,7 +366,7 @@ def column(names, x=5.0, y=5.0, gap=5.5):
     return res
 
 
-# Four plates: pod + tubes (independent of the halo and the wall gap), halo pieces, rails + bumpers, frame clamp shoes.
+# Three plates: pod + tubes (independent of the halo and the wall gap), halo pieces, rails + bumpers + frame clamp shoes.
 pe = meshes["pi-pod"].extents
 x0 = 5 + pe[0] + 8
 layout("pod-tubes", [("pi-pod", (5, 5))] + [("spacer-tube", (x0 + (i % 4) * 15, 5 + (i // 4) * 15)) for i in range(16)])
@@ -363,9 +376,11 @@ hw = meshes[halo_names[0]].extents[1]
 halo_items = [(n, (5 + i * (hw + 5), 5), True) for i, n in enumerate(halo_names)]
 layout("halo", halo_items)
 x0 = 5 + meshes["rail-left"].extents[0] + 6
-layout("rails-bumpers", column(["rail-left", "rail-right"]) + [("bumper", (x0, 5)), ("bumper", (x0, 27))])
+rails = column(["rail-left", "rail-right"])
 se = meshes["frame-clamp-shoe"].extents
-layout("frame-clamp-shoes", [("frame-clamp-shoe", (5 + (i % 5) * (se[0] + 6), 5 + (i // 5) * (se[1] + 6))) for i in range(10)])  # 8 + 2 spares
+y0 = 5 + 2 * (meshes["rail-left"].extents[1] + 5.5) + 2
+shoes = [("frame-clamp-shoe", (5 + (i % 5) * (se[0] + 8), y0 + (i // 5) * (se[1] + 8))) for i in range(10)]  # 8 + 2 spares
+layout("rails-bumpers", rails + [("bumper", (x0, 5)), ("bumper", (x0, 27))] + shoes)
 manifest["total_solid_volume_cm3"] = round(sum(p["volume_cm3"] * p["quantity"] for p in manifest["parts"].values()), 1)
 
 # --- Coloured assembly (STEP for FreeCAD, GLB for the browser) ------------------------------
