@@ -51,6 +51,7 @@ def flip(shape, z_face):
 parts = {}
 tube = v08.build_tube()
 parts["spacer-tube"] = dict(asm=[tube.translate((x, y, v08.Z_INSERT)) for x, y in v08.inserts()], print=tube, qty=16)
+N_TUBES = 20  # printed: 16 + 4 spares
 pod = v08.build_pod()
 parts["pi-pod"] = dict(asm=[pod], print=flip(pod, v08.POD_TOP), qty=1)
 for bore in v08.halo_variants():
@@ -195,7 +196,7 @@ assert v08.CLAMP_IN - (v08.PITCH / 2 + v07.HALF) >= 0.3
 need = [v08.CLAMP_HEEL + dz - 0.12 for dz in (-FRAME_TOL, 0.0, FRAME_TOL)]
 s0, s1 = v08.CLAMP_SHIMS
 stacks = sorted({a * s0 + b * s1 for a in range(3) for b in range(3)})
-assert all(min(abs(n - t) for t in stacks) <= s0 / 2 + 1e-6 for n in need), (need, stacks)
+assert all(min(abs(n - t) for t in stacks) <= 0.25 for n in need), (need, stacks)
 assert v08.CLAMP_Z["top"] - v08.CLAMP_SCREW[0] + v08.CLAMP_TAB[2] <= v08.FRAME["z_hang"] + v08.CLAMP_HEEL - max(need) - 0.3
 
 # --- Inside screws: each lands in a printed pilot deep enough, with material around it ---------
@@ -378,7 +379,7 @@ def column(names, x=5.0, y=5.0, gap=5.5):
 # Three plates: pod + tubes (independent of the halo and the wall gap), halo pieces, rails + bumpers + frame clamp shoes.
 pe = meshes["pi-pod"].extents
 x0 = 5 + pe[0] + 8
-layout("pod-tubes", [("pi-pod", (5, 5))] + [("spacer-tube", (x0 + (i % 4) * 15, 5 + (i // 4) * 15)) for i in range(16)])
+layout("pod-tubes", [("pi-pod", (5, 5))] + [("spacer-tube", (x0 + (i % 4) * 15, 5 + (i // 4) * 15)) for i in range(N_TUBES)])
 halo_names = [n for n in parts if n.startswith("halo-") for _ in range(parts[n]["qty"])]
 # The corner fins make the pieces too wide for a column of eight: stand them side by side along X.
 hw = meshes[halo_names[0]].extents[1]

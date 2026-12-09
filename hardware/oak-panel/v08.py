@@ -683,7 +683,7 @@ CLAMP_LOW_OUT = 199.2  # everything below the frame back stays 1.2 inside the ha
 CLAMP_PLATE_OUT = 202.6  # the plate is behind the frame back (3 mm clear), so it may reach further out
 CLAMP_PAD = 1.0  # felt or rubber pad (or a layer of foam tape) under the foot
 CLAMP_HEEL = 1.4  # bare heel underside this far behind the measured hanging edge's bottom; printed shims
-CLAMP_SHIMS = (0.5, 1.0)  # (16 of each, stackable) bring it to 0.1-0.15 above the real edge: shim = d + 0.2,
+CLAMP_SHIMS = (0.4, 1.0)  # (16 of each, stackable; whole 0.2 mm layers) bring it to 0.1-0.15 above the real edge: shim = d + 0.2,
 # d = how far the panel rim stands out behind the frame's back face (nominal 1.0, measured once at the workshop)
 CLAMP_SHIM_NOMINAL = 1.2
 CLAMP_HEEL_END = 196.7  # heel reach outward (the slot keeps it clear of the engaged shank)
