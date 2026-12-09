@@ -71,10 +71,10 @@ for sx, n in ((-1, "rail-left"), (1, "rail-right")):
 bumpers = [v08.build_bumper(x, y) for x, y in v08.BUMPERS]
 b0 = bumpers[0].val().BoundingBox()
 parts["bumper"] = dict(asm=bumpers, print=bumpers[0].translate((-b0.center.x, -b0.center.y, -v08.Z_PLY)), qty=2)
-ret_installed = v08.build_retainer(v08.RET_PRELOAD)
-# printed back face down: flange, body and finger all start on the bed, the tooth's 45 deg face is the only overhang
-parts["frame-retainer"] = dict(asm=[v08.place_retainer(ret_installed, a, x) for _, a, x in v08.retainer_layout()],
-                               print=flip(v08.build_retainer(), v08.RET_Z[1]), qty=8)
+shoe = v08.build_clamp_shoe()
+# printed back face down: plate on the bed, cheeks and foot grow up; only the head recess roof bridges
+parts["frame-clamp-shoe"] = dict(asm=[v08.place_clamp(shoe, a, x) for _, a, x in v08.clamp_layout()],
+                                 print=flip(shoe, v08.CLAMP_Z["top"]), qty=8)
 
 # --- Wood ------------------------------------------------------------------------------------
 wood = {"plywood-back": v08.build_ply()}
@@ -104,6 +104,9 @@ refs.append(("halo feed lane", "corridor", v07.box(v08.HALO_EXIT[0] - 4.0, v08.H
                                                   v08.HALO_SPAN[1] + 1.0, v08.Z_PLY, v08.Z_PLY + 6.0)))
 refs.append(("aluminium frame", "frame", v08.build_frame()))
 refs.append(("diffuser", "diffuser", v08.build_diffuser()))
+for name, a, x in v08.clamp_layout():
+    for part, shape in v08.clamp_hardware():
+        refs.append((f"front clamp {name} {part}", "pad" if part == "pad" else "steel", v08.place_clamp(shape, a, x)))
 refs.append(("wall", "wall", v07.box(-300, 300, -300, 300, v08.Z_WALL, v08.Z_WALL + 5)))
 
 # --- Interference ----------------------------------------------------------------------------
@@ -144,24 +147,35 @@ for (na, ka, a), (nb, kb, b) in combinations(solids, 2):
         clashes.append((na, nb, round(v, 2)))
 assert not clashes, "\n".join(map(str, clashes))
 
-# --- Front retainers: slid in between the frame back and the plywood, then pressed down -------
-# Hover: bottom just above the frame back; down: finger pressed in so the tooth passes the hanging edge.
-RET_PASS = v08.RET_TOOTH_TIP - v08.FRAME["ridge"] + 0.2
-assert RET_PASS <= v08.RET_SLOT - 0.1, RET_PASS
-hover = v08.FRAME["z_back"] + 0.2 - v08.RET_Z[0]
-ret_free, ret_pass = v08.build_retainer(), v08.build_retainer(RET_PASS)
-others = [(n, s) for n, k, s in solids if not n.startswith("frame-retainer")]
-for name, ang, x in v08.retainer_layout():
-    for dz, shape in [(hover, ret_free)] + [(dz, ret_pass) for dz in np.arange(0.0, hover, 1.0)]:
-        moved = v08.place_retainer(shape, ang, x, dz).val()
-        for n, s in others:
-            v = overlap(moved, s)
-            assert v < 1e-2, ("retainer path", name, round(float(dz), 1), n, v)
-ret_range = v08.ret_depth_range()
-# the hanging edge's bottom may sit +-1.2 mm off the measured 9.6 and the tooth still holds
-assert ret_range[0] <= v08.FRAME["z_hang"] - 1.2 and ret_range[1] >= v08.FRAME["z_hang"] + 1.2, ret_range
-fu = v08.ret_finger_u()
-assert v08.FRAME["ridge"] - fu >= 0.7 and v08.RET_IN - (v08.PITCH / 2 + v07.HALF) >= 0.3
+# --- Front clamps: shoe with the tab retracted slid in between the frame back and the plywood,
+# lowered, then the screw pushed out along its slot (tab under the hanging edge) and tightened.
+TAB_LOOSE = v08.FRAME["z_hang"] - 0.6  # tab hanging below the edge while it slides out
+loose = [s for p, s in v08.clamp_hardware(False, TAB_LOOSE) if p != "pad"]
+low = min(sh.val().BoundingBox().zmin for sh in [shoe] + loose)
+hover = v08.FRAME["z_back"] + 0.2 - low
+others = [(n, s) for n, k, s in solids if not n.startswith(("frame-clamp-shoe", "front clamp"))]
+
+
+def clamp_clear(shapes, ang, x, dz, what):
+    for sh in shapes:
+        moved = v08.place_clamp(sh, ang, x, dz).val()
+        for n, o in others:
+            v = overlap(moved, o)
+            assert v < 1e-2, ("clamp path", what, round(float(dz), 1), n, v)
+
+
+for name, ang, x in v08.clamp_layout():
+    for dz in [hover] + list(np.arange(0.0, hover, 1.0)):
+        clamp_clear([shoe] + loose, ang, x, dz, name)
+    for f in (0.25, 0.5, 0.75, 1.0):  # sliding the screw out with the tab still low
+        du = f * (v08.CLAMP_SCREW_U[1] - v08.CLAMP_SCREW_U[0])
+        clamp_clear([s.translate((0, du, 0)) for s in loose], ang, x, 0.0, name + " slide")
+# the tab's thread still holds with the hanging edge 1.2 mm off its measured z either way
+tip = v08.CLAMP_Z["seat"] - v08.CLAMP_SCREW[0]
+assert v08.FRAME["z_hang"] - 1.2 - v08.CLAMP_TAB[2] >= tip, tip
+tu0, tu1 = v08.clamp_tab_u(True)
+assert tu1 >= v08.FRAME["ridge"] + v08.FRAME["edge_t"] + 0.6 and tu1 <= v08.FRAME["out"] - v08.FRAME["wall_t"] - 1.5
+assert v08.clamp_tab_u(False)[1] <= v08.FRAME["ridge"] - 1.0 and v08.CLAMP_IN - (v08.PITCH / 2 + v07.HALF) >= 0.3
 
 # --- Inside screws: each lands in a printed pilot deep enough, with material around it ---------
 printed = [(n, s) for n, k, s in solids if k == "print"]
@@ -262,7 +276,7 @@ E = v08.E
 holes = [{"what": w, "d": d, "from_left": round(x + E, 1), "from_bottom": round(y + E, 1)} for x, y, w, d in v08.ply_holes()]
 holes.sort(key=lambda h: (h["what"], h["from_bottom"], h["from_left"]))
 manifest = {
-    "design": "led-matrix v0.8 plywood rear with Pi pod and front frame retainers",
+    "design": "led-matrix v0.8 plywood rear with Pi pod and front frame clamps",
     "basis": "panel inserts 174 x 158 (trial kit v6, #170); Hailege H-1-1543 listing (B07XFMMY1F); #171 wall screws",
     "estimates_to_confirm": v08.ESTIMATES,
     "stack_mm_from_led_tips": {
@@ -281,9 +295,9 @@ manifest = {
     "screws": {k: {"tip_z": round(t, 2), "engagement": round(g, 2)} for k, (t, g) in checks.items()},
     "inside_screw_hosts": pilot_report,
     "hub75_ribbon_estimate_mm": ribbon,
-    "front_retainers": {"count": 8, "along_edge_mm": v08.RET_AT, "hover_lift_mm": round(hover, 1),
-                        "tooth_pass_deflection_mm": round(RET_PASS, 1),
-                        "hanging_edge_z_held_mm": [round(v, 2) for v in ret_range],
+    "front_clamps": {"count": 8, "along_edge_mm": v08.CLAMP_AT, "hover_lift_mm": round(hover, 1),
+                     "steel_tab_mm": list(v08.CLAMP_TAB), "tab_hole_from_inner_end_mm": v08.CLAMP_TAB_HOLE,
+                     "screw": "M3 x 16 pan head", "screw_u_mm": list(v08.CLAMP_SCREW_U), "pad_mm": v08.CLAMP_PAD,
                         "frame": v08.FRAME, "diffuser_mm": list(v08.DIFFUSER)},
     "plywood": {"size_mm": [round(2 * E, 1), round(2 * E, 1), v08.PLY_T],
                 "window_mm": {"from_left": [round(wx0 + E, 1), round(wx1 + E, 1)],
@@ -339,7 +353,7 @@ def column(names, x=5.0, y=5.0, gap=5.5):
     return res
 
 
-# Four plates: pod + tubes (independent of the halo and the wall gap), halo pieces, rails + bumpers, frame retainers.
+# Four plates: pod + tubes (independent of the halo and the wall gap), halo pieces, rails + bumpers, frame clamp shoes.
 pe = meshes["pi-pod"].extents
 x0 = 5 + pe[0] + 8
 layout("pod-tubes", [("pi-pod", (5, 5))] + [("spacer-tube", (x0 + (i % 4) * 15, 5 + (i // 4) * 15)) for i in range(16)])
@@ -350,7 +364,8 @@ halo_items = [(n, (5 + i * (hw + 5), 5), True) for i, n in enumerate(halo_names)
 layout("halo", halo_items)
 x0 = 5 + meshes["rail-left"].extents[0] + 6
 layout("rails-bumpers", column(["rail-left", "rail-right"]) + [("bumper", (x0, 5)), ("bumper", (x0, 27))])
-layout("frame-retainers", [("frame-retainer", (5 + (i % 5) * 36, 5 + (i // 5) * 21)) for i in range(10)])  # 8 + 2 spares
+se = meshes["frame-clamp-shoe"].extents
+layout("frame-clamp-shoes", [("frame-clamp-shoe", (5 + (i % 5) * (se[0] + 6), 5 + (i // 5) * (se[1] + 6))) for i in range(10)])  # 8 + 2 spares
 manifest["total_solid_volume_cm3"] = round(sum(p["volume_cm3"] * p["quantity"] for p in manifest["parts"].values()), 1)
 
 # --- Coloured assembly (STEP for FreeCAD, GLB for the browser) ------------------------------
@@ -358,7 +373,7 @@ COL = {"print": (0.12, 0.12, 0.13), "ply": (0.82, 0.68, 0.46), "panel": (0.2, 0.
        "plug": (0.85, 0.85, 0.8), "board": (0.1, 0.45, 0.2), "pi": (0.1, 0.5, 0.25), "pro_micro": (0.1, 0.3, 0.6),
        "wago": (0.9, 0.55, 0.1), "fuse": (0.8, 0.1, 0.1), "socket": (0.6, 0.6, 0.62), "plug-dc": (0.15, 0.15, 0.15),
        "strip": (1.0, 0.9, 0.5), "steel": (0.7, 0.7, 0.72), "zone": (0.95, 0.35, 0.6), "lever": (0.95, 0.75, 0.3),
-       "corridor": (0.4, 0.7, 0.95), "vent": (0.6, 0.9, 1.0), "frame": (0.1, 0.1, 0.1), "diffuser": (0.9, 0.9, 0.92)}
+       "corridor": (0.4, 0.7, 0.95), "vent": (0.6, 0.9, 1.0), "frame": (0.1, 0.1, 0.1), "diffuser": (0.9, 0.9, 0.92), "pad": (0.5, 0.35, 0.2)}
 items = []
 for n, p in parts.items():
     items += [(f"{n} {i + 1}", "print", s) for i, s in enumerate(p["asm"])]
@@ -381,7 +396,7 @@ for n, s in wood.items():
 
 (out / "v08-validation.json").write_text(json.dumps(manifest, indent=2) + "\n")
 print(json.dumps({k: manifest[k] for k in ("stack_mm_from_led_tips", "under_plywood_z", "pod_lowest_z", "screws",
-                                            "hub75_ribbon_estimate_mm", "front_retainers", "halo_corner_gap_mm", "total_solid_volume_cm3", "jobs")},
+                                            "hub75_ribbon_estimate_mm", "front_clamps", "halo_corner_gap_mm", "total_solid_volume_cm3", "jobs")},
                  indent=1))
 for n, p in manifest["parts"].items():
     print(n, p["quantity"], p["size_mm"], p["volume_cm3"])

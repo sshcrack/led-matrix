@@ -24,7 +24,7 @@ table is the one place for measured results), [#171](https://github.com/sshcrack
 | v0.7 rear print jobs | Designed and CAD-checked, **not yet ordered** |
 | Wood box, crossbar, HDF back | Drawn (German cut and drill plan), not built |
 | v0.8 plywood rear (70 mm deep, replaces the v0.7 box) | CAD-checked candidate, see below; not ordered |
-| Front (frame + diffuser) | Frame bought and measured; 9H04 SC diffuser chosen, 399 × 399 mm sheet ordered; snap retainers CAD-checked, not printed |
+| Front (frame + diffuser) | Frame bought and measured; 9H04 SC diffuser chosen, 399 × 399 mm sheet ordered; screw clamps CAD-checked, not printed |
 | Heat, wall load, final harness fit | Not tested |
 
 ## Layout
@@ -112,7 +112,7 @@ the pine box and the HDF.
 - Four plates, PETG, no supports (every overhang ≤ 45° or a short bridge; rails print wall side
   down), sliced in PrusaSlicer 2.9 (0.2 mm, 4 perimeters, 25 % gyroid, MK3S-like speeds): pod +
   tubes 8 h 03 / 97 g, halo pieces 17 h 44 / 227 g, rails + bumpers 5 h 40 / 70 g, frame
-  retainers (8 + 2 spares) 3 h 52 / 40 g.
+  clamp shoes (8 + 2 spares) 2 h 28 / 22 g.
 
 Downloads (release `hardware-oak-panel`):
 [`sperrholz-bohrplan-v08.pdf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/sperrholz-bohrplan-v08.pdf)
@@ -120,7 +120,7 @@ Downloads (release `hardware-oak-panel`):
 [`v08-job-pod-tubes.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-job-pod-tubes.3mf),
 [`v08-job-halo.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-job-halo.3mf),
 [`v08-job-rails-bumpers.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-job-rails-bumpers.3mf),
-[`v08-job-frame-retainers.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-job-frame-retainers.3mf).
+[`v08-job-frame-clamp-shoes.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-job-frame-clamp-shoes.3mf).
 
 ## Downloads
 
@@ -212,18 +212,23 @@ ridges (≈400.8 mm); the lip edge is 9.8 mm in (opening ≈390 mm, ≈3.6 mm ou
 on the diffuser, the frame's back face is ≈14 mm behind the LED tips and ≈8.6 mm of gap is left
 between the panels (383.6 mm) and the hanging edges.
 
-Retention: eight printed snap retainers (`frame-retainer`, 30 × 15 × 18 mm), two per edge at the
-middle of each panel. Each one fills the gap: its inner face centres the panels (0.4 mm play), a
-flange rests on the panel rim at 15 mm, and a spring finger with a tooth snaps under the hanging
-edge. The tooth's 45° back face bears on the edge's inner corner, so it clamps lip, diffuser and
-panels together over ±1.3 mm of depth error (the measured depths are ±0.5–1 mm). A rigid end
-keeps the frame from pushing the finger in. The frame's own spring clips are not used: their
-rivet sits ≈45 mm in from the frame, over the panels. Fit at home: frame face down, diffuser in,
-display face down on it; lay each retainer flat on the frame's back edge, push it in under the
-plywood until it touches the panels (the halo stays clear: the gap from the frame back to the
-plywood is 20 mm, the retainer 17.7 mm), then press it down until it clicks (12 mm travel). To
-release, press the finger toward the panel with a screwdriver and pull. `make-v08.py` checks the
-whole path against frame, plywood, halo and panels.
+Retention: eight screw clamps, two per edge at the middle of each panel (`build_clamp_shoe`,
+picked over printed snaps, side-wall screws, the original clips, magnets and tape in a gpt-6.2-sol
+comparison, 2026-12-09). Each one: a printed shoe (18 × 14 × 16 mm) whose foot presses the panel rim
+through a 1 mm pad (felt, rubber or a layer of foam tape) and whose cheeks sit against the panel
+edge; a steel tab 10 × 6.4 × 2 mm cut from 10 × 2 flat bar, M3 thread 2.2 mm from its inner end;
+an M3 × 16 pan-head screw through a slot in the shoe. Tightening pulls the tab up against the
+underside of the hanging edge, so the screw takes up any depth error and nothing on the frame is
+drilled. The head drops into a recess at the outer end of the slot: a tightened tab cannot slide
+back in. The cheeks keep the tab from turning and keep the frame centred (0.6 mm play). The frame's
+own spring clips are unused: their rivet sits ≈45 mm in from the frame, over the panels.
+
+Fitting (display face down in the frame): screw the tab on until the screw tip is flush with its
+underside, slide the shoe in flat over the frame's back edge and under the plywood (gap 20 mm),
+lower it onto the panel rim, push the screw out along its slot (the tab slides under the hanging
+edge), tighten about four turns until the head sits in its recess. Opening: loosen, slide the
+screw in, lift out. `make-v08.py` checks the slide-in, lowering and slide-out path against frame,
+plywood, halo and panels. Fit all eight once at the workshop.
 
 Diffuser (owner, 2026-11-26; #171): PLEXIGLAS GS LED black & white 9H04 SC, 3 mm, satin on one
 side, from acrylglas-shop (SKU 61300). It softens each pixel slightly while the pixels stay
@@ -271,8 +276,8 @@ On Windows use `.venv/Scripts/python.exe`. No application build is needed.
 - Converter and panel temperatures in a closed box after a long bright scene (see Material).
 - Rails and keepers on the empty rear first, then the wall anchors under the full display.
 - All 64 rows and no timing artefacts with the final harness (GPIO15 is the E line).
-- Front: the 399 mm sheet fits between the ridges; the retainers click in and hold the sheet flat
-  on the LED tips without rattling (print one first if the frame travels to the workshop).
+- Front: the 399 mm sheet fits between the ridges (owner, 2026-12-09: the delivered sheet drops in); the clamps hold the sheet flat
+  on the LED tips without rattling (fit all eight at the workshop).
 
 ## History
 
