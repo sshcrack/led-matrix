@@ -189,8 +189,8 @@ lines(12, 180, [
 ], 9, 4.7)
 lines(156, 180, [
     "## Druckaufträge",
-    "3 Druckplatten: Gehäuse + Röhrchen, Halo-Teile,",
-    "   Schienen + Puffer",
+    "4 Druckplatten: Gehäuse + Röhrchen, Halo-Teile,",
+    "   Schienen + Puffer, Rahmenhalter (8 + 2 Reserve)",
     "",
     "## Online bestellen",
     "16 x M3 x 30 (falls nicht vorhanden): ISO 7380 oder DIN 912",
@@ -241,11 +241,16 @@ lines(12, 181, [
     "7  LED-Streifen je Kante von einer Ecke durch den Schlitz in der Kappe in den",
     "   Halo-Kanal schieben (über die 8 Schrauben), Drähte durch die Schlitze.",
     "8  Probelauf in der Werkstatt, Rückwand zu: 30+ min Vollweiß mit Halo, WLAN prüfen.",
-    "9  Aufhängen: DC-Stecker rein, Kabel zur Ecke unten links. Display 13-14 mm zu",
+    "9  Front (zu Hause): Rahmen mit der Sichtseite auf ein Tuch, Diffusor rein (matte",
+    "   Seite unten), Display mit den LEDs nach unten mittig drauf. 8 Rahmenhalter, je 2",
+    "   pro Kante mittig an jedem Panel: flach auf die Rahmenkante legen, unter dem Holz",
+    "   nach innen schieben bis sie am Panel anliegen, runterdrücken bis es klickt. Lösen:",
+    "   Federzunge mit Schraubendreher zum Panel drücken, hochziehen. Klammern bleiben ab.",
+    "10 Aufhängen: DC-Stecker rein, Kabel zur Ecke unten links. Display 13-14 mm zu",
     "   hoch halten, Köpfe durch die runden Löcher, absenken. Abnehmen: 13-14 mm",
     "   anheben, nach vorn ziehen. Öffnen später: Streifen an 8 Stellen anheben,",
     "   16 Schrauben raus (Inbus 2 mm, bei DIN 912 2,5 mm).",
-], 8.5, 4.2)
+], 8.2, 3.95)
 tile_map(221, 112, 23)
 lines(199, 98, [
     "A1 beginnt oben links (S. 5).",

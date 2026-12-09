@@ -22,7 +22,7 @@ go on the inserts, the plywood on top, and 16 M3 x 30 go in from the back. The 6
 +-1.3 mm, so the plywood follows the panels, not the other way round. Eight of the screws pass
 through the halo pieces (access bores under the strip), so the strip goes in last.
 
-Open, not designed here: front frame retention (waits for the frame and diffuser choice).
+Front: eight printed snap retainers hold frame, diffuser and panels together (see the Front section).
 Estimates to confirm before printing are listed in ESTIMATES.
 """
 
@@ -652,6 +652,95 @@ def screw_checks():
     grip = RAIL_SCREW_L - PLY_T - RAIL_WASHER[1]
     out["inside M3 x 20 (rails)"] = (Z_PLY + grip, grip)
     return out
+
+
+# --- Front: aluminium frame, diffuser and the snap retainers ----------------------------------
+# boesner Pears PE124040 measured by the owner (2026-12-09, calipers and a depth rod): 18.8 deep,
+# lip edge 9.8 and hanging edge 4.7 in from the outside, hanging edge 4.4 long, back pocket ~3
+# wide, front ridge ~4 tall on the same line as the hanging edge, depth rod 17 from the back face
+# to the lip's inner face. The 3 mm diffuser lies on the lip and on the LED tips (z -3..0).
+FRAME = dict(out=205.2, ridge=200.4, edge_t=0.8, lip_edge=195.4, z_front=-4.8, z_lip=-3.0, z_back=14.0,
+             flange_t=0.9, z_hang=9.6, ridge_h=4.0, wall_t=0.9)
+DIFFUSER = (399.0, 3.0)
+# Snap retainers in the ~8.6 mm gap between the panel edges (191.8) and the hanging edge (200.4):
+# a flange on the panel rim (z 15) and a spring tooth under the hanging edge clamp lip, diffuser and
+# panels together. The tooth's 45 deg back face takes up +-1.3 mm of depth error. The clips that
+# came with the frame need their rivet ~45 mm in from the frame, over the panels, so they are unused.
+RET_LEN = 30.0  # along the edge
+RET_AT = 96.0  # along the edge from the centre: the middle of each panel edge, clear of the tubes
+RET_IN = 192.2  # inner face, 0.4 off the panel edges: centres the block
+RET_BODY = 2.0
+RET_SLOT = 3.0  # room for the finger to spring in while the tooth passes the hanging edge
+RET_FINGER = 2.4
+RET_ROOT = 4.0  # rigid end along the edge; also stops the frame from pressing the finger in
+RET_Z = (2.0, 19.7)  # front, back: low enough to slide in between the frame back (14) and the plywood (34)
+RET_FLANGE = (188.3, 15.0)  # inner edge over the panel rim, z of its front face (panel frame top)
+RET_TOOTH_LEN = 10.0  # along the edge, at the free end
+RET_TOOTH_TIP = 203.0  # outward reach, 1.3 inside the side wall
+RET_TOOTH_T = 1.0  # tip thickness
+RET_PRELOAD = 1.3  # nominal inward deflection when installed: the middle of the 0..2.6 range
+
+
+def ret_finger_u():
+    return RET_IN + RET_BODY + RET_SLOT + RET_FINGER  # 199.6: 0.8 inside the hanging edge
+
+
+def ret_tooth_pts():
+    """(u, z) of the tooth at rest: back face falling 45 deg outward (bears on the hanging edge's
+    inner corner), front face rising 45 deg outward (lead-in past the back flange)."""
+    u0, tip = ret_finger_u(), RET_TOOTH_TIP
+    hi = FRAME["z_hang"] + (FRAME["ridge"] - u0) + RET_PRELOAD  # contact on the corner at the nominal preload
+    top_tip = hi - (tip - u0)
+    bot_tip = top_tip - RET_TOOTH_T
+    return [(u0 - 0.01, hi), (tip, top_tip), (tip, bot_tip), (u0 - 0.01, bot_tip - (tip - u0))]
+
+
+def ret_depth_range():
+    """(min, max) z of the hanging edge's bottom that the tooth still holds, finger deflected 0..2.6."""
+    u0, (_, hi) = ret_finger_u(), ret_tooth_pts()[0]
+    span = RET_TOOTH_TIP - FRAME["ridge"]
+    return hi - (FRAME["ridge"] - u0) - span, hi - (FRAME["ridge"] - u0)
+
+
+def build_retainer(deflect=0.0):
+    """Top-edge retainer centred at x = 0, assembly position; `deflect` moves the finger inward."""
+    L, z0, z1 = RET_LEN / 2, *RET_Z
+    b0, b1 = RET_IN, RET_IN + RET_BODY
+    f0, f1 = b1 + RET_SLOT, ret_finger_u()
+    r = box(-L, L, b0, b1, z0, z1)
+    r = r.union(box(-L, L, RET_FLANGE[0], b0, RET_FLANGE[1], z1))
+    r = r.union(box(-L, -L + RET_ROOT, b1, f1, z0, z1))
+    finger = box(-L + RET_ROOT - 0.01, L, f0, f1, z0, z1)
+    finger = finger.union(_uz_prism(ret_tooth_pts(), L - RET_TOOTH_LEN, L))
+    return r.union(finger.translate((0, -deflect, 0)))
+
+
+def retainer_layout():
+    """[(name, angle about Z, x along the edge)]: two per edge."""
+    return [(f"{side} {'a' if x < 0 else 'b'}", ang, x) for side, ang in (("top", 0), ("left", 90), ("bottom", 180),
+                                                                          ("right", 270)) for x in (-RET_AT, RET_AT)]
+
+
+def place_retainer(shape, ang, x, dz=0.0):
+    return shape.translate((x, 0, dz)).rotate((0, 0, 0), (0, 0, 1), ang)
+
+
+def _ring(r0, r1, z0, z1):
+    return box(-r1, r1, -r1, r1, z0, z1).cut(box(-r0, r0, -r0, r0, z0, z1))
+
+
+def build_frame():
+    f = FRAME
+    shape = _ring(f["lip_edge"], f["out"], f["z_front"], f["z_lip"])
+    shape = shape.union(_ring(f["out"] - f["wall_t"], f["out"], f["z_lip"], f["z_back"]))
+    shape = shape.union(_ring(f["ridge"], f["out"], f["z_back"] - f["flange_t"], f["z_back"]))
+    shape = shape.union(_ring(f["ridge"], f["ridge"] + f["edge_t"], f["z_hang"], f["z_back"]))
+    return shape.union(_ring(f["ridge"], f["ridge"] + f["edge_t"], f["z_lip"], f["z_lip"] + f["ridge_h"]))
+
+
+def build_diffuser():
+    h = DIFFUSER[0] / 2
+    return box(-h, h, -h, h, FRAME["z_lip"], FRAME["z_lip"] + DIFFUSER[1])
 
 
 # --- Plywood back -----------------------------------------------------------------------------
