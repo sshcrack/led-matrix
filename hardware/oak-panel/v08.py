@@ -381,13 +381,14 @@ HALO_LIFT = 2.0  # outer floor corner above the plywood
 HALO_SPAN = (0.25, 169.5)  # from the edge centre; the corner washers stay clear
 # Corner end cap + fin (#208 renders): the open channel ends threw light streaks along the edge lines
 # past the corners. The cap closes the channel end; the fin carries on toward the wall and stops the
-# light running along the gap. A notch at the channel floor passes the strip wires (and the feed).
+# light running along the gap. A slot at strip height lets the strip slide in from the corner end
+# after the panel screws are in (pressing it past the lips is not proven) and passes its wires.
 HALO_CAP = 1.6  # cap thickness along the channel
 HALO_FIN_N = 19.9  # fin top along the channel normal: 3 mm short of the wall at WALL_GAP 30
-HALO_NOTCH = (7.0, 3.5)  # across, above the floor: wires leave the end pads straight out
+HALO_SLOT = 3.5  # height above the floor, full channel width: strip 2.63 + room for a sagging roof
 # The panel screw under each piece gets the same 9 mm washer as the others, straight on the plywood:
 # the halo keeps no seat (a printed ring over the 6 mm plywood hole would carry the clamp load unsupported).
-HALO_BORE = 10.5  # washer 9 + head pass through; +-0.75 mm for template and seam errors
+HALO_BORE = 12.0  # washer 9 + head pass through; +-1.5 mm covers the plywood holes' +-1.3 mm play
 HALO_FIX = (50.0, 140.0)  # along the edge: M3 x 12 from the plywood's inner face
 HALO_FIX_U = 176.5  # outward position of those pilots: thickest part under the channel
 
@@ -431,10 +432,14 @@ def build_halo_piece(bore):
     p = p.cut(_uz_prism(cavity, x0, x1)).cut(_uz_prism(opening, x0, x1))
     W, f, m = HALO_W, HALO["floor"], _halo_map
     p = p.union(_uz_prism([m(-W / 2, 0), m(W / 2, 0), m(W / 2, HALO_FIN_N), m(-W / 2, HALO_FIN_N)], x1 - HALO_CAP, x1))
-    nw, nh = HALO_NOTCH
-    p = p.cut(_uz_prism([m(-nw / 2, f), m(nw / 2, f), m(nw / 2, f + nh), m(-nw / 2, f + nh)], x1 - HALO_CAP - 0.5, x1 + 0.5))
+    sw = HALO["inner_w"] / 2
+    p = p.cut(_uz_prism([m(-sw, f), m(sw, f), m(sw, f + HALO_SLOT), m(-sw, f + HALO_SLOT)], x1 - HALO_CAP - 0.5, x1 + 0.5))
     a, u = bore
+    r = HALO_BORE / 2
     p = p.cut(cyl(a, u, HALO_BORE, Z_PLY, Z_PLY + 20))
+    u_in = m(-W / 2, 0)[0]
+    if u - r < u_in + 1.0:  # bore breaks the inner face: open it to a U-slot, no knife-edge slivers
+        p = p.cut(box(a - r, a + r, u_in - 1.0, u, Z_PLY, Z_PLY + 20))
     for a in HALO_FIX:
         p = p.cut(cyl(a, HALO_FIX_U, M3_PILOT, Z_PLY, Z_PLY + 12.0 - PLY_T + 0.5))
     return p

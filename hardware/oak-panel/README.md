@@ -23,7 +23,7 @@ table is the one place for measured results), [#171](https://github.com/sshcrack
 | Electronics | Run on the bench: both panel groups and the halo |
 | v0.7 rear print jobs | Designed and CAD-checked, **not yet ordered** |
 | Wood box, crossbar, HDF back | Drawn (German cut and drill plan), not built |
-| v0.8 plywood rear (62 mm deep, replaces the v0.7 box) | CAD-checked candidate, see below; not ordered |
+| v0.8 plywood rear (70 mm deep, replaces the v0.7 box) | CAD-checked candidate, see below; not ordered |
 | Front (frame + diffuser) | Frame bought; 9H04 SC diffuser chosen, 399 × 399 mm sheet ordered; retention not designed |
 | Heat, wall load, final harness fit | Not tested |
 
@@ -83,14 +83,15 @@ the pine box and the HDF.
 - Halo pieces come in two mirror-image pairs per edge type (`halo-*-a` / `-b`, 2 of each),
   debossed TA/TB (top and bottom) and SA/SB (sides) on the bed face: the two types share their
   fixing pilots, so a swapped piece would screw on and cover a panel-screw hole. The
-  panel screw under each piece and its 9 mm washer drop through a Ø10.5 bore and sit straight on
-  the plywood like the other eight (±0.75 mm for template and seam errors; a printed seat would
+  panel screw under each piece and its 9 mm washer drop through a Ø12 bore and sit straight on
+  the plywood like the other eight (±1.5 mm covers the plywood holes' ±1.3 mm play; where the bore
+  breaks the inner face it is opened to a U-slot; a printed seat would
   span the Ø6 plywood hole unsupported). All 16 panel screws get the same 4.2 mm thread.
 - Channel profile: the v6 coupon's 10.7 mm width (#170) stays full width up to 2.95 mm above the
   floor, so the measured 10.0 × 2.63 mm strip fits with its full rectangular section, and only
   above that the 1.0 mm lips get a 75° chamfer (45 + tilt, so the inner lip prints support-free at
   the 30° tilt). Opening 8.7 mm, channel 9.3 mm deep, 2.5 mm shield above the outer wall. The strip
-  runs over the eight bores (locally no lips for 10.5 mm).
+  runs over the eight bores (locally no lips for 12 mm).
 - Halo tilt and wall gap come from Blender renders with the aluminium frame (#208, 2026-12-09;
   LED flux, frame position and wall reflectance estimated): at a 22 mm gap almost all light stayed
   behind the panel (~4 cd/m² just outside the frame); at 30 mm with a 30° tilt the band reaches
@@ -98,8 +99,9 @@ the pine box and the HDF.
   no more light. The open corners stay darker; corner pieces were rejected (more parts and LEDs,
   dimmer edges under the 2.5 A cap). Instead each piece's corner end has a 1.6 mm cap and a fin
   toward the wall (3 mm short of it): the open channel ends threw faint streaks along the edge
-  lines past the corners (render: 1.5 → 0.5 cd/m², below the room-lit wall). A 7 × 3.5 mm notch at
-  the channel floor passes the strip wires and, at the top left, the feed. The DC cable and the halo
+  lines past the corners (render: 1.5 → 0.5 cd/m², below the room-lit wall). A full-width slot at
+  strip height (10.7 × 3.5 mm) in each cap lets the strip slide in from a corner end after the panel
+  screws are in, and passes its wires and, at the top left, the feed. The DC cable and the halo
   feed must pass through the corner gaps between the fins, not over a piece end.
 - Hanging lift: 13–14 mm (at 12 mm a 1 mm offset can catch the rail; at 16 mm the left head reaches
   the pod). Test-hang at the workshop on two screws in a board, set from the paper strip.
