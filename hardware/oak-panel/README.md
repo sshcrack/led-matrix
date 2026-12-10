@@ -119,9 +119,9 @@ the pine box and the HDF.
 Downloads (release `hardware-oak-panel`):
 [`sperrholz-bohrplan-v08.pdf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/sperrholz-bohrplan-v08.pdf)
 (drill plan, 1:1 templates),
-[`v08-job-pod-tubes.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-job-pod-tubes.3mf),
-[`v08-job-halo.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-job-halo.3mf),
-[`v08-job-rails-bumpers.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-job-rails-bumpers.3mf)
+[`v08-prio2-pod-tubes-0.12mm.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-prio2-pod-tubes-0.12mm.3mf),
+[`v08-prio3-optional-halo-0.20mm.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-prio3-optional-halo-0.20mm.3mf),
+[`v08-prio1-must-rails-bumpers-clamp-shoes-0.20mm.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-prio1-must-rails-bumpers-clamp-shoes-0.20mm.3mf)
 (with the frame clamp shoes).
 
 ## Downloads
