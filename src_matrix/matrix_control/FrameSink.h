@@ -20,11 +20,15 @@ using rgb_matrix::RGBMatrixBase;
 /// TransitionEngine both present through it, so they cannot drift apart, and
 /// the frame on the panel (`visible()`) is tracked in the same place it changes.
 ///
-/// Render thread only. Live capture stays pull-based: without an outstanding
-/// viewer request `present()` reads no pixels and takes no lock.
+/// Render thread only. Live capture stays pull-based: ordinary frames incur no extra
+/// read for power transitions. Wake and sleep snapshot the source once.
 class FrameSink {
 public:
     FrameSink(RGBMatrixBase* matrix, TimeSource* time_source, PostProcessor* post_processor, MatrixPresenter* presenter);
+
+    // Only the hardware loop arms this. Preset changes use normal transitions.
+    void arm_wake() { wake_attempts_ = 8; }
+    void fade_out();
 
     /// Supplies the desired panel brightness in percent, or nullopt to leave it untouched.
     /// Polled at most once per second from the render thread.
@@ -44,6 +48,9 @@ private:
     PostProcessor* post_processor_;
     MatrixPresenter* presenter_;
     FrameCanvas* visible_ = nullptr;
+    FrameCanvas* scratch_ = nullptr;
+    int wake_attempts_ = 0;
+    bool fade(FrameCanvas* source, bool rising);
     std::function<std::optional<int>()> brightness_provider_;
     tmillis_t next_brightness_check_ms_ = 0;
     /// Present while a brightness schedule controls the panel. `restore_to`

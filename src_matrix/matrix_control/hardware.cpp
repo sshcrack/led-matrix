@@ -49,6 +49,7 @@ void hardware_mainloop(rgb_matrix::RGBMatrixBase* matrix, PostProcessor* post_pr
     CanvasCoordinator coordinator(matrix, &wall_clock, post_processor, transition_manager, presenter.get(), cfg,
                                   &PlaybackControl::restart_flag(), &Shutdown::flag(), RuntimeInputs::snapshot, set_curr_scene, broadcast);
 
+    coordinator.arm_wake();
     string last_scheduled_preset = "";
 
     while (!Shutdown::requested()) {
@@ -86,13 +87,15 @@ void hardware_mainloop(rgb_matrix::RGBMatrixBase* matrix, PostProcessor* post_pr
             continue;
         }
 
+        coordinator.fade_out();
         matrix->Clear();
-        Halo::Service::instance().submit_black();
         LiveFrame::SnapshotStore::instance().publish_solid_if_requested(
             matrix->width(), matrix->height(), 0, 0, 0);
-        SleepMillis(1000);
+        for (int i = 0; i < 20 && !Shutdown::requested() && !PlaybackControl::restart_flag().load(); ++i)
+            SleepMillis(50);
     }
 
+    coordinator.fade_out();
     if (const int signo = Shutdown::last_signal())
         info("Interrupt signal received: {}", signo);
     info("Finished, shutting down...");

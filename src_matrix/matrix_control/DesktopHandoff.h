@@ -133,6 +133,7 @@ private:
     int width_ = 0, height_ = 0;
     double budget_ms_ = 0.0;
     RenderPlacement placement_;
+    bool reconnect_scene_ = false;
     std::string reason_;
 
     // Desktop transition.

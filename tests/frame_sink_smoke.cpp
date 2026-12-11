@@ -4,6 +4,7 @@
 #include <shared/matrix/Scene.h>
 #include <shared/matrix/transition_manager.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <iostream>
@@ -264,5 +265,23 @@ int main()
             return fail("one viewer request was not served by exactly one captured frame");
         LiveFrame::SnapshotStore::instance().set_publish_callback({});
     }
+    sink.arm_wake();
+    composite->Fill(160, 160, 160);
+    presenter.samples.clear();
+    auto* before = composite;
+    sink.present(composite, 30);
+    if (sink.visible() != before || composite == before || presenter.samples.size() < 3 ||
+        !std::ranges::is_sorted(presenter.samples) || presenter.samples.back() != 160)
+        return fail("wake must ramp into the first composed frame and preserve swap ownership");
+    presenter.samples.clear();
+    sink.fade_out();
+    if (sink.visible() || !std::ranges::is_sorted(presenter.samples, std::greater<>()) || presenter.samples.back() != 0)
+        return fail("shutdown must end at black");
+    presenter.samples.clear();
+    sink.fade_out();
+    if (!presenter.samples.empty()) return fail("standby replayed the fade");
+    composite->Fill(100, 100, 100);
+    sink.present(composite, 30);
+    if (presenter.samples.back() != 100) return fail("wake after standby");
     return 0;
 }
