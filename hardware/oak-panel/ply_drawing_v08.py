@@ -24,13 +24,16 @@ import v08
 
 ROOT = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--a3", action="store_true", help="A3 landscape with two full-size templates")
+formats = parser.add_mutually_exclusive_group()
+formats.add_argument("--mixed", action="store_true", help="Four A4 guide pages followed by two A3 templates")
+formats.add_argument("--a3", action="store_true", help="A3 landscape with two full-size templates")
 parser.add_argument("--output", type=Path)
 args = parser.parse_args()
-a3 = args.a3
+a3 = args.a3 or args.mixed
 if args.output is None:
-    args.output = ROOT / "exports" / "v08" / ("sperrholz-bohrplan-v08-A3.pdf" if a3 else "sperrholz-bohrplan.pdf")
-paper = landscape(A3 if a3 else A4)
+    suffix = "-v08-A4-A3" if args.mixed else "-v08-A3" if a3 else ""
+    args.output = ROOT / "exports" / "v08" / f"sperrholz-bohrplan{suffix}.pdf"
+paper = landscape(A3 if args.a3 else A4)
 paper_name = "A3" if a3 else "A4"
 pages = "5-6" if a3 else "5-10"
 args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -71,7 +74,7 @@ def header(title, sub):
 
 def guide_page():
     # The first four pages use an A4 drawing grid. Never scale the drilling templates.
-    if a3:
+    if args.a3:
         scale = min(paper[i] / landscape(A4)[i] for i in (0, 1))
         c.scale(scale, scale)
 
@@ -326,6 +329,7 @@ LABEL = {"panel screw": "P6", "M3 halo": "H3,5", "M3 pod": "G3,5", "M3 bumper": 
 for row in range(ROWS - 1, -1, -1):
     for col in range(COLS):
         c.showPage()
+        c.setPageSize(landscape(A3 if a3 else A4))
         tx0 = col * (TW - OVER)
         ty0 = row * (TH - OVER)
         name = f"{'ABC'[ROWS - 1 - row]}{col + 1}"
