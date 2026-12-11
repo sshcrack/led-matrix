@@ -5,116 +5,116 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 const $ = (s) => document.querySelector(s)
 const steps = [
   [
-    'Prepare the bench',
-    'Four replacement 64 × 64 P3 panels · 383 mm back · eight clamps',
+    'Vorbereiten',
+    'Vier neue 64 × 64 P3-Panels · 383-mm-Rückwand · acht Klemmen',
     [
-      'Check the four panel inserts against the 174 × 158 mm pattern. Keep all four modules upright.',
-      'Set aside 20 tubes, ten shoes, 32 thin and 16 thick shims including the extra print.',
-      'Before leaving home, transfer both wall screw centres to a paper strip. Bring it to the workshop.',
+      'Die vier Panel-Einsätze am 174 × 158-mm-Raster prüfen. Alle vier Module gleich herum.',
+      '20 Röhrchen, zehn Schuhe, 32 dünne und 16 dicke Plättchen (mit Nachdruck) bereitlegen.',
+      'Vor der Abreise beide Wandschrauben-Mitten auf einen Papierstreifen übertragen und mitnehmen.',
     ],
-    'Select any part to identify it. The exploded view separates layers along the depth axis.',
+    'Ein Teil antippen, um es zu benennen. Die Explosionsansicht zieht die Ebenen in der Tiefe auseinander.',
   ],
   [
-    'Drill the plywood',
-    '383 × 383 × 6 mm poplar · A3 sheets A1 + B1',
+    'Sperrholz bohren',
+    '383 × 383 × 6 mm Pappel · A3-Blätter A1 + B1',
     [
-      'Print at actual size. Verify both 100 mm gauges within ±0.3 mm. Join the 10 mm overlap against light.',
-      'Wall side up, top away. Strap panels face down on cloth, close seams and check template. Match all 16 P marks to the inserts.',
-      'Pilot Ø2 mm. Drill the 90 labelled positions to the table sizes. Drill G before cutting the 133 × 62 mm window. Start its corners with Ø8 mm.',
+      'In Originalgröße drucken. Beide 100-mm-Balken auf ±0,3 mm prüfen. 10-mm-Überlappung gegen das Licht kleben.',
+      'Wandseite oben, OBEN von dir weg. Panels mit LEDs nach unten aufs Tuch, umgurten, Fugen schließen, Schablone prüfen. Alle 16 P-Marken auf die Einsätze.',
+      'Ø2 mm vorbohren. Die 90 markierten Stellen nach Tabelle bohren. G vor dem 133 × 62-mm-Fenster bohren. Fensterecken mit Ø8 mm anbohren.',
     ],
-    'Before drilling, dry-fit the wired HAT in the paper window and mark two holes per fuse holder with both faces clear. Never drill with electronics installed.',
+    'Vor dem Bohren den verdrahteten HAT ins Papierfenster halten und je Sicherungshalter zwei Löcher markieren, beide Seiten frei. Nie mit montierter Elektronik bohren.',
   ],
   [
-    'Fit channels & pod',
-    '16 + 6 × M3 × 12 · drive from the panel side',
+    'Kanäle & Gehäuse montieren',
+    '16 + 6 × M3 × 12 · von der Panelseite schrauben',
     [
-      'Match TA/TB to top and bottom, SA/SB to the sides. Keep the corner slots outside.',
-      'Look through all eight washer openings. Each must expose a panel screw hole.',
-      'Dry-fit the pod over the window. Keep access for the socket and the Pi. Remove it again to populate if needed.',
+      'TA/TB oben und unten, SA/SB an die Seiten. Eckschlitze nach außen.',
+      'Durch alle acht Scheibenöffnungen schauen: In jeder muss ein Panel-Schraubloch sichtbar sein.',
+      'Gehäuse übers Fenster halten. Zugang für Buchse und Pi frei lassen. Zum Bestücken bei Bedarf wieder abnehmen.',
     ],
-    'Select Fasteners to isolate the screw positions. Front view shows the screw heads.',
+    '„Schrauben“ zeigt nur die Schraubpositionen. Die Vorderansicht zeigt die Köpfe.',
   ],
   [
-    'Align the wall rails',
-    '6 × M3 × 20 with M4 wide washers · 2 × M3 × 12 for bumpers',
+    'Wandschienen ausrichten',
+    '6 × M3 × 20 mit breiten M4-Scheiben · 2 × M3 × 12 für Puffer',
     [
-      'Fit both keyhole rails loosely. Align the slots to the paper strip, then tighten.',
-      'Install both lower bumpers. Check that the rear faces sit flat.',
-      'Try the empty back on a test board over padding. Replicate the measured heads and 10 mm gap to the cone base.',
+      'Beide Schlüssellochschienen locker anschrauben. Schlitze am Papierstreifen ausrichten, dann festziehen.',
+      'Beide unteren Puffer montieren. Rückseiten müssen plan aufliegen.',
+      'Leere Rückwand an einem Testbrett über Polsterung probieren. Schraubköpfe wie gemessen, 10 mm bis zum Kegelfuß.',
     ],
-    'Check both entries and slot engagement before loading. This geometry does not establish wall capacity.',
+    'Beide Eingänge und den Sitz in den Schlitzen prüfen, bevor belastet wird. Die Tragkraft der Wand ist damit nicht geprüft.',
   ],
   [
-    'Populate the pod',
-    '4 × M2.5 × 10 for Pi · 2 × M3 × 16 for socket',
+    'Gehäuse bestücken',
+    '4 × M2,5 × 10 für Pi · 2 × M3 × 16 für Buchse',
     [
-      'With the brick disconnected, prepare and insulate the four socket leads individually. Verify the mated contact map before joining pairs.',
-      'Open socket flange holes to Ø3.5 mm off the assembly. Insert the socket facing down toward the bottom edge.',
-      'Fasten the Pi upside down to the roof. Fit and retain the HAT. Secure the Pro Micro alongside.',
+      'Netzteil abgesteckt: die vier Buchsenadern einzeln vorbereiten und isolieren. Kontaktbelegung mit Stecker prüfen, bevor Paare verbunden werden.',
+      'Flanschlöcher der Buchse außerhalb auf Ø3,5 mm aufbohren. Buchse nach unten zur Unterkante zeigend einsetzen.',
+      'Pi kopfüber ans Dach schrauben. HAT aufstecken und sichern. Pro Micro daneben befestigen.',
     ],
-    'The Pi, HAT, socket and controller are clearance envelopes. Confirm header orientation on the physical boards.',
+    'Pi, HAT, Buchse und Controller sind nur Platzhalter-Boxen. Ausrichtung der Stiftleisten an den echten Platinen prüfen.',
   ],
   [
-    'Position the converters',
-    '5 boards · 2 mm foam tape · two ties per board',
+    'Wandler platzieren',
+    '5 Wandler · 2-mm-Schaumband · zwei Binder je Wandler',
     [
-      'In rear view the upper-right stack runs from top to bottom as Pi/halo, upper-left panel, upper-right panel. Each lower board feeds its own quadrant.',
-      'Orient VIN toward the left in rear view. Leave 20 mm at both ends. Dry-fit both fuse holders and check cap access.',
-      'Use the fuse holes marked and drilled at the dry fit. Secure the boards and WAGOs while the back is open.',
+      'In der Rückansicht oben rechts von oben nach unten: Pi/Halo, Panel oben links, Panel oben rechts. Jeder untere Wandler versorgt sein eigenes Viertel.',
+      'VIN in der Rückansicht nach links. An beiden Enden 20 mm frei. Beide Sicherungshalter auflegen, Kappen müssen erreichbar sein.',
+      'Die beim Trockenaufbau gebohrten Halterlöcher nutzen. Wandler und WAGOs bei offener Rückwand befestigen.',
     ],
-    'Close and tug-test every lever before lowering the plywood. Inside view mirrors the wall view.',
+    'Jeden Hebel schließen und an jeder Ader ziehen, bevor das Sperrholz abgesenkt wird. Die Innenansicht ist die gespiegelte Wandansicht.',
   ],
   [
-    'Route power & signals',
-    'One harness at a time · disconnect power for all changes',
+    'Strom & Signale verlegen',
+    'Ein Kabelstrang nach dem anderen · bei jeder Änderung stromlos',
     [
-      'Trace positive and return separately. Fuse the positive input at 7.5 A and the halo positive at 3 A. Keep all five positive outputs separate.',
-      'Connect HAT outputs to the two left IN headers. Follow the keyed plugs and pin 1 markings. Each left OUT goes to the adjacent right IN.',
-      'GPIO14 TX → 730 Ω → RXI. Pin 6 → 330 Ω → strip DIN. Verify common ground. Hold RAW until its input range is verified. Disconnect before USB.',
-      'Check branch protection and voltages unloaded. Secure HAT and cables. Test Pi, all panel rails, ribbons and halo with the back supported open.',
+      'Plus und Minus getrennt verfolgen. Plus-Eingang mit 7,5 A, Halo-Plus mit 3 A absichern. Alle fünf Plus-Ausgänge getrennt halten.',
+      'HAT-Ausgänge an die beiden linken IN-Leisten. Auf Codierung und Pin-1-Markierung achten. Jedes linke OUT geht zum rechten IN daneben.',
+      'GPIO14 TX → 730 Ω → RXI. Pin 6 → 330 Ω → Streifen DIN. Gemeinsame Masse prüfen. RAW frei lassen, bis der Eingangsbereich geklärt ist. Vor USB abstecken.',
+      'Absicherung und Spannungen ohne Last prüfen. HAT und Kabel sichern. Pi, alle Panel-Versorgungen, Flachbandkabel und Halo bei offen abgestützter Rückwand testen.',
     ],
-    'Test progressively with the back supported and open. See Wiring before connecting loads.',
+    'Schrittweise testen, Rückwand offen und abgestützt. Vor dem Anschließen von Lasten „Verdrahtung“ ansehen.',
   ],
   [
-    'Close the back',
-    '16 × M3 × 30 · 16 × Ø9 washers · 16 spacer tubes',
+    'Rückwand schließen',
+    '16 × M3 × 30 · 16 × Ø9-Scheiben · 16 Abstandsröhrchen',
     [
-      'Strap panels face down on a clean cloth. Confirm seams are closed and cables are clear.',
-      'Pass screws with washers from the rear, eight through the halo openings. Thread each tube pilot bore toward wood until 1–2 mm of screw protrudes.',
-      'Lower the back. Start every thread loosely. Check wires, tighten diagonally and remove strap. Test before fitting clamps.',
+      'Panels mit LEDs nach unten auf ein sauberes Tuch und umgurten. Fugen geschlossen, Kabel frei?',
+      'Schrauben mit Scheiben von hinten durchstecken, acht durch die Halo-Öffnungen. Jedes Röhrchen mit dem engen Ende zum Holz aufdrehen, bis die Spitze 1–2 mm vorsteht.',
+      'Rückwand absenken. Alle Schrauben locker ansetzen. Kabel prüfen, über Kreuz festziehen, Gurt ab. Vor den Klemmen testen.',
     ],
-    'Each washer bears directly on the wood. Four tubes are spares.',
+    'Jede Scheibe liegt direkt auf dem Holz. Vier Röhrchen sind Reserve.',
   ],
   [
-    'Feed the halo',
-    '4 × 10 pixels · 30 LEDs/m · 1000 µF at input',
+    'Halo einziehen',
+    '4 × 10 Pixel · 30 LEDs/m · 1000 µF am Eingang',
     [
-      'Test-slide a strip through both halves before soldering. Feed from a corner after the panel screws are in.',
-      'Start at the upper left in rear view. Follow DIN → DOUT around the perimeter and insulate each corner.',
-      'Check capacitor polarity and secure the leads clear of screw heads. Set LED count, start and direction in Halo setup.',
+      'Vor dem Löten einen Streifen probeweise durch beide Hälften schieben. Nach den Panel-Schrauben von einer Ecke aus einziehen.',
+      'In der Rückansicht oben links beginnen. DIN → DOUT rundherum folgen, jede Ecke isolieren.',
+      'Polung des Kondensators prüfen, Kabel weg von Schraubköpfen sichern. LED-Anzahl, Start und Richtung im Halo-Setup einstellen.',
     ],
-    'The CAD shows the strip sleeve. Check the direction arrows on your strip before cutting.',
+    'Das CAD zeigt die Streifenhülle. Vor dem Schneiden die Richtungspfeile auf dem Streifen prüfen.',
   ],
   [
-    'Fit the frame clamps',
-    '8 × M3 × 16 pan head · Ø6 max · PH1 · 1 mm felt',
+    'Rahmenklemmen montieren',
+    '8 × M3 × 16 Linsenkopf · max. Ø6 · PH1 · 1 mm Filz',
     [
-      'Make ten (8 + 2 spare) 10 × 7 × 2 mm steel tabs. Centre the Ø2.5 mm pilot across the 10 mm width, 2.6 mm from the inner end. Tap M3 and deburr.',
-      'Frame face down, satin diffuser face down. Fit display. Measure rim protrusion d at each shoe. Start with d + 0.2 mm under the heel. At d = 1 mm use 3 × 0.4 mm.',
-      'Dry-fit with felt. Tab inner end toward panel, screw tip flush. Slide shoe under plywood, lower, move screw outward 3 mm and seat its head.',
-      'Snug gently. Verify free release and refit at all eight positions before bonding shims, open ends outward.',
+      'Zehn (8 + 2 Reserve) Stahllaschen 10 × 7 × 2 mm. Ø2,5-mm-Loch mittig auf der 10-mm-Breite, 2,6 mm vom Innenende. M3 schneiden, entgraten.',
+      'Rahmen mit der Front nach unten, Diffusor matte Seite nach unten, Display einlegen. Randüberstand d an jedem Schuh messen. Unter der Ferse mit d + 0,2 mm beginnen. Bei d = 1 mm: 3 × 0,4 mm.',
+      'Mit Filz probieren. Innenende der Lasche zum Panel, Schraubenspitze bündig. Schuh unters Sperrholz schieben, absenken, Schraube 3 mm nach außen, Kopf einsetzen.',
+      'Sanft anziehen. An allen acht Stellen Lösen und Wiedereinsetzen prüfen, dann Plättchen kleben, offene Seite nach außen.',
     ],
-    'Use the detail view to inspect one clamp. The exploded spacing is illustrative. Use hard sheet stock for intermediate shim sizes.',
+    'In der Detailansicht eine Klemme ansehen. Abstände in der Explosion sind nur zur Darstellung. Für Zwischenmaße hartes Plattenmaterial nehmen.',
   ],
   [
-    'Check & hang',
-    'Test board first · measured lift 13–14 mm',
+    'Prüfen & aufhängen',
+    'Erst am Testbrett · Hub 13–14 mm',
     [
-      'Verify supplies before driving HUB75. Start dim. Confirm all rows, halo direction and Wi-Fi. Monitor voltage and temperature through closed-back testing.',
-      'Check the frame, both rails and the anchorage with the actual load supported. Stop if anything flexes or slips.',
-      'With mains disconnected, insert the DC plug and route the lead to the lower-left gap. Lift 13–14 mm, engage both heads and lower. Verify seating before releasing.',
+      'Versorgung prüfen, bevor HUB75 angesteuert wird. Dunkel beginnen. Alle Reihen, Halo-Richtung und WLAN prüfen. Spannung und Temperatur bei geschlossener Rückwand beobachten.',
+      'Rahmen, beide Schienen und Befestigung mit dem echten Gewicht (gestützt) prüfen. Stopp, wenn sich etwas biegt oder rutscht.',
+      'Netzstecker gezogen: DC-Stecker einstecken, Kabel zur Lücke unten links führen. 13–14 mm anheben, beide Köpfe einführen, absenken. Sitz prüfen, dann loslassen.',
     ],
-    'Keep the assembly supported until the physical mount is verified. For service, disconnect power and reverse the lift.',
+    'Display stützen, bis die Aufhängung geprüft ist. Zum Abnehmen Strom trennen und umgekehrt anheben.',
   ],
 ]
 const menu = $('#step'),
@@ -132,7 +132,7 @@ let done = {},
 try {
   done = JSON.parse(localStorage.getItem(key)) || {}
 } catch {
-  $('#save').textContent = 'Session only. Storage unavailable.'
+  $('#save').textContent = 'Nur für diese Sitzung. Speicher nicht verfügbar.'
 }
 const count = steps.reduce((n, s) => n + s[2].length, 0)
 function progress() {
@@ -142,22 +142,22 @@ function progress() {
   try {
     localStorage.setItem(key, JSON.stringify(done))
   } catch {
-    $('#save').textContent = 'Session only. Storage unavailable.'
+    $('#save').textContent = 'Nur für diese Sitzung. Speicher nicht verfügbar.'
   }
 }
 steps.forEach(([name], i) => menu.add(new Option(String(i + 1).padStart(2, '0') + '   ' + name, i)))
 const hardware = [
-  'Drag to orbit · scroll to zoom · select a part',
-  'P6 · H3.5 · G3.5 · S6 · U3.5 · K4 · L10  /  dimensions in mm',
-  'Orange · 22 × M3 × 12 from the panel side',
-  'Orange · M3 × 20 rails and M3 × 12 bumpers',
-  'Orange axes · four Pi pilots and two DC flange pilots',
-  'Inside up: USB left · DC right',
-  'Open Wiring for illustrated terminal maps',
-  'Orange · M3 × 30 with Ø9 washers',
-  'Feed from a corner after the screws are seated',
-  'Orange · M3 × 16 and tapped tab  /  gold · shim and pad',
-  'Two keyholes above · two bumpers below',
+  'Ziehen zum Drehen · Scrollen zum Zoomen · Teil antippen',
+  'P6 · H3,5 · G3,5 · S6 · U3,5 · K4 · L10  /  Maße in mm',
+  'Orange · 22 × M3 × 12 von der Panelseite',
+  'Orange · M3 × 20 Schienen und M3 × 12 Puffer',
+  'Orange Achsen · vier Pi-Löcher und zwei DC-Flanschlöcher',
+  'Innenseite oben: USB links · DC rechts',
+  'Unter „Verdrahtung“ gibt es Klemmenbilder',
+  'Orange · M3 × 30 mit Ø9-Scheiben',
+  'Nach dem Verschrauben von einer Ecke aus einziehen',
+  'Orange · M3 × 16 und Gewindelasche  /  Gold · Plättchen und Filz',
+  'Zwei Schlüssellöcher oben · zwei Puffer unten',
 ]
 function show(i) {
   index = i
@@ -170,7 +170,7 @@ function show(i) {
   $('h1').textContent = title
   $('#parts').textContent = parts
   $('#note').textContent = note
-  $('#number').textContent = 'Step ' + (i + 1) + ' / ' + steps.length
+  $('#number').textContent = 'Schritt ' + (i + 1) + ' / ' + steps.length
   $('#checks').replaceChildren(
     ...tasks.map((text, j) => {
       const label = document.createElement('label'),
@@ -187,9 +187,9 @@ function show(i) {
     }),
   )
   $('#route').replaceChildren()
-  if (i === 6) $('#route').innerHTML = '<a href="#power">Open illustrated wiring →</a>'
+  if (i === 6) $('#route').innerHTML = '<a href="#power">Bebilderte Verdrahtung öffnen →</a>'
   if (i === 9)
-    ['Clamp detail', 'All clamps'].forEach((text, j) => {
+    ['Klemmen-Detail', 'Alle Klemmen'].forEach((text, j) => {
       const b = document.createElement('button')
       b.textContent = text
       b.onclick = () => {
@@ -200,10 +200,10 @@ function show(i) {
       $('#route').append(b)
     })
   $('#prev').disabled = !i
-  $('#next').textContent = i === steps.length - 1 ? 'Overview ↺' : 'Next step →'
+  $('#next').textContent = i === steps.length - 1 ? 'Übersicht ↺' : 'Nächster Schritt →'
   slider.value = [44, 0, 15, 12, 22, 0, 0, 25, 6, 30, 0][i]
   mode = [5, 6].includes(i) ? 'inside' : i === 1 ? 'back' : 'angle'
-  $('#pick').textContent = 'Drag to orbit · scroll to zoom · select a part'
+  $('#pick').textContent = 'Ziehen zum Drehen · Scrollen zum Zoomen · Teil antippen'
   progress()
   refresh(true)
 }
@@ -211,7 +211,7 @@ menu.onchange = () => show(+menu.value)
 $('#next').onclick = () => show((index + 1) % steps.length)
 $('#prev').onclick = () => show(index - 1)
 $('#reset').onclick = () => {
-  if (confirm('Clear the workshop checklist?')) {
+  if (confirm('Checkliste zurücksetzen?')) {
     done = {}
     show(0)
   }
@@ -417,7 +417,7 @@ async function init() {
       false,
     )
     selected = (hits.find((h) => h.object.material.opacity > 0.5) || hits[0])?.object
-    $('#pick').textContent = selected?.name || 'Drag to orbit · scroll to zoom · select a part'
+    $('#pick').textContent = selected?.name || 'Ziehen zum Drehen · Scrollen zum Zoomen · Teil antippen'
     paint()
   }
   refresh(true)
@@ -427,7 +427,7 @@ function view() {
   const cad = location.hash === '#model'
   $('#cadview').hidden = !cad
   $('#book').hidden = cad
-  $('#switch').textContent = cad ? 'Pictures' : '3D + checks'
+  $('#switch').textContent = cad ? 'Bilder' : '3D + Checkliste'
   if (cad) {
     window.scrollTo(0, 0)
     if (!loaded) {

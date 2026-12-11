@@ -171,92 +171,92 @@ const tiles = rep(4, (i) =>
 )
 page(
   'start',
-  'Pack the bench',
-  'VORBEREITUNG · BEFORE LEAVING',
+  'Alles einpacken',
+  'VORBEREITUNG · VOR DER ABREISE',
   [
     [
-      'Press paper over both wall screws at home',
+      'Zu Hause Papier über beide Wandschrauben drücken',
       r(50, 34, 580, 59, white, 2, silver) +
         rep(2, (i) => screw(108 + 464 * i, 64)) +
         line('108 106v14H572v-14', teal, 3) +
-        t(340, 148, 'Keep the actual spacing', 21, green) +
+        t(340, 148, 'Echten Abstand übernehmen', 21, green) +
         g(30, 170, 0.62, buck()) +
         g(306, 164, 0.52, hat()) +
         g(570, 168, 0.38, micro()),
-      'Bring the strip of paper, A3 sheets A1 + B1, A4 drill table, strap, meter and hand tools. Use the v0.8 hardware only.',
+      'Mitnehmen: Papierstreifen, A3-Blätter A1 + B1, A4-Bohrtabelle, Spanngurt, Multimeter und Handwerkzeug. Nur die v0.8-Teile verwenden.',
       298,
     ],
     [
-      'Count the electronics before wiring',
+      'Elektronik vor dem Verdrahten zählen',
       row(18, 38, [
-        '4 × replacement P3 + power leads',
+        '4 × neues P3-Panel + Stromkabel',
         '1 × Pi 3B + MPC1119 V2',
         '1 × Pro Micro 5 V / 16 MHz',
-        '5 × HW-688 • 24 V → 5 V class',
+        '5 × HW-688 • 24 V → 5 V',
         '1 × GST160A24-R7B + C13',
         '1 × Kycon KPJX-PM-4S-S',
-        '2 × inline holders • 7.5 A + 3 A',
+        '2 × Sicherungshalter • 7,5 A + 3 A',
         '6 × 221-413 + 2 × 221-415',
       ]) +
         row(362, 38, [
-          '2 × 30 cm + 2 × short IDC16',
+          '2 × 30 cm + 2 × kurz IDC16',
           '40 × WS2812B • 30/m',
           '1 × 1000 µF • 35 V',
-          '730 Ω + 330 Ω • one each',
-          'Stranded copper • mm²',
-          '1.5 main / panel / Pi',
-          '0.75 cups / buck in / halo',
-          '0.14–0.25 signals',
+          '730 Ω + 330 Ω • je einer',
+          'Litze • mm²',
+          '1,5 Zuleitung / Panel / Pi',
+          '0,75 Buchse / Wandler-Eing. / Halo',
+          '0,14–0,25 Signale',
         ]),
-      'Include insulation, 2 mm foam tape, cable ties and strain relief. Check the 3 A fuse, extra cable anchors and long ribbons separately from the original order.',
+      'Dazu Isolierung, 2-mm-Schaumband, Kabelbinder und Zugentlastung. 3-A-Sicherung, zusätzliche Kabelhalter und lange Flachbandkabel extra prüfen – sie stehen nicht in der ursprünglichen Bestellung.',
       280,
     ],
   ],
-  'Prints • 1 rails + shoes　2 pod + tubes　3 channels　+ extra 16 thin shims. Do not cut until the wired stack clears the paper window.',
+  'Drucke • 1 Schienen + Schuhe　2 Gehäuse + Röhrchen　3 Kanäle　+ 16 dünne Extra-Plättchen. Erst sägen, wenn der verdrahtete Stapel ins Papierfenster passt.',
 )
 page(
   'drill',
-  'Dry-fit before drilling',
+  'Vor dem Bohren trocken anpassen',
   'A4 §1 + §5 · WANDSEITE',
   [
     [
-      'Face down on cloth • arrows up and right',
+      'LEDs aufs Tuch • Pfeile nach oben und rechts',
       tiles +
         r(15, 9, 299, 299, 'none', 9, teal) +
         row(346, 54, [
-          '↑  TOP • rear view',
-          '← strap around all four →',
-          'Close both seams.',
-          'A1 above B1 • 100%',
-          'Keep 10 mm grey overlap.',
-          'Check both gauges per sheet.',
-          '100 mm ± 0.3 mm',
-          'Probe all 16 P marks.',
+          '↑  OBEN • Rückansicht',
+          '← Gurt um alle vier →',
+          'Beide Fugen schließen.',
+          'A1 über B1 • 100 %',
+          '10 mm graue Überlappung.',
+          'Beide Maßbalken je Blatt prüfen.',
+          '100 mm ± 0,3 mm',
+          'Alle 16 P-Marken prüfen.',
         ]),
-      'Align the crosses against light. Check 383 ± 0.5 mm each way and equal diagonals within 1 mm. Remove the template from the panels.',
+      'Kreuze gegen das Licht ausrichten. 383 ± 0,5 mm in beide Richtungen, Diagonalen gleich (± 1 mm). Schablone wieder von den Panels nehmen.',
     ],
     [
-      'Dry-lay both faces • mark fuse ties now',
+      'Beide Seiten auflegen • Binderlöcher markieren',
       r(20, 15, 254, 254, wood) +
         r(48, 88, 88, 41, white) +
         g(47, 51, 0.74, fuse(0, 0, '3 A')) +
-        g(48, 225, 0.74, fuse(0, 0, '7.5 A')) +
+        g(48, 225, 0.74, fuse(0, 0, '7,5 A')) +
         rep(5, (i) => g(i === 2 ? 60 : 177, [80, 103, 194, 194, 57][i], 0.12, buck())) +
         row(302, 31, [
-          '↑ WALL • window on left',
-          'G before sawing • Ø3.5',
+          '↑ WANDSEITE • Fenster links',
+          'G vor dem Sägen • Ø3,5',
           'H / U  Ø3.5    K  Ø4',
           'P / S   Ø6       L  Ø10',
-          'Window starts • 4 × Ø8',
-          'Saw inside 133 × 62 outline.',
-          '2 extra Ø4 per fuse holder',
-          'Check both sides first.',
+          'Fensterecken • 4 × Ø8',
+          'Innen an 133 × 62 sägen.',
+          '2 × Ø4 extra je Halter',
+          'Erst beide Seiten prüfen.',
         ]),
-      'Transfer the A3 marks to bare wood. Check the wired Pi + HAT, USB overhang and ribbons against the paper window and depth before cutting. Dry-fit the next map. Remove every component. Pilot Ø2, drill the 90 labelled positions and four fuse holes, cut and deburr.',
+      'A3-Marken aufs blanke Holz übertragen. Vor dem Sägen verdrahteten Pi + HAT, USB-Überstand und Flachbandkabel am Papierfenster und in der Tiefe prüfen. Nächsten Plan trocken auflegen. Alle Teile abnehmen. Ø2 vorbohren, die 90 markierten Stellen und vier Halterlöcher bohren, sägen, entgraten.',
       282,
     ],
   ],
-  'Keep chips away from panels. Only the separate A3 templates are full size. The pictures here are orientation guides.',
+  'Späne von den Panels fernhalten. Nur die A3-Schablonen sind 1:1. Diese Bilder dienen nur zur Orientierung.',
 )
 const centers = [
   [96, 57],
@@ -270,7 +270,7 @@ function layout() {
     Y = (y) => 212 - y
   return (
     r(19.5, 20.5, 383, 383, wood, 3, '#c7a46d') +
-    t(211, 15, '↑ TOP', 16) +
+    t(211, 15, '↑ OBEN', 16) +
     r(235, 117, 133, 62, white) +
     g(256, 120, 0.24, hat()) +
     g(238, 127, 0.135, micro()) +
@@ -288,7 +288,7 @@ function layout() {
       )
       .join('') +
     g(273, 85, 0.6, fuse(0, 0, '3 A')) +
-    g(272, 357, 0.6, fuse(0, 0, '7.5 A')) +
+    g(272, 357, 0.6, fuse(0, 0, '7,5 A')) +
     [
       [22, 100, '5+'],
       [22, 55, '5−'],
@@ -302,34 +302,34 @@ function layout() {
       )
       .join('') +
     row(423, 56, [
-      'INSIDE ↑',
-      'Window at right',
+      'INNENSEITE ↑',
+      'Fenster rechts',
       'USB ←     → DC',
       '',
-      '5   Pi + halo',
-      '1   P1 • upper left',
-      '2   P2 • upper right',
-      '3   P3 • lower left',
-      '4   P4 • lower right',
+      '5   Pi + Halo',
+      '1   P1 • oben links',
+      '2   P2 • oben rechts',
+      '3   P3 • unten links',
+      '4   P4 • unten rechts',
       '',
-      'A   24 V feed pair',
-      'B   24 V panel pair',
+      'A   24 V Zuleitung',
+      'B   24 V Panels',
     ])
   )
 }
 page(
   'map',
-  'Mark the inside face',
+  'Innenseite anzeichnen',
   'A4 §4 · INNENSEITE',
   [
     [
-      'Flip the wood left to right • keep TOP up',
+      'Holz links-rechts wenden • OBEN bleibt oben',
       layout(),
-      'Position labels P1–P4 always refer to the face-down panels. Label both ends of each lead now. Reserve room for both socket joins. Check P1 power lead clears the 3 A holder.',
+      'P1–P4 beziehen sich immer auf die Panels mit LEDs nach unten. Jetzt beide Enden jeder Leitung beschriften. Platz für beide Buchsen-Verbinder lassen. Prüfen, dass das P1-Stromkabel am 3-A-Halter vorbeigeht.',
       420,
     ],
     [
-      'Two ties per converter • 10 ties total',
+      'Zwei Binder je Wandler • 10 insgesamt',
       rep(3, (i) => g(162, 69 + 64 * i, 1, '<g transform="rotate(180)">' + g(0, 0, 0.36, buck()) + '</g>')) +
         rep(
           2,
@@ -337,25 +337,25 @@ page(
             line(64 + i * 65 + ' 9v192', ink, 5) + rep(4, (j) => dot(64 + i * 65, 9 + j * 64, 6, white, ink)),
         ) +
         row(205, 38, [
-          '16 K holes • middle holes shared',
-          'Check two ties fit shared holes.',
-          '2 mm foam under clipped leads',
-          '20 mm clear beyond each end',
-          '1 tie per holder • 2 spare ties',
+          '16 K-Löcher • mittlere geteilt',
+          'Zwei Binder pro geteiltem Loch?',
+          '2 mm Schaumband unter Lötseite',
+          '20 mm frei an jedem Ende',
+          '1 Binder je Halter • 2 Reserve',
         ]),
-      'Test lever travel and fuse caps. If the ties bind, stop and check both faces before changing any hole. Mount after drilling.',
+      'Hebelweg und Sicherungskappen testen. Klemmen die Binder: anhalten und beide Seiten prüfen, bevor ein Loch geändert wird. Erst nach dem Bohren montieren.',
       215,
     ],
   ],
-  'The wiring drawings rotate loose boards for clarity. Always find DC and USB before reading the screw order.',
+  'Die Verdrahtungsbilder zeigen einzelne Platinen gedreht. Immer zuerst DC und USB suchen, dann die Schraubenreihenfolge lesen.',
 )
 page(
   'mount',
-  'Fit the outside hardware',
+  'Außenteile montieren',
   'A4 §2 · WANDSEITE',
   [
     [
-      'Drive from the inside • test the empty back',
+      'Von innen schrauben • leere Rückwand testen',
       r(20, 10, 290, 290, wood) +
         rep(
           2,
@@ -369,33 +369,33 @@ page(
         r(55, 99, 104, 57, ink) +
         rep(2, (i) => rep(4, (j) => dot([34, 94, 236, 295][j], i ? 286 : 26, 6, white, teal))) +
         row(340, 31, [
-          'TA / TB • top + bottom',
-          'SA / SB • sides',
-          '8 P holes clear under halo',
-          '16 × M3 × 12 channels',
-          '6 × M3 × 12 pod',
-          '2 × M3 × 12 bumpers',
-          '6 × M3 × 20 rails',
-          '+ wide M4 washers',
-          'Set slots by paper marks.',
+          'TA / TB • oben + unten',
+          'SA / SB • Seiten',
+          '8 P-Löcher frei unter Halo',
+          '16 × M3 × 12 Kanäle',
+          '6 × M3 × 12 Gehäuse',
+          '2 × M3 × 12 Puffer',
+          '6 × M3 × 20 Schienen',
+          '+ breite M4-Scheiben',
+          'Schlitze nach Papiermarken.',
         ]),
-      'Corner slots face out. Tighten rails after alignment. Test both heads over padding on a supported test board. Remove the pod to populate it.',
+      'Eckschlitze zeigen nach außen. Schienen erst nach dem Ausrichten festziehen. Beide Köpfe über Polsterung an einem Testbrett prüfen. Gehäuse zum Bestücken wieder abnehmen.',
     ],
     [
-      'Check head clearance • mount Pi before HAT',
+      'Kopfabstand prüfen • Pi vor HAT montieren',
       r(28, 30, 34, 166, wood) +
         r(62, 101, 110, 24, silver) +
         line('168 112l44 -37v74Z', ink, 9) +
         line('62 68V52H168V68', teal) +
         t(115, 40, '10 mm', 19, green) +
-        t(128, 229, 'To cone base') +
+        t(128, 229, 'Bis Kegelfuß') +
         g(330, 26, 0.76, hat()) +
-        t(466, 230, '4 × M2.5 × 10 into roof'),
-      'Pi upside down, align both header rows before seating the HAT. Tape Pro Micro beside it. Leave access for the socket and halo lead.',
+        t(466, 230, '4 × M2,5 × 10 ins Dach'),
+      'Pi kopfüber, beide Stiftleisten ausrichten, dann HAT aufstecken. Pro Micro daneben festkleben. Zugang für Buchse und Halo-Kabel freilassen.',
       255,
     ],
   ],
-  'Secure the inverted HAT with compatible retention and strain-relieve both ribbons. Stop if the stack can shift or touches the cut edge.',
+  'Den kopfüber hängenden HAT sichern und beide Flachbandkabel entlasten. Stopp, wenn der Stapel wackelt oder die Sägekante berührt.',
 )
 const converter =
   g(160, 77, 1, buck()) +
@@ -414,22 +414,22 @@ const converter =
       ),
     )
     .join('') +
-  t(340, 41, 'HW-688  •  COMPONENT SIDE', 22) +
-  t(189, 268, 'Barrel jack') +
+  t(340, 41, 'HW-688  •  BAUTEILSEITE', 22) +
+  t(189, 268, 'Hohlbuchse') +
   t(488, 268, 'USB-A')
 page(
   'power',
-  'Find the four screws',
+  'Die vier Schrauben finden',
   'A4 §4 · WANDLER',
   [
     [
-      'Components up • DC left and USB right',
+      'Bauteile oben • DC links, USB rechts',
       converter,
-      'Both outside screws by the long PCB edge are positive. Leave barrel and USB sockets empty. Check each board separately.',
+      'Beide äußeren Schrauben an der langen Platinenkante sind Plus. Hohlbuchse und USB bleiben leer. Jede Platine einzeln prüfen.',
       287,
     ],
     [
-      'Roll over the long edge to check the back',
+      'Über die lange Kante drehen, Rückseite prüfen',
       r(160, 36, 360, 158, '#24466b') +
         r(160, 37, 72, 65, black) +
         r(449, 37, 71, 65, silver) +
@@ -439,21 +439,21 @@ page(
             dot(i < 2 ? 180 : 500, 142 + (i % 2) * 30, 8, wood) +
             t(i < 2 ? 228 : 451, 149 + (i % 2) * 30, ['VIN−', 'VIN+', 'GND', '5V'][i], 19, white),
         ) +
-        t(340, 235, 'SOLDER SIDE  •  DC left / USB right'),
-      'Check for shorts with power off. Confirm polarity and unloaded voltage before connecting any load. The 5V label is nominal.',
+        t(340, 235, 'LÖTSEITE  •  DC links / USB rechts'),
+      'Stromlos auf Kurzschluss prüfen. Polung und Leerlaufspannung prüfen, bevor eine Last angeschlossen wird. „5V“ ist nur der Nennwert.',
       257,
     ],
   ],
-  'STOP • 5.27 V was measured unloaded. Verify voltage limits and branch protection first. Never join positive outputs from different boards.',
+  'STOPP • 5,27 V ohne Last gemessen. Erst Spannungsgrenzen und Absicherung prüfen. Plus-Ausgänge verschiedener Wandler nie verbinden.',
 )
 page(
   'socket',
-  'Identify each socket lead',
+  'Jeden Buchsenkontakt bestimmen',
   'A4 §3 · BUCHSE',
   [
     [
-      'Kycon • solder side • four cups only',
-      t(117, 28, 'R7B plug face') +
+      'Kycon • Lötseite • nur vier Kelche',
+      t(117, 28, 'R7B-Stecker vorne') +
         r(23, 47, 104, 188, ink, 1) +
         dot(117, 141, 92, white, ink) +
         dot(117, 141, 81, white, ink) +
@@ -465,11 +465,11 @@ page(
               t(90 + 54 * (i % 2), 121 + 54 * (i >> 1), l, 18, white),
           )
           .join('') +
-        t(117, 270, 'Mean Well • p. 3', 16) +
-        t(340, 132, 'Meter each cup', 19) +
+        t(117, 270, 'Mean Well • S. 3', 16) +
+        t(340, 132, 'Jeden Kelch messen', 19) +
         t(340, 164, '↔', 31, teal) +
-        t(340, 200, 'Power off', 17, red) +
-        t(555, 28, 'Kycon solder side') +
+        t(340, 200, 'Stromlos', 17, red) +
+        t(555, 28, 'Kycon Lötseite') +
         g(
           444,
           36,
@@ -485,77 +485,77 @@ page(
                 t(81 + 60 * (i % 2), 99 + 60 * (i >> 1), '?', 20, white),
             ),
         ),
-      'Map the unplugged socket contacts to cups by continuity. Match the plug key. Verify each polarity before pairing. Never copy pin numbers across. Leave flat tabs free.',
+      'Kontakte der ausgesteckten Buchse per Durchgangsprüfung den Kelchen zuordnen. Auf die Steckercodierung achten. Polung jedes Paars prüfen. Pin-Nummern nie einfach übertragen. Flache Laschen frei lassen.',
       286,
     ],
     [
-      'Join verified pairs • separate 221-413s',
+      'Geprüfte Paare • eigene 221-413',
       pair(
-        ['+ cup A', '+ cup B', 'To fuse'],
-        'J+   •   input',
-        ['− cup A', '− cup B', 'To A−  /  1'],
-        'J−   •   return',
+        ['+ Kelch A', '+ Kelch B', 'Zur Sicherung'],
+        'J+   •   Eingang',
+        ['− Kelch A', '− Kelch B', 'Zu A−  /  1'],
+        'J−   •   Rückleiter',
       ) +
         line('65 265H600', red, 7) +
-        fuse(262, 244, '7.5 A') +
+        fuse(262, 244, '7,5 A') +
         t(65, 242, 'J+ / 3', 18, red) +
         t(595, 242, 'A+ / 1', 18, red),
-      'Heat-shrink each 0.75 mm² cup lead. Main feed 1.5 mm². Open flange holes to Ø3.5 off pod. Socket down • 2 × M3 × 16. Secure both joins.',
+      'Jede 0,75-mm²-Ader am Kelch mit Schrumpfschlauch. Zuleitung 1,5 mm². Flanschlöcher außerhalb des Gehäuses auf Ø3,5 aufbohren. Buchse mit 2 × M3 × 16. Beide Verbinder sichern.',
     ],
   ],
-  'Unplug the brick before changes. Check protection and the isolated harness. CAD leaves ~200 mm before the fuse. Protect that run from chafing and verify fault protection first.',
+  'Netzteil vor jeder Änderung ausstecken. Absicherung und isolierten Kabelbaum prüfen. Laut CAD ~200 mm bis zur Sicherung: diese Strecke gegen Scheuern schützen, Absicherung zuerst prüfen.',
 )
 page(
   'distribution',
-  'Wire the 24 V inputs',
+  '24-V-Eingänge verdrahten',
   'A4 §4 · VERTEILUNG',
   [
     [
-      'Feed pair A • one wire per lever',
+      'Zuleitung A • ein Draht je Hebel',
       pair(
-        ['7.5 A fuse', 'B+ / 1', '5  VIN+'],
+        ['7,5-A-Sicherung', 'B+ / 1', '5  VIN+'],
         'A+   •   24 V',
         ['J− / 3', 'B− / 1', '5  VIN−'],
-        'A−   •   return',
-      ) + t(340, 247, '2 jumpers   •   A+ → B+      A− → B−', 22),
-      'Use separate connectors for positive and return. Strip 11 mm for WAGO 221. Close and tug each conductor. Port numbers are guide labels.',
+        'A−   •   Rückleiter',
+      ) + t(340, 247, '2 Brücken   •   A+ → B+      A− → B−', 22),
+      'Plus und Minus in getrennte Klemmen. Für WAGO 221 11 mm abisolieren. Hebel schließen, an jeder Ader ziehen. Die Portnummern sind nur zur Orientierung.',
       275,
     ],
     [
-      'Panel pair B • four separate input pairs',
+      'Panel-Paar B • vier getrennte Eingänge',
       pair(
         ['A+ / 2', '1  VIN+', '2  VIN+', '3  VIN+', '4  VIN+'],
         'B+   •   24 V',
         ['A− / 2', '1  VIN−', '2  VIN−', '3  VIN−', '4  VIN−'],
-        'B−   •   return',
+        'B−   •   Rückleiter',
       ),
-      'Run each pair to the blue block beside the barrel jack. Use ≥0.75 mm² per board input. Keep leads clear of vents and screw paths.',
+      'Jedes Paar zur blauen Klemme neben der Hohlbuchse. ≥0,75 mm² je Wandlereingang. Kabel weg von Lüftungslöchern und Schraubwegen.',
       265,
     ],
   ],
-  'STOP • Check 24 V polarity at A and B. Add one unloaded board at a time with power off between changes. Verify all five outputs.',
+  'STOPP • 24-V-Polung an A und B prüfen. Wandler einzeln ohne Last zuschalten, dazwischen stromlos. Alle fünf Ausgänge messen.',
 )
 page(
   'panels',
-  'Connect one panel per board',
+  'Ein Panel pro Wandler',
   'A4 §5 · PANELSTROM',
   [
     [
-      'Rotate the photographed panel 180°',
+      'Panel wie auf dem Foto, um 180° gedreht',
       g(18, 12, 0.91, panel()) +
-        tag(330, 26, 317, '↑  TOP     •     arrows →') +
+        tag(330, 26, 317, '↑  OBEN     •     Pfeile →') +
         row(335, 96, [
-          'Left header   IN',
-          'Centre plug   POWER',
-          'Right header   OUT',
+          'Linke Leiste   IN',
+          'Mitte   STROM',
+          'Rechte Leiste   OUT',
           '',
-          'Use the raised connectors.',
-          'Leave bare pads empty.',
+          'Die bestückten Stecker nutzen.',
+          'Leere Lötflächen frei lassen.',
         ]),
-      'Rear view, LEDs down. All four populated connector rows sit above their panel centre. Check VCC and GND on every PCB.',
+      'Rückansicht, LEDs unten. Bei allen vier Panels liegen die Stecker über der Panelmitte. VCC und GND auf jeder Platine prüfen.',
     ],
     [
-      'USB end → panel power harness • repeat ×4',
+      'USB-Seite → Panel-Stromkabel • 4 ×',
       g(22, 80, 0.72, buck()) +
         line('267 95H386V71H517M387 95V116H517', red, 7) +
         line('267 117H338V162H517M338 162V207H517', ink, 7) +
@@ -568,36 +568,36 @@ page(
             r(522, 61 + i * 45, 33, 19, wood) +
             t(610, 78 + i * 45, i < 2 ? 'VCC' : 'GND', 20, i < 2 ? red : ink),
         ) +
-        t(152, 54, 'Board 1 / 2 / 3 / 4') +
+        t(152, 54, 'Wandler 1 / 2 / 3 / 4') +
         t(340, 276, '1 → P1   •   2 → P2   •   3 → P3   •   4 → P4', 21),
-      'Leave disconnected until tested. Use the keyed harness. Check both pairs by continuity. Use a rated splice if branching. Never bridge the four boards’ positive outputs.',
+      'Bis zum Test abgesteckt lassen. Codiertes Kabel verwenden. Beide Paare auf Durchgang prüfen. Abzweige nur mit passendem Verbinder. Plus-Ausgänge der vier Wandler nie verbinden.',
     ],
   ],
-  'Keep plugs disconnected until the voltage and current protection are verified for the new panels and smallest wire.',
+  'Stecker abgezogen lassen, bis Spannung und Stromabsicherung für die neuen Panels und das dünnste Kabel geprüft sind.',
 )
 page(
   'pi',
-  'Split board 5 at the USB end',
+  'Wandler 5 an der USB-Seite aufteilen',
   'A4 §3–4 · PI + HALO',
   [
     [
-      'Two more 221-413s • keep 24 V away',
+      'Zwei weitere 221-413 • 24 V fernhalten',
       pair(
-        ['5  OUT+', 'HAT VIN', '3 A fuse'],
-        '5+   •   low voltage',
-        ['5  GND', 'HAT GND', 'Strip GND'],
-        '5−   •   common',
+        ['5  OUT+', 'HAT VIN', '3-A-Sicherung'],
+        '5+   •   Kleinspannung',
+        ['5  GND', 'HAT GND', 'Streifen GND'],
+        '5−   •   Masse',
         gold,
       ) +
         line('72 255H609', gold, 7) +
         fuse(274, 234, '3 A') +
         t(72, 231, '5+ / 3') +
-        t(570, 231, 'Strip +5 V'),
-      'Use a dedicated ground point on the HAT for the Pro Micro after checking continuity. Never force two wires into one port.',
+        t(570, 231, 'Streifen +5 V'),
+      'Für den Pro Micro einen eigenen GND-Punkt am HAT nutzen (vorher Durchgang prüfen). Nie zwei Drähte in einen Port zwingen.',
       294,
     ],
     [
-      'MPC1119 V2 • 40-pin header across the top',
+      'MPC1119 V2 • 40-pol. Leiste oben',
       g(207, 34, 1.22, hat()) +
         line('56 62H238', ink, 7) +
         line('56 101H238', gold, 7) +
@@ -605,22 +605,22 @@ page(
         t(110, 133, '5+ / 2', 19, gold) +
         line('56 179H238', ink, 5) +
         t(99, 166, 'Pro Micro −', 16) +
-        row(20, 219, ['Read GND / VIN', 'on your board.', 'Leave Pi USB', 'power empty.']),
-      'Match the terminal labels to your revision. Bottom GND → Pro Micro GND after continuity check. No panel power through the HAT.',
+        row(20, 219, ['GND / VIN auf', 'deiner Platine lesen.', 'Pi-USB-Strom', 'frei lassen.']),
+      'Klemmenbeschriftung deiner Version abgleichen. Unteres GND → Pro Micro GND nach Durchgangsprüfung. Kein Panelstrom über den HAT.',
       332,
     ],
   ],
-  'STOP • VIN feeds the Pi rail directly. The HAT’s 5.5 V ceiling does not qualify 5.27 V for the Pi. Confirm a suitable regulated supply first.',
+  'STOPP • VIN speist die 5-V-Schiene des Pi direkt. Dass der HAT bis 5,5 V geht, heißt nicht, dass 5,27 V für den Pi passen. Erst eine geeignete, geregelte Versorgung bestätigen.',
 )
 const resistor = (x, y, n, c) =>
   g(x, y, 1, line('-48 0H48', c, 5) + r(-37, -12, 74, 24, wood, 9, ink) + t(0, 6, n, 16))
 page(
   'signals',
-  'Wire the Pro Micro',
+  'Pro Micro verdrahten',
   'A4 §3 · DATEN',
   [
     [
-      'Find GPIO14 on the HAT • verify pin 8',
+      'GPIO14 am HAT finden • Pin 8 prüfen',
       g(14, 32, 0.94, hat()) +
         line('277 93L353 52H408', violet, 4) +
         dot(277, 93, 7, violet, white) +
@@ -630,12 +630,12 @@ page(
         ) +
         t(534, 62, 'IO2　 IO14　 IO3', 19, white) +
         t(534, 180, 'IO21　 IO26　 IO16', 18, white) +
-        t(535, 231, 'EXTRA • upper middle', 18, violet),
-      'Some MPC1119 boards print IO12 in error. With power off, verify continuity to Pi physical pin 8 (GPIO14 TX). Leave GPIO15 for panel addressing.',
+        t(535, 231, 'EXTRA • oben Mitte', 18, violet),
+      'Manche MPC1119 sind fälschlich mit IO12 beschriftet. Stromlos Durchgang zu Pi-Pin 8 (GPIO14 TX) prüfen. GPIO15 bleibt für die Panel-Adressierung.',
       268,
     ],
     [
-      'USB up • component side • TXO stays empty',
+      'USB oben • Bauteilseite • TXO bleibt frei',
       g(264, 18, 1, micro()) +
         line('124 70H276', violet, 6) +
         resistor(187, 70, '730 Ω', violet) +
@@ -644,24 +644,24 @@ page(
         t(118, 126, 'HAT GND') +
         line('119 238H276', blue, 6) +
         resistor(185, 238, '330 Ω', blue) +
-        t(11, 245, 'Strip DIN', 19, blue, 'start') +
+        t(11, 245, 'LED-DIN', 19, blue, 'start') +
         line('416 46H500M544 46H633', gold, 6) +
         t(521, 53, '×', 24, red) +
-        t(540, 78, 'RAW • HOLD', 19, gold) +
-        row(451, 151, ['RAW • hold', 'RXI ← data in', '6 → strip data', 'GND ↔ HAT']),
-      'RXI is pin 0. Use the hole marked 6, ninth down on the left. Isolate RAW before USB flashing. Verify your clone’s labels.',
+        t(540, 78, 'RAW • WARTEN', 19, gold) +
+        row(451, 151, ['RAW • warten', 'RXI ← Daten rein', '6 → Streifen-Daten', 'GND ↔ HAT']),
+      'RXI ist Pin 0. Das Loch „6“ verwenden, links das neunte von oben. RAW vor dem Flashen per USB isolieren. Beschriftung deines Nachbaus prüfen.',
       345,
     ],
   ],
-  'HOLD • Bench RAW is below SparkFun’s specified range (&gt;6 V). Verify controller power and UART logic levels before using this path.',
+  'WARTEN • RAW am Tisch liegt unter SparkFuns Bereich (&gt;6 V). Erst Versorgung und UART-Pegel prüfen, dann diesen Weg nutzen.',
 )
 page(
   'ribbons',
-  'Run the two ribbon chains',
+  'Die zwei Flachbandketten legen',
   'A4 §5 · HUB75',
   [
     [
-      'Keep both rows independent',
+      'Beide Reihen getrennt halten',
       g(30, 82, 0.61, hat()) +
         rep(2, (i) =>
           g(
@@ -680,11 +680,11 @@ page(
         line('139 194V322H247V211H312', violet, 9) +
         t(155, 57, 'P0 • 30 cm', 18, blue) +
         t(183, 304, 'P1 • 30 cm', 18, violet),
-      'HAT P0 → upper left IN. HAT P1 → lower left IN. Both left OUT → right IN with short ribbons. P2 on the HAT stays empty.',
+      'HAT P0 → oben links IN. HAT P1 → unten links IN. Beide linken OUT → rechte IN mit kurzen Kabeln. P2 am HAT bleibt frei.',
       352,
     ],
     [
-      'Match the keyed slot and pin 1 at each end',
+      'Codiernase und Pin 1 an beiden Enden',
       r(55, 56, 210, 90, black) +
         r(134, 49, 46, 16, white) +
         rep(16, (i) => dot(75 + (i % 8) * 24, 84 + 36 * (i >> 3), 6, wood)) +
@@ -694,20 +694,20 @@ page(
         r(377, 145, 250, 57, ink) +
         r(480, 132, 39, 19, ink) +
         t(325, 110, '↔', 32) +
-        t(340, 240, 'Red edge → marked pin 1 • check both ends'),
-      'Keep ribbons flat. Check plug height under the back and avoid trapping the leads. Never drive a panel missing power.',
+        t(340, 240, 'Rote Ader → Pin 1 • beide Enden prüfen'),
+      'Flachbandkabel flach legen. Steckerhöhe unter der Rückwand prüfen, keine Kabel einklemmen. Nie ein Panel ohne Strom ansteuern.',
       263,
     ],
   ],
-  'Before closing, check all four panel rails with HUB75 disconnected. Power off to fit ribbons. Stop on red noise or a missing group.',
+  'Vor dem Schließen alle vier Panel-Versorgungen ohne HUB75 prüfen. Flachbandkabel nur stromlos stecken. Stopp bei rotem Rauschen oder fehlenden Bereichen.',
 )
 page(
   'halo',
-  'Prepare the first pixel',
+  'Den ersten Pixel vorbereiten',
   'A4 §3 + §7 · HALO',
   [
     [
-      'Feed at upper left • viewed from the wall',
+      'Einspeisung oben links • von der Wand gesehen',
       r(28, 20, 266, 266, ink) +
         rep(
           4,
@@ -723,19 +723,19 @@ page(
         dot(50, 33, 11, gold, white) +
         t(160, 160, '40 LEDs', 23, white) +
         row(324, 48, [
-          '0 → 9      top',
-          '10 → 19   right',
-          '20 → 29   bottom',
-          '30 → 39   left',
+          '0 → 9      oben',
+          '10 → 19   rechts',
+          '20 → 29   unten',
+          '30 → 39   links',
           '',
           '4 × 10 LEDs • 30/m',
-          'Dry-slide before soldering.',
-          'DOUT → next DIN',
+          'Vor dem Löten einschieben.',
+          'DOUT → nächstes DIN',
         ]),
-      'Example direction. Route from the pod’s upper-left exit between left rail and channel. Check all four leads fit Ø6. Slide through the 10.7 × 3.5 mm cap slot after screw installation.',
+      'Beispielrichtung. Vom Ausgang oben links am Gehäuse zwischen linker Schiene und Kanal führen. Prüfen, dass alle vier Adern durch Ø6 passen. Nach dem Verschrauben durch den 10,7 × 3,5-mm-Schlitz schieben.',
     ],
     [
-      'Match strip pad names • order may vary',
+      'Pad-Namen am Streifen lesen • Reihenfolge variiert',
       r(417, 38, 235, 192, white, 8, silver) +
         r(523, 96, 60, 62, silver) +
         dot(553, 127, 23, '#ffe7a7') +
@@ -746,7 +746,7 @@ page(
               line('151 ' + (69 + 65 * i) + 'H434', [gold, blue, ink][i], 7) +
               r(422, 56 + 65 * i, 30, 26, wood) +
               t(485, 76 + 65 * i, l, 18) +
-              t(80, 76 + 65 * i, ['3 A fuse', '6 • 330 Ω', '5− / 3'][i], 19),
+              t(80, 76 + 65 * i, ['Sich. 3 A', '6 • 330 Ω', '5− / 3'][i], 19),
           )
           .join('') +
         line('199 69V27H110', gold, 5) +
@@ -760,41 +760,41 @@ page(
         r(270, 150, 66, 20, silver) +
         t(303, 121, '+', 25, white) +
         t(303, 167, '−', 22) +
-        t(333, 261, '1000 µF • stripe to GND • secure at input'),
-      'The capacitor bridges + and GND only. Insulate the RAW branch separately until its supply is qualified. Match the first pixel in the UI from the front.',
+        t(333, 261, '1000 µF • Streifen zu GND • am Eingang'),
+      'Der Kondensator verbindet nur + und GND. Den RAW-Abzweig isoliert lassen, bis die Versorgung geklärt ist. Ersten Pixel in der Web-UI von vorne zuordnen.',
       285,
     ],
   ],
-  'Check every corner for shorts. Keep the end of the data chain open. Test loose first. Rear upper left becomes front upper right.',
+  'Jede Ecke auf Kurzschluss prüfen. Ende der Datenkette offen lassen. Erst lose testen. Hinten oben links wird vorne oben rechts.',
 )
 page(
   'close',
-  'Test with the back open',
+  'Mit offener Rückwand testen',
   'A4 §5–8 · PRÜFEN',
   [
     [
-      'Support the plywood independently',
+      'Sperrholz separat abstützen',
       r(30, 203, 278, 28, ink) +
         r(41, 106, 257, 17, wood) +
         rep(2, (i) => r(43 + i * 229, 123, 24, 80, silver)) +
         r(111, 63, 78, 43, ink) +
         line('130 123V157H206V201', blue, 10) +
-        t(173, 269, 'No load on cables') +
+        t(173, 269, 'Kein Zug auf Kabeln') +
         row(325, 37, [
-          '1    24 V distribution only',
-          '2    Each board unloaded',
-          '3    Pi + retained HAT',
-          '4    Panels • check all rails',
-          '5    HUB75 + dim scene',
-          '6    Halo last • Wi-Fi',
+          '1    nur 24-V-Verteilung',
+          '2    jeder Wandler ohne Last',
+          '3    Pi + gesicherter HAT',
+          '4    Panels • alle Spannungen',
+          '5    HUB75 + dunkle Szene',
+          '6    Halo zuletzt • WLAN',
           '',
-          'Power OFF between steps.',
+          'Zwischen Schritten STROMLOS.',
         ]),
-      'Check HAT retention, ribbon slack and polarity. Route P1 around the 3 A holder. Anchor within 5 cm. Tug-test wires and close every WAGO lever.',
+      'HAT-Sicherung, Kabelspiel und Polung prüfen. P1 um den 3-A-Halter führen. Innerhalb 5 cm fixieren. An jedem Draht ziehen, alle WAGO-Hebel schließen.',
       288,
     ],
     [
-      'Power off • carry the tubes on the screws',
+      'Stromlos • Röhrchen auf den Schrauben mitnehmen',
       r(24, 66, 265, 54, wood) +
         r(103, 46, 99, 20, silver, 3, ink) +
         r(122, 20, 61, 26, ink) +
@@ -806,26 +806,26 @@ page(
         line('193 130H309', teal, 3) +
         row(316, 40, [
           '16 × M3 × 30',
-          'Ø9 washer on wood',
-          '6 mm plywood',
-          'Ø2.8 pilot toward wood',
-          '19 mm tube',
-          '4 spare tubes',
-          'Tip out 1–2 mm',
-          '↓ panel insert',
+          'Ø9-Scheibe aufs Holz',
+          '6 mm Sperrholz',
+          'Ø2,8-Loch zum Holz',
+          '19-mm-Röhrchen',
+          '4 Reserveröhrchen',
+          'Spitze 1–2 mm vor',
+          '↓ Panel-Einsatz',
         ]),
-      'Eight washers drop through Ø12 channel openings. Start all threads loosely. Check for trapped wires, tighten diagonally, remove the strap. Insert strips now.',
+      'Acht Scheiben fallen durch die Ø12-Kanalöffnungen. Alle Schrauben erst locker ansetzen. Auf eingeklemmte Kabel prüfen, über Kreuz festziehen, Gurt abnehmen. Jetzt die Streifen einlegen.',
     ],
   ],
-  'Before the frame • Check dim then bright, all rows and Wi-Fi. Monitor voltage and heat at the wall gap for ≥30 min until stable. Stop on abnormal heat or corruption.',
+  'Vor dem Rahmen • erst dunkel, dann hell, alle Reihen und WLAN prüfen. Spannung und Wärme im Wandspalt ≥30 min beobachten, bis stabil. Stopp bei auffälliger Wärme oder Bildfehlern.',
 )
 page(
   'clamp',
-  'Catch the frame lip',
+  'Rahmenkante greifen',
   'A4 §9 · RAHMENKLEMMEN',
   [
     [
-      'Make 10 steel tabs • 8 fitted + 2 spare',
+      '10 Stahllaschen • 8 + 2 Reserve',
       r(73, 57, 250, 175, silver, 2, ink) +
         dot(138, 144.5, 31.25, white, ink) +
         line('73 46V30H323V46M335 57H351V232H335', ink, 2) +
@@ -836,17 +836,17 @@ page(
         t(106, 111, '5', 17) +
         line('138 59V112', teal, 2) +
         row(404, 59, [
-          '2 mm steel',
-          '← inner end at left',
-          '5 mm across width',
-          '2.6 from inner end',
-          'Ø2.5 → tap M3',
-          'Deburr both faces.',
+          '2 mm Stahl',
+          '← Innenende links',
+          '5 mm quer (Mitte)',
+          '2,6 vom Innenende',
+          'Ø2,5 → M3 schneiden',
+          'Beidseitig entgraten.',
         ]),
-      'Black frame face down. Satin diffuser face down, then display. Measure rim height d above frame back at each of the eight positions.',
+      'Schwarzen Rahmen mit der Front nach unten. Diffusor mit der matten Seite nach unten, dann das Display. Randhöhe d über der Rahmenrückseite an allen acht Stellen messen.',
     ],
     [
-      'Slide in flat • lower • move screw outward',
+      'Flach einschieben • absenken • Schraube nach außen',
       rep(2, (i) =>
         g(
           10 + i * 334,
@@ -863,24 +863,24 @@ page(
             r(137 + 31 * i, 144, 82, 17, silver, 2, ink) +
             r(161 + i * 31, 68, 12, 93, silver, 1) +
             r(148 + i * 31, 55, 38, 17, silver, 4, ink) +
-            t(160, 35, i ? '3 mm → seat head' : 'Felt ↓       Tab ↓') +
+            t(160, 35, i ? '3 mm → Kopf setzen' : 'Filz ↓       Lasche ↓') +
             t(80, 215, 'Panel', 17, white) +
-            t(237, 215, 'Frame', 17, white),
+            t(237, 215, 'Rahmen', 17, white),
         ),
-      ) + t(340, 278, 'Green = heel shims • opening toward frame'),
-      '1 mm felt. Start at d + 0.2 mm under heel. At d = 1 use 3 × 0.4. M3 × 16 tip flush in tab. Snug until felt lightly compresses.',
+      ) + t(340, 278, 'Grün = Plättchen unter der Ferse • Öffnung zum Rahmen'),
+      '1 mm Filz. Unter der Ferse d + 0,2 mm Plättchen. Bei d = 1: 3 × 0,4. M3 × 16 bündig in der Lasche. Anziehen, bis der Filz leicht nachgibt.',
       298,
     ],
   ],
-  'Fit two per edge, centred on each panel. Test release before gluing shims. Loosen, lift head, slide inward. Never force a tilted tab.',
+  'Zwei je Kante, mittig auf jedem Panel. Lösen testen, bevor Plättchen geklebt werden: lockern, Kopf anheben, nach innen schieben. Verkantete Lasche nie erzwingen.',
 )
 page(
   'hang',
-  'Seat both rails',
+  'Beide Schienen einhängen',
   'A4 §10 · AUFHÄNGEN',
   [
     [
-      'Unplug at mains • insert DC before lifting',
+      'Netzstecker raus • DC vor dem Anheben einstecken',
       r(31, 12, 280, 280, wood) +
         r(64, 90, 109, 56, ink) +
         r(140, 145, 20, 34, black) +
@@ -893,18 +893,18 @@ page(
             dot(81 + 181 * i, 242, 14, ink),
         ) +
         row(340, 54, [
-          'Rear view • top up',
-          'Route through lower-left',
-          'gap between fins.',
+          'Rückansicht • oben ist oben',
+          'Unten links durch die',
+          'Lücke zwischen den Rippen.',
           '',
-          'Check wall fixings and',
-          'load capacity separately.',
-          'Keep display supported.',
+          'Wanddübel und Tragkraft',
+          'separat prüfen.',
+          'Display immer stützen.',
         ]),
-      'Verify both screws match the test board. Keep the plug and cable clear of rails, vent holes and the strip.',
+      'Prüfen, dass beide Schrauben wie am Testbrett sitzen. Stecker und Kabel weg von Schienen, Lüftungslöchern und Streifen.',
     ],
     [
-      'Lift 13–14 mm • insert • lower together',
+      '13–14 mm anheben • einführen • gemeinsam absenken',
       rep(3, (i) =>
         g(
           22 + 220 * i,
@@ -914,13 +914,13 @@ page(
             r(73, 28, 34, 85, white, 17) +
             dot(90, 112, 37, white) +
             dot(i ? 90 : 28, i === 2 ? 50 : 112, 23, silver, green) +
-            t(90, 209, ['↑ 13–14 mm', 'Into round hole', '↓ Lower frame'][i], 19),
+            t(90, 209, ['↑ 13–14 mm', 'Ins runde Loch', '↓ Rahmen absenken'][i], 19),
         ),
       ),
-      'Feel both heads captured in the narrow slots. Check both bumpers and all clamps before releasing. Disconnect power before lifting off.',
+      'Fühlen, dass beide Köpfe in den schmalen Schlitzen sitzen. Beide Puffer und alle Klemmen prüfen, dann loslassen. Vor dem Abnehmen Strom trennen.',
       270,
     ],
   ],
-  'Remove by lifting 13–14 mm and pulling forward. Lift strip at eight access holes before removing the 16 back screws.',
+  'Abnehmen: 13–14 mm anheben und nach vorne ziehen. Vor dem Lösen der 16 Rückwandschrauben den Streifen an den acht Zugangslöchern anheben.',
 )
 export const plates = pages.join('')

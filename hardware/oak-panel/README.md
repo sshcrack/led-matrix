@@ -91,7 +91,7 @@ the pine box and the HDF.
 [Interactive assembly guide](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-workshop.html)
 · [Illustrated A4 booklet + drill table](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-workshop-A4.pdf)
 
-Download and open locally. Scroll for assembly and terminal drawings. Select 3D for exploded CAD and checks. [Build instructions](manual/README.md).
+Download and open locally. Guide and booklet are in German. Scroll for assembly and terminal drawings. Select 3D for exploded CAD and checks. [Build instructions](manual/README.md).
 
 Black PETG, 0.4 mm nozzle, four perimeters, gyroid, 0.20 mm first layer, no supports or raft.
 Keep the supplied orientation and 100% scale in millimetres. The 3MFs contain geometry only.

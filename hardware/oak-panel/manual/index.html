@@ -1,5 +1,5 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Field guide · Matrix 128</title>
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Werkstattanleitung · Matrix 128</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#192f34;background:#f6f6f1;font:15px/1.5 Arial,sans-serif}
 header,footer,.row,.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -24,18 +24,18 @@ details{margin-top:20px;font-size:13px}summary{cursor:pointer}#reset{margin-top:
 @media(max-width:800px){main{display:block}header{height:54px}header small,progress{display:none}section{height:48dvh;min-height:310px;position:relative}aside{padding:16px}.tools,footer{gap:4px;padding:6px}button{padding:7px 9px}select{margin-bottom:12px}input[type=range]{width:95px}}
 BOOK_CSS
 </style>
-<nav><a href="#start">Start</a><a href="#map">Layout</a><a href="#power">Wiring</a><a href="#close">Close</a><button id="switch">3D + checks</button></nav>
+<nav><a href="#start">Start</a><a href="#map">Plan</a><a href="#power">Verdrahtung</a><a href="#close">Schließen</a><button id="switch">3D + Checkliste</button></nav>
 <div id="book">BOOK_DATA</div>
 <div id="cadview" hidden>
-<header><i></i><b>Matrix 128</b><small>Workshop guide / 0.8</small><span id="progress"></span><progress></progress></header>
-<main><section><div class="tools"><button id="angle">3D</button><button id="back">Rear</button><button id="front">Front</button><button id="inside">Inside ↑</button><button id="zoom">Fit</button></div>
-<div id="stage"><div id="warning" hidden>3D needs WebGL 2. The checklist still works.</div></div>
-<div id="pick" aria-live="polite">Drag to orbit · scroll to zoom · select a part</div>
-<footer><small>Explode</small><input type="range" min="0" max="100" value="44" aria-label="Explode assembly" id="spread"><button id="fix">Fasteners</button><button id="all">All parts</button></footer></section>
-<aside><select id="step" aria-label="Assembly step"></select><div class="tag" id="number"></div><h1></h1><div id="parts"></div><div id="route"></div><div id="legend"></div><div id="checks"></div>
-<p id="note"></p><div class="row"><button id="prev">← Back</button><button id="next">Next step →</button></div>
-<details><summary>Drawing key &amp; workshop files</summary><p>Orange marks the current fasteners. Board and connector shapes are measured clearance boxes. Use Wiring for terminal drawings. Dry-route the harness before cutting. Positions are described from the wall side.</p>
-<a href="https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-anleitung-A4.pdf">A4 instructions</a> · <a href="https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-bohrschablone-A3.pdf">A3 templates</a>
-<p id="save">Checklist stored on this device.</p><button id="reset">Reset checklist</button></details></aside></main></div>
+<header><i></i><b>Matrix 128</b><small>Werkstattanleitung / 0.8</small><span id="progress"></span><progress></progress></header>
+<main><section><div class="tools"><button id="angle">3D</button><button id="back">Hinten</button><button id="front">Vorne</button><button id="inside">Innen ↑</button><button id="zoom">Einpassen</button></div>
+<div id="stage"><div id="warning" hidden>3D braucht WebGL 2. Die Checkliste funktioniert trotzdem.</div></div>
+<div id="pick" aria-live="polite">Ziehen zum Drehen · Scrollen zum Zoomen · Teil antippen</div>
+<footer><small>Explosion</small><input type="range" min="0" max="100" value="44" aria-label="Explosionsansicht" id="spread"><button id="fix">Schrauben</button><button id="all">Alle Teile</button></footer></section>
+<aside><select id="step" aria-label="Montageschritt"></select><div class="tag" id="number"></div><h1></h1><div id="parts"></div><div id="route"></div><div id="legend"></div><div id="checks"></div>
+<p id="note"></p><div class="row"><button id="prev">← Zurück</button><button id="next">Nächster Schritt →</button></div>
+<details><summary>Legende &amp; Werkstattdateien</summary><p>Orange markiert die Schrauben des aktuellen Schritts. Platinen und Stecker sind gemessene Platzhalter-Boxen. Klemmenbilder unter „Verdrahtung“. Kabel vor dem Ablängen probeweise verlegen. Positionen sind von der Wandseite beschrieben.</p>
+<a href="https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-anleitung-A4.pdf">A4-Anleitung</a> · <a href="https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-bohrschablone-A3.pdf">A3-Schablonen</a>
+<p id="save">Checkliste wird auf diesem Gerät gespeichert.</p><button id="reset">Checkliste zurücksetzen</button></details></aside></main></div>
 <script id="cad" type="application/octet-stream">MODEL_DATA</script>
 <script>SCRIPT_DATA</script><!-- THREE_LICENSE --></html>
