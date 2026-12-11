@@ -88,6 +88,10 @@ the pine box and the HDF.
   10 mm off the wall, so the wall screws stick out as before.
 ## Workshop files
 
+[Interactive assembly guide](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-workshop.html)
+· Download and open locally. Includes exploded CAD, fastener positions, projected cable
+routes and a workshop checklist. [Build instructions](manual/README.md).
+
 Black PETG, 0.4 mm nozzle, four perimeters, gyroid, 0.20 mm first layer, no supports or raft.
 Keep the supplied orientation and 100% scale in millimetres. The 3MFs contain geometry only.
 

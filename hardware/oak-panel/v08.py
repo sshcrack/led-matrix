@@ -11,9 +11,9 @@ Stack along Z:
          power cable bend to 32)
   34-40  plywood back (one 383 mm square sheet, 6 mm), M3 x 30 through it into the inserts
   40-58  Pi pod; the Pi hangs upside down from its roof through a window in the plywood
-  40-52  halo pieces on the plywood edge, strip tilted 20 deg outward
-  40-~56 hanging rails on the two existing wall screws (#171), bumpers 40-62
-  62     wall
+  40-52  halo pieces on the plywood edge, strip tilted 30 deg outward
+  40-70  hanging rails on the two existing wall screws (#171), bumpers 40-70
+  70     wall
 
 Assembly: halo, rails, bumpers and pod are screwed to the plywood from its inner face (M3 x 12 /
 M3 x 20 into printed pilots) and the electronics are taped and tied to the inner face, all on the
