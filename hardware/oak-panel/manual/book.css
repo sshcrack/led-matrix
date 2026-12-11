@@ -458,3 +458,31 @@ figcaption,
 #wmap.zoomed .wire.now {
   stroke-width: 3;
 }
+
+.pdfs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 14px;
+}
+.pdfs a {
+  background: #116855;
+  color: white;
+  font-weight: bold;
+  padding: 9px 13px;
+  border-radius: 8px;
+  text-decoration: none;
+  font-size: 15px;
+}
+.pdfs a::before {
+  content: '📄 ';
+}
+@media print {
+  .pdfs {
+    display: none;
+  }
+}
+.pdfs.inline {
+  margin: 10px 0 0;
+}

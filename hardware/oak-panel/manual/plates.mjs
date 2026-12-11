@@ -256,7 +256,7 @@ page(
       282,
     ],
   ],
-  'Späne von den Panels fernhalten. Nur die A3-Schablonen sind 1:1. Diese Bilder dienen nur zur Orientierung.',
+  'Späne von den Panels fernhalten. Nur die A3-Schablonen sind 1:1. Diese Bilder dienen nur zur Orientierung.<span class="pdfs inline"><a href="https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-bohrschablone-A3.pdf">Bohrschablonen A3</a><a href="https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-anleitung-A4.pdf">Bohrtabelle A4</a></span>',
 )
 // WAGO positions on the inside face (layout coordinates); n = levers.
 const WAGOS = [
@@ -1320,16 +1320,21 @@ const job = (cls, who, when, items) =>
   `<div class="job ${cls}"><div class="who">${who}</div><div class="when">${when}</div><ol>${items.map((x) => `<li>${x}</li>`).join('')}</ol></div>`
 const plan = `<article id="plan-who"><div class="folio">MATRIX 128　 /　 V0.8　 ·　 ARBEITSTEILUNG<b>00</b></div><h2>Wer macht was?</h2>
 <p class="lead">Bohren, Sägen und Metall machst du mit Helfer. Verdrahten und Testen machst du allein – während der Helfer die Stahllaschen baut.</p>
-<div class="jobs">${job('home', '🏠 Zu Hause, allein', 'vor Dienstag', [
-  'Papierstreifen an die Wandschrauben drücken, Abstand markieren',
-  'A3-Schablonen drucken, beide 100-mm-Balken messen',
-  'Jeden Wandler einzeln an 24 V: Leerlaufspannung notieren',
-  'Buchse: 4 Kelche messen und markieren (+A +B −A −B)',
-  'Wenn Lötkolben da: Buchsen-Adern, Widerstände an Signaldrähte, Kondensator an den Streifen löten',
-  'Kabel nach „Draht für Draht“ ablängen, abisolieren, beschriften',
-  'Pro Micro flashen; LED-Streifen in 4 × 10 schneiden',
-  'Alles nach Seite 01 einpacken',
-])}${job('help', '👥 Werkstatt, zu zweit', 'Holz & Metall', [
+<div class="pdfs" id="pdfs"><b>Holzarbeiten als PDF:</b><a href="https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-bohrschablone-A3.pdf">Bohrschablonen A3 (1:1, 2 Blätter)</a><a href="https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-anleitung-A4.pdf">Bohrtabelle + Holz-Anleitung A4</a><a href="https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-workshop-A4.pdf">Ganzes Heft A4 (Bilder + Holz)</a></div><div class="jobs">${job(
+  'home',
+  '🏠 Zu Hause, allein',
+  'vor Dienstag',
+  [
+    'Papierstreifen an die Wandschrauben drücken, Abstand markieren',
+    'A3-Schablonen drucken, beide 100-mm-Balken messen',
+    'Jeden Wandler einzeln an 24 V: Leerlaufspannung notieren',
+    'Buchse: 4 Kelche messen und markieren (+A +B −A −B)',
+    'Wenn Lötkolben da: Buchsen-Adern, Widerstände an Signaldrähte, Kondensator an den Streifen löten',
+    'Kabel nach „Draht für Draht“ ablängen, abisolieren, beschriften',
+    'Pro Micro flashen; LED-Streifen in 4 × 10 schneiden',
+    'Alles nach Seite 01 einpacken',
+  ],
+)}${job('help', '👥 Werkstatt, zu zweit', 'Holz & Metall', [
   'Panels mit LEDs aufs Tuch, umgurten, Schablone ausrichten (S. 02)',
   'Trockenaufbau: HAT im Papierfenster, Halterlöcher markieren',
   'Ø2 vorbohren, 90 Löcher bohren, Fenster sägen, entgraten',
