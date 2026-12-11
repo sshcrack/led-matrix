@@ -3,6 +3,7 @@
 // and free of hardware types so it is unit-testable.
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 
 namespace Halo {
@@ -20,7 +21,46 @@ struct Rgb {
 };
 using Zones = std::array<Rgb, kEdgeZones>;
 
-/// Samples a sparse set of pixels along the display edge and returns the mean
+// Keep coverage separate from hue. A white glint should not bleach a coloured
+// background, and a single bright pixel should not light the entire zone.
+struct EdgeColour {
+    int r = 0, g = 0, b = 0, energy = 0, count = 0;
+    int low = 255, high = 0;
+
+    void add(Rgb c)
+    {
+        const int hi = std::max({c.r, c.g, c.b});
+        const int chroma = hi - std::min({c.r, c.g, c.b});
+        // Rec.709 luma proxy on the display's encoded RGB values. Retain some
+        // peak contribution so saturated blue is not penalised as strongly.
+        const int luma = (54 * c.r + 183 * c.g + 19 * c.b + 128) >> 8;
+        low = std::min(low, chroma);
+        high = std::max(high, chroma);
+        const int weight = 64 + chroma;
+        r += c.r * weight;
+        g += c.g * weight;
+        b += c.b * weight;
+        energy += 3 * hi + luma;
+        ++count;
+    }
+
+    Rgb result() const
+    {
+        const int peak = std::max({r, g, b});
+        if (!peak) return {};
+        const int luma = (54 * r + 183 * g + 19 * b + 128) >> 8;
+        const float scale = std::min(255.f / peak, float(energy) / (count * (3 * peak + luma)));
+        // Restore some chroma only for mixed samples. Leave flat fills and
+        // greys alone, and never raise the peak above its coverage budget.
+        const float stretch = 1.f + 0.32f * std::min(1.f, (high - low) / 96.f);
+        auto channel = [=](int c) {
+            return static_cast<std::uint8_t>(std::clamp((peak - (peak - c) * stretch) * scale + 0.5f, 0.f, 255.f));
+        };
+        return {channel(r), channel(g), channel(b)};
+    }
+};
+
+/// Samples a sparse set of pixels along the display edge and returns the representative
 /// colour of each of the 8 zones, clockwise from the top-left, seen from the
 /// front: top-left, top-right, right-top, right-bottom, bottom-right,
 /// bottom-left, left-bottom, left-top. Per zone it reads `along` x 2 pixels
@@ -32,6 +72,7 @@ Zones sample_zones(int width, int height, GetPixel&& get, int along = kDefaultSa
     Zones zones{};
     if (width < 4 || height < 4 || along < 1)
         return zones;
+    along = std::min(along, kMaxSampleColumns);
     const int depth_a = std::min(kOuterSampleDepth, width / 2 - 1), depth_b = std::min(inner_depth, width / 2 - 1);
     const int depth_h_a = std::min(kOuterSampleDepth, height / 2 - 1), depth_h_b = std::min(inner_depth, height / 2 - 1);
 
@@ -40,8 +81,7 @@ Zones sample_zones(int width, int height, GetPixel&& get, int along = kDefaultSa
         const int half = zone % 2;  // 0 = first half in clockwise direction
         const int span = (edge % 2 == 0) ? width : height;
         const int half_len = span / 2;
-        long sr = 0, sg = 0, sb = 0;
-        int count = 0;
+        EdgeColour colour;
         for (int i = 0; i < along; ++i) {
             // centre of the i-th of `along` equal slices of the middle 75 % of
             // this half edge (corners belong to two zones; keep them out)
@@ -67,14 +107,10 @@ Zones sample_zones(int width, int height, GetPixel&& get, int along = kDefaultSa
                         y = height - 1 - along_pos;
                         break;
                 }
-                const Rgb c = get(x, y);
-                sr += c.r;
-                sg += c.g;
-                sb += c.b;
-                ++count;
+                colour.add(get(x, y));
             }
         }
-        zones[zone] = {static_cast<std::uint8_t>(sr / count), static_cast<std::uint8_t>(sg / count), static_cast<std::uint8_t>(sb / count)};
+        zones[zone] = colour.result();
     }
     return zones;
 }
@@ -130,7 +166,7 @@ inline std::array<Rgb, 2 * kEdgeZones> align_to_led(const Zones& zones, int firs
 class ZoneSmoother {
 public:
     /// alpha in (0,1]: share of the way to the target per step.
-    explicit ZoneSmoother(float alpha = 0.35f) : alpha_(alpha) {}
+    explicit ZoneSmoother(float alpha = 0.35f, float responsiveness = 0) : alpha_(alpha), responsiveness_(responsiveness) {}
 
     /// The first call snaps to the target, so a restart does not fade in from black.
     const Zones& step(const Zones& target)
@@ -142,7 +178,12 @@ public:
         else {
             for (int i = 0; i < kEdgeZones; ++i) {
                 const float t[3] = {float(target[i].r), float(target[i].g), float(target[i].b)};
-                for (int c = 0; c < 3; ++c) value_[i][c] += (t[c] - value_[i][c]) * alpha_;
+                // One coefficient per zone keeps neutral fades neutral. Large cuts
+                // settle faster than small fluctuations from neighbouring pixels.
+                float delta = 0;
+                for (int c = 0; c < 3; ++c) delta = std::max(delta, std::abs(t[c] - value_[i][c]));
+                const float rate = alpha_ + responsiveness_ * (1 - alpha_) * (delta / 255.f);
+                for (int c = 0; c < 3; ++c) value_[i][c] += (t[c] - value_[i][c]) * rate;
             }
         }
         for (int i = 0; i < kEdgeZones; ++i) out_[i] = {to_byte(value_[i][0]), to_byte(value_[i][1]), to_byte(value_[i][2])};
@@ -153,7 +194,7 @@ public:
 
 private:
     static std::uint8_t to_byte(float v) { return static_cast<std::uint8_t>(std::clamp(v + 0.5f, 0.0f, 255.0f)); }
-    float alpha_;
+    float alpha_, responsiveness_;
     bool primed_ = false;
     float value_[kEdgeZones][3] = {};
     Zones out_{};

@@ -49,10 +49,23 @@ render path's single output point, `FrameSink::present()`, calls `Halo::Service:
 swapped in (post-processing and transitions included). `offer()` is one relaxed atomic load while
 the halo is off or between ticks. When a sample is due it reads 128 pixels (8 zones × 8 positions
 × 2 depths along the edge, middle 75 % of each half edge) with `GetPixel` — at most 15 times a
-second — and stores the 8 zone means. The sender smooths them (exponential, 0.35 per tick) and
-sends. It never reads the whole frame and never touches `/live_frame`: that stays pull-only and
-needs no browser. A held (unchanged) frame costs nothing, the last sample stays valid. While the
-matrix is turned off the hardware loop submits black, so the halo fades out with it.
+second. Chroma weights favour colourful samples over white highlights. Average peak and
+Rec.709 luma estimate coverage separately, so a lone bright pixel stays dim. Mixed colours
+receive up to 32% chroma expansion. The filter follows small variations slowly (0.24) and
+large cuts faster (up to 0.658 per tick). Fixed colour and alignment markers bypass sampling.
+
+The hardware loop arms a 450 ms smoothstep reveal of the first composed image on boot and
+wake. Up to eight black frames can precede it. Standby and orderly termination fade the
+last image over 300 ms. The same envelope scales the halo brightness, including fixed mode,
+without persisting a brightness change. Alignment tests still work in standby. Live capture
+stays pull-only. A power cut cannot run the fade. Boot uses the existing config recovery path.
+If a desktop worker disconnects during a scene, the Pi renders locally and resumes the remote
+session only after a fresh frame arrives.
+
+For an offline comparison, run `python scripts/halo-preview/build.py /path/to/assembly-v08.glb /tmp/halo.html`
+with Pillow, a C++23 compiler and the scene preview GIFs present. Append `?scene=1&frame=20&level=35` to pause on a repeatable, zero-based scene and frame. The v0.8 strip centres, frame
+edge and bumper plane come from the CAD export. The preview assumes a 30° outward tilt, 40 LEDs,
+a diffuse wall and equal exposure. It compares sampled colours, not calibrated light output.
 
 ## Protocol
 

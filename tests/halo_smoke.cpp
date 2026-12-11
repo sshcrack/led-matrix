@@ -186,6 +186,26 @@ void sampling()
         });
     }
 
+    EdgeColour glint, sparse, neutral;
+    for (int i = 0; i < 16; ++i) {
+        glint.add(i < 8 ? Rgb{0, 0, 240} : Rgb{255, 255, 255});
+        sparse.add(i ? Rgb{} : Rgb{255, 0, 0});
+        neutral.add(i < 8 ? Rgb{30, 30, 30} : Rgb{90, 90, 90});
+    }
+    check(glint.result().b > 220 && glint.result().r < 75, "blue survives white highlights");
+    check(sparse.result() == Rgb{16, 0, 0}, "isolated glints stay dim");
+    check(neutral.result() == Rgb{60, 60, 60}, "neutral scenes remain neutral");
+    ZoneSmoother adaptive(0.24f, 0.55f);
+    Zones cut{};
+    adaptive.step(cut);
+    cut.fill({255,255,255});
+    const auto bright = adaptive.step(cut)[0];
+    check(bright.r > 150 && bright.r == bright.g && bright.g == bright.b, "large neutral cuts settle quickly");
+    adaptive.reset();
+    cut.fill({});
+    adaptive.step(cut);
+    cut.fill({10,10,10});
+    check(adaptive.step(cut)[0].r <= 3, "small fluctuations are damped");
     Zones id{};
     for (int i = 0; i < kEdgeZones; ++i) id[i] = {std::uint8_t(i), 0, 0};
     check(arrange_zones(id, 0, false)[3].r == 3, "identity arrangement");
@@ -313,6 +333,10 @@ void service_over_pty()
     check(last.zones == kEdgeZones && last.led_count == 36 && last.brightness == 102, "frame header from settings");
     check(last.rgb[0] == 0x10 && last.rgb[1] == 0x20 && last.rgb[2] == 0x30 && last.rgb[23] == 0x30, "fixed colour in every zone");
 
+    svc.set_power_gain(0);
+    collect(220);
+    check(last.brightness == 0, "standby suppresses fixed mode");
+    svc.set_power_gain(255);
     // Match mode: the service asks for a sample and follows the display.
     s.mode = "match";
     s.brightness = 100;

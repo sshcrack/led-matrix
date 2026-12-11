@@ -337,7 +337,7 @@ void Service::tick()
     off_frames_left_ = kOffFrames;
     ensure_open(s.device);
 
-    const auto brightness = static_cast<std::uint8_t>((s.brightness * 255 + 50) / 100);
+    const auto brightness = static_cast<std::uint8_t>((s.brightness * power_gain_.load(std::memory_order_relaxed) + 50) / 100);
     Zones zones{};
     if (s.mode == "fixed") {
         sample_wanted_ = false;
