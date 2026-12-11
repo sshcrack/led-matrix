@@ -259,6 +259,7 @@
     "orientation": "Owner photo of the 2x2 array 2026-11-15: all four panels the same way up, data arrows the same direction, connectors in the same half of every panel",
     "replacement_panels_2026_12_05": {
       "basis": "Owner photo of a newly delivered panel rear and owner fit report, 2026-12-05",
+      "rear_photo_53678": "Arrows up and right, raised sockets above centre. Power from top down VCC, VCC, GND, GND. Lower footprints bare.",
       "silkscreen": "21)64X64-32S-6.0, P3(2121)-64x64-32S",
       "fit": "Owner reports the printed v6 trial carrier still fits (174 x 158 mm corner inserts unchanged)",
       "connectors": "Same layout as connectors_xy_mm read from the photo (about +-4 mm, perspective): HUB75 IN -62..-52, power +9..+21, HUB75 OUT +52..+62, all in the connector half; populated 4-pin power header and two IDC headers, the other half carries unpopulated pads only",
@@ -288,6 +289,7 @@
       11.8
     ],
     "leads_clipped_mm": 1.52,
+    "photos_53680_53681": "HW-688 component side with DC jack left and USB right: upper screws VIN+ and 5V, lower VIN- and GND. Verified from underside markings, not an electrical test.",
     "terminals": "Screw terminal at each short end: VIN beside the DC jack, 5 V beside the USB-A socket",
     "no_load_output_v": 5.27,
     "basis": "Owner measurement of one board, 2026-12-08 (height includes the unclipped ~2.8 mm leads)"

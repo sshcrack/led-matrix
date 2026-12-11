@@ -1,0 +1,167 @@
+[hidden] {
+  display: none !important;
+}
+nav {
+  display: flex;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 10px;
+  background: #142b31;
+  color: white;
+}
+nav a,
+#route a {
+  color: inherit;
+  font-weight: bold;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  padding: 9px;
+}
+nav button {
+  color: #142b31;
+  background: #91ebcf;
+}
+#cadview section {
+  top: 61px;
+  height: calc(100dvh - 127px);
+}
+@media (max-width: 800px) {
+  #cadview section {
+    top: 0;
+    height: 45dvh;
+  }
+}
+article {
+  scroll-margin: 80px;
+  background: white;
+  max-width: 780px;
+  padding: 32px;
+  margin: 20px auto;
+  border: 1px solid #dfe6e5;
+}
+.folio {
+  font-weight: bold;
+  font-size: 13px;
+  letter-spacing: 1px;
+  color: #006855;
+  border-bottom: 2px solid;
+  padding-bottom: 8px;
+}
+.folio b {
+  float: right;
+}
+h2 {
+  font-size: clamp(24px, 4vw, 36px);
+  line-height: 1.13;
+  letter-spacing: -0.8px;
+  margin: 16px 0;
+}
+figure {
+  margin: 18px 0;
+}
+h3 {
+  margin: 0 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  line-height: 1.2;
+}
+h3 span {
+  background: #006855;
+  color: white;
+  padding: 6px 11px;
+  border-radius: 8px;
+}
+figure svg {
+  width: 100%;
+  display: block;
+  background: #f1f5f5;
+  border-radius: 10px;
+}
+figcaption,
+.check {
+  font-size: 16px;
+  line-height: 1.35;
+  padding: 9px 0;
+}
+.check {
+  padding: 12px 16px;
+  background: #fff2db;
+  color: #643500;
+  border-left: 4px solid #e89522;
+  font-weight: bold;
+}
+@media (max-width: 650px) {
+  article {
+    padding: 12px;
+    margin: 10px 0;
+  }
+  nav {
+    gap: 1px;
+    font-size: 13px;
+  }
+  nav a {
+    padding: 10px 7px;
+  }
+  .folio {
+    font-size: 10px;
+  }
+  h3 {
+    font-size: 16px;
+  }
+  nav button {
+    padding: 6px;
+  }
+}
+@page {
+  size: A4 portrait;
+  margin: 11mm;
+}
+@media print {
+  nav,
+  #cadview {
+    display: none !important;
+  }
+  #book[hidden] {
+    display: block !important;
+  }
+  body {
+    background: white;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  article {
+    padding: 0;
+    margin: 0;
+    border: 0;
+    break-before: page;
+  }
+  article:first-child {
+    break-before: auto;
+  }
+  figure {
+    margin: 12px 0;
+  }
+  figure svg {
+    height: 82mm;
+  }
+  h2 {
+    font-size: 28px;
+    margin: 10px 0;
+  }
+  h3 {
+    font-size: 17px;
+  }
+  figcaption,
+  .check {
+    font-size: 15px;
+  }
+  figcaption {
+    padding: 6px 0;
+  }
+}

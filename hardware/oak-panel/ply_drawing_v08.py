@@ -35,7 +35,6 @@ if args.output is None:
     args.output = ROOT / "exports" / "v08" / f"sperrholz-bohrplan{suffix}.pdf"
 paper = landscape(A3 if args.a3 else A4)
 paper_name = "A3" if a3 else "A4"
-pages = "5-6" if a3 else "5-10"
 args.output.parent.mkdir(parents=True, exist_ok=True)
 
 E = v08.E
@@ -113,7 +112,7 @@ def tile_map(x, y, cell, active=None):
             c.setLineWidth(0.35)
             c.rect(px * mm, py * mm, width * mm, cell * mm, stroke=1, fill=1)
             txt(px + width / 2, py + cell * 0.55, name, 7, name == active, anchor="centre")
-            txt(px + width / 2, py + cell * 0.18, f"S. {page}", 6, anchor="centre")
+            txt(px + width / 2, py + cell * 0.18, f"A3 / {row+1}" if a3 else f"S. {page}", 6, anchor="centre")
 
 holes = []  # (from_left, from_bottom, what, d)
 for x, y, what, d in v08.ply_holes():
@@ -146,7 +145,7 @@ for hx, hy, what, d in holes:
     c.setStrokeColorRGB(*INK)
     c.setFillColorRGB(*((0.1, 0.1, 0.1) if what == "panel screw" else (1, 1, 1)))
     c.circle(px * mm, py * mm, (d if d >= 6 else 1.6 * max(d, 3)) / 2 * S * mm, stroke=1, fill=1)  # small holes enlarged
-    if what != "cable tie":
+    if a3 or what != "cable tie":
         txt(px + 1.6, py + 1.2, MARK[what], 5.5, colour=GREY)
 # dimension the window
 for v, lbl in ((wx0, "x"), (wx1, "x")):
@@ -175,7 +174,7 @@ lines(lx, 170, [
     "S. 2  Einkaufsliste Bauhaus",
     "S. 3  Arbeitsablauf und Kachelübersicht",
     "S. 4  Bohrtabelle und Fenstermaße",
-    "S. 5-6  Schablonen A1 und B1 (1:1)" if a3 else "S. 5-10  Schablonen A1 bis C2 (1:1)",
+    "A3 separat: A1 + B1 (1:1), im Paket S. 5-6" if a3 else "S. 5-10  Schablonen A1 bis C2 (1:1)",
     "",
     "Die Übersicht ist verkleinert.",
     "Zum Übertragen die Schablonen verwenden.",
@@ -187,13 +186,13 @@ c.showPage()
 guide_page()
 n_m3_12 = sum(1 for *_, L, _ in v08.inside_screws() if L == 12.0)
 n_m3_20 = sum(1 for *_, L, _ in v08.inside_screws() if L == 20.0)
-n_ties = 2 * (len(v08.BOARDS) + len(v08.FUSES))  # two ties per board and fuse holder
-header("Einkaufsliste Bauhaus", "Holzzuschnitt im Baumarkt. Bohrungen und Fenster in der Werkstatt.")
+n_ties = 2 * len(v08.BOARDS) + len(v08.FUSES) + 2  # one per fuse holder, two spare
+header("Einkaufsliste Bauhaus", "Zu Hause beide Wandschrauben auf Papier abdrücken. Streifen mitnehmen!")
 lines(12, 180, [
     "## Bauhaus / Baumarkt",
     f"Pappelsperrholz {fmt(v08.PLY_T)} mm, Zuschnitt {fmt(2 * E)} x {fmt(2 * E)} mm (Toleranz lieber -1 als +1)",
     "Bohrer Ø 2, 3,5, 4, 6, 8 und 10 mm (Holz), Stichsäge mit feinem Blatt",
-    f"Kabelbinder 2,5 mm breit, ca. 200 mm lang: {n_ties} Stück",
+    f"Binder 2,5 x 200: {n_ties} (10 Wandler, 2 Halter, 2 Reserve) + Zugentlastung",
     "Doppelseitiges Schaumklebeband ca. 2 mm (Montageband)",
     "Spanngurt oder Zurrgurt, mind. 1,6 m (hält die Panels beim Verschrauben)",
     "",
@@ -212,7 +211,7 @@ lines(156, 180, [
     "2. Pi-Gehäuse + 20 Röhrchen.  3. Acht Halo-Teile.",
     "Zusatz einmal drucken: 16 Plättchen 0,4 mm (insgesamt 32 dünne).",
     "",
-    "## Rahmenklemmen (Baumarkt / online)",
+    "## Rahmenklemmen (8 + 2 Reserve)",
     "10 x M3 x 16 Linsenkopf DIN 7985 (Kopf max. Ø 6), Flachstahl 10 x 2 mm,",
     "   HSS-Bohrer Ø 2,5, Gewindebohrer M3 + Windeisen, Filzgleiter 1 mm,",
     "   Sekundenkleber, PH1 (Schaft Ø 4-5, mind. 45 mm lang),",
@@ -226,7 +225,7 @@ lines(156, 180, [
     "   kurzen Kabel zwischen den Panels sind dabei)",
     "",
     "## Unterlagen",
-    f"Bohrtabelle S. 4, {paper_name}-Schablonen S. {pages}.",
+    f"Bohrtabelle S. 4, Schablonen {paper_name}. Bildfolge: v08-workshop-A4.pdf.",
 ], 9, 4.7)
 
 c.showPage()
@@ -234,12 +233,12 @@ guide_page()
 header("Arbeitsablauf", "Die Schablonen zeigen die Wandseite. Die Innenseite der Rückwand liegt beim Anzeichnen unten.")
 lines(12, 181, [
     "## Rückwand vorbereiten",
-    f"1  Schablonen S. {pages} in {paper_name} quer bei 100 % drucken; beide 100-mm-Balken je Seite",
+    f"1  Schablonen in {paper_name} quer bei 100 % drucken; beide 100-mm-Balken je Seite",
     "   müssen 100 ± 0,3 mm messen. Nach Kachelplan kleben (10-mm-Streifen deckungsgleich),",
     "   dann Außenmaß 383 ± 0,5 in beiden Richtungen, Diagonalen gleich (± 1 mm).",
-    "   Vor dem Bohren auf die gegurteten Panels legen (5): ein Spieß durch jedes P-Kreuz",
-    "   muss die Gewindehülse treffen. Schablone mittig aufs Holz, Lochmitten durchstechen,",
-    "   Ø 2 vorbohren, nach Kennung aufbohren. Löcher G vor dem Sägen bohren (nur",
+    "   LEDs auf Tuch, Panels fugenlos umgurten. Schablone auflegen. Jedes P-Kreuz",
+    "   muss die Hülse treffen. HAT am Papierfenster prüfen. Zentriert übertragen. Halter:",
+    "   je 2 x Ø4 beidseitig prüfen. Alles abnehmen. Holz: Ø2 vorbohren, aufbohren. G vor Sägen (nur",
     "   2 mm Holz zum Fenster), Fenster innen an der Linie aussägen.",
     "",
     "## Zusammenbau",
@@ -256,18 +255,18 @@ lines(12, 181, [
     "   Loch oben links im Gehäuse, zwischen Halo und linker Schiene zur Ecke oben",
     "   links (dort beginnt der Streifen, 1000 µF an seinem Anfang).",
     "4  Wandler, beide Sicherungshalter und WAGOs mit Schaumband auf die Innenseite, Wandler",
-    "   zusätzlich mit Kabelbindern. Für beide Halter je 2 Löcher anzeichnen, Teile",
-    "   zum Bohren entfernen. Ø 4 nur bei beidseitig freier Fläche. Halter befestigen, verdrahten,",
+    "   zusätzlich mit je 2 Bindern (mittlere K geteilt), je Halter 1 Binder. Alle Hebel",
+    "   schließen, an jeder Ader ziehen. HAT sichern, Kabel entlasten. Stufenweise prüfen,",
     "   solange das Holz frei liegt (WAGO-Hebel brauchen Platz).",
-    "5  Panels mit den LEDs nach unten auf ein Tuch, fugenlos zusammenschieben",
-    "   und mit einem Spanngurt rundum zusammenziehen. Kabel einstecken.",
+    "5  Offen testen: 24 V, Wandler einzeln ohne Last, Grenzwerte und Schutz prüfen, dann Pi,",
+    "   Panels, HUB75, Halo. Vor jedem Umstecken stromlos! Siehe v08-workshop-A4.pdf.",
     "6  16 x M3 x 30 mit Scheibe von hinten durchs Holz stecken (8 durch die Halo-",
-    "   Bohrungen), auf jede innen ein Röhrchen mit dem engen Ende, bis die Spitze 1-2 mm vorsteht",
+    "   Bohrungen), auf jede innen ein Röhrchen mit Ø2,8 zum Holz, bis die Spitze 1-2 mm vorsteht",
     "   aufschrauben. Holz absenken, Schrauben in die Hülsen; erst alle locker,",
-    "   Fugen prüfen, dann über Kreuz festziehen.",
+    "   Fugen prüfen, dann über Kreuz festziehen. Gurt abnehmen.",
     "7  LED-Streifen je Kante von einer Ecke durch den Schlitz in der Kappe in den",
     "   Halo-Kanal schieben (über die 8 Schrauben), Drähte durch die Schlitze.",
-    "8  Erst stufenweise prüfen (siehe Verdrahtungsplan), dann Wärmetest mit Rückwand und WLAN.",
+    "8  Geschlossen: WLAN, Helligkeit und Temperatur bis stabil prüfen (mind. 30 min).",
     "9  Front (alle 8 in der Werkstatt einmal probieren): 10 Stahlplättchen 10 x 7 aus Flachstahl",
     "   10 x 2, M3 mittig (5 mm), 2,6 vom inneren Ende. Rahmen Sichtseite auf ein Tuch, Diffusor rein",
     "   (matt unten), Display drauf. Jeden Schuh einzeln prüfen (Hinweise rechts).",
@@ -283,12 +282,12 @@ lines(12, 181, [
 ], 8.0, 3.75)
 tile_map(221, 112, 23)
 lines(199, 98, [
-    "A1 oben (S. 5)." if a3 else "A1 beginnt oben links (S. 5).",
-    "B1 unten (S. 6)." if a3 else "C2 liegt unten rechts (S. 10).",
+    "A1 oben (A3 Blatt 1)." if a3 else "A1 beginnt oben links (S. 5).",
+    "B1 unten (A3 Blatt 2)." if a3 else "C2 liegt unten rechts (S. 10).",
     "Graue Streifen überlappen 10 mm.",
     "Nur Lochmarken mit Kennung bohren.",
     "",
-    "## 9   Rahmenklemmen",
+    "## Schritt 9 · Klemmen (8 + 2 Reserve)",
     "Überstand d des Panelrands über die",
     "Rahmenrückseite je Position messen.",
     "Startwert für den Stapel: d + 0,2 mm.",
@@ -305,7 +304,7 @@ lines(199, 98, [
 # --- Page 4: drill table ----------------------------------------------------------------------------
 c.showPage()
 guide_page()
-header("Rückwand: Bohrtabelle", f"Wandansicht, Maße in mm ab Ecke unten links. Schablonen auf S. {pages}.")
+header("Rückwand: Bohrtabelle", f"Wandansicht, Maße in mm ab Ecke unten links. Schablonen {paper_name} bei 100 %.")
 txt(12, 10, f"Fenster: X {fmt(wx0)} bis {fmt(wx1)}, Y {fmt(wy0)} bis {fmt(wy1)}. Eckbohrungen Ø 8.", 8)
 order = ["panel screw", "M3 rail", "M3 pod", "M3 halo", "M3 bumper", "cable tie", "vent"]
 rows = sorted(holes, key=lambda h: (order.index(h[2]), h[1], h[0]))
@@ -343,7 +342,7 @@ for row in range(ROWS - 1, -1, -1):
             txt(MX, 276, f"{name}   /   {position}     Rückwand 383 x 383 mm    ·    A3 quer    ·    1:1", 16, True)
             txt(MX + TW, 276, f"v0.8    |    Blatt {2 - row} von 2", 11, anchor="right")
             txt(MX, 266, "Wandseite nach oben. Bei 100 % drucken, ohne Seitenanpassung. Beide Prüflängen je Blatt müssen 100 ± 0,3 mm messen.", 11)
-            txt(MX, 257, "A1 unter dem grauen Streifen abschneiden. Auf B1 legen, beide Passkreuze gegen Licht deckungsgleich ausrichten und festkleben. Außenmaß prüfen.", 10)
+            txt(MX, 257, "A1: Grau behalten! Am unteren Rand des grauen Streifens schneiden. Grau auf Grau über B1 legen. Beide Passkreuze ausrichten und kleben.", 10)
         else:
             header(f"Schablone {name} (1:1)  -  links {fmt(tx0)} bis {fmt(tx0 + TW)}, unten {fmt(ty0)} bis {fmt(ty0 + TH)}",
                    "Mit 100 % drucken (nicht 'an Seite anpassen'), beide 100-mm-Balken nachmessen. Grau: 10 mm Überlappung "
@@ -368,6 +367,9 @@ for row in range(ROWS - 1, -1, -1):
         c.setStrokeColorRGB(*GREY)
         c.setLineWidth(0.2)
         c.rect(MX * mm, MY * mm, TW * mm, TH * mm, stroke=1, fill=0)
+        if a3 and row:
+            mline(MX, MY, MX + TW, MY, 0.4, dash=(3, 1))
+            txt(MX, MY - 5, "Hier abschneiden, Grau bleibt an A1", 8, True)
         # board edges (thick) where they fall on this tile
         for x in (0.0, FULL):
             if tx0 <= x <= tx0 + TW:
@@ -424,7 +426,8 @@ for row in range(ROWS - 1, -1, -1):
                 continue
             x, y = T(hx, hy)
             c.setLineWidth(0.25)
-            c.setStrokeColorRGB(*INK)
+            rings = {3.5: (0, .39, .31), 4: (.62, .20, .04), 6: (.06, .23, .6), 10: (.43, .16, .55)}
+            c.setStrokeColorRGB(*rings.get(d, INK))
             c.circle(x * mm, y * mm, d / 2 * mm, stroke=1, fill=0)
             r = d / 2 + 3
             mline(x - r, y, x + r, y, 0.15)

@@ -1,8 +1,8 @@
 # Wiring: power, Pi and halo
 
-Bought modules wired by hand, no custom PCB. Display: 2 × 2 Waveshare P3 64 × 64 panels
+Bought modules wired by hand, no custom PCB. Display: 2 × 2 replacement P3 64 × 64 panels
 (128 × 128) on a Raspberry Pi 3B with the Electrodragon MPC1119 (V2) HUB75 adapter,
-`--led-chain=2 --led-parallel=2`. The HUB75 ribbons are not shown here.
+`--led-chain=2 --led-parallel=2`. See the [illustrated workshop guide](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-workshop-A4.pdf) for the two HUB75 chains and terminal close-ups.
 
 **Status (2026-12-11):** this page describes the **v0.8 layout**: five small 24→5.2 V boards
 (one per panel, one for Pi + halo) on the inside of the plywood back
@@ -58,7 +58,7 @@ below checks their temperature.
 
 ## Converter boards
 
-Hailege H-1-1543 (amazon.de/dp/B07XFMMY1F): 9–36 V in, 5.2 V out, 5 A. Measured 2026-12-08:
+Hailege H-1-1543 (PCB marked HW-688). With the component side up, barrel jack left and USB right, upper screws are VIN+ and 5V, lower VIN− and GND (owner photos 53680/53681). Verify markings and meter readings on each board. Listing (amazon.de/dp/B07XFMMY1F): 9–36 V in, 5.2 V out, 5 A. Measured 2026-12-08:
 63.3 × 27.6 × 11.8 mm, a screw terminal at each short end (VIN by the DC jack, 5 V by the USB-A
 socket), 5.27 V out with no load on 24 V. The underside leads are clipped to 1.5 mm and the
 boards sit on 2 mm double-sided foam tape plus two cable ties. Feed them through the VIN screw
@@ -114,6 +114,8 @@ holes (opened to 3.5 mm) into the pod. Leave the two shield tabs free.
 | Board 1–4 OUT+ | VCC (red) of that panel's power cable |
 | Board 1–4 OUT− | GND (black) of that panel's power cable |
 
+With rear arrows up and right the replacement panel’s populated header reads VCC, VCC, GND, GND from top to bottom (photo 53678). Confirm the harness by continuity.
+
 Which board sits where: `BOARDS` in `../oak-panel/v08.py`. Three boards (top-right panel, top-left
 panel, Pi/halo) are stacked in the top-right quadrant, one board sits in each bottom quadrant.
 
@@ -124,7 +126,7 @@ panel, Pi/halo) are stacked in the top-right quadrant, one board sits in each bo
 | Board 5 OUT+ | WAGO **5 V Pi/halo** (221-413) | ports: board in, Electrodragon VIN, halo fuse |
 | Board 5 OUT− | WAGO **GND Pi/halo** (221-413) | ports: board in, Electrodragon GND, halo GND |
 | WAGO 5 V Pi/halo | Electrodragon **VIN** screw terminal | max 5.5 V; the board gives 5.2–5.3 V |
-| WAGO GND Pi/halo | Electrodragon **GND** screw terminal | also takes the Pro Micro GND wire (two wires in the terminal, twisted or in a twin ferrule) |
+| WAGO GND Pi/halo | Electrodragon **GND** screw terminal | use a separate verified HAT ground contact for Pro Micro GND |
 
 - VIN feeds the Pi's 5 V rail past its micro-USB input protection, so the adapter limit alone
   cannot establish a safe Pi voltage. Raspberry Pi specifies a 5.1 V supply. Confirm the
@@ -132,6 +134,8 @@ panel, Pi/halo) are stacked in the top-right quadrant, one board sits in each bo
 - Don't power the Pi from USB at the same time.
 
 ### Halo
+
+The [MPC1119 map](https://w2.electrodragon.com/Board-dat/MPC/MPC1119-DAT/MPC1119-DAT.md) notes an IO12/IO14 misprint. Verify continuity to pin 8 with power off.
 
 Controller: **Pro Micro (ATmega32U4, 5 V, 16 MHz)**, firmware in `firmware/halo-pro-micro/`. The
 Pi's 3.3 V UART TX goes straight into the Pro Micro's RXI through a series resistor; the Pro
@@ -141,7 +145,7 @@ Micro drives the strip from its 5 V pin 6.
 |---|---|---|
 | Electrodragon **IO14** (Pi GPIO14, header pin 8) | 730 Ω → Pro Micro **RXI** (pin 0, `Serial1`) | 3.3 V UART TX; leave the Pro Micro TX pin unconnected |
 | Electrodragon **GND** | Pro Micro **GND** | common signal reference |
-| Halo +5 V (after the 3 A fuse, 0.75 mm²) | strip +5 V; solder the Pro Micro **RAW** wire to the same strip input pad | unplug the RAW wire before connecting USB to flash. RAW at 5.2 V is below SparkFun's 6 V spec; it worked on the bench (2026-11-23), the Pro Micro then runs at about 4.9 V |
+| Halo +5 V (after the 3 A fuse, 0.75 mm²) | strip +5 V; bench RAW branch at the same strip input pad (keep isolated pending supply verification) | unplug the RAW wire before connecting USB to flash. RAW at 5.2 V is below SparkFun's 6 V spec; it worked on the bench (2026-11-23), the Pro Micro then runs at about 4.9 V |
 | Pro Micro **pin 6** | 330 Ω → strip **DIN** | 5 V data |
 | — | 1000 µF / ≥ 10 V electrolytic across strip +5 V/GND at the strip input | absorbs the switch-on surge; solder it at the strip's feed pads in the halo corner gap and tape it to the plywood |
 
@@ -182,11 +186,13 @@ clearances in `../oak-panel/v08.py` and the drill plan:
 
 ## First power-up
 
+Support the back open until step 6. Retain the HAT and relieve ribbon strain. Verify branch protection before connection. Never change wiring under power.
+
 1. Brick → jack only: meter +24 V at both WAGO pairs, correct polarity.
 2. With power off between changes, add boards one at a time. Verify polarity and voltage against each load’s input limits before attaching it.
 3. Connect the Electrodragon and Pi to board 5.
 4. Power down, connect all panel supplies and ribbons, and verify all four supplies before driving HUB75. Run a dim scene, then a bright one.
-5. Add the halo and Pro Micro last.
+5. Add the halo and Pro Micro last, only once the [RAW input limits](https://learn.sparkfun.com/tutorials/pro-micro--fio-v3-hookup-guide/hardware-overview-pro-micro) are satisfied. Disconnect power, check all levers closed and tug-test before lowering the sheet.
 6. Soak with the back closed and the display about 30 mm off a wall (or on its bumpers against a
    board): full white until the board temperatures stop rising, at least 30 minutes. Record the
    hottest board's temperature and the 5 V at a panel and at the Electrodragon. Do it at the

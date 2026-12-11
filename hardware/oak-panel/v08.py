@@ -45,7 +45,7 @@ Z_CEIL = Z_INSERT + TUBE[1]  # 34: plywood inner face, ceiling for everything un
 PLY_T = 6.0  # poplar plywood
 Z_PLY = Z_CEIL + PLY_T  # 40: plywood rear face
 WALL_GAP = 30.0  # plywood to wall; set by the rails and bumpers. 30 lets the halo light reach past the frame (#208 renders)
-Z_WALL = Z_PLY + WALL_GAP  # 62
+Z_WALL = Z_PLY + WALL_GAP  # 70
 
 ESTIMATES = {
     "buck_board_mm": "Hailege H-1-1543 measured 63.3 x 27.6 x 11.8 with leads clipped to 1.5 (owner 2026-12-08); "

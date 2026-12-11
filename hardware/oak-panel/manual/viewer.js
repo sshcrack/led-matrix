@@ -6,7 +6,7 @@ const $ = (s) => document.querySelector(s)
 const steps = [
   [
     'Prepare the bench',
-    'Four 64 × 64 P3 panels · 383 mm back · eight clamps',
+    'Four replacement 64 × 64 P3 panels · 383 mm back · eight clamps',
     [
       'Check the four panel inserts against the 174 × 158 mm pattern. Keep all four modules upright.',
       'Set aside 20 tubes, ten shoes, 32 thin and 16 thick shims including the extra print.',
@@ -19,10 +19,10 @@ const steps = [
     '383 × 383 × 6 mm poplar · A3 sheets A1 + B1',
     [
       'Print at actual size. Verify both 100 mm gauges within ±0.3 mm. Join the 10 mm overlap against light.',
-      'Wall side up, top away. Check the template on the strapped panels. Match all 16 P marks to the inserts.',
+      'Wall side up, top away. Strap panels face down on cloth, close seams and check template. Match all 16 P marks to the inserts.',
       'Pilot Ø2 mm. Drill the 90 labelled positions to the table sizes. Drill G before cutting the 133 × 62 mm window. Start its corners with Ø8 mm.',
     ],
-    'Mark the two holes for each fuse holder later, with both faces clear. Never drill with electronics installed.',
+    'Before drilling, dry-fit the wired HAT in the paper window and mark two holes per fuse holder with both faces clear. Never drill with electronics installed.',
   ],
   [
     'Fit channels & pod',
@@ -50,7 +50,7 @@ const steps = [
     [
       'With the brick disconnected, prepare and insulate the four socket leads individually. Verify the mated contact map before joining pairs.',
       'Open socket flange holes to Ø3.5 mm off the assembly. Insert the socket facing down toward the bottom edge.',
-      'Fasten the Pi upside down to the roof before fitting the HAT. Secure the Pro Micro alongside.',
+      'Fasten the Pi upside down to the roof. Fit and retain the HAT. Secure the Pro Micro alongside.',
     ],
     'The Pi, HAT, socket and controller are clearance envelopes. Confirm header orientation on the physical boards.',
   ],
@@ -60,9 +60,9 @@ const steps = [
     [
       'In rear view the upper-right stack runs from top to bottom as Pi/halo, upper-left panel, upper-right panel. Each lower board feeds its own quadrant.',
       'Orient VIN toward the left in rear view. Leave 20 mm at both ends. Dry-fit both fuse holders and check cap access.',
-      'Mark the extra tie holes, remove hardware to drill, deburr and clean. Secure the boards and WAGOs while the back is open.',
+      'Use the fuse holes marked and drilled at the dry fit. Secure the boards and WAGOs while the back is open.',
     ],
-    'Open the WAGO levers before closing the plywood. Internal view keeps the wall-side coordinate system.',
+    'Close and tug-test every lever before lowering the plywood. Inside view mirrors the wall view.',
   ],
   [
     'Route power & signals',
@@ -70,18 +70,18 @@ const steps = [
     [
       'Trace positive and return separately. Fuse the positive input at 7.5 A and the halo positive at 3 A. Keep all five positive outputs separate.',
       'Connect HAT outputs to the two left IN headers. Follow the keyed plugs and pin 1 markings. Each left OUT goes to the adjacent right IN.',
-      'GPIO14 TX → 730 Ω → RXI. Pin 6 → 330 Ω → strip DIN. Verify common ground. Disconnect RAW before USB.',
-      'Check branch protection, polarity and voltage limits before connecting loads. Verify clearances with the actual ribbons and leads.',
+      'GPIO14 TX → 730 Ω → RXI. Pin 6 → 330 Ω → strip DIN. Verify common ground. Hold RAW until its input range is verified. Disconnect before USB.',
+      'Check branch protection and voltages unloaded. Secure HAT and cables. Test Pi, all panel rails, ribbons and halo with the back supported open.',
     ],
-    'Routes are projected above CAD endpoints for visibility. Bends, exact pins and loose wire lengths require a physical dry fit.',
+    'Test progressively with the back supported and open. See Wiring before connecting loads.',
   ],
   [
     'Close the back',
     '16 × M3 × 30 · 16 × Ø9 washers · 16 spacer tubes',
     [
       'Strap panels face down on a clean cloth. Confirm seams are closed and cables are clear.',
-      'Pass screws with washers from the rear, eight through the halo openings. Thread each tube narrow end first until 1–2 mm of screw protrudes.',
-      'Lower the back. Start every thread loosely. Check for trapped wires before tightening diagonally.',
+      'Pass screws with washers from the rear, eight through the halo openings. Thread each tube pilot bore toward wood until 1–2 mm of screw protrudes.',
+      'Lower the back. Start every thread loosely. Check wires, tighten diagonally and remove strap. Test before fitting clamps.',
     ],
     'Each washer bears directly on the wood. Four tubes are spares.',
   ],
@@ -99,7 +99,7 @@ const steps = [
     'Fit the frame clamps',
     '8 × M3 × 16 pan head · Ø6 max · PH1 · 1 mm felt',
     [
-      'Make ten 10 × 7 × 2 mm steel tabs. Centre the Ø2.5 mm pilot across the 10 mm width, 2.6 mm from the inner end. Tap M3 and deburr.',
+      'Make ten (8 + 2 spare) 10 × 7 × 2 mm steel tabs. Centre the Ø2.5 mm pilot across the 10 mm width, 2.6 mm from the inner end. Tap M3 and deburr.',
       'Frame face down, satin diffuser face down. Fit display. Measure rim protrusion d at each shoe. Start with d + 0.2 mm under the heel. At d = 1 mm use 3 × 0.4 mm.',
       'Dry-fit with felt. Tab inner end toward panel, screw tip flush. Slide shoe under plywood, lower, move screw outward 3 mm and seat its head.',
       'Snug gently. Verify free release and refit at all eight positions before bonding shims, open ends outward.',
@@ -146,15 +146,14 @@ function progress() {
   }
 }
 steps.forEach(([name], i) => menu.add(new Option(String(i + 1).padStart(2, '0') + '   ' + name, i)))
-const routes = ['24 V', 'Panel power', 'HUB75', 'Halo + Pi']
 const hardware = [
   'Drag to orbit · scroll to zoom · select a part',
   'P6 · H3.5 · G3.5 · S6 · U3.5 · K4 · L10  /  dimensions in mm',
   'Orange · 22 × M3 × 12 from the panel side',
   'Orange · M3 × 20 rails and M3 × 12 bumpers',
   'Orange axes · four Pi pilots and two DC flange pilots',
-  'Left terminal VIN · right terminal OUT, in rear view',
-  'Select a wire to identify its endpoints',
+  'Inside up: USB left · DC right',
+  'Open Wiring for illustrated terminal maps',
   'Orange · M3 × 30 with Ø9 washers',
   'Feed from a corner after the screws are seated',
   'Orange · M3 × 16 and tapped tab  /  gold · shim and pad',
@@ -188,8 +187,9 @@ function show(i) {
     }),
   )
   $('#route').replaceChildren()
-  if (i === 6 || i === 9)
-    (i === 6 ? routes : ['Clamp detail', 'All clamps']).forEach((text, j) => {
+  if (i === 6) $('#route').innerHTML = '<a href="#power">Open illustrated wiring →</a>'
+  if (i === 9)
+    ['Clamp detail', 'All clamps'].forEach((text, j) => {
       const b = document.createElement('button')
       b.textContent = text
       b.onclick = () => {
@@ -271,8 +271,7 @@ async function init() {
   scene.add(light, fill, new T.HemisphereLight(0xffffff, 0xdfedf1, 1.7))
   const bytes = Uint8Array.from(atob($('#cad').textContent), (c) => c.charCodeAt(0))
   const glb = await new GLTFLoader().parseAsync(bytes.buffer, '')
-  const parts = [],
-    lookup = new Map()
+  const parts = []
   for (const [i, node] of glb.parser.json.nodes.entries()) {
     const name = node.name,
       g = group(name)
@@ -285,7 +284,7 @@ async function init() {
     mesh.name = name
     mesh.userData = { g, bolt: /screw|head|shank|washer| tab$/.test(name) }
     geom.computeBoundingBox()
-    lookup.set(name, geom.boundingBox.getCenter(new T.Vector3()))
+
     if (geom.attributes.position.count < 16000) {
       const outline = new T.LineSegments(
         new T.EdgesGeometry(geom, 34),
@@ -311,129 +310,7 @@ async function init() {
     parts.push(mesh)
     scene.add(mesh)
   }
-  const wires = new T.Group()
-  scene.add(wires)
-  function point(name, side = 0) {
-    const v = lookup.get(name)
-    if (!v) throw Error('Missing CAD part ' + name)
-    return [v.x + side, v.y]
-  }
-  function path(name, col, pts, radius = 1.35) {
-    const points = pts.map(([x, y]) => new T.Vector3(x, y, 63))
-    const line = new T.Mesh(
-      new T.TubeGeometry(polyline(points), pts.length * 12, radius, 7, false),
-      new T.MeshBasicMaterial({ color: col }),
-    )
-    line.name = name
-    wires.add(line)
-    for (const p of [points[0], points.at(-1)]) {
-      const dot = new T.Mesh(new T.SphereGeometry(radius * 2, 12, 8), line.material)
-      dot.position.copy(p)
-      dot.name = name
-      wires.add(dot)
-    }
-  }
-  function polyline(points) {
-    const curve = new T.CurvePath()
-    points.slice(1).forEach((p, i) => curve.add(new T.LineCurve3(points[i], p)))
-    return curve
-  }
-  function harness() {
-    for (const m of [...wires.children]) {
-      m.geometry.dispose()
-      m.material.dispose()
-      wires.remove(m)
-    }
-    const boards = [
-      'panel top-left',
-      'panel top-right',
-      'panel bottom-left',
-      'panel bottom-right',
-      'pi + halo',
-    ]
-    const socket = point('DC socket body'),
-      pi = point('Pi 3B + Electrodragon (27 mm wired)'),
-      micro = point('Pro Micro with Dupont plugs')
-    if (route === 2) {
-      for (const side of ['top', 'bottom']) {
-        const input = point(side + '-left hub75_in')
-        path(
-          'HAT → ' + side + ' left IN · 30 cm',
-          [0x2362cd, 0x713cca][side === 'top' ? 0 : 1],
-          [[pi[0] - 29, pi[1]], [-151, pi[1]], [-151, input[1]], input],
-          3,
-        )
-        path(
-          side + ' left OUT → right IN · 15 cm',
-          0x116bbf,
-          [point(side + '-left hub75_out'), point(side + '-right hub75_in')],
-          3,
-        )
-      }
-      return
-    }
-    for (const polarity of [1, -1]) {
-      const off = polarity * 2.2,
-        col = polarity < 0 ? 0x293c5b : route ? 0xf9a425 : 0xe7463b
-      const draw = (name, pts) =>
-        path(
-          name + (polarity > 0 ? ' · positive' : ' · return'),
-          col,
-          pts.map(([x, y]) => [x + off, y + off]),
-        )
-      const pair = point(polarity > 0 ? 'WAGO +24 V' : 'WAGO 24 V return'),
-        feed = point(polarity > 0 ? 'WAGO +24 V feed' : 'WAGO 24 V return feed')
-      if (route === 0) {
-        draw(
-          'Socket → feed',
-          polarity > 0
-            ? [socket, [-44, 0], [-45, -158], point('input fuse 7.5 A'), [-140, -158], [-140, -84], feed]
-            : [socket, [-40, -84], feed],
-        )
-        draw('Feed → five-way', [feed, [35, feed[1]], [35, pair[1]], pair])
-        boards.forEach((b, i) => {
-          const end = point('buck board ' + b, -33.5),
-            x = i === 2 ? -148 : 5 + 9 * i
-          draw('VIN · ' + b, [i === 4 ? feed : pair, [x, i === 4 ? feed[1] : pair[1]], [x, end[1]], end])
-        })
-      } else if (route === 1) {
-        boards.slice(0, 4).forEach((b, i) => {
-          const from = point('buck board ' + b, 33.5),
-            to = point(b.slice(6) + ' power'),
-            x = from[0] + 14 + 7 * i
-          draw('Board ' + (i + 1) + ' → ' + b, [from, [x, from[1]], [x, to[1] - 26], [to[0], to[1] - 26], to])
-        })
-      } else {
-        const split = point(polarity > 0 ? 'WAGO 5 V Pi/halo' : 'WAGO GND Pi/halo')
-        draw('Board 5 → split', [
-          point('buck board pi + halo', 33.5),
-          [151, 92],
-          [151, 118],
-          [split[0], 118],
-          split,
-        ])
-        draw('Split → HAT', [split, [-16, split[1]], pi])
-        draw('Split → strip input', [
-          split,
-          [-12, 110],
-          ...(polarity > 0 ? [point('halo fuse 3 A')] : []),
-          [-165, 110],
-          [-165, 167],
-          [-181, 170],
-        ])
-      }
-    }
-    if (route === 3) {
-      path('Fused strip input → Pro Micro RAW', 0xf9a425, [[-179, 172], [-157, 166], [-157, 78], micro])
-      path('HAT ground → Pro Micro GND', 0x293c5b, [
-        [pi[0], pi[1] - 5],
-        [micro[0], micro[1] - 5],
-      ])
-      path('GPIO14 → 730 Ω → RXI', 0x744ce4, [pi, micro])
-      path('Pin 6 → 330 Ω → DIN', 0x116bd9, [micro, [-165, 88], [-165, 172], [-181, 172]])
-    }
-  }
-  const views = { angle: [0.67, -0.68, 1], back: [0, 0, 1], front: [0, 0, -1], inside: [0, 0, 1] }
+  const views = { angle: [0.67, -0.68, 1], back: [0, 0, 1], front: [0, 0, -1], inside: [0, 0, -1] }
   let detail = false,
     selected
   render = () => renderer.render(scene, camera)
@@ -495,7 +372,7 @@ async function init() {
       if (detail) offset = n.endsWith('tab') ? -12 : bolt ? 22 : n.includes('shoe') ? 8 : 0
       mesh.position.z = inside || index === 6 ? 0 : offset * spread
     }
-    wires.visible = index === 6 && !fast
+
     render()
   }
   refresh = (fit = false) => {
@@ -507,16 +384,6 @@ async function init() {
     $('#fix').classList.toggle('on', fast)
     slider.disabled = mode === 'inside' || index === 6
     Array.from($('#route').children).forEach((b, j) => b.classList.toggle('on', j === route))
-    $('#legend').textContent =
-      index === 6
-        ? [
-            'Red +24 V · navy return · three-way feed to board 5 and five-way panel pair',
-            'Amber VCC · navy GND · one converter output per panel',
-            'Blue top chain · violet lower feed · always OUT → IN',
-            'Amber supply · navy GND · violet UART · blue strip data. RAW branches from the fused strip input.',
-          ][route]
-        : ''
-    if (index === 6) harness()
     if (fit) {
       controls.target.set(...(detail ? [-96, 197, 14] : [0, 0, 20]))
       camera.position
@@ -546,7 +413,7 @@ async function init() {
       camera,
     )
     const hits = ray.intersectObjects(
-      [...parts.filter((m) => m.visible), ...(wires.visible ? wires.children : [])],
+      parts.filter((m) => m.visible),
       false,
     )
     selected = (hits.find((h) => h.object.material.opacity > 0.5) || hits[0])?.object
@@ -555,7 +422,25 @@ async function init() {
   }
   refresh(true)
 }
-init().catch((e) => {
-  console.error(e)
-  $('#warning').hidden = false
-})
+let loaded = false
+function view() {
+  const cad = location.hash === '#model'
+  $('#cadview').hidden = !cad
+  $('#book').hidden = cad
+  $('#switch').textContent = cad ? 'Pictures' : '3D + checks'
+  if (cad) {
+    window.scrollTo(0, 0)
+    if (!loaded) {
+      loaded = true
+      init().catch((e) => {
+        console.error(e)
+        $('#warning').hidden = false
+      })
+    } else refresh(true)
+  } else document.getElementById(location.hash.slice(1))?.scrollIntoView()
+}
+$('#switch').onclick = () => {
+  location.hash = location.hash === '#model' ? 'start' : 'model'
+}
+window.addEventListener('hashchange', view)
+view()

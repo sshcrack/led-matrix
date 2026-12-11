@@ -33,7 +33,7 @@ the pine box and the HDF.
   the sheet is lowered with them (the tubes cannot be placed blind under a wired sheet).
 - Under the sheet (Z 16–34): five Hailege 24 V → 5.2 V buck boards (measured 63.3 × 27.6 ×
   11.8 mm, leads clipped to 1.5 mm; 67 × 30 × 13 mm envelope on 2 mm foam tape, two ties each),
-  two fuse holders (7.5 A input, 3 A halo; their tie holes are marked at the dry fit), two WAGO 221-415 and four 221-413 (each 24 V polarity
+  two fuse holders (7.5 A input, 3 A halo; their tie holes are marked at the dry fit), two WAGO 221-415 and four 221-413 plus two 221-413 socket joins to locate at dry fit (each 24 V polarity
   needs six ports; board 5's output splits to the Pi and the halo). Wiring:
   [`../wiring/README.md`](../wiring/README.md). `make-v08.py` keeps free: wire room at both board
   ends (20 mm), fuse leads (12 + 30 mm), WAGO wire entry (20 mm), the DC socket pigtail (25 mm),
@@ -89,8 +89,9 @@ the pine box and the HDF.
 ## Workshop files
 
 [Interactive assembly guide](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-workshop.html)
-· Download and open locally. Includes exploded CAD, fastener positions, projected cable
-routes and a workshop checklist. [Build instructions](manual/README.md).
+· [Illustrated A4 booklet + drill table](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-workshop-A4.pdf)
+
+Download and open locally. Scroll for assembly and terminal drawings. Select 3D for exploded CAD and checks. [Build instructions](manual/README.md).
 
 Black PETG, 0.4 mm nozzle, four perimeters, gyroid, 0.20 mm first layer, no supports or raft.
 Keep the supplied orientation and 100% scale in millimetres. The 3MFs contain geometry only.
@@ -110,8 +111,7 @@ The [combined PDF](https://github.com/sshcrack/led-matrix/releases/download/hard
 Print the templates single-sided, landscape at 100% with scaling disabled.
 Check both 100 mm bars on each sheet and align the 10 mm overlap before drilling.
 
-[A4 German workshop guide and templates](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/sperrholz-bohrplan-v08.pdf) · December 11 update.
-Only pages 2–3 changed. Print pages 5–10 at actual size and check both 100 mm bars on each.
+Use only the A3 templates above for this pack. Keep the whole grey band on A1.
 
 ## Front
 
