@@ -423,3 +423,38 @@ figcaption,
     flex: none;
   }
 }
+
+.zbar {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.zbar button {
+  min-height: 40px;
+  min-width: 44px;
+  padding: 6px 12px;
+  font-size: 16px;
+  font-weight: bold;
+  border-radius: 8px;
+  border: 1px solid #cbd6d3;
+  background: white;
+  cursor: pointer;
+}
+.zbar #zwire {
+  margin-left: auto;
+}
+.zwrap {
+  overflow: hidden;
+  border-radius: 10px;
+}
+#wmap {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+#wmap:active {
+  cursor: grabbing;
+}
+#wmap.zoomed .wire.now {
+  stroke-width: 3;
+}

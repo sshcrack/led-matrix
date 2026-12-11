@@ -1277,7 +1277,7 @@ const wireMap =
   `<circle id="ea" r="7"/><circle id="eb" r="7"/></svg>`
 export const wires = `<article id="wires" class="live"><div class="folio">MATRIX 128　 /　 V0.8　 ·　 INTERAKTIV<b>⚡</b></div><h2>Draht für Draht</h2>
 <p class="lead">Ein Draht pro Schritt. Blauer Kreis = hier anfangen (VON), roter Kreis = hier enden (NACH). Alles stromlos verdrahten.</p>
-<div class="wgrid"><div class="wmapbox">${wireMap}<small>Innenseite des Sperrholzes, OBEN ist oben. Kabelwege sind nur grob – Panel-Stecker liegen unter dem Holz.</small></div>
+<div class="wgrid"><div class="wmapbox"><div class="zbar"><button id="zin" aria-label="Hineinzoomen">+</button><button id="zout" aria-label="Herauszoomen">−</button><button id="zwire">Draht zeigen</button><button id="zall">Ganzes Brett</button></div><div class="zwrap">${wireMap}</div><small>Innenseite des Sperrholzes, OBEN ist oben. Kabelwege sind nur grob – Panel-Stecker liegen unter dem Holz.</small></div>
 <div class="wcard"><div class="wtop"><b id="wnum"></b><span id="wgrp"></span></div><progress id="wprog"></progress>
 <div class="row wbtn"><button id="wprev">← Zurück</button><button id="wnext">✓ Fertig, weiter</button></div>
 <div class="wchip"><i id="wcol"></i><span id="wmm"></span></div>
@@ -1294,10 +1294,26 @@ $('#wcol').style.background=d.c;$('#wmm').textContent=d.mm;$('#wa').textContent=
 $('#wnote').textContent=d.note;$('#wnote').hidden=!d.note;$('#wprev').disabled=!i;$('#wnext').textContent=i===D.length-1?'✓ Fertig':'✓ Fertig, weiter';
 paths.forEach((p,k)=>{p.classList.toggle('now',k===i);p.classList.toggle('done',done.includes(k)&&k!==i)});
 const p=paths[i],L=p.getTotalLength(),A=p.getPointAtLength(0),B=p.getPointAtLength(L);for(const[e,q]of[['#ea',A],['#eb',B]]){$(e).setAttribute('cx',q.x);$(e).setAttribute('cy',q.y)}
-p.parentNode.insertBefore(p,$('#ea'));
+p.parentNode.insertBefore(p,$('#ea'));if(Z.follow)Z.fit(p);
 document.querySelectorAll('#wlist li').forEach((li,k)=>{li.className=(k===i?'now ':'')+(done.includes(k)?'done':'')});save()}
 $('#wnext').onclick=()=>{if(!done.includes(i))done.push(i);if(i<D.length-1)i++;show()};$('#wprev').onclick=()=>{if(i)i--;show()};
 $('#wlist').onclick=e=>{const li=e.target.closest('li');if(li){i=+li.dataset.k;show();$('#wires').scrollIntoView()}};
+const svg=$('#wmap'),FULL=[10,8,405,405];let v=FULL.slice(),moved=false;
+const Z={follow:false,set(n){const w=Math.min(FULL[2],Math.max(40,n[2]));const x=Math.min(FULL[0]+FULL[2]-w,Math.max(FULL[0],n[0]+(n[2]-w)/2)),y=Math.min(FULL[1]+FULL[3]-w,Math.max(FULL[1],n[1]+(n[2]-w)/2));v=[x,y,w,w];svg.setAttribute('viewBox',v.join(' '));this.follow=w<FULL[2]-1;svg.classList.toggle('zoomed',this.follow)},
+at(f,cx,cy){const w=v[2]*f;this.set([cx-(cx-v[0])*f-(v[2]*f-w)/2,cy-(cy-v[1])*f-(v[2]*f-w)/2,w])},
+fit(p){const b=p.getBBox(),w=Math.max(70,b.width+50,b.height+50);this.set([b.x+b.width/2-w/2,b.y+b.height/2-w/2,w])}};
+const pt=e=>{const r=svg.getBoundingClientRect();return[v[0]+(e.clientX-r.left)/r.width*v[2],v[1]+(e.clientY-r.top)/r.height*v[3]]};
+svg.addEventListener('wheel',e=>{e.preventDefault();const[x,y]=pt(e);Z.at(e.deltaY>0?1.2:1/1.2,x,y)},{passive:false});
+const ptrs=new Map();let last=null,pinch=0;
+svg.addEventListener('pointerdown',e=>{svg.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,e);moved=false;last=[e.clientX,e.clientY];pinch=0});
+svg.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,e);const r=svg.getBoundingClientRect();
+if(ptrs.size===2){const[a,b]=[...ptrs.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(pinch){const m=pt({clientX:(a.clientX+b.clientX)/2,clientY:(a.clientY+b.clientY)/2});Z.at(pinch/d,m[0],m[1])}pinch=d;moved=true;return}
+const dx=e.clientX-last[0],dy=e.clientY-last[1];if(Math.abs(dx)+Math.abs(dy)>3||moved){moved=true;Z.set([v[0]-dx/r.width*v[2],v[1]-dy/r.height*v[3],v[2]]);last=[e.clientX,e.clientY]}});
+const up=e=>{ptrs.delete(e.pointerId);pinch=0;if(ptrs.size===1){const q=[...ptrs.values()][0];last=[q.clientX,q.clientY]}};svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+svg.addEventListener('click',e=>{if(moved){e.stopPropagation();e.preventDefault()}},true);
+svg.addEventListener('dblclick',e=>{const[x,y]=pt(e);Z.at(0.5,x,y)});
+$('#zin').onclick=()=>Z.at(1/1.5,v[0]+v[2]/2,v[1]+v[3]/2);$('#zout').onclick=()=>Z.at(1.5,v[0]+v[2]/2,v[1]+v[3]/2);
+$('#zall').onclick=()=>Z.set(FULL);$('#zwire').onclick=()=>Z.fit(paths[i]);
 paths.forEach((p,k)=>p.addEventListener('click',()=>{i=k;show()}));show()})()</script></article>`
 
 const job = (cls, who, when, items) =>
