@@ -1,9 +1,8 @@
-# LED panel enclosure (v0.7)
+# LED panel enclosure (v0.8)
 
-A wall-mounted 128 × 128 display: four Waveshare P3 64 × 64 modules glued into a 2 × 2 block,
-held by printed carriers in a pine box with a 3 mm HDF back, a rear halo light facing the wall,
-and a bought black aluminium picture frame at the front. The electronics are in
-[`../wiring/`](../wiring/README.md).
+Four P3 64 × 64 modules form a 128 × 128 display. A 383 × 383 × 6 mm poplar plywood back
+carries the Pi pod, five converters, hanging rails and halo. Eight removable clamps retain
+the black aluminium frame and the 399 mm diffuser. Use the [v0.8 wiring guide](../wiring/README.md).
 
 This is a one-off hobby build. Sources are CadQuery/Python; generated files go to the ignored
 `exports/` folder and are published on the
@@ -15,38 +14,16 @@ table is the one place for measured results), [#171](https://github.com/sshcrack
 (enclosure and front), [#172](https://github.com/sshcrack/led-matrix/issues/172) (electronics),
 [#208](https://github.com/sshcrack/led-matrix/issues/208) (halo).
 
-## Status (2026-11-23)
+## Status (2026-12-11)
 
-| Part | State |
-|---|---|
-| Panel mounting (carriers on the 174 × 158 mm corner inserts) | Verified with the printed trial carrier |
-| Electronics | Run on the bench: both panel groups and the halo |
-| v0.7 rear print jobs | Designed and CAD-checked, **not yet ordered** |
-| Wood box, crossbar, HDF back | Drawn (German cut and drill plan), not built |
-| v0.8 plywood rear (70 mm deep, replaces the v0.7 box) | CAD-checked candidate, see below; not ordered |
-| Front (frame + diffuser) | Frame bought and measured; 9H04 SC diffuser chosen, 399 × 399 mm sheet ordered; screw clamps CAD-checked, not printed |
-| Heat, wall load, final harness fit | Not tested |
+The diffuser fits. The three main plates are with the shop. The harness, clamps, hanging
+hardware and closed-back temperatures still need physical checks. The earlier bench run
+used different converters. See the [print files and drill plan](#workshop-files).
 
-## Layout
-
-From the LED tips (Z = 0) toward the wall:
-
-| Plane | Distance |
-|---|---|
-| Panel frame / insert faces | 15 mm |
-| Carrier bosses 15–27, rim 21–27, rear web | 27–31 mm |
-| Pine strips (inside of the box) | 31–61 mm |
-| HDF rear face | 64 mm |
-| Halo channel openings (LEDs face the wall) | 70.1 mm |
-| Wall | 95.1 mm |
-
-Seen from the wall: power plate bottom left, controller plate (Pi) bottom right, both lying in
-their carriers' open middle on the connector-free half of the panel.
-
-## v0.8 candidate: plywood back
+## Plywood back
 
 `v08.py` / `make-v08.py` (checks and exports to `exports/v08/`), `ply_drawing_v08.py` (German
-drill sheet `exports/v08/sperrholz-bohrplan.pdf`). Not built yet; it would replace the carriers,
+drill sheet `exports/v08/sperrholz-bohrplan.pdf`). This prototype replaces the carriers,
 the pine box and the HDF.
 
 - One 383 × 383 × 6 mm poplar plywood sheet on 16 printed spacer tubes (Ø9 × 19 mm), one per
@@ -109,20 +86,133 @@ the pine box and the HDF.
   between the halo pieces (the gap behind a halo piece to the wall is 12 mm).
 - Wall gap 30 mm: the rails and bumpers set it. The rail lip still bears on the wall-screw heads
   10 mm off the wall, so the wall screws stick out as before.
-- Three plates, PETG, no supports (every overhang ≤ 45° or a short bridge; rails print wall side
-  down), sliced in PrusaSlicer 2.9 (4 perimeters, 25 % gyroid, MK3S-like speeds): pod + 20
-  tubes (16 + 4 spares) at 0.12 mm layers, first layer 0.2 (at 0.2 mm a 2.5 mm strand at the cable
-  exit hangs in the air) 13 h 09 / 96 g; halo pieces at 0.2 mm 17 h 44 / 227 g; rails + bumpers +
-  10 frame clamp shoes (8 + 2 spares) + 32 heel shims (0.4 / 1.0 mm, whole layers) at 0.2 mm
-  8 h 22 / 93 g.
+## Workshop files
 
-Downloads (release `hardware-oak-panel`):
-[`sperrholz-bohrplan-v08.pdf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/sperrholz-bohrplan-v08.pdf)
-(drill plan, 1:1 templates),
-[`v08-prio2-pod-tubes-0.12mm.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-prio2-pod-tubes-0.12mm.3mf),
-[`v08-prio3-optional-halo-0.20mm.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-prio3-optional-halo-0.20mm.3mf),
-[`v08-prio1-must-rails-bumpers-clamp-shoes-0.20mm.3mf`](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-prio1-must-rails-bumpers-clamp-shoes-0.20mm.3mf)
-(with the frame clamp shoes).
+Black PETG, 0.4 mm nozzle, four perimeters, gyroid, 0.20 mm first layer, no supports or raft.
+Keep the supplied orientation and 100% scale in millimetres. The 3MFs contain geometry only.
+
+1. [Rails, bumpers, ten shoes and 32 shims](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-prio1-must-rails-bumpers-clamp-shoes-0.20mm.3mf) · 0.20 mm, 25%.
+2. [Pi pod and 20 tubes](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-prio2-pod-tubes-0.12mm.3mf) · 0.12 mm, 15%. Check the cable exit in the slice.
+3. [Eight halo sections](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-prio3-optional-halo-0.20mm.3mf) · 0.20 mm, 15%. Can follow later.
+
+**Print once in addition** · [16 extra 0.4 mm shims](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-extra-16-shims-0.4mm.3mf).
+Two flat 0.20 mm layers. Add to a remaining 0.20 mm plate or print separately.
+Keep the original three plates unchanged. Bag thin and thick shims separately.
+The nominal eight clamps need 24 thin shims. Plate 1 includes 16 thin and 16 thick.
+
+[German workshop guide and templates](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/sperrholz-bohrplan-v08.pdf) · December 11 update.
+Only pages 2–3 changed. Print pages 5–10 at actual size and check both 100 mm bars on each.
+
+## Front
+
+Frame: boesner Pears aluminium frame 40 × 40 cm, black satin, PE124040, glass 400 × 400 × 2 mm.
+Profile measured by the owner (2026-12-09, calipers and depth rod; `FRAME` in `v08.py`): 18.8 mm
+deep; the back flange has a hanging edge 4.7 mm in from the outside and 4.4 mm long over a
+≈3 mm pocket; the front ridge (≈4 mm) is on the same line, so glass and diffuser sit between the
+ridges (≈400.8 mm); the lip edge is 9.8 mm in (opening ≈390 mm, ≈3.6 mm outside the panels);
+17 mm from the back face to the lip's inner face. With the diffuser on the lip and the LED tips
+on the diffuser, the frame's back face is ≈14 mm behind the LED tips and ≈8.6 mm of gap is left
+between the panels (383.6 mm) and the hanging edges.
+
+Retention: eight screw clamps, two per edge at the middle of each panel (`build_clamp_shoe`,
+picked over printed snaps, side-wall screws, the original clips, magnets and tape in a gpt-6.2-sol
+comparison, 2026-12-09). Each one has three parts:
+- a printed shoe (18 × 14 × 16 mm) whose foot presses the panel rim through a 1 mm pad (felt,
+  rubber or a layer of foam tape) and whose cheeks sit against the panel edge;
+- a steel tab 10 × 7 × 2 mm cut from 10 × 2 flat bar, with an M3 thread 2.6 mm from its inner end;
+- an M3 × 16 pan-head screw (DIN 7985, head ≤ Ø6) in a 3.6 mm slot through the shoe.
+
+Tightening pulls the tab's outer end up against the underside of the hanging edge, so the screw
+takes up any depth error and nothing on the frame is drilled. A heel over the tab's inner end
+limits tilt. The nominal 1.2 mm shim stack leaves a 0.2 mm gap before the felt compresses.
+The cheeks keep the tab from turning. The head sits in a
+recess at the outer end of the slot, so a tightened tab cannot slide back in. Clearances allow the
+hanging edge to sit 1 mm further in, out or lower than measured (`make-v08.py` checks this and
+the whole slide-in, lowering and slide-out path against frame, plywood, halo and panels). The
+frame's own spring clips are unused: their rivet sits ≈45 mm in from the frame, over the panels.
+
+Fitting (display face down in the frame), at the workshop for all eight before the trip home:
+measure the panel rim height above the frame back at each clamp (d). Start with d + 0.2 mm
+under the heel. At d = 1 mm, use three 0.4 mm U-shims. Measure cooled parts and dry-fit first.
+Use measured hard sheet stock for missing thicknesses, e.g. 0.2 mm at d = 0. Check the head
+sits flat, the tab slides freely and catches without tilting, and the felt compresses lightly.
+Adjust before bonding. Glue the stack with its opening toward the outer end of the slot.
+To assemble, screw the tab on, inner end toward the panel, until the screw tip is flush with its underside;
+slide the shoe in flat over the frame's back edge and under the plywood (gap 20 mm); lower it onto
+the panel rim; push the screw outward along its slot, so the tab slides under the hanging edge
+and the head drops into its recess; tighten until the pad is lightly compressed (4–8 turns).
+Snug, not hard: the clamp only has to hold the frame and keep the diffuser flat. Use a slim PH1
+driver (shaft ≤ Ø5). Opening: loosen about 4 turns, lift the screw slightly out of its recess,
+push it inward, lift the shoe out.
+
+Diffuser (owner, 2026-11-26; #171): PLEXIGLAS GS LED black & white 9H04 SC, 3 mm, satin on one
+side, from acrylglas-shop (SKU 61300). It softens each pixel slightly while the pixels stay
+visible. Transparent tinted GS sheets (7C83, 7C82, 8C01, 7C22, unbranded black) only darkened the
+colours, and the pixel grid was rejected (#170). One 399 × 399 mm sheet (saw tolerance ±0.5 mm)
+replaces the 400 × 400 × 2 mm glass, satin side toward the room. The blur depends on the gap, so
+the retention must hold the sheet flat against the LED tips across all four modules.
+
+## Panel facts
+
+Measured by the owner; details and confidence in `measurement-basis.json` and the #170 table.
+
+- **Mounting**: four corner inserts on **174 × 158 mm** (official Waveshare DWG, confirmed on
+  paper and with the printed carrier). Thread M3, a full M3 × 20 screws in. The intermediate
+  inserts are not used.
+- **Module**: ≈191 mm (CAD 191.6), glued seams ≤ 1 mm with no visible line.
+- **Panel rear** (2026-11-15): LED tip to insert face ≈15 mm. Inside the PCB windows the board
+  sits 12 mm below the frame top (≈3 mm behind the LED tips); the tallest parts in the
+  connector-free half are two 220 µF electrolytics (≈5 mm). Plugged HUB75 connectors reach
+  20 mm above the board (≈23 mm from the LED tips); the power cable bend reaches ≈32 mm.
+- **Connectors** (rear view, connector half = +Y, `connectors_xy_mm`): HUB75 IN x −66…−53,
+  power x 5…19, HUB75 OUT x 42…61, all at y 33…64 (±3 mm), only on the upper 64 × 32 board.
+  All four panels hang the same way up. Check ribbon and power cable clearance before
+  closing the plywood back. HUB75 IN is upper left seen from the back.
+- **Halo strip** (owner's WS2812B 5 V, 30 LEDs/m, IP65): 10.0 × 2.63 mm; holds well in a
+  10.7 mm channel with flat lips (v6 coupon; the v0.8 profile keeps that width up to the strip's
+  top). Four 10-LED segments (333 mm), one per edge, uncut across the centre joint between the two
+  pieces; the capped channel per edge is 335.8 mm, so about 1.2 mm is left at each corner end.
+
+## Rebuild the files
+
+```sh
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -r requirements.lock
+.venv/bin/python make-v08.py        # clears and regenerates exports/v08/
+.venv/bin/python ply_drawing_v08.py # generate the PDF after the CAD export
+```
+
+On Windows use `.venv/Scripts/python.exe`. No application build is needed.
+
+## Still to check
+
+- After printing: fit the real harness, WAGO lever and fuse-cap access, the real screw head and
+  washer stack.
+- Converter and panel temperatures with the back closed (see the wiring guide).
+- Both rails on the empty rear first, then the wall anchors under the full display.
+- All 64 rows and no timing artefacts with the final harness (GPIO15 is the E line).
+- Front: the 399 mm sheet fits between the ridges (owner, 2026-12-09: the delivered sheet drops in); the clamps hold the sheet flat
+  on the LED tips without rattling (fit all eight at the workshop).
+
+## History
+
+<details><summary>Archived v0.7 deep box — superseded, do not order</summary>
+
+## Layout
+
+From the LED tips (Z = 0) toward the wall:
+
+| Plane | Distance |
+|---|---|
+| Panel frame / insert faces | 15 mm |
+| Carrier bosses 15–27, rim 21–27, rear web | 27–31 mm |
+| Pine strips (inside of the box) | 31–61 mm |
+| HDF rear face | 64 mm |
+| Halo channel openings (LEDs face the wall) | 70.1 mm |
+| Wall | 95.1 mm |
+
+Seen from the wall: power plate bottom left, controller plate (Pi) bottom right, both lying in
+their carriers' open middle on the connector-free half of the panel.
 
 ## Downloads
 
@@ -203,96 +293,8 @@ Cut and drilled by hand from `holz-zuschnitt-bohrplan.pdf` (`wood_drawings.py`).
 Fasteners for the hardware store: 3.2 × 7 mm washers (28 + spares), 3 × 20 countersunk wood
 screws (28 + spares), 3 × 16 pan-head wood screws (2 + spares). Full list in #170.
 
-## Front
+</details>
 
-Frame: boesner Pears aluminium frame 40 × 40 cm, black satin, PE124040, glass 400 × 400 × 2 mm.
-Profile measured by the owner (2026-12-09, calipers and depth rod; `FRAME` in `v08.py`): 18.8 mm
-deep; the back flange has a hanging edge 4.7 mm in from the outside and 4.4 mm long over a
-≈3 mm pocket; the front ridge (≈4 mm) is on the same line, so glass and diffuser sit between the
-ridges (≈400.8 mm); the lip edge is 9.8 mm in (opening ≈390 mm, ≈3.6 mm outside the panels);
-17 mm from the back face to the lip's inner face. With the diffuser on the lip and the LED tips
-on the diffuser, the frame's back face is ≈14 mm behind the LED tips and ≈8.6 mm of gap is left
-between the panels (383.6 mm) and the hanging edges.
-
-Retention: eight screw clamps, two per edge at the middle of each panel (`build_clamp_shoe`,
-picked over printed snaps, side-wall screws, the original clips, magnets and tape in a gpt-6.2-sol
-comparison, 2026-12-09). Each one has three parts:
-- a printed shoe (18 × 14 × 16 mm) whose foot presses the panel rim through a 1 mm pad (felt,
-  rubber or a layer of foam tape) and whose cheeks sit against the panel edge;
-- a steel tab 10 × 7 × 2 mm cut from 10 × 2 flat bar, with an M3 thread 2.6 mm from its inner end;
-- an M3 × 16 pan-head screw (DIN 7985, head ≤ Ø6) in a 3.6 mm slot through the shoe.
-
-Tightening pulls the tab's outer end up against the underside of the hanging edge, so the screw
-takes up any depth error and nothing on the frame is drilled. A heel over the tab's inner end
-keeps it from tilting; it is shimmed to 0.1–0.15 mm above the real edge with printed U-shims
-(0.4 and 1.0 mm, 16 of each, on the same plate). The cheeks keep the tab from turning. The head sits in a
-recess at the outer end of the slot, so a tightened tab cannot slide back in. Clearances allow the
-hanging edge to sit 1 mm further in, out or lower than measured (`make-v08.py` checks this and
-the whole slide-in, lowering and slide-out path against frame, plywood, halo and panels). The
-frame's own spring clips are unused: their rivet sits ≈45 mm in from the frame, over the panels.
-
-Fitting (display face down in the frame), at the workshop for all eight before the trip home:
-measure once with the caliper's depth rod how far the panel rim stands out behind the frame's
-back face (d, nominal 1.0 mm; negative if it sits lower); glue a shim stack of d + 0.2 mm
-(nearest stack of 0.4 / 1.0 mm shims; check the gap with a feeler gauge if you have one) under each heel with a drop of superglue, open side toward the slot's end. Then
-screw the tab on, inner end toward the panel, until the screw tip is flush with its underside;
-slide the shoe in flat over the frame's back edge and under the plywood (gap 20 mm); lower it onto
-the panel rim; push the screw outward along its slot, so the tab slides under the hanging edge
-and the head drops into its recess; tighten until the pad is lightly compressed (4–8 turns).
-Snug, not hard: the clamp only has to hold the frame and keep the diffuser flat. Use a slim PH1
-driver (shaft ≤ Ø5). Opening: loosen about 4 turns, lift the screw slightly out of its recess,
-push it inward, lift the shoe out.
-
-Diffuser (owner, 2026-11-26; #171): PLEXIGLAS GS LED black & white 9H04 SC, 3 mm, satin on one
-side, from acrylglas-shop (SKU 61300). It softens each pixel slightly while the pixels stay
-visible. Transparent tinted GS sheets (7C83, 7C82, 8C01, 7C22, unbranded black) only darkened the
-colours, and the pixel grid was rejected (#170). One 399 × 399 mm sheet (saw tolerance ±0.5 mm)
-replaces the 400 × 400 × 2 mm glass, satin side toward the room. The blur depends on the gap, so
-the retention must hold the sheet flat against the LED tips across all four modules.
-
-## Panel facts
-
-Measured by the owner; details and confidence in `measurement-basis.json` and the #170 table.
-
-- **Mounting**: four corner inserts on **174 × 158 mm** (official Waveshare DWG, confirmed on
-  paper and with the printed carrier). Thread M3, a full M3 × 20 screws in. The intermediate
-  inserts are not used.
-- **Module**: ≈191 mm (CAD 191.6), glued seams ≤ 1 mm with no visible line.
-- **Panel rear** (2026-11-15): LED tip to insert face ≈15 mm. Inside the PCB windows the board
-  sits 12 mm below the frame top (≈3 mm behind the LED tips); the tallest parts in the
-  connector-free half are two 220 µF electrolytics (≈5 mm). Plugged HUB75 connectors reach
-  20 mm above the board (≈23 mm from the LED tips); the power cable bend reaches ≈32 mm.
-- **Connectors** (rear view, connector half = +Y, `connectors_xy_mm`): HUB75 IN x −66…−53,
-  power x 5…19, HUB75 OUT x 42…61, all at y 33…64 (±3 mm), only on the upper 64 × 32 board.
-  All four panels hang the same way up. The plugs sit in the carrier's open middle; ribbon and
-  power cables pass a 6 mm notch. HUB75 IN is upper left seen from the back.
-- **Halo strip** (owner's WS2812B 5 V, 30 LEDs/m, IP65): 10.0 × 2.63 mm; holds well in a
-  10.7 mm channel with flat lips (v6 coupon; the v0.8 profile keeps that width up to the strip's
-  top). Four 10-LED segments (333 mm), one per edge, uncut across the centre joint between the two
-  pieces; the capped channel per edge is 335.8 mm, so about 1.2 mm is left at each corner end.
-
-## Rebuild the files
-
-```sh
-uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python -r requirements.lock
-.venv/bin/python make-v07.py        # parts, checks, 3MF jobs, STEP/FCStd → exports/v07/
-.venv/bin/python wood_drawings.py   # German cut and drill plan
-```
-
-On Windows use `.venv/Scripts/python.exe`. No application build is needed.
-
-## Still to check
-
-- After printing: fit the real harness, WAGO lever and fuse-cap access, the real screw head and
-  washer stack.
-- Converter and panel temperatures in a closed box after a long bright scene (see Material).
-- Rails and keepers on the empty rear first, then the wall anchors under the full display.
-- All 64 rows and no timing artefacts with the final harness (GPIO15 is the E line).
-- Front: the 399 mm sheet fits between the ridges (owner, 2026-12-09: the delivered sheet drops in); the clamps hold the sheet flat
-  on the LED tips without rattling (fit all eight at the workshop).
-
-## History
 
 How the design got here, in short. Details stay in the issues and `measurement-basis.json`.
 

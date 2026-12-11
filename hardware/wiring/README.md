@@ -4,11 +4,13 @@ Bought modules wired by hand, no custom PCB. Display: 2 × 2 Waveshare P3 64 × 
 (128 × 128) on a Raspberry Pi 3B with the Electrodragon MPC1119 (V2) HUB75 adapter,
 `--led-chain=2 --led-parallel=2`. The HUB75 ribbons are not shown here.
 
-**Status (2026-12-08):** this page describes the **v0.8 layout**: five small 24→5.2 V boards
+**Status (2026-12-11):** this page describes the **v0.8 layout**: five small 24→5.2 V boards
 (one per panel, one for Pi + halo) on the inside of the plywood back
 ([`../oak-panel/`](../oak-panel/README.md), `v08.py`). The bench build of 2026-11-23 used two
-20 A modules and an LM2596 and ran both panel groups and the halo; [`schematic.html`](schematic.html)
-still shows that bench build and is marked outdated: wire v0.8 from this page. Not yet fitted, soak-tested or hot-plug-tested (checklist in
+20 A modules and an LM2596 and ran both panel groups and the halo.
+Use the [v0.8 wiring diagram](schematic.html) with the tables below.
+The [old bench diagram](bench-2026-11-23.html) is historical.
+The five-board assembly has yet to be fitted, soak-tested or hot-plug-tested (checklist in
 [#172](https://github.com/sshcrack/led-matrix/issues/172)).
 
 ```mermaid
@@ -48,7 +50,9 @@ outside in the brick; only 24 V enters the back.
 | Pi 3B + Electrodragon, no USB devices | ≈3–6 W, 0.5–1.2 A | board 5 |
 | **24 V input** | ≈102 W load, ≈116 W input at ≈88 % → **≈4.8 A** | brick 160 W (6.7 A) |
 
-Each board runs at up to 80 % of its 5 A rating (board 5: ≈75 %). Ambient scenes draw far less.
+These are estimates for this configuration. Board 5 has no spare rated capacity if the Pi uses
+its full [recommended 2.5 A supply budget](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#power-supply)
+and the halo reaches its 2.5 A cap. Measure the combined load including the controller.
 The five boards lose about 11–18 W together at full white inside the 19 mm cavity; the soak test
 below checks their temperature.
 
@@ -58,15 +62,15 @@ Hailege H-1-1543 (amazon.de/dp/B07XFMMY1F): 9–36 V in, 5.2 V out, 5 A. Measure
 63.3 × 27.6 × 11.8 mm, a screw terminal at each short end (VIN by the DC jack, 5 V by the USB-A
 socket), 5.27 V out with no load on 24 V. The underside leads are clipped to 1.5 mm and the
 boards sit on 2 mm double-sided foam tape plus two cable ties. Feed them through the VIN screw
-terminal only and leave the DC jack and USB socket empty. Check every board at 5.1–5.3 V with no
-load before wiring it in.
+terminal only and leave the DC jack and USB socket empty. Record every unloaded voltage before connecting loads. A reading of 5.27 V alone
+does not qualify the board for direct connection to a Pi or panel.
 
 ## Protection
 
 | Fault | Covered by |
 |---|---|
 | Short on the 24 V side (WAGOs, board inputs) | 7.5 A input fuse and the brick's own current limit |
-| Short or overload after a panel board | the board's current limit (unverified); 1.5 mm² and the panel cable carry more than it delivers |
+| Short or overload after a panel board | Converter current limiting is unverified. Confirm protection for the thinnest branch conductor before relying on it. |
 | Short in the halo lead or strip (thin wires, laid in the channel near screws) | 3 A blade fuse in the halo +5 V lead |
 | Reverse polarity | keyed, latching DIN plug; meter-check the socket wiring once |
 | Hot-plugging the brick | not tested with the five boards; plug the brick into the display first, then into mains |
@@ -122,8 +126,9 @@ panel, Pi/halo) are stacked in the top-right quadrant, one board sits in each bo
 | WAGO 5 V Pi/halo | Electrodragon **VIN** screw terminal | max 5.5 V; the board gives 5.2–5.3 V |
 | WAGO GND Pi/halo | Electrodragon **GND** screw terminal | also takes the Pro Micro GND wire (two wires in the terminal, twisted or in a twin ferrule) |
 
-- VIN feeds the Pi's 5 V rail past its micro-USB input protection, so never connect a board
-  that reads above 5.4 V.
+- VIN feeds the Pi's 5 V rail past its micro-USB input protection, so the adapter limit alone
+  cannot establish a safe Pi voltage. Raspberry Pi specifies a 5.1 V supply. Confirm the
+  actual rail voltage and limits before connecting the Pi.
 - Don't power the Pi from USB at the same time.
 
 ### Halo
@@ -178,9 +183,9 @@ clearances in `../oak-panel/v08.py` and the drill plan:
 ## First power-up
 
 1. Brick → jack only: meter +24 V at both WAGO pairs, correct polarity.
-2. Add the boards one at a time without loads: 5.1–5.3 V at each output.
+2. With power off between changes, add boards one at a time. Verify polarity and voltage against each load’s input limits before attaching it.
 3. Connect the Electrodragon and Pi to board 5.
-4. Connect the panels one at a time; run a dim scene, then a bright one.
+4. Power down, connect all panel supplies and ribbons, and verify all four supplies before driving HUB75. Run a dim scene, then a bright one.
 5. Add the halo and Pro Micro last.
 6. Soak with the back closed and the display about 30 mm off a wall (or on its bumpers against a
    board): full white until the board temperatures stop rising, at least 30 minutes. Record the

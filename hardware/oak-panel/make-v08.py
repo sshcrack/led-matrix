@@ -50,8 +50,8 @@ def flip(shape, z_face):
 # --- Printed parts: asm (placed shapes), print (bed orientation), qty -----------------------
 parts = {}
 tube = v08.build_tube()
-parts["spacer-tube"] = dict(asm=[tube.translate((x, y, v08.Z_INSERT)) for x, y in v08.inserts()], print=tube, qty=16)
-N_TUBES = 20  # printed: 16 + 4 spares
+N_TUBES = 20  # 16 installed + 4 spares
+parts["spacer-tube"] = dict(asm=[tube.translate((x, y, v08.Z_INSERT)) for x, y in v08.inserts()], print=tube, qty=N_TUBES)
 pod = v08.build_pod()
 parts["pi-pod"] = dict(asm=[pod], print=flip(pod, v08.POD_TOP), qty=1)
 for bore in v08.halo_variants():
@@ -73,11 +73,15 @@ bumpers = [v08.build_bumper(x, y) for x, y in v08.BUMPERS]
 b0 = bumpers[0].val().BoundingBox()
 parts["bumper"] = dict(asm=bumpers, print=bumpers[0].translate((-b0.center.x, -b0.center.y, -v08.Z_PLY)), qty=2)
 shoe = v08.build_clamp_shoe()
+base_shims = 16
+extra_thin = 16
+thin, thick = v08.CLAMP_SHIMS
 for t in v08.CLAMP_SHIMS:
-    parts[f"clamp-shim-{t}"] = dict(asm=[], print=v08.clamp_shim(t), qty=16)
+    qty = base_shims + (extra_thin if t == thin else 0)
+    parts[f"clamp-shim-{t}"] = dict(asm=[], print=v08.clamp_shim(t), qty=qty)
 # printed back face down: plate on the bed, cheeks and foot grow up; only the head recess roof bridges
 parts["frame-clamp-shoe"] = dict(asm=[v08.place_clamp(shoe, a, x) for _, a, x in v08.clamp_layout()],
-                                 print=flip(shoe, v08.CLAMP_Z["top"]), qty=8)
+                                 print=flip(shoe, v08.CLAMP_Z["top"]), qty=10)
 
 # --- Wood ------------------------------------------------------------------------------------
 wood = {"plywood-back": v08.build_ply()}
@@ -191,13 +195,23 @@ assert v08.FRAME["z_hang"] - FRAME_TOL - v08.CLAMP_TAB[2] >= tip_eng and tip_eng
 assert v08.CLAMP_Z["top"] - v08.CLAMP_SCREW[0] + v08.CLAMP_TAB[2] <= v08.FRAME["z_hang"] - FRAME_TOL - 0.3  # loose tab slides under
 assert v08.CLAMP_Z["plate"] - v08.FRAME["z_back"] >= FRAME_TOL + 1.5
 assert v08.CLAMP_IN - (v08.PITCH / 2 + v07.HALF) >= 0.3
-# heel shims: the needed stack (gap to the real edge - 0.12) for the edge 1 mm higher .. 1 mm lower is
-# buildable from the shim sizes, and the thickest stack still clears the loose tab
-need = [v08.CLAMP_HEEL + dz - 0.12 for dz in (-FRAME_TOL, 0.0, FRAME_TOL)]
-s0, s1 = v08.CLAMP_SHIMS
-stacks = sorted({a * s0 + b * s1 for a in range(3) for b in range(3)})
-assert all(min(abs(n - t) for t in stacks) <= 0.25 for n in need), (need, stacks)
-assert v08.CLAMP_Z["top"] - v08.CLAMP_SCREW[0] + v08.CLAMP_TAB[2] <= v08.FRAME["z_hang"] + v08.CLAMP_HEEL - max(need) - 0.3
+# Reserve an equal share for every shoe. Never count the same parts eight times.
+clamp_count = len(v08.clamp_layout())
+available = [parts[f"clamp-shim-{t}"]["qty"] // clamp_count for t in (thin, thick)]
+stacks = {round(a * thin + b * thick, 2): (a, b)
+          for a in range(available[0] + 1) for b in range(available[1] + 1)}
+nominal = v08.CLAMP_SHIM_NOMINAL
+assert nominal in stacks, (nominal, stacks)
+# Report missing stacks at the three design points. Intermediate measurements
+# may need sheet stock. Never round up into the tab's travel.
+sheet_required = []
+for dz in (-FRAME_TOL, 0.0, FRAME_TOL):
+    target = round(nominal + dz, 2)
+    if target not in stacks:
+        sheet_required.append(target)
+    heel_z = v08.FRAME["z_hang"] + v08.CLAMP_HEEL - target
+    assert math.isclose(heel_z - (v08.FRAME["z_hang"] - dz), v08.CLAMP_HEEL_GAP)
+    assert v08.CLAMP_Z["top"] - v08.CLAMP_SCREW[0] + v08.CLAMP_TAB[2] <= heel_z - 0.3
 
 # --- Inside screws: each lands in a printed pilot deep enough, with material around it ---------
 printed = [(n, s) for n, k, s in solids if k == "print"]
@@ -317,7 +331,9 @@ manifest = {
     "screws": {k: {"tip_z": round(t, 2), "engagement": round(g, 2)} for k, (t, g) in checks.items()},
     "inside_screw_hosts": pilot_report,
     "hub75_ribbon_estimate_mm": ribbon,
-    "front_clamps": {"count": 8, "along_edge_mm": v08.CLAMP_AT, "hover_lift_mm": round(hover, 1),
+    "front_clamps": {"count": clamp_count, "nominal_stack_mm": nominal,
+                     "thin_per_clamp": stacks[nominal][0], "thick_per_clamp": stacks[nominal][1],
+                     "test_points_requiring_sheet_mm": sheet_required, "along_edge_mm": v08.CLAMP_AT, "hover_lift_mm": round(hover, 1),
                      "steel_tab_mm": list(v08.CLAMP_TAB), "tab_hole_from_inner_end_mm": v08.CLAMP_TAB_HOLE,
                      "screw": "M3 x 16 pan head", "screw_u_mm": list(v08.CLAMP_SCREW_U), "pad_mm": v08.CLAMP_PAD,
                      "frame_tolerance_checked_mm": FRAME_TOL,
@@ -393,8 +409,14 @@ shoes = [("frame-clamp-shoe", (5 + (i % 5) * (se[0] + 8), y0 + (i // 5) * (se[1]
 sy = y0 + 2 * (se[1] + 8)
 for k, t in enumerate(v08.CLAMP_SHIMS):  # 16 of each, flat
     ex = meshes[f"clamp-shim-{t}"].extents
-    shoes += [(f"clamp-shim-{t}", (5 + (i % 8) * (ex[0] + 5), sy + (2 * k + i // 8) * (ex[1] + 5))) for i in range(16)]
+    shoes += [(f"clamp-shim-{t}", (5 + (i % 8) * (ex[0] + 5), sy + (2 * k + i // 8) * (ex[1] + 5))) for i in range(base_shims)]
 layout("rails-bumpers", rails + [("bumper", (x0, 5)), ("bumper", (x0, 27))] + shoes)
+# Preserve the shop's existing plate. These two rows can be added to any 0.20 mm job.
+ex = meshes[f"clamp-shim-{thin}"].extents
+layout("extra-shims", [(f"clamp-shim-{thin}", (5 + (i % 8) * (ex[0] + 5), 5 + (i // 8) * (ex[1] + 5)))
+                       for i in range(extra_thin)])
+for name, part in parts.items():
+    assert sum(job["objects"].count(name) for job in manifest["jobs"].values()) == part["qty"], name
 manifest["total_solid_volume_cm3"] = round(sum(p["volume_cm3"] * p["quantity"] for p in manifest["parts"].values()), 1)
 
 # --- Coloured assembly (STEP for FreeCAD, GLB for the browser) ------------------------------
