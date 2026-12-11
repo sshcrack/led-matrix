@@ -1,4 +1,4 @@
-import { plates } from './plates.mjs'
+import { plates, wires, plan } from './plates.mjs'
 import { build } from 'esbuild'
 import { readFileSync as read, writeFileSync } from 'node:fs'
 const root = '../exports/v08/'
@@ -13,7 +13,7 @@ const {
 })
 const model = read(root + 'assembly-v08.glb').toString('base64')
 const page = read('index.html', 'utf8')
-  .replace('BOOK_DATA', () => plates)
+  .replace('BOOK_DATA', () => plan + wires + plates)
   .replace('BOOK_CSS', () => read('book.css', 'utf8'))
   .replace('MODEL_DATA', () => model)
   .replace('SCRIPT_DATA', () => js.text.replaceAll('</script', '<\\/script'))

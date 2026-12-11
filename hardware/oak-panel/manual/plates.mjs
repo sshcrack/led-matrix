@@ -258,6 +258,29 @@ page(
   ],
   'Späne von den Panels fernhalten. Nur die A3-Schablonen sind 1:1. Diese Bilder dienen nur zur Orientierung.',
 )
+// WAGO positions on the inside face (layout coordinates); n = levers.
+const WAGOS = [
+  { id: 'v5', x: 189, y: 112, n: 3, c: gold, label: '5 V' },
+  { id: 'g5', x: 189, y: 157, n: 3, c: ink, label: 'GND' },
+  { id: 'hp', x: 150, y: 297, n: 3, c: red, label: '24V+' },
+  { id: 'hm', x: 107, y: 297, n: 3, c: ink, label: '24V−' },
+  { id: 'pp', x: 150, y: 366, n: 5, c: red, label: '24V+' },
+  { id: 'pm', x: 104, y: 366, n: 5, c: ink, label: '24V−' },
+  { id: 'jp', x: 330, y: 212, n: 3, c: red, label: 'Buchse +' },
+  { id: 'jm', x: 378, y: 212, n: 3, c: ink, label: 'Buchse −' },
+]
+const wagoSlot = (w, k) => [w.x - (w.n - 1) * 5 + 10 * k, w.y + 3]
+function wagoIcon(w) {
+  const wd = w.n * 10 + 6
+  return (
+    `<g data-comp="w-${w.id}">` +
+    r(w.x - wd / 2, w.y - 13, wd, 25, '#dde4e3', 3, '#6a7d84') +
+    r(w.x - wd / 2, w.y - 13, wd, 6, w.c, 2) +
+    rep(w.n, (k) => r(wagoSlot(w, k)[0] - 3.5, w.y - 4, 7, 14, '#ff8935', 1.5)) +
+    t(w.x, w.y < 330 && w.y > 200 ? w.y - 17 : w.y + 25, w.label, 10, w.c === gold ? gold : w.c) +
+    '</g>'
+  )
+}
 const centers = [
   [96, 57],
   [96, 22],
@@ -289,18 +312,7 @@ function layout() {
       .join('') +
     g(273, 85, 0.6, fuse(0, 0, '3 A')) +
     g(272, 357, 0.6, fuse(0, 0, '7,5 A')) +
-    [
-      [22, 100, '5+'],
-      [22, 55, '5−'],
-      [61, -85, 'A+'],
-      [104, -85, 'A−'],
-      [61, -154, 'B+'],
-      [104, -154, 'B−'],
-    ]
-      .map(([x, y, l]) =>
-        g(X(x), Y(y), 1, r(-19, -15, 38, 30, l.endsWith('+') ? red : ink) + t(0, 6, l, 17, white)),
-      )
-      .join('') +
+    WAGOS.map((w) => wagoIcon(w)).join('') +
     row(423, 56, [
       'INNENSEITE ↑',
       'Fenster rechts',
@@ -312,8 +324,8 @@ function layout() {
       '3   P3 • unten links',
       '4   P4 • unten rechts',
       '',
-      'A   24 V Zuleitung',
-      'B   24 V Panels',
+      '3er  Haupt-Verteiler',
+      '5er  Panel-Verteiler',
     ])
   )
 }
@@ -491,15 +503,15 @@ page(
     [
       'Geprüfte Paare • eigene 221-413',
       pair(
-        ['+ Kelch A', '+ Kelch B', 'Zur Sicherung'],
-        'J+   •   Eingang',
-        ['− Kelch A', '− Kelch B', 'Zu A−  /  1'],
-        'J−   •   Rückleiter',
+        ['Plus-Kelch A', 'Plus-Kelch B', '→ 7,5-A-Sicherung'],
+        'Buchse Plus (3er)',
+        ['Minus-Kelch A', 'Minus-Kelch B', '→ Haupt-Vert. −'],
+        'Buchse Minus (3er)',
       ) +
         line('65 265H600', red, 7) +
         fuse(262, 244, '7,5 A') +
-        t(65, 242, 'J+ / 3', 18, red) +
-        t(595, 242, 'A+ / 1', 18, red),
+        t(65, 242, 'Buchse +', 18, red) +
+        t(585, 242, 'Haupt +', 18, red),
       'Jede 0,75-mm²-Ader am Kelch mit Schrumpfschlauch. Zuleitung 1,5 mm². Flanschlöcher außerhalb des Gehäuses auf Ø3,5 aufbohren. Buchse mit 2 × M3 × 16. Beide Verbinder sichern.',
     ],
   ],
@@ -511,29 +523,29 @@ page(
   'A4 §4 · VERTEILUNG',
   [
     [
-      'Zuleitung A • ein Draht je Hebel',
+      'Haupt-Verteiler (3er) • ein Draht je Hebel',
       pair(
-        ['7,5-A-Sicherung', 'B+ / 1', '5  VIN+'],
-        'A+   •   24 V',
-        ['J− / 3', 'B− / 1', '5  VIN−'],
-        'A−   •   Rückleiter',
-      ) + t(340, 247, '2 Brücken   •   A+ → B+      A− → B−', 22),
+        ['von 7,5 A', '→ Panel-Vert. +', 'Wandler 5 VIN+'],
+        '24 V Plus • Haupt',
+        ['von Buchse −', '→ Panel-Vert. −', 'Wandler 5 VIN−'],
+        '24 V Minus • Haupt',
+      ) + t(340, 247, 'Je 1 Brücke: Haupt → Panel-Verteiler (+ und −)', 22),
       'Plus und Minus in getrennte Klemmen. Für WAGO 221 11 mm abisolieren. Hebel schließen, an jeder Ader ziehen. Die Portnummern sind nur zur Orientierung.',
       275,
     ],
     [
-      'Panel-Paar B • vier getrennte Eingänge',
+      'Panel-Verteiler (5er) • Wandler 1–4',
       pair(
-        ['A+ / 2', '1  VIN+', '2  VIN+', '3  VIN+', '4  VIN+'],
-        'B+   •   24 V',
-        ['A− / 2', '1  VIN−', '2  VIN−', '3  VIN−', '4  VIN−'],
-        'B−   •   Rückleiter',
+        ['← Haupt +', 'Wandler 1 VIN+', 'Wandler 2 VIN+', 'Wandler 3 VIN+', 'Wandler 4 VIN+'],
+        '24 V Plus • Panels',
+        ['← Haupt −', 'Wandler 1 VIN−', 'Wandler 2 VIN−', 'Wandler 3 VIN−', 'Wandler 4 VIN−'],
+        '24 V Minus • Panels',
       ),
       'Jedes Paar zur blauen Klemme neben der Hohlbuchse. ≥0,75 mm² je Wandlereingang. Kabel weg von Lüftungslöchern und Schraubwegen.',
       265,
     ],
   ],
-  'STOPP • 24-V-Polung an A und B prüfen. Wandler einzeln ohne Last zuschalten, dazwischen stromlos. Alle fünf Ausgänge messen.',
+  'STOPP • 24-V-Polung an beiden Verteilern prüfen. Wandler einzeln ohne Last zuschalten, dazwischen stromlos. Alle fünf Ausgänge messen.',
 )
 page(
   'panels',
@@ -583,15 +595,15 @@ page(
     [
       'Zwei weitere 221-413 • 24 V fernhalten',
       pair(
-        ['5  OUT+', 'HAT VIN', '3-A-Sicherung'],
-        '5+   •   Kleinspannung',
-        ['5  GND', 'HAT GND', 'Streifen GND'],
-        '5−   •   Masse',
+        ['Wandler 5 5V', 'HAT VIN', '→ 3-A-Sicherung'],
+        '5 V Plus • Pi + Halo',
+        ['Wandler 5 GND', 'HAT GND', 'Streifen GND'],
+        'GND • Pi + Halo',
         gold,
       ) +
         line('72 255H609', gold, 7) +
         fuse(274, 234, '3 A') +
-        t(72, 231, '5+ / 3') +
+        t(80, 231, '5-V-Verteiler') +
         t(570, 231, 'Streifen +5 V'),
       'Für den Pro Micro einen eigenen GND-Punkt am HAT nutzen (vorher Durchgang prüfen). Nie zwei Drähte in einen Port zwingen.',
       294,
@@ -601,8 +613,8 @@ page(
       g(207, 34, 1.22, hat()) +
         line('56 62H238', ink, 7) +
         line('56 101H238', gold, 7) +
-        t(110, 45, '5− / 2') +
-        t(110, 133, '5+ / 2', 19, gold) +
+        t(110, 45, 'GND-Verteiler') +
+        t(110, 133, '5-V-Verteiler', 19, gold) +
         line('56 179H238', ink, 5) +
         t(99, 166, 'Pro Micro −', 16) +
         row(20, 219, ['GND / VIN auf', 'deiner Platine lesen.', 'Pi-USB-Strom', 'frei lassen.']),
@@ -746,7 +758,7 @@ page(
               line('151 ' + (69 + 65 * i) + 'H434', [gold, blue, ink][i], 7) +
               r(422, 56 + 65 * i, 30, 26, wood) +
               t(485, 76 + 65 * i, l, 18) +
-              t(80, 76 + 65 * i, ['Sich. 3 A', '6 • 330 Ω', '5− / 3'][i], 19),
+              t(80, 76 + 65 * i, ['Sich. 3 A', '6 • 330 Ω', 'GND-Vert.'][i], 19),
           )
           .join('') +
         line('199 69V27H110', gold, 5) +
@@ -923,4 +935,401 @@ page(
   ],
   'Abnehmen: 13–14 mm anheben und nach vorne ziehen. Vor dem Lösen der 16 Rückwandschrauben den Streifen an den acht Zugangslöchern anheben.',
 )
+
+// ---- Interactive wire-by-wire mode (browser only) ----
+const BOARD = { 1: [115, 155], 2: [115, 190], 3: [307, 328], 4: [115, 328], 5: [115, 120] }
+const BTERM = { 'VIN+': [28.5, 10.3], 'VIN−': [28.5, 5], '5V': [-28, 10.3], GND: [-28, 5] }
+const BLOC = { 'VIN+': [20, 21], 'VIN−': [20, 51], '5V': [339, 21], GND: [339, 51] }
+const QUAD = { 1: [307, 116], 2: [115, 116], 3: [307, 308], 4: [115, 308] }
+const W = Object.fromEntries(WAGOS.map((w) => [w.id, w]))
+const WNAME = {
+  v5: '5-V-Verteiler Pi + Halo',
+  g5: 'GND-Verteiler Pi + Halo',
+  hp: 'Haupt-Verteiler 24 V Plus',
+  hm: 'Haupt-Verteiler 24 V Minus',
+  pp: 'Panel-Verteiler 24 V Plus',
+  pm: 'Panel-Verteiler 24 V Minus',
+  jp: 'Buchsen-Klemme Plus',
+  jm: 'Buchsen-Klemme Minus',
+}
+const ring = (x, y, rr = 16) =>
+  `<circle class="hit" cx="${x}" cy="${y}" r="${rr}" fill="none" stroke="#ff2d55" stroke-width="5"/>`
+const VB = (body) => `<svg viewBox="0 0 400 270" xmlns="http://www.w3.org/2000/svg">${body}</svg>`
+const slotUse = {}
+function end(kind, id, term) {
+  if (kind === 'b') {
+    const [cx, cy] = BOARD[id],
+      [dx, dy] = BTERM[term],
+      [lx, ly] = BLOC[term]
+    return {
+      x: cx + dx,
+      y: cy + dy,
+      n: `Wandler ${id} · Klemme ${term}`,
+      svg: () =>
+        VB(
+          g(62, 62, 0.8, buck()) +
+            t(200, 28, `Wandler ${id}`, 18) +
+            t(200, 50, 'Bild: Bauteile oben, DC links. Auf dem Holz liegt DC rechts.', 12) +
+            ['VIN+', 'VIN−', '5V', 'GND']
+              .map((k) => {
+                const right = k === '5V' || k === 'GND'
+                return t(
+                  right ? 358 : 56,
+                  62 + BLOC[k][1] * 0.8 + 6,
+                  k,
+                  16,
+                  k === term ? '#ff2d55' : ink,
+                  right ? 'start' : 'end',
+                )
+              })
+              .join('') +
+            t(
+              200,
+              225,
+              term.startsWith('VIN') ? 'Eingang = Seite mit der Hohlbuchse' : 'Ausgang = Seite mit USB',
+              15,
+              green,
+            ) +
+            ring(62 + lx * 0.8, 62 + ly * 0.8, 14),
+        ),
+    }
+  }
+  if (kind === 'w') {
+    const w = W[id],
+      [x, y] = wagoSlot(w, term - 1)
+    return {
+      x,
+      y,
+      n: `${WNAME[id]} · Hebel ${term}`,
+      svg: () => {
+        const wd = w.n * 62 + 20,
+          x0 = 200 - wd / 2
+        return VB(
+          t(200, 30, WNAME[id] + ` (WAGO 221-41${w.n})`, 17) +
+            r(x0, 60, wd, 150, '#dde4e3', 10, '#6a7d84') +
+            r(x0, 60, wd, 18, w.c, 6) +
+            rep(w.n, (k) => {
+              const sx = x0 + 10 + k * 62,
+                on = k === term - 1,
+                used = (slotUse[id] || []).includes(k + 1)
+              return (
+                r(sx + 6, 90, 50, 84, on ? '#ff8935' : '#f5b483', 6, on ? '#ff2d55' : '#a74e12') +
+                t(sx + 31, 145, k + 1, 26, white) +
+                (used && !on ? line(`${sx + 31} 210V236`, '#9aa8ad', 6) : '') +
+                (on ? line(`${sx + 31} 210V240`, '#ff2d55', 8) : '')
+              )
+            }) +
+            t(200, 262, 'Hebel hoch · 11 mm abisoliert rein · Hebel zu · ziehen', 13),
+        )
+      },
+    }
+  }
+  if (kind === 'f') {
+    const big = id === '3'
+    const [fx, fy] = big ? [273, 97] : [272, 369]
+    const x = term === 'a' ? fx : fx + 55
+    return {
+      x,
+      y: fy,
+      n: `${big ? '3' : '7,5'}-A-Sicherungshalter · ${term === 'a' ? 'linkes' : 'rechtes'} Kabel`,
+      svg: () =>
+        VB(
+          t(200, 30, `Sicherungshalter ${big ? '3 A' : '7,5 A'}`, 17) +
+            line('30 140H370', ink, 10) +
+            g(110, 95, 2, fuse(0, 0, big ? '3 A' : '7,5 A')) +
+            ring(term === 'a' ? 60 : 340, 140, 22) +
+            t(200, 230, 'Egal welche Seite – nur nicht beide an dieselbe Stelle', 14),
+        ),
+    }
+  }
+  if (kind === 's') {
+    const cups = { '+A': [382, 145], '+B': [392, 145], '−A': [382, 155], '−B': [392, 155] }
+    const loc = { '+A': [0, 0], '+B': [1, 0], '−A': [0, 1], '−B': [1, 1] }
+    return {
+      x: cups[id][0],
+      y: cups[id][1],
+      n: `DC-Buchse · ${id[0] === '+' ? 'Plus' : 'Minus'}-Kelch ${id[1]}`,
+      svg: () =>
+        VB(
+          t(200, 26, 'Kycon-Buchse, Lötseite', 17) +
+            dot(200, 140, 100, black) +
+            Object.entries(loc)
+              .map(([k, [i, j]]) => {
+                const x = 150 + 100 * i,
+                  y = 95 + 90 * j
+                return (
+                  dot(x, y, 26, k[0] === '+' ? red : ink, wood) +
+                  t(x, y + 7, k, 18, white) +
+                  (k === id ? ring(x, y, 34) : '')
+                )
+              })
+              .join('') +
+            t(200, 262, '+A/+B/−A/−B = deine Markierung nach dem Messen', 13),
+        ),
+    }
+  }
+  if (kind === 'h') {
+    const L = {
+      VIN: [26, 55],
+      GND: [26, 23],
+      'GND unten': [26, 119],
+      IO14: [280, 65],
+      P0: [64, 182],
+      P1: [179, 182],
+    }
+    const [lx, ly] = L[id]
+    return {
+      x: 256 + lx * 0.24,
+      y: 120 + ly * 0.24,
+      n: `HAT (MPC1119) · ${id}`,
+      svg: () =>
+        VB(
+          t(200, 22, 'MPC1119-HAT', 17) +
+            g(20, 32, 1, hat()) +
+            ring(20 + lx, 32 + ly, id.startsWith('P') ? 30 : 16),
+        ),
+    }
+  }
+  if (kind === 'm') {
+    const L = { RXI: [12, 52], GND: [12, 76], 6: [12, 220] }
+    const [lx, ly] = L[id]
+    return {
+      x: 238 + lx * 0.135,
+      y: 127 + ly * 0.135,
+      n: `Pro Micro · Pin ${id}`,
+      svg: () =>
+        VB(
+          t(200, 22, 'Pro Micro (USB oben)', 17) +
+            g(140, 36, 0.74, micro()) +
+            ring(140 + lx * 0.74, 36 + ly * 0.74, 12),
+        ),
+    }
+  }
+  if (kind === 'p') {
+    const [qx, qy] = QUAD[id]
+    const L = { VCC: [186, 43, -3], GND: [186, 72, 3], IN: [64, 59, 50], OUT: [256, 59, -50] }
+    const [lx, ly, dx] = L[term]
+    return {
+      x: qx + dx,
+      y: qy - 55,
+      n: `Panel P${id} · ${term === 'VCC' || term === 'GND' ? 'Strombuchse ' + term : 'Flachband ' + term}`,
+      svg: () =>
+        VB(
+          t(200, 18, `Panel P${id} – Rückseite (unter dem Holz)`, 16) +
+            g(72, 26, 0.76, panel()) +
+            ring(72 + lx * 0.76, 26 + ly * 0.76, term.length > 3 ? 34 : 18),
+        ),
+    }
+  }
+  if (kind === 'l') {
+    const L = { '+5V': [372, 33], DIN: [383, 33], GND: [394, 33] }
+    const P = { '+5V': 0, DIN: 1, GND: 2 }
+    return {
+      x: L[id][0],
+      y: L[id][1],
+      n: `LED-Streifen Anfang · ${id}`,
+      svg: () =>
+        VB(
+          t(200, 26, 'Anfang LED-Streifen (Ecke oben rechts auf der Innenseite)', 15) +
+            r(40, 70, 320, 150, '#f4f4ef', 8, silver) +
+            rep(
+              3,
+              (i) =>
+                r(60, 90 + 42 * i, 60, 30, wood, 4) +
+                t(140, 112 + 42 * i, ['+5V', 'DIN', 'GND'][i], 20, ink, 'start'),
+            ) +
+            r(240, 110, 70, 70, '#ffe9a0', 6, silver) +
+            t(330, 152, '→', 28) +
+            ring(90, 105 + 42 * P[id], 26) +
+            t(200, 250, 'Namen auf dem Streifen lesen – Reihenfolge kann anders sein', 13),
+        ),
+    }
+  }
+}
+const RED = '#d02a2a',
+  BLK = '#20262e'
+const S = (grp, c, mm, a, b, note = '') => ({ grp, c, mm, a, b, note })
+const steps = [
+  S(
+    'Buchse',
+    RED,
+    '0,75 mm² rot',
+    end('s', '+A'),
+    end('w', 'jp', 1),
+    'Vorher alle vier Kelche gemessen und markiert? Schrumpfschlauch über den Kelch.',
+  ),
+  S('Buchse', RED, '0,75 mm² rot', end('s', '+B'), end('w', 'jp', 2)),
+  S('Buchse', BLK, '0,75 mm² schwarz', end('s', '−A'), end('w', 'jm', 1)),
+  S('Buchse', BLK, '0,75 mm² schwarz', end('s', '−B'), end('w', 'jm', 2)),
+  S(
+    'Buchse',
+    RED,
+    '1,5 mm² rot',
+    end('w', 'jp', 3),
+    end('f', '7', 'b'),
+    'Diese Strecke gegen Scheuern schützen.',
+  ),
+  S('Buchse', BLK, '1,5 mm² schwarz', end('w', 'jm', 3), end('w', 'hm', 1)),
+  S('24 V verteilen', RED, '1,5 mm² rot', end('f', '7', 'a'), end('w', 'hp', 1)),
+  S('24 V verteilen', RED, '1,5 mm² rot · Brücke', end('w', 'hp', 2), end('w', 'pp', 1)),
+  S('24 V verteilen', BLK, '1,5 mm² schwarz · Brücke', end('w', 'hm', 2), end('w', 'pm', 1)),
+  S('24 V verteilen', RED, '0,75 mm² rot', end('w', 'hp', 3), end('b', 5, 'VIN+')),
+  S('24 V verteilen', BLK, '0,75 mm² schwarz', end('w', 'hm', 3), end('b', 5, 'VIN−')),
+  ...[1, 2, 3, 4].flatMap((n) => [
+    S('Wandler 1–4', RED, '0,75 mm² rot', end('w', 'pp', n + 1), end('b', n, 'VIN+')),
+    S('Wandler 1–4', BLK, '0,75 mm² schwarz', end('w', 'pm', n + 1), end('b', n, 'VIN−')),
+  ]),
+  ...[1, 2, 3, 4].flatMap((n) => [
+    S(
+      'Panel-Strom',
+      RED,
+      '1,5 mm² · rotes Panelkabel',
+      end('b', n, '5V'),
+      end('p', n, 'VCC'),
+      n === 1 ? 'Panel-Stromkabel: rot = VCC, schwarz = GND. Stecker erst nach dem Test einstecken.' : '',
+    ),
+    S('Panel-Strom', BLK, '1,5 mm² · schwarzes Panelkabel', end('b', n, 'GND'), end('p', n, 'GND')),
+  ]),
+  S('Pi + Halo', '#c76a00', '1,5 mm² rot', end('b', 5, '5V'), end('w', 'v5', 1)),
+  S('Pi + Halo', BLK, '1,5 mm² schwarz', end('b', 5, 'GND'), end('w', 'g5', 1)),
+  S(
+    'Pi + Halo',
+    '#c76a00',
+    '1,5 mm² rot',
+    end('w', 'v5', 2),
+    end('h', 'VIN'),
+    'STOPP vorher: Spannung von Wandler 5 ohne Last messen.',
+  ),
+  S('Pi + Halo', BLK, '1,5 mm² schwarz', end('w', 'g5', 2), end('h', 'GND')),
+  S('Pi + Halo', '#c76a00', '0,75 mm² rot', end('w', 'v5', 3), end('f', '3', 'a')),
+  S(
+    'Pi + Halo',
+    '#c76a00',
+    '0,75 mm² rot',
+    end('f', '3', 'b'),
+    end('l', '+5V'),
+    'Halo-Kabel durchs Loch oben im Gehäuse. 1000 µF zwischen +5V und GND am Streifen, Streifen-Markierung an GND.',
+  ),
+  S('Pi + Halo', BLK, '0,75 mm² schwarz', end('w', 'g5', 3), end('l', 'GND')),
+  S(
+    'Signale',
+    '#7046bc',
+    '0,25 mm² · mit 730 Ω dazwischen',
+    end('h', 'IO14'),
+    end('m', 'RXI'),
+    'Erst Durchgang IO14 → Pi-Pin 8 prüfen (manche Platinen sind falsch beschriftet).',
+  ),
+  S('Signale', BLK, '0,25 mm² schwarz', end('h', 'GND unten'), end('m', 'GND')),
+  S(
+    'Signale',
+    '#008d76',
+    '0,25 mm² · mit 330 Ω dazwischen',
+    end('m', '6'),
+    end('l', 'DIN'),
+    'RAW am Pro Micro bleibt vorerst frei.',
+  ),
+  S(
+    'Flachband',
+    '#105899',
+    '30-cm-Flachband',
+    end('h', 'P0'),
+    end('p', 1, 'IN'),
+    'Rote Ader = Pin 1. Nur stromlos stecken.',
+  ),
+  S('Flachband', '#105899', 'kurzes Flachband', end('p', 1, 'OUT'), end('p', 2, 'IN')),
+  S('Flachband', '#7046bc', '30-cm-Flachband', end('h', 'P1'), end('p', 3, 'IN')),
+  S('Flachband', '#7046bc', 'kurzes Flachband', end('p', 3, 'OUT'), end('p', 4, 'IN')),
+]
+const wireData = steps.map((s, i) => {
+  // Mark which WAGO levers are taken so far, so close-ups show earlier wires.
+  for (const e of [s.a, s.b]) {
+    const m = e.n.match(/^(.*) · Hebel (\d)$/)
+    if (m) {
+      const id = Object.keys(WNAME).find((k) => WNAME[k] === m[1])
+      slotUse[id] = [...(slotUse[id] || []), +m[2]]
+    }
+  }
+  return { grp: s.grp, c: s.c, mm: s.mm, a: s.a.n, b: s.b.n, note: s.note, ca: s.a.svg(), cb: s.b.svg(), i }
+})
+const route = (a, b) => `M${a.x} ${a.y}L${b.x} ${a.y}L${b.x} ${b.y}`
+const wireMap =
+  `<svg id="wmap" viewBox="10 8 405 405" xmlns="http://www.w3.org/2000/svg">` +
+  layout() +
+  rep(4, (i) => {
+    const [qx, qy] = QUAD[i + 1]
+    return (
+      `<circle cx="${qx}" cy="${qy - 55}" r="9" fill="none" stroke="${ink}" stroke-dasharray="3 3"/>` +
+      t(qx, qy - 68, 'P' + (i + 1) + '-Stecker', 9)
+    )
+  }) +
+  steps
+    .map(
+      (s, i) =>
+        `<path class="wire" data-i="${i}" d="${route(s.a, s.b)}" stroke="${s.c}" stroke-width="2.5" fill="none" stroke-linejoin="round"/>`,
+    )
+    .join('') +
+  `<g data-comp="socket"><circle cx="387" cy="150" r="14" fill="#131c27" stroke="#c4d2d6" stroke-width="2"/>` +
+  ['+A', '+B', '−A', '−B']
+    .map((k, i) => dot(382 + 10 * (i % 2), 145 + 10 * (i >> 1), 3.2, k[0] === '+' ? red : '#5b6b74'))
+    .join('') +
+  t(387, 176, 'DC-Buchse', 9) +
+  '</g>' +
+  `<circle id="ea" r="7"/><circle id="eb" r="7"/></svg>`
+export const wires = `<article id="wires" class="live"><div class="folio">MATRIX 128　 /　 V0.8　 ·　 INTERAKTIV<b>⚡</b></div><h2>Draht für Draht</h2>
+<p class="lead">Ein Draht pro Schritt. Blauer Kreis = hier anfangen (VON), roter Kreis = hier enden (NACH). Alles stromlos verdrahten.</p>
+<div class="wgrid"><div class="wmapbox">${wireMap}<small>Innenseite des Sperrholzes, OBEN ist oben. Kabelwege sind nur grob – Panel-Stecker liegen unter dem Holz.</small></div>
+<div class="wcard"><div class="wtop"><b id="wnum"></b><span id="wgrp"></span></div><progress id="wprog"></progress>
+<div class="row wbtn"><button id="wprev">← Zurück</button><button id="wnext">✓ Fertig, weiter</button></div>
+<div class="wchip"><i id="wcol"></i><span id="wmm"></span></div>
+<div class="wend von"><b>VON</b><span id="wa"></span><div id="wca"></div></div>
+<div class="wend nach"><b>NACH</b><span id="wb"></span><div id="wcb"></div></div>
+<p id="wnote" class="check"></p>
+<details><summary>Alle Drähte</summary><ol id="wlist"></ol></details></div></div>
+<script>(()=>{const D=${JSON.stringify(wireData)};let i=0,done=[];try{done=JSON.parse(localStorage.getItem('wires-done')||'[]');i=Math.min(+localStorage.getItem('wires-at')||0,D.length-1)}catch(e){}
+const $=s=>document.querySelector(s),paths=[...document.querySelectorAll('#wmap .wire')];
+const save=()=>{try{localStorage.setItem('wires-done',JSON.stringify(done));localStorage.setItem('wires-at',i)}catch(e){}};
+$('#wlist').innerHTML=D.map((d,k)=>'<li data-k="'+k+'"><i style="background:'+d.c+'"></i>'+d.a.replace(/ · .*/,'')+' → '+d.b.replace(/ · .*/,'')+'</li>').join('');
+function show(){const d=D[i];$('#wnum').textContent='Draht '+(i+1)+' / '+D.length;$('#wgrp').textContent=d.grp;$('#wprog').max=D.length;$('#wprog').value=done.length;
+$('#wcol').style.background=d.c;$('#wmm').textContent=d.mm;$('#wa').textContent=d.a;$('#wb').textContent=d.b;$('#wca').innerHTML=d.ca;$('#wcb').innerHTML=d.cb;
+$('#wnote').textContent=d.note;$('#wnote').hidden=!d.note;$('#wprev').disabled=!i;$('#wnext').textContent=i===D.length-1?'✓ Fertig':'✓ Fertig, weiter';
+paths.forEach((p,k)=>{p.classList.toggle('now',k===i);p.classList.toggle('done',done.includes(k)&&k!==i)});
+const p=paths[i],L=p.getTotalLength(),A=p.getPointAtLength(0),B=p.getPointAtLength(L);for(const[e,q]of[['#ea',A],['#eb',B]]){$(e).setAttribute('cx',q.x);$(e).setAttribute('cy',q.y)}
+p.parentNode.insertBefore(p,$('#ea'));
+document.querySelectorAll('#wlist li').forEach((li,k)=>{li.className=(k===i?'now ':'')+(done.includes(k)?'done':'')});save()}
+$('#wnext').onclick=()=>{if(!done.includes(i))done.push(i);if(i<D.length-1)i++;show()};$('#wprev').onclick=()=>{if(i)i--;show()};
+$('#wlist').onclick=e=>{const li=e.target.closest('li');if(li){i=+li.dataset.k;show();$('#wires').scrollIntoView()}};
+paths.forEach((p,k)=>p.addEventListener('click',()=>{i=k;show()}));show()})()</script></article>`
+
+const job = (cls, who, when, items) =>
+  `<div class="job ${cls}"><div class="who">${who}</div><div class="when">${when}</div><ol>${items.map((x) => `<li>${x}</li>`).join('')}</ol></div>`
+const plan = `<article id="plan-who"><div class="folio">MATRIX 128　 /　 V0.8　 ·　 ARBEITSTEILUNG<b>00</b></div><h2>Wer macht was?</h2>
+<p class="lead">Bohren, Sägen und Metall machst du mit Helfer. Verdrahten und Testen machst du allein – während der Helfer die Stahllaschen baut.</p>
+<div class="jobs">${job('home', '🏠 Zu Hause, allein', 'vor Dienstag', [
+  'Papierstreifen an die Wandschrauben drücken, Abstand markieren',
+  'A3-Schablonen drucken, beide 100-mm-Balken messen',
+  'Jeden Wandler einzeln an 24 V: Leerlaufspannung notieren',
+  'Buchse: 4 Kelche messen und markieren (+A +B −A −B)',
+  'Wenn Lötkolben da: Buchsen-Adern, Widerstände an Signaldrähte, Kondensator an den Streifen löten',
+  'Kabel nach „Draht für Draht“ ablängen, abisolieren, beschriften',
+  'Pro Micro flashen; LED-Streifen in 4 × 10 schneiden',
+  'Alles nach Seite 01 einpacken',
+])}${job('help', '👥 Werkstatt, zu zweit', 'Holz & Metall', [
+  'Panels mit LEDs aufs Tuch, umgurten, Schablone ausrichten (S. 02)',
+  'Trockenaufbau: HAT im Papierfenster, Halterlöcher markieren',
+  'Ø2 vorbohren, 90 Löcher bohren, Fenster sägen, entgraten',
+  '<b>Dann parallel:</b> Helfer baut 10 Stahllaschen (Ø2,5 bohren, M3 schneiden) und das Testbrett mit zwei Schrauben',
+  'Am Ende zusammen: Rückwand absenken, Probehängen, Rahmen einsetzen',
+])}${job('solo', '🔧 Werkstatt, allein', 'während der Helfer Laschen baut', [
+  'Kanäle, Gehäuse, Schienen, Puffer festschrauben (S. 04)',
+  'Wandler, Sicherungshalter, WAGOs mit Schaumband + Bindern',
+  '„Draht für Draht“: alle 41 Drähte',
+  'Mit offener Rückwand testen, Schritt für Schritt (S. 13)',
+  'Klemmen: d messen, Plättchen kleben, alle 8 anpassen (S. 14)',
+  '30 min Dauertest bei geschlossener Rückwand',
+])}${job('after', '🏠 Zu Hause danach', 'nur Schraubendreher', [
+  'Falls die Halo-Teile noch fehlten: 8 Panelschrauben lösen, Halo einsetzen, Streifen einziehen',
+  'An die Wand hängen (S. 15)',
+])}</div><div class="check">Nichts mitnehmen, was gebohrt werden muss: alle Löcher, Laschen und das Fenster entstehen in der Werkstatt.</div></article>`
+
 export const plates = pages.join('')
+export { plan }

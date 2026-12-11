@@ -165,3 +165,261 @@ figcaption,
     padding: 6px 0;
   }
 }
+.lead {
+  font-size: 17px;
+  margin: 0 0 12px;
+}
+.wgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.wmapbox {
+  position: sticky;
+  top: 64px;
+}
+.wmapbox svg {
+  width: 100%;
+  display: block;
+  background: #f1f5f5;
+  border-radius: 10px;
+}
+.wmapbox small {
+  display: block;
+  color: #50636a;
+  padding: 6px 0;
+}
+#wmap .wire {
+  opacity: 0.12;
+  cursor: pointer;
+}
+#wmap .wire.done {
+  opacity: 0.45;
+}
+#wmap .wire.now {
+  opacity: 1;
+  stroke-width: 5;
+}
+#ea,
+#eb {
+  fill: none;
+  stroke-width: 3;
+  animation: pulse 1.1s infinite;
+}
+#ea {
+  stroke: #1f6fe5;
+}
+#eb {
+  stroke: #ff2d55;
+}
+.von .hit {
+  stroke: #1f6fe5;
+}
+.von b {
+  background: #1f6fe5 !important;
+}
+.nach b {
+  background: #e0244b !important;
+}
+.von span {
+  color: #1450a8;
+}
+.nach span {
+  color: #b3163a;
+}
+@keyframes pulse {
+  50% {
+    stroke-width: 7;
+  }
+}
+.wtop {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.wtop b {
+  font-size: 24px;
+}
+.wtop span {
+  color: #006855;
+  font-weight: bold;
+}
+#wprog {
+  width: 100%;
+  accent-color: #116855;
+  height: 8px;
+}
+.wchip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: bold;
+  font-size: 18px;
+  margin: 10px 0;
+}
+.wchip i {
+  width: 54px;
+  height: 12px;
+  border-radius: 6px;
+  display: inline-block;
+}
+.wend {
+  margin: 10px 0;
+}
+.wend b {
+  background: #142b31;
+  color: white;
+  padding: 3px 9px;
+  border-radius: 6px;
+  margin-right: 8px;
+  font-size: 13px;
+}
+.wend span {
+  font-weight: bold;
+  font-size: 17px;
+}
+.wend svg {
+  width: 100%;
+  display: block;
+  background: #f1f5f5;
+  border-radius: 10px;
+  margin-top: 6px;
+}
+.hit {
+  animation: pulse 1.1s infinite;
+}
+.wbtn {
+  display: flex;
+  gap: 10px;
+  margin: 10px 0 4px;
+}
+.wbtn button {
+  flex: 1;
+  min-height: 48px;
+  font-size: 16px;
+  font-weight: bold;
+  border-radius: 10px;
+  border: 1px solid #cbd6d3;
+  background: white;
+  cursor: pointer;
+}
+.wbtn #wnext {
+  background: #116855;
+  color: white;
+  border: 0;
+}
+.wbtn button:disabled {
+  opacity: 0.4;
+}
+#wlist {
+  padding-left: 26px;
+  font-size: 14px;
+}
+#wlist li {
+  cursor: pointer;
+  padding: 3px 0;
+}
+#wlist li i {
+  display: inline-block;
+  width: 18px;
+  height: 6px;
+  border-radius: 3px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+#wlist li.done {
+  color: #7c8c90;
+  text-decoration: line-through;
+}
+#wlist li.now {
+  font-weight: bold;
+  color: #116855;
+}
+#wires {
+  max-width: 1100px;
+}
+@media (max-width: 860px) {
+  .wgrid {
+    grid-template-columns: 1fr;
+  }
+  .wmapbox {
+    position: static;
+  }
+}
+@media print {
+  .live {
+    display: none !important;
+  }
+}
+
+.jobs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.job {
+  border-radius: 10px;
+  padding: 12px 14px;
+  border: 2px solid;
+}
+.job .who {
+  font-weight: bold;
+  font-size: 19px;
+}
+.job .when {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-weight: bold;
+  opacity: 0.75;
+}
+.job ol {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.job li {
+  margin: 3px 0;
+}
+.home {
+  border-color: #8aa2a8;
+  background: #f2f6f6;
+}
+.help {
+  border-color: #e08a1e;
+  background: #fff4e3;
+}
+.solo {
+  border-color: #1f6fe5;
+  background: #eef4ff;
+}
+.after {
+  border-color: #8aa2a8;
+  background: #f2f6f6;
+}
+@media (max-width: 650px) {
+  .jobs {
+    grid-template-columns: 1fr;
+  }
+}
+@media print {
+  .job ol {
+    font-size: 13px;
+  }
+  .jobs {
+    gap: 8px;
+  }
+}
+@media (max-width: 650px) {
+  nav {
+    justify-content: flex-start;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  nav a,
+  nav button {
+    flex: none;
+  }
+}

@@ -137,7 +137,7 @@ try {
 const count = steps.reduce((n, s) => n + s[2].length, 0)
 function progress() {
   const n = Object.values(done).filter(Boolean).length
-  $('#progress').textContent = n + ' / ' + count + ' checked'
+  $('#progress').textContent = n + ' / ' + count + ' erledigt'
   $('progress').value = n / count
   try {
     localStorage.setItem(key, JSON.stringify(done))
@@ -237,7 +237,7 @@ function group(n) {
   if (/^(halo-|pi-pod|inside screw (halo|pod))/.test(n)) return 2
   if (/^(rail-|bumper|inside screw (rail|bumper))/.test(n)) return 3
   if (/^(Pi |Pro Micro|DC socket body)/.test(n)) return 4
-  if (/^(buck|WAGO [^wl]|input fuse 7.5 A$|halo fuse 3 A$)/.test(n)) return 5
+  if (/^(buck|WAGO [^wl]|(input fuse 7.5 A|halo fuse 3 A)( (holder|cap|blade|lead))?$)/.test(n)) return 5
   if (/hub75_| power$/.test(n)) return 6
   if (/^(spacer|panel )/.test(n)) return 7
   if (/^halo strip/.test(n)) return 8
@@ -245,7 +245,8 @@ function group(n) {
   if (/^(wall screw|DC plug)/.test(n)) return 10
   return -1
 }
-function color(n, g) {
+function color(n, g, base) {
+  if (base && (g === 4 || g === 5)) return base
   if (/head|shank|washer| tab$/.test(n)) return 0xb9c6cf
   if (/pad|shim/.test(n)) return 0xd7b15a
   if (/^panel /.test(n)) return 0x254338
@@ -279,10 +280,16 @@ async function init() {
     const mesh = await glb.parser.getDependency('node', i)
     const geom = mesh.geometry
     geom.computeVertexNormals()
-    const mat = new T.MeshStandardMaterial({ color: color(name, g), roughness: 0.72, side: T.DoubleSide })
+    const c0 = geom.attributes.color
+    const base = c0 ? new T.Color().setRGB(c0.getX(0), c0.getY(0), c0.getZ(0), T.SRGBColorSpace) : null
+    const mat = new T.MeshStandardMaterial({
+      color: color(name, g, base),
+      roughness: 0.72,
+      side: T.DoubleSide,
+    })
     mesh.material = mat
     mesh.name = name
-    mesh.userData = { g, bolt: /screw|head|shank|washer| tab$/.test(name) }
+    mesh.userData = { g, base, bolt: /(?<!terminal )screw|head|shank|washer| tab$/.test(name) }
     geom.computeBoundingBox()
 
     if (geom.attributes.position.count < 16000) {
@@ -331,7 +338,7 @@ async function init() {
   function paint() {
     const spread = +slider.value / 100
     for (const mesh of parts) {
-      const { g, bolt } = mesh.userData,
+      const { g, bolt, base } = mesh.userData,
         n = mesh.name
       const inside = mode === 'inside'
       let show = whole || !index || g <= index || (index === 6 && g === 7 && /^panel (top|bottom)/.test(n))
@@ -344,7 +351,7 @@ async function init() {
       const active = index === g || !index || whole || index === 10
       const mat = mesh.material
       const high = bolt && (fast || g === index)
-      mat.color.set(selected === mesh ? 0x00d8cd : high ? 0xff721d : color(n, g))
+      mat.color.set(selected === mesh ? 0x00d8cd : high ? 0xff721d : color(n, g, base))
       mat.emissive.set(high ? 0x743500 : 0x000000)
       mat.opacity =
         inside && g === 1

@@ -24,6 +24,7 @@ from trimesh.exchange.threemf import export_3MF
 import electronics_plates as ep
 import v07
 import v08
+import electronics_models as em
 
 ROOT = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser(description=__doc__)
@@ -424,12 +425,17 @@ COL = {"print": (0.12, 0.12, 0.13), "ply": (0.82, 0.68, 0.46), "panel": (0.2, 0.
        "plug": (0.85, 0.85, 0.8), "board": (0.1, 0.45, 0.2), "pi": (0.1, 0.5, 0.25), "pro_micro": (0.1, 0.3, 0.6),
        "wago": (0.9, 0.55, 0.1), "fuse": (0.8, 0.1, 0.1), "socket": (0.6, 0.6, 0.62), "plug-dc": (0.15, 0.15, 0.15),
        "strip": (1.0, 0.9, 0.5), "steel": (0.7, 0.7, 0.72), "zone": (0.95, 0.35, 0.6), "lever": (0.95, 0.75, 0.3),
-       "corridor": (0.4, 0.7, 0.95), "vent": (0.6, 0.9, 1.0), "frame": (0.1, 0.1, 0.1), "diffuser": (0.9, 0.9, 0.92), "pad": (0.5, 0.35, 0.2)}
+       "corridor": (0.4, 0.7, 0.95), "vent": (0.6, 0.9, 1.0), "frame": (0.1, 0.1, 0.1), "diffuser": (0.9, 0.9, 0.92), "pad": (0.5, 0.35, 0.2), **em.COLOURS}
 items = []
 for n, p in parts.items():
     items += [(f"{n} {i + 1}", "print", s) for i, s in enumerate(p["asm"])]
 items += [(n, "ply", s) for n, s in wood.items()]
-items += [(n, k, s) for n, k, s in refs if k != "wall"]
+wago_info = {f"WAGO {n}": (w[4], w[3][0] != 0) for n, w in v08.WAGOS.items()}
+for n, k, s in refs:
+    if k == "wall":
+        continue
+    model = em.detailed(n, k, s, wago_info)  # recognisable parts for the picture; checks used the envelopes
+    items += model if model else [(n, k, s)]
 asm = cq.Assembly(name="v08_rear")
 scene = trimesh.Scene()
 for i, (n, k, s) in enumerate(items):
