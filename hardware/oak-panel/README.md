@@ -100,7 +100,12 @@ Two flat 0.20 mm layers. Add to a remaining 0.20 mm plate or print separately.
 Keep the original three plates unchanged. Bag thin and thick shims separately.
 The nominal eight clamps need 24 thin shims. Plate 1 includes 16 thin and 16 thick.
 
-[German workshop guide and templates](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/sperrholz-bohrplan-v08.pdf) · December 11 update.
+[A3 workshop guide](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/sperrholz-bohrplan-v08-A3.pdf)
+or [A3 templates only](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-bohrschablone-A3.pdf).
+Print pages 5–6 of the guide or the two standalone sheets in landscape at 100%, single-sided.
+Check both 100 mm bars on each sheet and align the 10 mm overlap before drilling.
+
+[A4 German workshop guide and templates](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/sperrholz-bohrplan-v08.pdf) · December 11 update.
 Only pages 2–3 changed. Print pages 5–10 at actual size and check both 100 mm bars on each.
 
 ## Front
@@ -180,6 +185,7 @@ uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python -r requirements.lock
 .venv/bin/python make-v08.py        # clears and regenerates exports/v08/
 .venv/bin/python ply_drawing_v08.py # generate the PDF after the CAD export
+.venv/bin/python ply_drawing_v08.py --a3  # six landscape A3 pages
 ```
 
 On Windows use `.venv/Scripts/python.exe`. No application build is needed.

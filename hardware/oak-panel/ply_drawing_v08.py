@@ -6,7 +6,7 @@ Writes exports/v08/sperrholz-bohrplan.pdf:
   2  shopping list
   3  order of work
   4  drill table, measured from the bottom-left corner
-  5-10 full-size A4 templates, with 10 mm overlap
+  5-10 full-size A4 templates, or 5-6 on A3 with --a3, with 10 mm overlap
 
 View: from the wall side. The plywood lies on the table with its inner face (the side the panels
 touch) DOWN and the top edge away from you; that is also how it lies on the face-down panels.
@@ -16,7 +16,7 @@ import argparse
 from collections import Counter
 from pathlib import Path
 
-from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.pagesizes import A3, A4, landscape
 from reportlab.lib.units import mm
 from reportlab.pdfgen import canvas
 
@@ -24,8 +24,15 @@ import v08
 
 ROOT = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--output", type=Path, default=ROOT / "exports" / "v08" / "sperrholz-bohrplan.pdf")
+parser.add_argument("--a3", action="store_true", help="A3 landscape with two full-size templates")
+parser.add_argument("--output", type=Path)
 args = parser.parse_args()
+a3 = args.a3
+if args.output is None:
+    args.output = ROOT / "exports" / "v08" / ("sperrholz-bohrplan-v08-A3.pdf" if a3 else "sperrholz-bohrplan.pdf")
+paper = landscape(A3 if a3 else A4)
+paper_name = "A3" if a3 else "A4"
+pages = "5-6" if a3 else "5-10"
 args.output.parent.mkdir(parents=True, exist_ok=True)
 
 E = v08.E
@@ -34,7 +41,7 @@ WHAT_DE = {"panel screw": "Panelschraube", "M3 halo": "Halo", "M3 pod": "Pi-Geh�
            "M3 rail": "Schiene", "cable tie": "Kabelbinder", "vent": "Lüftung"}
 MARK = {"panel screw": "P", "M3 halo": "H", "M3 pod": "G", "M3 bumper": "U", "M3 rail": "S", "cable tie": "K", "vent": "L"}
 
-c = canvas.Canvas(str(args.output), pagesize=landscape(A4))
+c = canvas.Canvas(str(args.output), pagesize=paper)
 c.setTitle("v0.8 Sperrholz-Rückwand: Bohrplan")
 
 
@@ -62,12 +69,19 @@ def header(title, sub):
     txt(12, 192, sub, 8.5, colour=(0.3, 0.3, 0.3))
 
 
+def guide_page():
+    # The first four pages use an A4 drawing grid. Never scale the drilling templates.
+    if a3:
+        scale = min(paper[i] / landscape(A4)[i] for i in (0, 1))
+        c.scale(scale, scale)
+
+
 FULL = 2 * E
 OVER = 10.0
-COLS, ROWS = 2, 3
+COLS, ROWS = (1, 2) if a3 else (2, 3)
 TW = (FULL + (COLS - 1) * OVER) / COLS  # 196.5 wide
 TH = (FULL + (ROWS - 1) * OVER) / ROWS  # 134.3 high
-MX, MY = 14.0, 40.0  # page position of the tile's bottom-left corner
+MX, MY = (18.5, 42.0) if a3 else (14.0, 40.0)  # page position of the tile's bottom-left corner
 
 
 def mline(x0, y0, x1, y1, w=0.25, col=INK, dash=None):
@@ -84,18 +98,19 @@ FIRST_TILE_PAGE = 5
 
 def tile_map(x, y, cell, active=None):
     """Wall-side sheet positions, reading from top left."""
-    txt(x + COLS * cell / 2, y + ROWS * cell + 3, "OBEN", 7, True, anchor="centre")
+    width = 2 * cell if a3 else cell
+    txt(x + COLS * width / 2, y + ROWS * cell + 3, "OBEN", 7, True, anchor="centre")
     for row in range(ROWS):
         for col in range(COLS):
             name = f"{'ABC'[row]}{col + 1}"
             page = FIRST_TILE_PAGE + row * COLS + col
-            px, py = x + col * cell, y + (ROWS - 1 - row) * cell
+            px, py = x + col * width, y + (ROWS - 1 - row) * cell
             c.setFillColorRGB(*((0.82, 0.90, 0.98) if name == active else (1, 1, 1)))
             c.setStrokeColorRGB(*GREY)
             c.setLineWidth(0.35)
-            c.rect(px * mm, py * mm, cell * mm, cell * mm, stroke=1, fill=1)
-            txt(px + cell / 2, py + cell * 0.55, name, 7, name == active, anchor="centre")
-            txt(px + cell / 2, py + cell * 0.18, f"S. {page}", 6, anchor="centre")
+            c.rect(px * mm, py * mm, width * mm, cell * mm, stroke=1, fill=1)
+            txt(px + width / 2, py + cell * 0.55, name, 7, name == active, anchor="centre")
+            txt(px + width / 2, py + cell * 0.18, f"S. {page}", 6, anchor="centre")
 
 holes = []  # (from_left, from_bottom, what, d)
 for x, y, what, d in v08.ply_holes():
@@ -103,6 +118,7 @@ for x, y, what, d in v08.ply_holes():
 wx0, wx1, wy0, wy1 = (v + E for v in v08.pod_window())
 
 # --- Page 1: overview --------------------------------------------------------------------------
+guide_page()
 header(f"v0.8 Holzrückseite: Übersicht | Pappelsperrholz {fmt(2 * E)} x {fmt(2 * E)} x {fmt(v08.PLY_T)} mm",
        "Ansicht von der Wandseite: Innenseite (zu den Panels) liegt unten, Oberkante von dir weg. "
        "Maße ab der Ecke unten links, in mm.")
@@ -145,7 +161,7 @@ lines(lx, 170, [
     f"G  Pi-Gehäuse: {sum(1 for h in holes if h[2] == 'M3 pod')} x Ø 3,5",
     f"S  Aufhängeschienen: {sum(1 for h in holes if h[2] == 'M3 rail')} x Ø 6 (Spiel zum Ausrichten)",
     f"U  Puffer: {sum(1 for h in holes if h[2] == 'M3 bumper')} x Ø 3,5",
-    f"o  Kabelbinder: {sum(1 for h in holes if h[2] == 'cable tie')} x Ø 4",
+    f"{'K' if a3 else 'o'}  Kabelbinder: {sum(1 for h in holes if h[2] == 'cable tie')} x Ø 4",
     f"L  Lüftung: {sum(1 for h in holes if h[2] == 'vent')} x Ø {fmt(v08.VENT_D)} (unten Luft rein, oben raus)",
     "",
     "## Fenster",
@@ -156,7 +172,7 @@ lines(lx, 170, [
     "S. 2  Einkaufsliste Bauhaus",
     "S. 3  Arbeitsablauf und Kachelübersicht",
     "S. 4  Bohrtabelle und Fenstermaße",
-    "S. 5-10  Schablonen A1 bis C2 (1:1)",
+    "S. 5-6  Schablonen A1 und B1 (1:1)" if a3 else "S. 5-10  Schablonen A1 bis C2 (1:1)",
     "",
     "Die Übersicht ist verkleinert.",
     "Zum Übertragen die Schablonen verwenden.",
@@ -165,7 +181,7 @@ tile_map(lx + 2, 21, 15)
 
 # --- Pages 2-3: shopping list and order of work ------------------------------------------------------
 c.showPage()
-c.setPageSize(landscape(A4))
+guide_page()
 n_m3_12 = sum(1 for *_, L, _ in v08.inside_screws() if L == 12.0)
 n_m3_20 = sum(1 for *_, L, _ in v08.inside_screws() if L == 20.0)
 n_ties = 2 * (len(v08.BOARDS) + len(v08.FUSES))  # two ties per board and fuse holder
@@ -207,14 +223,15 @@ lines(156, 180, [
     "   kurzen Kabel zwischen den Panels sind dabei)",
     "",
     "## Unterlagen",
-    "Bohrtabelle S. 4, A4-Schablonen S. 5-10.",
+    f"Bohrtabelle S. 4, {paper_name}-Schablonen S. {pages}.",
 ], 9, 4.7)
 
 c.showPage()
+guide_page()
 header("Arbeitsablauf", "Die Schablonen zeigen die Wandseite. Die Innenseite der Rückwand liegt beim Anzeichnen unten.")
 lines(12, 181, [
     "## Rückwand vorbereiten",
-    "1  Schablonen S. 5-10 in A4 quer bei 100 % drucken; beide 100-mm-Balken je Seite",
+    f"1  Schablonen S. {pages} in {paper_name} quer bei 100 % drucken; beide 100-mm-Balken je Seite",
     "   müssen 100 ± 0,3 mm messen. Nach Kachelplan kleben (10-mm-Streifen deckungsgleich),",
     "   dann Außenmaß 383 ± 0,5 in beiden Richtungen, Diagonalen gleich (± 1 mm).",
     "   Vor dem Bohren auf die gegurteten Panels legen (5): ein Spieß durch jedes P-Kreuz",
@@ -263,8 +280,8 @@ lines(12, 181, [
 ], 8.0, 3.75)
 tile_map(221, 112, 23)
 lines(199, 98, [
-    "A1 beginnt oben links (S. 5).",
-    "C2 liegt unten rechts (S. 10).",
+    "A1 oben (S. 5)." if a3 else "A1 beginnt oben links (S. 5).",
+    "B1 unten (S. 6)." if a3 else "C2 liegt unten rechts (S. 10).",
     "Graue Streifen überlappen 10 mm.",
     "Nur Lochmarken mit Kennung bohren.",
     "",
@@ -284,8 +301,8 @@ lines(199, 98, [
 
 # --- Page 4: drill table ----------------------------------------------------------------------------
 c.showPage()
-c.setPageSize(landscape(A4))
-header("Rückwand: Bohrtabelle", "Wandansicht, Maße in mm ab Ecke unten links. Schablonen auf S. 5-10.")
+guide_page()
+header("Rückwand: Bohrtabelle", f"Wandansicht, Maße in mm ab Ecke unten links. Schablonen auf S. {pages}.")
 txt(12, 10, f"Fenster: X {fmt(wx0)} bis {fmt(wx1)}, Y {fmt(wy0)} bis {fmt(wy1)}. Eckbohrungen Ø 8.", 8)
 order = ["panel screw", "M3 rail", "M3 pod", "M3 halo", "M3 bumper", "cable tie", "vent"]
 rows = sorted(holes, key=lambda h: (order.index(h[2]), h[1], h[0]))
@@ -309,14 +326,25 @@ LABEL = {"panel screw": "P6", "M3 halo": "H3,5", "M3 pod": "G3,5", "M3 bumper": 
 for row in range(ROWS - 1, -1, -1):
     for col in range(COLS):
         c.showPage()
-        c.setPageSize(landscape(A4))
         tx0 = col * (TW - OVER)
         ty0 = row * (TH - OVER)
         name = f"{'ABC'[ROWS - 1 - row]}{col + 1}"
-        header(f"Schablone {name} (1:1)  -  links {fmt(tx0)} bis {fmt(tx0 + TW)}, unten {fmt(ty0)} bis {fmt(ty0 + TH)}",
-               "Mit 100 % drucken (nicht 'an Seite anpassen'), beide 100-mm-Balken nachmessen. Grau: 10 mm Überlappung "
-               "mit der Nachbarschablone. A oben, C unten; 1 links, 2 rechts.")
-        tile_map(237, 113, 17, name)
+        if a3:
+            # The centre seam would pass through the cable tie marks at Y=195.5.
+            # Put the overlap at Y=181..191, between the P and K rows.
+            ty0, TH = (181.0, FULL - 181.0) if row else (0.0, 181.0 + OVER)
+            assert all(y + d / 2 < 181 or y - d / 2 > 181 + OVER for _, y, _, d in holes)
+            assert wy0 > 181 + OVER
+            position = "OBEN" if row else "UNTEN"
+            txt(MX, 276, f"{name}   /   {position}     Rückwand 383 x 383 mm    ·    A3 quer    ·    1:1", 16, True)
+            txt(MX + TW, 276, f"v0.8    |    Blatt {2 - row} von 2", 11, anchor="right")
+            txt(MX, 266, "Wandseite nach oben. Bei 100 % drucken, ohne Seitenanpassung. Beide Prüflängen je Blatt müssen 100 ± 0,3 mm messen.", 11)
+            txt(MX, 257, "A1 unter dem grauen Streifen abschneiden. Auf B1 legen, beide Passkreuze gegen Licht deckungsgleich ausrichten und festkleben. Außenmaß prüfen.", 10)
+        else:
+            header(f"Schablone {name} (1:1)  -  links {fmt(tx0)} bis {fmt(tx0 + TW)}, unten {fmt(ty0)} bis {fmt(ty0 + TH)}",
+                   "Mit 100 % drucken (nicht 'an Seite anpassen'), beide 100-mm-Balken nachmessen. Grau: 10 mm Überlappung "
+                   "mit der Nachbarschablone. A oben, C unten; 1 links, 2 rechts.")
+            tile_map(237, 113, 17, name)
 
         def T(x, y):
             return MX + x - tx0, MY + y - ty0
@@ -399,21 +427,45 @@ for row in range(ROWS - 1, -1, -1):
             mline(x, y - r, x, y + r, 0.15)
             c.setFillColorRGB(*INK)
             c.circle(x * mm, y * mm, 0.35 * mm, stroke=0, fill=1)
-            txt(x + d / 2 + 1.2, y + 1.2, LABEL[what], 5.5, colour=GREY)
-        # scale bar
-        mline(MX + 120, 14, MX + 220, 14, 0.5)
-        for i in range(11):
-            mline(MX + 120 + 10 * i, 14, MX + 120 + 10 * i, 14 + (3 if i % 5 == 0 else 1.6), 0.3)
-        txt(MX + 170, 18.5, "100 mm: nachmessen", 7, anchor="centre")
-        mline(222, 35, 222, 135, 0.5)  # vertical bar: printers can scale the two axes differently
-        for i in range(11):
-            mline(222, 35 + 10 * i, 222 + (3 if i % 5 == 0 else 1.6), 35 + 10 * i, 0.3)
-        c.saveState()
-        c.translate(219 * mm, 85 * mm)
-        c.rotate(90)
-        txt(0, 0, "100 mm: nachmessen", 7, anchor="centre")
-        c.restoreState()
-        txt(MX, 26, "P6 Panelschraube Ø6 · S6 Schiene Ø6 · H/G/U Ø3,5 · K4 Kabelbinder Ø4 · L10 Lüftung Ø10", 7)
+            txt(x + d / 2 + 1.2, y + 1.2, LABEL[what], 7 if a3 else 5.5, colour=GREY if not a3 else INK)
+        if a3:
+            for u in (30, FULL - 30):
+                x, y = T(u, 186)
+                mline(x - 4, y, x + 4, y, 0.6)
+                mline(x, y - 4, x, y + 4, 0.6)
+                c.setLineWidth(0.5)
+                c.circle(x * mm, y * mm, 2.5 * mm)
+            txt(MX + TW / 2, T(0, 186)[1] - 1, "10 mm Überlappung    ·    Passkreuze nicht bohren", 9, True, "centre")
+            txt(MX, 22, "P6 Panel Ø6   ·   S6 Schiene Ø6   ·   H / G / U Ø3,5   ·   K4 Kabelbinder Ø4   ·   L10 Lüftung Ø10", 10)
+            txt(MX, 15, f"Maße in mm ab links unten. Dieses Blatt zeigt Y = {fmt(ty0)} bis {fmt(ty0 + TH)}. Nur beschriftete Bohrungen und Fensterecken bohren.", 9)
+            x, y = 300, 16
+            mline(x, y, x + 100, y, 0.7)
+            mline(408, 90, 408, 190, 0.7)
+            for i in range(11):
+                tick = 4 if i % 5 == 0 else 2
+                mline(x + 10 * i, y, x + 10 * i, y + tick, 0.5)
+                mline(408, 90 + 10 * i, 408 - tick / 2, 90 + 10 * i, 0.5)
+            txt(x + 50, 22, "100 mm", 10, True, "centre")
+            c.saveState()
+            c.translate(404 * mm, 140 * mm)
+            c.rotate(90)
+            txt(0, 0, "100 mm", 7, True, "centre")
+            c.restoreState()
+        else:
+            # scale bar
+            mline(MX + 120, 14, MX + 220, 14, 0.5)
+            for i in range(11):
+                mline(MX + 120 + 10 * i, 14, MX + 120 + 10 * i, 14 + (3 if i % 5 == 0 else 1.6), 0.3)
+            txt(MX + 170, 18.5, "100 mm: nachmessen", 7, anchor="centre")
+            mline(222, 35, 222, 135, 0.5)  # vertical bar: printers can scale the two axes differently
+            for i in range(11):
+                mline(222, 35 + 10 * i, 222 + (3 if i % 5 == 0 else 1.6), 35 + 10 * i, 0.3)
+            c.saveState()
+            c.translate(219 * mm, 85 * mm)
+            c.rotate(90)
+            txt(0, 0, "100 mm: nachmessen", 7, anchor="centre")
+            c.restoreState()
+            txt(MX, 26, "P6 Panelschraube Ø6 · S6 Schiene Ø6 · H/G/U Ø3,5 · K4 Kabelbinder Ø4 · L10 Lüftung Ø10", 7)
 
 c.save()
 print(args.output, Counter(h[2] for h in holes))
