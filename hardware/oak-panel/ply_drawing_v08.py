@@ -58,9 +58,27 @@ def txt(x, y, s, size=9, bold=False, anchor="left", colour=INK):
 
 
 def lines(x, y, rows, size=9, lead=4.6):
+    """Rows starting with [x] (owned: grey, struck through), [ ] (buy: box) or [?] (check: orange)."""
     for r in rows:
         bold = r.startswith("## ")
-        txt(x, y, r[3:] if bold else r, size + (1 if bold else 0), bold)
+        mark = r[:3] if r[:3] in ("[x]", "[ ]", "[?]") else None
+        if mark:
+            r = r[4:]
+            colour = {"[x]": (0.55, 0.55, 0.55), "[ ]": INK, "[?]": (0.75, 0.38, 0.0)}[mark]
+            c.setStrokeColorRGB(*colour)
+            c.setLineWidth(0.6)
+            c.rect(x * mm, (y - 0.4) * mm, 2.8 * mm, 2.8 * mm)
+            if mark == "[x]":
+                c.line((x + 0.5) * mm, (y + 1.1) * mm, (x + 1.2) * mm, (y + 0.2) * mm)
+                c.line((x + 1.2) * mm, (y + 0.2) * mm, (x + 2.5) * mm, (y + 2.2) * mm)
+            if mark == "[?]":
+                txt(x + 0.75, y + 0.1, "?", size - 2, True, colour=colour)
+            txt(x + 4, y, r, size, mark == "[ ]", colour=colour)
+            if mark == "[x]":
+                w = c.stringWidth(r, "Helvetica", size) / mm
+                c.line((x + 4) * mm, (y + 1.1) * mm, (x + 4 + w) * mm, (y + 1.1) * mm)
+        else:
+            txt(x, y, r[3:] if bold else r, size + (1 if bold else 0), bold)
         y -= lead * (1.25 if bold else 1)
     return y
 
@@ -187,46 +205,63 @@ guide_page()
 n_m3_12 = sum(1 for *_, L, _ in v08.inside_screws() if L == 12.0)
 n_m3_20 = sum(1 for *_, L, _ in v08.inside_screws() if L == 20.0)
 n_ties = 2 * len(v08.BOARDS) + len(v08.FUSES) + 2  # one per fuse holder, two spare
-header("Einkaufsliste Bauhaus", "Zu Hause beide Wandschrauben auf Papier abdrücken. Streifen mitnehmen!")
-lines(12, 180, [
-    "## Bauhaus / Baumarkt",
-    f"Pappelsperrholz {fmt(v08.PLY_T)} mm, Zuschnitt {fmt(2 * E)} x {fmt(2 * E)} mm (Toleranz lieber -1 als +1)",
-    "Bohrer Ø 2, 3,5, 4, 6, 8 und 10 mm (Holz), Stichsäge mit feinem Blatt",
-    f"Binder 2,5 x 200: {n_ties} (10 Wandler, 2 Halter, 2 Reserve) + Zugentlastung",
-    "Doppelseitiges Schaumklebeband ca. 2 mm (Montageband)",
-    "Spanngurt oder Zurrgurt, mind. 1,6 m (hält die Panels beim Verschrauben)",
+header("Einkaufsliste", "Abgehakt + durchgestrichen = schon da (laut Bestellung/Inventar). Kästchen = kaufen. ? = nachsehen.")
+lines(12, 181, [
+    "## Holz & Werkzeug",
+    f"[ ] Pappelsperrholz {fmt(v08.PLY_T)} mm, Zuschnitt {fmt(2 * E)} x {fmt(2 * E)} mm (lieber -1 als +1)",
+    "[?] Holzbohrer Ø 2 / 3,5 / 4 / 6 / 8 / 10 mm, Stichsäge feines Blatt (Werkstatt?)",
+    f"[x] Kabelbinder 2,5 x 200: {n_ties} + Zugentlastung",
+    "[?] Doppelseitiges Schaumklebeband ca. 2 mm",
+    "[?] Spanngurt mind. 1,6 m (hält die Panels beim Verschrauben)",
     "",
     "## Schrauben",
-    "16 x M3 x 30 Linsenkopf ISO 7380 oder Zylinderkopf DIN 912 (beide passen unter den Streifen)",
-    "16 x Unterlegscheibe DIN 9021 3,2 x 9 (8 vorhanden, 8 dazu)",
-    f"{n_m3_12} x M3 x 12 Linsenkopf (vorhanden: Halo, Gehäuse, Puffer)",
-    f"{n_m3_20} x M3 x 20 (vorhanden: Schienen)",
-    f"{n_m3_20} x Unterlegscheibe DIN 9021 M4 (4,3 x 12) unter die Schienenschrauben",
-    "4 x M2,5 x 10 (vorhanden: Pi ans Gehäusedach)",
-    "2 x M3 x 16 Linsenkopf (DC-Buchse; Flanschlöcher auf Ø 3,5 aufbohren)",
-], 9, 4.7)
-lines(156, 180, [
-    "## Druckaufträge",
+    "[ ] 16 x M3 x 30 ISO 7380 / DIN 912 (oder M3 x 40 von v0.7 auf 30 kürzen)",
+    "[ ] 8 x Scheibe DIN 9021 3,2 x 9 (8 weitere vorhanden, 16 gebraucht)",
+    f"[x] {n_m3_12} x M3 x 12 Linsenkopf (Halo, Gehäuse, Puffer)",
+    f"[x] {n_m3_20} x M3 x 20 (Schienen)",
+    f"[ ] {n_m3_20} x Scheibe DIN 9021 M4 (4,3 x 12) unter die Schienenschrauben",
+    "[x] 4 x M2,5 x 10 (Pi ans Gehäusedach)",
+    "[ ] 12 x M3 x 16 Linsenkopf DIN 7985, Kopf max. Ø 6 (10 Klemmen + 2 Buchse)",
+    "",
+    "## Elektrik",
+    "[x] Netzteil GST160A24, Kycon-Buchse, C13-Kabel",
+    "[x] 5 x Wandler HW-688, Pi 3B, MPC1119, Pro Micro, LED-Streifen",
+    "[x] WAGO 7 x 221-413 + 3 x 221-415 (gebraucht 6 + 2)",
+    "[x] 4 Sicherungshalter (2 gebraucht), Sicherung 7,5 A",
+    "[ ] Flachsicherung 3 A (da sind nur 5 / 7,5 / 15 A)",
+    "[x] 1000 µF 35 V, Widerstände 730 + 330 Ohm, Schrumpfschlauch",
+    "[x] Litze 1,5 mm², Panel-Stromkabel, kurze Flachbandkabel",
+    "[?] Litze 0,75 mm² rot + schwarz (Buchse, Wandler-Eingänge, Halo)",
+    "[?] Dünne Litze 0,14-0,25 mm² (Signale)",
+    "[ ] 2 x HUB75-Flachbandkabel 16-polig, 30 cm (Pi -> linke Panels)",
+], 9, 4.55)
+lines(158, 181, [
+    "## Druckaufträge (bestellt)",
     "1. Schienen, Puffer, 10 Schuhe, je 16 Plättchen 0,4 und 1,0 mm",
     "2. Pi-Gehäuse + 20 Röhrchen.  3. Acht Halo-Teile.",
-    "Zusatz einmal drucken: 16 Plättchen 0,4 mm (insgesamt 32 dünne).",
+    "Zusatz: 16 Plättchen 0,4 mm (insgesamt 32 dünne).",
     "",
     "## Rahmenklemmen (8 + 2 Reserve)",
-    "10 x M3 x 16 Linsenkopf DIN 7985 (Kopf max. Ø 6), Flachstahl 10 x 2 mm,",
-    "   HSS-Bohrer Ø 2,5, Gewindebohrer M3 + Windeisen, Filzgleiter 1 mm,",
-    "   Sekundenkleber, PH1 (Schaft Ø 4-5, mind. 45 mm lang),",
-    "   Messschieber, Fühlerlehre, dünne harte Folie zum Ausgleichen.",
+    "[ ] Flachstahl 10 x 2 mm (ca. 15 cm)",
+    "[ ] HSS-Bohrer Ø 2,5",
+    "[ ] Gewindebohrer M3 + Windeisen",
+    "[ ] Filzgleiter 1 mm",
+    "[?] Sekundenkleber",
+    "[?] PH1-Schraubendreher, Schaft Ø 4-5, mind. 45 mm",
+    "[?] Messschieber, Fühlerlehre",
+    "[?] Dünne harte Folie zum Ausgleichen",
     "",
-    "## Online bestellen",
-    "16 x M3 x 30 (falls nicht vorhanden): ISO 7380 oder DIN 912",
-    "   oder die M3 x 40 von v0.7 auf 30 mm (± 0,5) kürzen",
-    "2 x HUB75-Flachbandkabel 16-polig, 30 cm",
-    "   (Pi -> obere und untere linke Panel; die",
-    "   kurzen Kabel zwischen den Panels sind dabei)",
+    "## Schon da (nicht kaufen)",
+    "[x] Diffusor, Alurahmen, Wandschrauben + Dübel",
+    "",
+    "## Vor der Fahrt",
+    "Beide Wandschrauben auf Papier abdrücken.",
+    "LED-Streifen mitnehmen!",
     "",
     "## Unterlagen",
-    f"Bohrtabelle S. 4, Schablonen {paper_name}. Bildfolge: v08-workshop-A4.pdf.",
-], 9, 4.7)
+    f"Bohrtabelle S. 4, Schablonen {paper_name}.",
+    "Bildfolge + Draht für Draht: v08-workshop.html",
+], 9, 4.55)
 
 c.showPage()
 guide_page()
