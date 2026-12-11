@@ -14,6 +14,7 @@ touch) DOWN and the top edge away from you; that is also how it lies on the face
 
 import argparse
 from collections import Counter
+import math
 from pathlib import Path
 
 from reportlab.lib.pagesizes import A3, A4, landscape
@@ -189,8 +190,8 @@ lines(lx, 170, [
     "Ecken: Ø 8 an den Kreisen im Fenster vorbohren, dann aussägen.",
     "",
     "## Seiten",
-    "S. 2  Einkaufsliste Bauhaus",
-    "S. 3  Arbeitsablauf und Kachelübersicht",
+    "S. 2  Einkaufsliste (abgehakt = vorhanden)",
+    "S. 3  Zusammenbau in 10 Bildern",
     "S. 4  Bohrtabelle und Fenstermaße",
     "A3 separat: A1 + B1 (1:1), im Paket S. 5-6" if a3 else "S. 5-10  Schablonen A1 bis C2 (1:1)",
     "",
@@ -265,76 +266,260 @@ lines(158, 181, [
 
 c.showPage()
 guide_page()
-header("Arbeitsablauf", "Die Schablonen zeigen die Wandseite. Die Innenseite der Rückwand liegt beim Anzeichnen unten.")
-lines(12, 181, [
-    "## Rückwand vorbereiten",
-    f"1  Schablonen in {paper_name} quer bei 100 % drucken; beide 100-mm-Balken je Seite",
-    "   müssen 100 ± 0,3 mm messen. Nach Kachelplan kleben (10-mm-Streifen deckungsgleich),",
-    "   dann Außenmaß 383 ± 0,5 in beiden Richtungen, Diagonalen gleich (± 1 mm).",
-    "   LEDs auf Tuch, Panels fugenlos umgurten. Schablone auflegen. Jedes P-Kreuz",
-    "   muss die Hülse treffen. HAT am Papierfenster prüfen. Zentriert übertragen. Halter:",
-    "   je 2 x Ø4 beidseitig prüfen. Alles abnehmen. Holz: Ø2 vorbohren, aufbohren. G vor Sägen (nur",
-    "   2 mm Holz zum Fenster), Fenster innen an der Linie aussägen.",
-    "",
-    "## Zusammenbau",
-    "2  Innenseite nach oben: Halo-Teile nach Prägung unten (TA/TB oben und unten,",
-    "   SA/SB links und rechts), Puffer und Pi-Gehäuse mit M3 x 12 anschrauben. Von der",
-    "   Innenseite prüfen: jedes P-Loch unter einer Halo-Bohrung ist frei.",
-    "   Schienen mit M3 x 20 und großer Scheibe locker anschrauben. Den zu Hause über",
-    "   beide Wandschrauben gedrückten Papierstreifen auflegen, Schienen schieben bis die",
-    "   Marken mittig über den Schlitzen liegen, mit Klebeband fixieren, festziehen.",
-    "   Probehängen: zwei Schrauben im Papierabstand in ein Brett, 10 mm Luft zwischen",
-    "   Brett und Kopfunterseite (ca. 15 mm Überstand), wie an der Wand.",
-    "3  Pi kopfüber mit 4 x M2,5 x 10 ans Gehäusedach, erst dann den HAT aufstecken;",
-    "   Pro Micro mit Klebeband daneben. DC-Buchse ins Gehäuse. Halo-Kabel durch das",
-    "   Loch oben links im Gehäuse, zwischen Halo und linker Schiene zur Ecke oben",
-    "   links (dort beginnt der Streifen, 1000 µF an seinem Anfang).",
-    "4  Wandler, beide Sicherungshalter und WAGOs mit Schaumband auf die Innenseite, Wandler",
-    "   zusätzlich mit je 2 Bindern (mittlere K geteilt), je Halter 1 Binder. Alle Hebel",
-    "   schließen, an jeder Ader ziehen. HAT sichern, Kabel entlasten. Stufenweise prüfen,",
-    "   solange das Holz frei liegt (WAGO-Hebel brauchen Platz).",
-    "5  Offen testen: 24 V, Wandler einzeln ohne Last, Grenzwerte und Schutz prüfen, dann Pi,",
-    "   Panels, HUB75, Halo. Vor jedem Umstecken stromlos! Siehe v08-workshop-A4.pdf.",
-    "6  16 x M3 x 30 mit Scheibe von hinten durchs Holz stecken (8 durch die Halo-",
-    "   Bohrungen), auf jede innen ein Röhrchen mit Ø2,8 zum Holz, bis die Spitze 1-2 mm vorsteht",
-    "   aufschrauben. Holz absenken, Schrauben in die Hülsen; erst alle locker,",
-    "   Fugen prüfen, dann über Kreuz festziehen. Gurt abnehmen.",
-    "7  LED-Streifen je Kante von einer Ecke durch den Schlitz in der Kappe in den",
-    "   Halo-Kanal schieben (über die 8 Schrauben), Drähte durch die Schlitze.",
-    "8  Geschlossen: WLAN, Helligkeit und Temperatur bis stabil prüfen (mind. 30 min).",
-    "9  Front (alle 8 in der Werkstatt einmal probieren): 10 Stahlplättchen 10 x 7 aus Flachstahl",
-    "   10 x 2, M3 mittig (5 mm), 2,6 vom inneren Ende. Rahmen Sichtseite auf ein Tuch, Diffusor rein",
-    "   (matt unten), Display drauf. Jeden Schuh einzeln prüfen (Hinweise rechts).",
-    "   Erst trocken anpassen. Nur passende Plättchen unter den Absatz kleben, Öffnung nach außen.",
-    "   Je Kante 2 Schuhe mittig am Panel, 1-mm-Filz unter den Fuß. Stahlplättchen (inneres Ende",
-    "   zum Panel) auf M3 x 16, bis die Spitze bündig ist; Schuh flach unters Holz, absenken, Schraube",
-    "   im Schlitz nach außen (Kopf fällt in die Mulde), anziehen bis der Filz leicht drückt (4-8 Umdr.).",
-    "   Lösen: ca. 4 Umdr. auf, Schraube leicht anheben, nach innen schieben, Schuh heraus.",
-    "10 Aufhängen: DC-Stecker rein, Kabel zur Ecke unten links. Display 13-14 mm zu",
-    "   hoch halten, Köpfe durch die runden Löcher, absenken. Abnehmen: 13-14 mm",
-    "   anheben, nach vorn ziehen. Öffnen später: Streifen an 8 Stellen anheben,",
-    "   16 Schrauben raus (Inbus 2 mm, bei DIN 912 2,5 mm).",
-], 8.0, 3.75)
-tile_map(221, 112, 23)
-lines(199, 98, [
-    "A1 oben (A3 Blatt 1)." if a3 else "A1 beginnt oben links (S. 5).",
-    "B1 unten (A3 Blatt 2)." if a3 else "C2 liegt unten rechts (S. 10).",
-    "Graue Streifen überlappen 10 mm.",
-    "Nur Lochmarken mit Kennung bohren.",
-    "",
-    "## Schritt 9 · Klemmen (8 + 2 Reserve)",
-    "Überstand d des Panelrands über die",
-    "Rahmenrückseite je Position messen.",
-    "Startwert für den Stapel: d + 0,2 mm.",
-    "Bei d = 1 mm je Schuh 3 x 0,4 mm.",
-    "Für 8 Schuhe also 24 dünne Plättchen.",
-    "Bei Zwischenmaßen harte Folie zuschneiden.",
-    "Kopf muss flach in der Mulde sitzen.",
-    "Lasche muss frei gleiten und sicher greifen.",
-    "Filz leicht andrücken. Klemmt oder kippt",
-    "die Lasche, Stärke anpassen. Nicht erzwingen.",
-    "Einmal lösen und wieder einsetzen.",
-], 8.5, 4.8)
+header("Zusammenbau in 10 Schritten", "Wie bei IKEA: erst das Bild, dann die Zahl. Details und Maße stehen auf der genannten Bild-Seite (v08-workshop).")
+
+ORANGE, BLUE, GREEN, RED = (0.93, 0.55, 0.15), (0.2, 0.42, 0.85), (0.15, 0.55, 0.3), (0.8, 0.15, 0.15)
+WOOD, LIGHT = (0.93, 0.85, 0.7), (0.92, 0.92, 0.92)
+
+
+def stroke(col=INK, w=0.5):
+    c.setStrokeColorRGB(*col)
+    c.setLineWidth(w)
+
+
+def rect(x, y, w, h, fill=None, col=INK, lw=0.5, r=0):
+    stroke(col, lw)
+    if fill:
+        c.setFillColorRGB(*fill)
+    if r:
+        c.roundRect(x * mm, y * mm, w * mm, h * mm, r * mm, stroke=1, fill=1 if fill else 0)
+    else:
+        c.rect(x * mm, y * mm, w * mm, h * mm, stroke=1, fill=1 if fill else 0)
+
+
+def seg(x1, y1, x2, y2, col=INK, lw=0.5, dash=None):
+    stroke(col, lw)
+    c.setDash(*dash) if dash else c.setDash()
+    c.line(x1 * mm, y1 * mm, x2 * mm, y2 * mm)
+    c.setDash()
+
+
+def arrow(x1, y1, x2, y2, col=INK, lw=0.9):
+    seg(x1, y1, x2, y2, col, lw)
+    a = math.atan2(y2 - y1, x2 - x1)
+    p = c.beginPath()
+    p.moveTo(x2 * mm, y2 * mm)
+    p.lineTo((x2 - 2.2 * math.cos(a - 0.45)) * mm, (y2 - 2.2 * math.sin(a - 0.45)) * mm)
+    p.lineTo((x2 - 2.2 * math.cos(a + 0.45)) * mm, (y2 - 2.2 * math.sin(a + 0.45)) * mm)
+    p.close()
+    c.setFillColorRGB(*col)
+    c.drawPath(p, stroke=0, fill=1)
+
+
+def dot(x, y, r=0.8, fill=INK, col=None):
+    stroke(col or fill, 0.4)
+    c.setFillColorRGB(*fill)
+    c.circle(x * mm, y * mm, r * mm, stroke=1, fill=1)
+
+
+def screw(x, y, length=8, label=None):
+    """Screw seen from the side, head up, with an IKEA-style count."""
+    rect(x - 1.6, y, 3.2, 1.2, fill=(0.75, 0.75, 0.75), lw=0.4)
+    seg(x, y, x, y - length, lw=1.1)
+    for k in range(1, int(length / 1.3)):
+        seg(x - 0.7, y - k * 1.3, x + 0.7, y - k * 1.3 - 0.5, lw=0.3)
+    if label:
+        txt(x + 2.5, y - length / 2 - 1, label, 8, True)
+
+
+def person(x, y, s=1.0):
+    dot(x, y + 5 * s, 1.5 * s, fill=(1, 1, 1), col=INK)
+    p = c.beginPath()
+    p.moveTo((x - 2.6 * s) * mm, y * mm)
+    p.curveTo((x - 2.6 * s) * mm, (y + 3.4 * s) * mm, (x + 2.6 * s) * mm, (y + 3.4 * s) * mm, (x + 2.6 * s) * mm, y * mm)
+    stroke(INK, 0.5)
+    c.drawPath(p, stroke=1, fill=0)
+
+
+def warn(x, y, s=4.5):
+    p = c.beginPath()
+    p.moveTo(x * mm, (y + s) * mm)
+    p.lineTo((x - s * 0.58) * mm, y * mm)
+    p.lineTo((x + s * 0.58) * mm, y * mm)
+    p.close()
+    stroke(INK, 0.6)
+    c.setFillColorRGB(1, 0.85, 0.2)
+    c.drawPath(p, stroke=1, fill=1)
+    txt(x, y + 0.7, "!", s * 1.6, True, anchor="centre")
+
+
+def board(x, y, s, fill=WOOD):
+    rect(x, y, s, s, fill=fill, lw=0.6)
+
+
+def tick(x, y, ok=True):
+    col = GREEN if ok else RED
+    if ok:
+        seg(x - 1.4, y, x - 0.3, y - 1.2, col, 1.0)
+        seg(x - 0.3, y - 1.2, x + 1.6, y + 1.5, col, 1.0)
+    else:
+        seg(x - 1.3, y - 1.3, x + 1.3, y + 1.3, col, 1.0)
+        seg(x - 1.3, y + 1.3, x + 1.3, y - 1.3, col, 1.0)
+
+
+def pic1(x, y):  # templates
+    rect(x + 4, y + 12, 22, 30, fill=(1, 1, 1))
+    rect(x + 22, y + 8, 22, 30, fill=(1, 1, 1))
+    rect(x + 22, y + 12, 4, 26, fill=LIGHT, lw=0.2)
+    for k in range(4):
+        dot(x + 9 + k * 4.5, y + 30, 0.6)
+        dot(x + 29 + k * 3.5, y + 22, 0.6)
+    rect(x + 6, y + 2, 28, 3, fill=(0.2, 0.2, 0.2), lw=0.2)
+    txt(x + 20, y + 6.2, "100 mm", 7, True, anchor="centre")
+    tick(x + 39, y + 3.5)
+    txt(x + 25, y + 42.5, "A3  100 %", 8, True, anchor="centre")
+
+
+def pic2(x, y):  # mark and drill
+    board(x + 6, y + 4, 30)
+    for i in range(4):
+        for j in range(4):
+            dot(x + 10 + i * 7.3, y + 8 + j * 7.3, 0.7)
+    rect(x + 30, y + 32, 14, 5, fill=(0.35, 0.35, 0.35), lw=0.3, r=1)
+    rect(x + 38, y + 26, 4, 7, fill=(0.35, 0.35, 0.35), lw=0.3)
+    seg(x + 31, y + 34.5, x + 22.2, y + 22.2, lw=1.0)
+    txt(x + 1, y + 40, "Ø2", 8, True)
+    arrow(x + 7, y + 41, x + 12, y + 41)
+    txt(x + 13, y + 40, "Ø3,5-10", 8, True)
+    person(x + 44, y + 6)
+    person(x + 39, y + 6)
+
+
+def pic3(x, y):  # outer parts on the inner face
+    board(x + 12, y + 6, 28)
+    for xx, yy, w, h in ((12, 32, 28, 2), (12, 6, 28, 2), (12, 6, 2, 28), (38, 6, 2, 28)):
+        rect(x + xx, y + yy, w, h, fill=ORANGE, lw=0.2)
+    rect(x + 18, y + 10, 2.6, 20, fill=(0.6, 0.6, 0.6), lw=0.3)
+    rect(x + 31.4, y + 10, 2.6, 20, fill=(0.6, 0.6, 0.6), lw=0.3)
+    rect(x + 22.5, y + 21, 7, 8, fill=(0.3, 0.3, 0.3), lw=0.3)
+    screw(x + 4, y + 38, 5)
+    txt(x + 0.5, y + 26, "24x", 8, True)
+    txt(x + 0.5, y + 22.5, "M3x12", 6)
+    screw(x + 46, y + 38, 8)
+    txt(x + 42.5, y + 23, "6x", 8, True)
+    txt(x + 41.5, y + 19.5, "M3x20", 6)
+
+
+def pic4(x, y):  # Pi into the pod
+    rect(x + 6, y + 14, 24, 22, fill=(0.3, 0.3, 0.3), lw=0.5)
+    rect(x + 9, y + 18, 18, 13, fill=GREEN, lw=0.3)
+    for k in range(10):
+        dot(x + 10 + k * 1.6, y + 29.5, 0.35, fill=(0.9, 0.8, 0.3))
+    txt(x + 18, y + 22, "1 Pi", 7, True, anchor="centre", colour=(1, 1, 1))
+    rect(x + 32, y + 26, 14, 9, fill=(0.1, 0.35, 0.65), lw=0.3)
+    txt(x + 39, y + 29, "2 HAT", 7, True, anchor="centre", colour=(1, 1, 1))
+    arrow(x + 32, y + 30, x + 27, y + 27)
+    screw(x + 10, y + 10, 5)
+    txt(x + 13, y + 5, "4x M2,5x10", 8, True)
+
+
+def pic5(x, y):  # electronics on the board
+    board(x + 4, y + 4, 36, fill=(0.97, 0.93, 0.85))
+    for k in range(5):
+        rect(x + 7 + k * 6.6, y + 30, 5, 7, fill=BLUE, lw=0.2)
+    for k in range(4):
+        rect(x + 8 + k * 8, y + 16, 6, 4, fill=ORANGE, lw=0.2)
+    rect(x + 8, y + 7, 7, 3, fill=(0.85, 0.2, 0.2), lw=0.2)
+    rect(x + 18, y + 7, 7, 3, fill=(0.85, 0.2, 0.2), lw=0.2)
+    txt(x + 42, y + 33, "5x", 8, True)
+    txt(x + 42, y + 17, "8x", 8, True)
+    txt(x + 42, y + 13, "WAGO", 6.5)
+    txt(x + 4, y + 40.5, "Draht für Draht", 7.5, True, colour=BLUE)
+
+
+def pic6(x, y):  # open test, step by step
+    names = ("24 V", "Wandler", "Pi", "Panels", "Halo")
+    for k, n in enumerate(names):
+        yy = y + 37 - k * 7.5
+        rect(x + 6, yy - 2, 20, 6, fill=(1, 1, 1), lw=0.4, r=1)
+        txt(x + 16, yy, n, 7.5, True, anchor="centre")
+        tick(x + 30, yy + 1)
+        if k:
+            arrow(x + 16, yy + 5.5, x + 16, yy + 4.2, lw=0.5)
+    warn(x + 41, y + 22, 7)
+    txt(x + 41, y + 15, "stromlos", 7, True, anchor="centre")
+    txt(x + 41, y + 11.5, "umstecken", 7, True, anchor="centre")
+
+
+def pic7(x, y):  # lower the board onto the panels
+    rect(x + 2, y + 4, 46, 6, fill=(0.2, 0.2, 0.2), lw=0.3)
+    for k in range(4):
+        rect(x + 6 + k * 12, y + 10, 2.4, 2, fill=(0.7, 0.7, 0.7), lw=0.2)
+    rect(x + 2, y + 26, 46, 3, fill=WOOD, lw=0.4)
+    for k in range(4):
+        xx = x + 7.2 + k * 12
+        rect(xx - 1.3, y + 20, 2.6, 6, fill=(1, 1, 1), lw=0.3)
+        screw(xx, y + 30.5, 13)
+    arrow(x + 50, y + 36, x + 50, y + 28)
+    txt(x + 2, y + 40, "16x M3x30 + 16x Röhrchen", 7.5, True)
+    for k, (dx, n) in enumerate(((7, "1"), (43, "2"), (19, "3"), (31, "4"))):
+        txt(x + dx, y + 0.5, n, 7, True, anchor="centre", colour=RED)
+
+
+def pic8(x, y):  # LED strip, then a long test
+    rect(x + 4, y + 6, 32, 32, fill=WOOD, lw=0.5)
+    stroke(ORANGE, 1.2)
+    c.setDash(1, 1.4)
+    c.rect((x + 6) * mm, (y + 8) * mm, 28 * mm, 28 * mm)
+    c.setDash()
+    arrow(x + 4, y + 42, x + 9, y + 37, col=ORANGE)
+    c.setFillColorRGB(1, 1, 1)
+    stroke(INK, 0.6)
+    c.circle((x + 44) * mm, (y + 14) * mm, 5 * mm, stroke=1, fill=1)
+    seg(x + 44, y + 14, x + 44, y + 17.5, lw=0.7)
+    seg(x + 44, y + 14, x + 46.5, y + 14, lw=0.7)
+    txt(x + 44, y + 5, "30 min", 8, True, anchor="centre")
+
+
+def pic9(x, y):  # frame clamp, side cut
+    rect(x + 4, y + 18, 30, 4, fill=(0.75, 0.75, 0.78), lw=0.4)
+    rect(x + 4, y + 22, 3, 14, fill=(0.75, 0.75, 0.78), lw=0.4)
+    rect(x + 7, y + 22, 24, 3, fill=(0.2, 0.2, 0.2), lw=0.3)
+    rect(x + 7, y + 25, 34, 3, fill=WOOD, lw=0.4)
+    rect(x + 28, y + 28, 12, 4, fill=(0.95, 0.6, 0.25), lw=0.4)
+    rect(x + 26, y + 22, 8, 2, fill=(0.5, 0.5, 0.5), lw=0.3)
+    screw(x + 36, y + 39, 16)
+    txt(x + 4, y + 11, "8x  +  Plättchen", 8, True)
+    txt(x + 4, y + 6.5, "Stapel = d + 0,2 mm", 7)
+
+
+def pic10(x, y):  # hang it
+    seg(x + 4, y + 2, x + 4, y + 42, lw=1.2)
+    for yy in (16, 32):
+        rect(x + 4, y + yy - 0.6, 5, 1.2, fill=(0.6, 0.6, 0.6), lw=0.2)
+        dot(x + 9, y + yy, 1.4, fill=(0.6, 0.6, 0.6), col=INK)
+    rect(x + 14, y + 6, 5, 34, fill=WOOD, lw=0.4)
+    arrow(x + 26, y + 22, x + 26, y + 32)
+    txt(x + 28, y + 26, "13-14", 8, True)
+    arrow(x + 38, y + 32, x + 38, y + 22)
+    txt(x + 26, y + 15, "1 hoch, 2 ab", 7.5, True)
+
+
+STEPS = [
+    (pic1, "Schablonen", "Balken messen: genau 100 mm,\nsonst neu drucken.", "02"),
+    (pic2, "Anzeichnen + bohren", "Panels umgurten, Schablone auf,\nerst Ø2 vor, dann aufbohren.", "02-03"),
+    (pic3, "Teile anschrauben", "Halo-Teile, Puffer, Gehäuse.\nSchienen nach Papierstreifen.", "04"),
+    (pic4, "Pi einbauen", "Erst Pi ans Dach, dann HAT.\nDC-Buchse ins Gehäuse.", "04, 10-11"),
+    (pic5, "Elektrik kleben", "Schaumband + 2 Binder je Wandler.\nDann Draht für Draht.", "05-12"),
+    (pic6, "Offen testen", "Stufe für Stufe einschalten.\nUmstecken nur ohne Strom.", "13"),
+    (pic7, "Holz auf die Panels", "Alle 16 locker, Fugen prüfen,\ndann über Kreuz fest.", "13"),
+    (pic8, "LED-Streifen + Test", "Streifen in den Halo-Kanal.\n30 min laufen lassen.", "12"),
+    (pic9, "Frontrahmen klemmen", "Trocken anpassen, Kopf flach\nin der Mulde, Filz drückt leicht.", "14"),
+    (pic10, "Aufhängen", "13-14 mm zu hoch ansetzen,\nKöpfe in die Löcher, absenken.", "15"),
+]
+TW3, TH3 = 54.6, 85.0
+for i, (pic, title, note, page) in enumerate(STEPS):
+    tx, ty = 12 + (i % 5) * TW3, 186 - (i // 5 + 1) * TH3 - (i // 5) * 2
+    rect(tx + 0.8, ty, TW3 - 1.6, TH3, col=(0.78, 0.78, 0.78), lw=0.4, r=2)
+    txt(tx + 3, ty + TH3 - 11, str(i + 1), 22, True)
+    txt(tx + TW3 - 3.5, ty + TH3 - 5, f"Bild S. {page}", 6.5, anchor="right", colour=GREY)
+    txt(tx + TW3 - 3.5, ty + TH3 - 10, title, 8, True, anchor="right")
+    pic(tx + 2, ty + 18)
+    for k, row in enumerate(note.split("\n")):
+        txt(tx + 3.5, ty + 11 - k * 3.8, row, 7)
+
+warn(19, 9.3, 4)
+txt(24, 9.8, "Vor jedem Umstecken: Stecker raus.   Nichts erzwingen.   Bohren mit Helfer (2 Personen), Verdrahten allein.", 8, True)
 
 # --- Page 4: drill table ----------------------------------------------------------------------------
 c.showPage()
