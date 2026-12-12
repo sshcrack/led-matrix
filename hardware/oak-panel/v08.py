@@ -832,15 +832,6 @@ def vent_holes():
     return out
 
 
-MARK_HOLE = 2.0  # pilot-only hole under the centre of each part without tie holes, to find its place from inside
-
-
-def mark_holes():
-    """[(x, y)] global: centres of the WAGOs and the 3 A holder (no tie holes, foam tape only)."""
-    rects = [wago_rect(*w) for w in WAGOS.values()] + [fuse_rect("halo fuse 3 A")]
-    return [((x0 + x1) / 2, (y0 + y1) / 2) for x0, x1, y0, y1 in rects]
-
-
 def ply_holes():
     """[(x, y, what, d)] global."""
     holes = [(x, y, "panel screw", PLY_HOLE) for x, y in inserts()]
@@ -848,7 +839,6 @@ def ply_holes():
               for name, x, y, _, _ in inside_screws()]
     holes += [(x, y, "cable tie", TIE_HOLE) for x, y in tie_holes()]
     holes += [(x, y, "vent", VENT_D) for x, y in vent_holes()]
-    holes += [(x, y, "mark", MARK_HOLE) for x, y in mark_holes()]
     return holes
 
 
