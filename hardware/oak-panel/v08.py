@@ -122,6 +122,7 @@ FUSES = {  # name: (quadrant, x, y); inline blade holders on their side, leads a
 # name: (quadrant, x, y, entry direction (dx, dy), ways). Each 24 V polarity needs six ports (feed + five
 # boards): a 221-413 takes the feed, board 5 and a jumper to a 221-415 for the four panel boards. A second
 # pair of 221-413 splits board 5's output to the Pi and the halo (the halo lead carries its own fuse).
+# A third pair joins the DC socket's doubled contacts.
 WAGOS = {
     "+24 V": ((1, -1), -35.0, -58.0, (-1, 0), 5),
     "24 V return": ((1, -1), 8.0, -58.0, (-1, 0), 5),
@@ -129,6 +130,10 @@ WAGOS = {
     "24 V return feed": ((1, -1), 8.0, 11.0, (-1, 0), 3),
     "5 V Pi/halo": ((1, 1), -74.0, 4.0, (0, -1), 3),
     "GND Pi/halo": ((1, 1), -74.0, -41.0, (0, -1), 3),
+    # The DC socket's two + cups and two - cups each join on their own 221-413 (0.75 mm2 per cup, 1.5 mm2
+    # onward), just below the horizontal seam left of centre; the cup wires come down from the pod.
+    "+24 V socket": ((-1, -1), 51.0, 76.0, (0, 1), 3),
+    "24 V return socket": ((-1, -1), 71.0, 76.0, (0, 1), 3),
 }
 
 

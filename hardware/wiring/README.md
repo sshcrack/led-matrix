@@ -145,7 +145,7 @@ Micro drives the strip from its 5 V pin 6.
 |---|---|---|
 | Electrodragon **IO14** (Pi GPIO14, header pin 8) | 730 Ω → Pro Micro **RXI** (pin 0, `Serial1`) | 3.3 V UART TX; leave the Pro Micro TX pin unconnected |
 | Electrodragon **GND** | Pro Micro **GND** | common signal reference |
-| Halo +5 V (after the 3 A fuse, 0.75 mm²) | strip +5 V; bench RAW branch at the same strip input pad (keep isolated pending supply verification) | unplug the RAW wire before connecting USB to flash. RAW at 5.2 V is below SparkFun's 6 V spec; it worked on the bench (2026-11-23), the Pro Micro then runs at about 4.9 V |
+| Halo +5 V (after the 3 A fuse, 0.75 mm²) | strip +5 V; Pro Micro RAW from the same strip input pad (decided 2026-12-12) | unplug the RAW wire before connecting USB to flash. RAW at 5.2 V is below SparkFun's 6 V spec; it worked on the bench (2026-11-23), the Pro Micro then runs at about 4.9 V |
 | Pro Micro **pin 6** | 330 Ω → strip **DIN** | 5 V data |
 | — | 1000 µF / ≥ 10 V electrolytic across strip +5 V/GND at the strip input | absorbs the switch-on surge; solder it at the strip's feed pads in the halo corner gap and tape it to the plywood |
 

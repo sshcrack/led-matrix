@@ -49,7 +49,7 @@ c.setTitle("v0.8 Sperrholz-Rückwand: Bohrplan")
 
 
 def fmt(v):
-    return f"{v:.1f}".rstrip("0").rstrip(".")
+    return f"{v:.1f}".rstrip("0").rstrip(".").replace(".", ",")
 
 
 def txt(x, y, s, size=9, bold=False, anchor="left", colour=INK):
@@ -187,13 +187,13 @@ lines(lx, 170, [
     "",
     "## Fenster",
     f"{fmt(wx1 - wx0)} x {fmt(wy1 - wy0)} mm, links {fmt(wx0)}, unten {fmt(wy0)}.",
-    "Ecken: Ø 8 an den Kreisen im Fenster vorbohren, dann aussägen.",
+    "Ecken: Ø 8 an den Kreisen der Schablone vorbohren, dann aussägen.",
     "",
     "## Seiten",
     "S. 2  Einkaufsliste (abgehakt = vorhanden)",
     "S. 3  Zusammenbau in 10 Bildern",
     "S. 4  Bohrtabelle und Fenstermaße",
-    "A3 separat: A1 + B1 (1:1), im Paket S. 5-6" if a3 else "S. 5-10  Schablonen A1 bis C2 (1:1)",
+    "Schablonen: A3-Datei, Blatt 1 (A1) + 2 (B1)" if a3 else "S. 5-10  Schablonen A1 bis C2 (1:1)",
     "",
     "Die Übersicht ist verkleinert.",
     "Zum Übertragen die Schablonen verwenden.",
@@ -227,14 +227,16 @@ lines(12, 181, [
     "## Elektrik",
     "[x] Netzteil GST160A24, Kycon-Buchse, C13-Kabel",
     "[x] 5 x Wandler HW-688, Pi 3B, MPC1119, Pro Micro, LED-Streifen",
-    "[x] WAGO 7 x 221-413 + 3 x 221-415 (gebraucht 6 + 2)",
+    "[x] WAGO 221-413 + 221-415 (7 + 3 da)",
     "[x] 4 Sicherungshalter (2 gebraucht), Sicherung 7,5 A",
     "[ ] Flachsicherung 3 A (da sind nur 5 / 7,5 / 15 A)",
     "[x] 1000 µF 35 V, Widerstände 730 + 330 Ohm, Schrumpfschlauch",
     "[x] Litze 1,5 mm², Panel-Stromkabel, kurze Flachbandkabel",
     "[?] Litze 0,75 mm² rot + schwarz (Buchse, Wandler-Eingänge, Halo)",
     "[?] Dünne Litze 0,14-0,25 mm² (Signale)",
-    "[ ] 2 x HUB75-Flachbandkabel 16-polig, 30 cm (Pi -> linke Panels)",
+    "[?] Lötkolben + Lötzinn, Tuch als Unterlage, Testbrett",
+    "[?] Gewebeband (HAT sichern)",
+    "[ ] 2 x HUB75-Flachbandkabel 16-polig, 30 cm (Pi → linke Panels)",
 ], 9, 4.55)
 lines(158, 181, [
     "## Druckaufträge (bestellt)",
@@ -266,7 +268,7 @@ lines(158, 181, [
 
 c.showPage()
 guide_page()
-header("Zusammenbau in 10 Schritten", "Wie bei IKEA: erst das Bild, dann die Zahl. Details und Maße stehen auf der genannten Bild-Seite (v08-workshop).")
+header("Zusammenbau in 10 Schritten", "Wie bei IKEA: erst das Bild, dann die Zahl. Maße stehen auf der genannten Heft-Seite (v08-workshop). Geführt wird nach der Browser-Anleitung; dies ist die Übersicht.")
 
 ORANGE, BLUE, GREEN, RED = (0.93, 0.55, 0.15), (0.2, 0.42, 0.85), (0.15, 0.55, 0.3), (0.8, 0.15, 0.15)
 WOOD, LIGHT = (0.93, 0.85, 0.7), (0.92, 0.92, 0.92)
@@ -357,17 +359,19 @@ def tick(x, y, ok=True):
         seg(x - 1.3, y + 1.3, x + 1.3, y - 1.3, col, 1.0)
 
 
-def pic1(x, y):  # templates
-    rect(x + 4, y + 12, 22, 30, fill=(1, 1, 1))
-    rect(x + 22, y + 8, 22, 30, fill=(1, 1, 1))
-    rect(x + 22, y + 12, 4, 26, fill=LIGHT, lw=0.2)
+def pic1(x, y):  # two landscape A3 sheets, stacked, grey band overlapping
+    rect(x + 6, y + 24, 36, 16, fill=(1, 1, 1))
+    rect(x + 6, y + 10, 36, 16, fill=(1, 1, 1))
+    rect(x + 6, y + 24, 36, 2, fill=LIGHT, lw=0.2)
+    txt(x + 9, y + 34, "A1", 8, True)
+    txt(x + 9, y + 14, "B1", 8, True)
     for k in range(4):
-        dot(x + 9 + k * 4.5, y + 30, 0.6)
-        dot(x + 29 + k * 3.5, y + 22, 0.6)
-    rect(x + 6, y + 2, 28, 3, fill=(0.2, 0.2, 0.2), lw=0.2)
-    txt(x + 20, y + 6.2, "100 mm", 7, True, anchor="centre")
-    tick(x + 39, y + 3.5)
-    txt(x + 25, y + 42.5, "A3  100 %", 8, True, anchor="centre")
+        dot(x + 20 + k * 5, y + 33, 0.6)
+        dot(x + 20 + k * 5, y + 17, 0.6)
+    rect(x + 8, y + 3, 26, 2.4, fill=(0.2, 0.2, 0.2), lw=0.2)
+    txt(x + 21, y + 0, "100 mm", 7, True, anchor="centre")
+    tick(x + 39, y + 4)
+    txt(x + 24, y + 42, "A3 quer, 100 %", 8, True, anchor="centre")
 
 
 def pic2(x, y):  # mark and drill
@@ -417,18 +421,19 @@ def pic5(x, y):  # electronics on the board
     board(x + 4, y + 4, 36, fill=(0.97, 0.93, 0.85))
     for k in range(5):
         rect(x + 7 + k * 6.6, y + 30, 5, 7, fill=BLUE, lw=0.2)
-    for k in range(4):
-        rect(x + 8 + k * 8, y + 16, 6, 4, fill=ORANGE, lw=0.2)
+    for k in range(8):
+        rect(x + 7 + (k % 4) * 8, y + 20 - (k // 4) * 6, 6, 4, fill=ORANGE, lw=0.2)
     rect(x + 8, y + 7, 7, 3, fill=(0.85, 0.2, 0.2), lw=0.2)
     rect(x + 18, y + 7, 7, 3, fill=(0.85, 0.2, 0.2), lw=0.2)
+    txt(x + 27, y + 7.3, "2x Sich.", 6.5, True)
     txt(x + 42, y + 33, "5x", 8, True)
-    txt(x + 42, y + 17, "8x", 8, True)
-    txt(x + 42, y + 13, "WAGO", 6.5)
+    txt(x + 42, y + 19, "8x", 8, True)
+    txt(x + 42, y + 15.5, "WAGO", 6.5)
     txt(x + 4, y + 40.5, "Draht für Draht", 7.5, True, colour=BLUE)
 
 
 def pic6(x, y):  # open test, step by step
-    names = ("24 V", "Wandler", "Pi", "Panels", "Halo")
+    names = ("24 V", "Wandler", "Pi", "Panels", "Flachband")
     for k, n in enumerate(names):
         yy = y + 37 - k * 7.5
         rect(x + 6, yy - 2, 20, 6, fill=(1, 1, 1), lw=0.4, r=1)
@@ -452,23 +457,22 @@ def pic7(x, y):  # lower the board onto the panels
         screw(xx, y + 30.5, 13)
     arrow(x + 50, y + 36, x + 50, y + 28)
     txt(x + 2, y + 40, "16x M3x30 + 16x Röhrchen", 7.5, True)
-    for k, (dx, n) in enumerate(((7, "1"), (43, "2"), (19, "3"), (31, "4"))):
-        txt(x + dx, y + 0.5, n, 7, True, anchor="centre", colour=RED)
 
 
-def pic8(x, y):  # LED strip, then a long test
+def pic8(x, y):  # closed back, long test
     rect(x + 4, y + 6, 32, 32, fill=WOOD, lw=0.5)
-    stroke(ORANGE, 1.2)
-    c.setDash(1, 1.4)
-    c.rect((x + 6) * mm, (y + 8) * mm, 28 * mm, 28 * mm)
-    c.setDash()
-    arrow(x + 4, y + 42, x + 9, y + 37, col=ORANGE)
+    rect(x + 4, y + 2, 32, 4, fill=(0.2, 0.2, 0.2), lw=0.3)
+    for i in range(2):
+        for j in range(2):
+            dot(x + 8 + 24 * i, y + 10 + 24 * j, 0.8, fill=(0.6, 0.6, 0.6))
     c.setFillColorRGB(1, 1, 1)
     stroke(INK, 0.6)
     c.circle((x + 44) * mm, (y + 14) * mm, 5 * mm, stroke=1, fill=1)
     seg(x + 44, y + 14, x + 44, y + 17.5, lw=0.7)
     seg(x + 44, y + 14, x + 46.5, y + 14, lw=0.7)
     txt(x + 44, y + 5, "30 min", 8, True, anchor="centre")
+    txt(x + 20, y + 22, "Testlauf", 8, True, anchor="centre")
+    txt(x + 20, y + 17, "Bild · WLAN · Wärme", 6, anchor="centre")
 
 
 def pic9(x, y):  # frame clamp, side cut
@@ -479,8 +483,8 @@ def pic9(x, y):  # frame clamp, side cut
     rect(x + 28, y + 28, 12, 4, fill=(0.95, 0.6, 0.25), lw=0.4)
     rect(x + 26, y + 22, 8, 2, fill=(0.5, 0.5, 0.5), lw=0.3)
     screw(x + 36, y + 39, 16)
-    txt(x + 4, y + 11, "8x  +  Plättchen", 8, True)
-    txt(x + 4, y + 6.5, "Stapel = d + 0,2 mm", 7)
+    txt(x + 4, y + 11, "8x Klemme + Plättchen", 8, True)
+    txt(x + 4, y + 6.5, "Plättchen nach Maß (Heft S. 14)", 7)
 
 
 def pic10(x, y):  # hang it
@@ -490,36 +494,36 @@ def pic10(x, y):  # hang it
         dot(x + 9, y + yy, 1.4, fill=(0.6, 0.6, 0.6), col=INK)
     rect(x + 14, y + 6, 5, 34, fill=WOOD, lw=0.4)
     arrow(x + 26, y + 22, x + 26, y + 32)
-    txt(x + 28, y + 26, "13-14", 8, True)
+    txt(x + 28, y + 26, "13-14 mm", 8, True)
     arrow(x + 38, y + 32, x + 38, y + 22)
-    txt(x + 26, y + 15, "1 hoch, 2 ab", 7.5, True)
+    txt(x + 26, y + 15, "erst hoch, dann ab", 7.5, True)
 
 
 STEPS = [
     (pic1, "Schablonen", "Balken messen: genau 100 mm,\nsonst neu drucken.", "02"),
-    (pic2, "Anzeichnen + bohren", "Panels umgurten, Schablone auf,\nerst Ø2 vor, dann aufbohren.", "02-03"),
+    (pic2, "Anzeichnen + bohren", "Auf den Panels nur prüfen, dann aufs\nHolz übertragen. Ø2 vor, aufbohren.", "02-03"),
     (pic3, "Teile anschrauben", "Halo-Teile, Puffer, Gehäuse.\nSchienen nach Papierstreifen.", "04"),
-    (pic4, "Pi einbauen", "Erst Pi ans Dach, dann HAT.\nDC-Buchse ins Gehäuse.", "04, 10-11"),
-    (pic5, "Elektrik kleben", "Schaumband + 2 Binder je Wandler.\nDann Draht für Draht.", "05-12"),
-    (pic6, "Offen testen", "Stufe für Stufe einschalten.\nUmstecken nur ohne Strom.", "13"),
+    (pic4, "Pi einbauen", "Erst Pi ans Dach, dann HAT.\nDC-Buchse ins Gehäuse.", "04, 06, 10-11"),
+    (pic5, "Elektrik kleben", "Schaumband + 2 Binder je Wandler.\nDann Draht für Draht.", "03, 05-11"),
+    (pic6, "Offen testen", "Test 1-5 aus Draht für Draht.\nUmstecken nur ohne Strom.", "13"),
     (pic7, "Holz auf die Panels", "Alle 16 locker, Fugen prüfen,\ndann über Kreuz fest.", "13"),
-    (pic8, "LED-Streifen + Test", "Streifen in den Halo-Kanal.\n30 min laufen lassen.", "12"),
+    (pic8, "30-min-Test", "Rückwand zu, vor dem Rahmen:\nBild, WLAN, Wärme prüfen.", "13"),
     (pic9, "Frontrahmen klemmen", "Trocken anpassen, Kopf flach\nin der Mulde, Filz drückt leicht.", "14"),
-    (pic10, "Aufhängen", "13-14 mm zu hoch ansetzen,\nKöpfe in die Löcher, absenken.", "15"),
+    (pic10, "Zu Hause", "Halo löten (Heft S. 12), dann\n13-14 mm hoch, einhängen, ab.", "12, 15"),
 ]
 TW3, TH3 = 54.6, 85.0
 for i, (pic, title, note, page) in enumerate(STEPS):
     tx, ty = 12 + (i % 5) * TW3, 186 - (i // 5 + 1) * TH3 - (i // 5) * 2
     rect(tx + 0.8, ty, TW3 - 1.6, TH3, col=(0.78, 0.78, 0.78), lw=0.4, r=2)
     txt(tx + 3, ty + TH3 - 11, str(i + 1), 22, True)
-    txt(tx + TW3 - 3.5, ty + TH3 - 5, f"Bild S. {page}", 6.5, anchor="right", colour=GREY)
+    txt(tx + TW3 - 3.5, ty + TH3 - 5, f"Heft S. {page}", 6.5, anchor="right", colour=GREY)
     txt(tx + TW3 - 3.5, ty + TH3 - 10, title, 8, True, anchor="right")
     pic(tx + 2, ty + 18)
     for k, row in enumerate(note.split("\n")):
         txt(tx + 3.5, ty + 11 - k * 3.8, row, 7)
 
 warn(19, 9.3, 4)
-txt(24, 9.8, "Vor jedem Umstecken: Stecker raus.   Nichts erzwingen.   Bohren mit Helfer (2 Personen), Verdrahten allein.", 8, True)
+txt(24, 9.8, "Vor jedem Umstecken: Stecker raus.   Nichts erzwingen.   Bohren mit einem Helfer, Verdrahten allein.", 8, True)
 
 # --- Page 4: drill table ----------------------------------------------------------------------------
 c.showPage()
@@ -534,7 +538,11 @@ for i, (hx, hy, what, d) in enumerate(rows):
     x = 12 + col * col_w
     y = 180 - row * 4.8
     if row == 0:
-        txt(x, y + 5.5, "Nr  Zweck            Ø     links   unten", 7.5, True)
+        txt(x, y + 5.5, "Nr", 7.5, True)
+        txt(x + 7, y + 5.5, "Zweck", 7.5, True)
+        txt(x + 33, y + 5.5, "Ø", 7.5, True, anchor="right")
+        txt(x + 47, y + 5.5, "X links", 7.5, True, anchor="right")
+        txt(x + 60, y + 5.5, "Y unten", 7.5, True, anchor="right")
     txt(x, y, f"{i + 1:>2}", 7.5)
     txt(x + 7, y, WHAT_DE[what], 7.5)
     txt(x + 33, y, fmt(d if d != v08.M3_CLEAR else 3.5), 7.5, anchor="right")
@@ -589,7 +597,7 @@ for row in range(ROWS - 1, -1, -1):
         c.rect(MX * mm, MY * mm, TW * mm, TH * mm, stroke=1, fill=0)
         if a3 and row:
             mline(MX, MY, MX + TW, MY, 0.4, dash=(3, 1))
-            txt(MX, MY - 5, "Hier abschneiden, Grau bleibt an A1", 8, True)
+            txt(MX, MY - 9, "Hier abschneiden, Grau bleibt an A1", 8, True)
         # board edges (thick) where they fall on this tile
         for x in (0.0, FULL):
             if tx0 <= x <= tx0 + TW:
@@ -664,7 +672,7 @@ for row in range(ROWS - 1, -1, -1):
                 c.circle(x * mm, y * mm, 2.5 * mm)
             txt(MX + TW / 2, T(0, 186)[1] - 1, "10 mm Überlappung    ·    Passkreuze nicht bohren", 9, True, "centre")
             txt(MX, 22, "P6 Panel Ø6   ·   S6 Schiene Ø6   ·   H / G / U Ø3,5   ·   K4 Kabelbinder Ø4   ·   L10 Lüftung Ø10", 10)
-            txt(MX, 15, f"Maße in mm ab links unten. Dieses Blatt zeigt Y = {fmt(ty0)} bis {fmt(ty0 + TH)}. Nur beschriftete Bohrungen und Fensterecken bohren.", 9)
+            txt(MX, 15, f"Maße in mm ab links unten. Dieses Blatt zeigt Y = {fmt(ty0)} bis {fmt(ty0 + TH)}. Nur Beschriftetes bohren. 4 Halterlöcher erst beim Anpassen.", 9)
             x, y = 300, 16
             mline(x, y, x + 100, y, 0.7)
             mline(408, 90, 408, 190, 0.7)

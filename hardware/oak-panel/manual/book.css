@@ -148,7 +148,7 @@ figcaption,
     margin: 12px 0;
   }
   figure svg {
-    height: 82mm;
+    height: 64mm;
   }
   h2 {
     font-size: 28px;
@@ -485,4 +485,70 @@ figcaption,
 }
 .pdfs.inline {
   margin: 10px 0 0;
+}
+/* IKEA-style step pages: parts strip, one short line, details on demand */
+.ikea h3 span {
+  font-size: 22px;
+  padding: 4px 13px;
+}
+.parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.part {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #d7dfde;
+  border-radius: 8px;
+  padding: 3px 9px 3px 4px;
+  background: #fbfcfc;
+}
+.part svg {
+  width: 30px;
+  height: 30px;
+  background: none;
+}
+.part b {
+  font-size: 18px;
+}
+.part small {
+  font-size: 13px;
+  color: #46606d;
+}
+.ok {
+  font-size: 17px;
+  line-height: 1.35;
+  margin: 8px 0 4px;
+  font-weight: 600;
+}
+figure details {
+  font-size: 15px;
+  color: #3d5260;
+}
+figure details summary {
+  cursor: pointer;
+  color: #006855;
+  font-weight: bold;
+  padding: 4px 0;
+}
+figure details p {
+  margin: 4px 0 0;
+}
+@media print {
+  .part svg {
+    width: 22px;
+    height: 22px;
+  }
+  .ok {
+    font-size: 14px;
+  }
+  figure details {
+    font-size: 12px;
+  }
+  figure details summary {
+    display: none;
+  }
 }
