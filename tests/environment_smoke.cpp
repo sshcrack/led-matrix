@@ -169,6 +169,7 @@ void layering()
 
     const RuntimeInputs::Snapshot reports({{"environment",
                                             {.available = true,
+                                             .ttl_seconds = std::nullopt,
                                              .signals = {{"latitude", 52.52},
                                                          {"longitude", 13.405},
                                                          {"weather_unix", 10000.0},
