@@ -13,6 +13,7 @@
 #include "scenes/MurmurationScene.h"
 #include "scenes/NewYearScene.h"
 #include "scenes/RailwayViaductScene.h"
+#include "scenes/RiverVillageScene.h"
 #include "scenes/SeasonScenes.h"
 #include "scenes/SpaceStationWindowScene.h"
 #include "scenes/SportScenes.h"
@@ -35,6 +36,7 @@ vector<std::unique_ptr<SceneWrapper>> HobbyPlugin::create_scenes()
     wrappers.push_back(std::make_unique<HobbySceneWrapper<ForestPathScene>>());
     wrappers.push_back(std::make_unique<HobbySceneWrapper<CottageScene>>());
     wrappers.push_back(std::make_unique<HobbySceneWrapper<RailwayViaductScene>>());
+    wrappers.push_back(std::make_unique<HobbySceneWrapper<RiverVillageScene>>());
     wrappers.push_back(std::make_unique<HobbySceneWrapper<HarbourScene>>());
     wrappers.push_back(std::make_unique<HobbySceneWrapper<DesertDunesScene>>());
     wrappers.push_back(std::make_unique<HobbySceneWrapper<SpaceStationWindowScene>>());
