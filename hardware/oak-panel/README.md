@@ -33,7 +33,7 @@ the pine box and the HDF.
   the sheet is lowered with them (the tubes cannot be placed blind under a wired sheet).
 - Under the sheet (Z 16–34): five Hailege 24 V → 5.2 V buck boards (measured 63.3 × 27.6 ×
   11.8 mm, leads clipped to 1.5 mm; 67 × 30 × 13 mm envelope on 2 mm foam tape, two ties each),
-  two fuse holders (7.5 A input, 3 A halo; their tie holes are marked at the dry fit), two WAGO 221-415 and four 221-413 plus two 221-413 socket joins to locate at dry fit (each 24 V polarity
+  two fuse holders (7.5 A input with a tie-hole pair on the template; 3 A halo on foam tape), two WAGO 221-415 and four 221-413 plus two 221-413 socket joins to locate at dry fit (each 24 V polarity
   needs six ports; board 5's output splits to the Pi and the halo). Wiring:
   [`../wiring/README.md`](../wiring/README.md). `make-v08.py` keeps free: wire room at both board
   ends (20 mm), fuse leads (12 + 30 mm), WAGO wire entry (20 mm), the DC socket pigtail (25 mm),

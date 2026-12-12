@@ -432,7 +432,7 @@ step(
   {
     h: 270,
     parts: [['Ø2', 'Bohrer', 'drill']],
-    ok: 'Durchs Papier, gerade, an jedem Kreuz mit Buchstabe: 90 Löcher. Papier bleibt noch drauf.',
+    ok: 'Durchs Papier, gerade, an jedem Kreuz mit Buchstabe: 92 Löcher. Papier bleibt noch drauf.',
     warn: 'Nie auf den Panels bohren. Immer Restholz unterlegen.',
   },
 )
@@ -441,7 +441,7 @@ step(
   [
     ['P  S', 6, '22×'],
     ['H  G  U', 3.5, '24×'],
-    ['K', 4, '16×'],
+    ['K', 4, '18×'],
     ['L', 10, '28×'],
   ]
     .map(([l, d, c], i) => {
@@ -464,7 +464,7 @@ step(
       ['Ø6', '', 'drill'],
       ['Ø10', '', 'drill'],
     ],
-    ok: 'Jedes Loch hat die Größe, die neben seinem Kreuz steht. Zusammen 90 Löcher.',
+    ok: 'Jedes Loch hat die Größe, die neben seinem Kreuz steht. Zusammen 92 Löcher.',
     d: 'Mit dem kleinsten Bohrer anfangen und durch alle Löcher seiner Buchstaben gehen, dann den nächsten. P = Panelschrauben, S = Schienen, H = Halo-Teile, G = Gehäuse, U = Puffer, K = Kabelbinder, L = Lüftung. Die Kreise am Fenster kommen im nächsten Schritt.',
   },
 )
@@ -487,27 +487,6 @@ step(
     ok: 'Erst Pi + HAT mit Flachband-Steckern aufs Papierfenster halten: passt. Dann Ecken Ø8 bohren und dazwischen sägen. Kanten entgraten.',
   },
 )
-step(
-  'Innenseite: Sicherungshalter anzeichnen und bohren',
-  g(0, 0, 0.65, layout(false)) +
-    dot(195, 63, 26, 'none', '#ff2d55') +
-    dot(194, 240, 26, 'none', '#ff2d55') +
-    r(340, 40, 300, 200, '#f1f5f5', 10) +
-    g(430, 110, 1, fuse(0, 0, '7,5 A')) +
-    rep(2, (i) => dot(410 + 130 * i, 131, 7, white, ink)) +
-    pencil(560, 130, 30) +
-    t(490, 200, 'je 2 Löcher Ø4, links + rechts', 16),
-  {
-    h: 265,
-    parts: [
-      ['2', 'Sicherungshalter', 'paper'],
-      ['Ø4', '4 Löcher', 'drill'],
-    ],
-    ok: 'Schablone ab, Brett wenden. Halter wie im Bild auflegen, je 2 Löcher anzeichnen, Ø4 bohren. Durch sie geht später der Binder.',
-    d: 'Die genaue Lage: 3 A rechts oben neben dem Fenster, 7,5 A rechts unten (Plan in Kapitel C). Beide Kappen müssen sich später aufdrehen lassen.',
-  },
-)
-
 chapter(
   'build',
   'C',
@@ -627,7 +606,7 @@ step(
   'Sicherungshalter und WAGOs festmachen',
   g(40, 60, 1.4, fuse(0, 0, '7,5 A')) +
     tie(30, 50, 150, 80) +
-    t(110, 190, 'Halter: 1 Binder', 16) +
+    t(110, 190, '7,5 A: Binder · 3 A: Schaumband', 16) +
     rep(4, (i) =>
       g(
         300 + 90 * (i % 2),
@@ -641,10 +620,10 @@ step(
   {
     h: 260,
     parts: [
-      ['2×', 'Kabelbinder', 'tie'],
+      ['1×', 'Kabelbinder', 'tie'],
       ['6+2', 'WAGO', 'tape'],
     ],
-    ok: `Halter mit Binder, WAGOs mit Schaumband, alle an ihrem Platz aus ${ref(sMap)}. Die Sicherungskappen lassen sich drehen.`,
+    ok: `7,5-A-Halter mit einem Binder durch seine zwei K-Löcher. 3-A-Halter und WAGOs mit Schaumband, alle an ihrem Platz aus ${ref(sMap)}. Die Sicherungskappen lassen sich drehen.`,
     d: 'Zwei 5er (Panel-Verteiler) und sechs 3er. Die zwei Reserve-WAGOs bleiben lose in der Kiste.',
   },
 )

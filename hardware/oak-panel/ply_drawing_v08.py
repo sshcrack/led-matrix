@@ -262,7 +262,7 @@ lines(158, 181, [
     "",
     "## Unterlagen",
     f"Bohrtabelle S. 3, Schablonen {paper_name}.",
-    "Bauanleitung: v08-workshop.html, Schritt 1-38",
+    "Bauanleitung: v08-workshop.html (Browser)",
 ], 9, 4.55)
 
 # --- Page 3: drill table ----------------------------------------------------------------------------
@@ -412,7 +412,7 @@ for row in range(ROWS - 1, -1, -1):
                 c.circle(x * mm, y * mm, 2.5 * mm)
             txt(MX + TW / 2, T(0, 186)[1] - 1, "10 mm Überlappung    ·    Passkreuze nicht bohren", 9, True, "centre")
             txt(MX, 22, "P6 Panel Ø6   ·   S6 Schiene Ø6   ·   H / G / U Ø3,5   ·   K4 Kabelbinder Ø4   ·   L10 Lüftung Ø10", 10)
-            txt(MX, 15, f"Maße in mm ab links unten. Dieses Blatt zeigt Y = {fmt(ty0)} bis {fmt(ty0 + TH)}. Nur Beschriftetes bohren. 4 Halterlöcher erst beim Anpassen.", 9)
+            txt(MX, 15, f"Maße in mm ab links unten. Dieses Blatt zeigt Y = {fmt(ty0)} bis {fmt(ty0 + TH)}. Nur Beschriftetes bohren.", 9)
             x, y = 300, 16
             mline(x, y, x + 100, y, 0.7)
             mline(408, 90, 408, 190, 0.7)

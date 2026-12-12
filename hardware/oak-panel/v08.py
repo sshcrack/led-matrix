@@ -234,8 +234,9 @@ def cable_zones():
 
 
 def tie_holes():
-    """[(x, y)] global: pairs of tie holes across each board. The fuse holders get theirs drilled at
-    the dry fit, where the wired holder actually lies and both faces of the hole are free."""
+    """[(x, y)] global: pairs of tie holes across each board, then one pair across the 7.5 A holder.
+    The 3 A holder sits on foam tape: a hole below it would come out under the pod, and above the pod
+    there is no room for a pair (the top-left HUB75 plugs are 30 mm above the pod)."""
     out = []
     for x0, x1, y0, y1 in board_rects().values():
         xm = (x0 + x1) / 2
@@ -249,6 +250,9 @@ def tie_holes():
             merged[near[0]] = ((mx + x) / 2, (my + y) / 2)
         else:
             merged.append((x, y))
+    for name in ["input fuse 7.5 A"]:
+        x0, x1, y0, y1 = fuse_rect(name)
+        merged += [((x0 + x1) / 2, y0 - 3.0), ((x0 + x1) / 2, y1 + 3.0)]
     return merged
 
 
