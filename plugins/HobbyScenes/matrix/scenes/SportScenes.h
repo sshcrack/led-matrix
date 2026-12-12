@@ -36,7 +36,7 @@ class BasketballScene final : public AudioHobbyScene {
     bool onFire_ = false;
     std::array<Point, 10> trail_{};
     int trailHead_ = 0;
-    std::array<float, 12> backgroundKey_{};
+    EnvironmentKey backgroundKey_{};
     void build_background();
     void release(float handX, float handY);
 
@@ -73,7 +73,7 @@ class SoccerScene final : public AudioHobbyScene {
     std::vector<float> waveWeight_;  // crowd wave weight per column (this frame)
     // Pitch rectangle in pixels.
     float x0_ = 0, x1_ = 0, y0_ = 0, y1_ = 0;
-    std::array<float, 12> backgroundKey_{};
+    EnvironmentKey backgroundKey_{};
     void build_background();
     void kickoff(int team);
     void decide();

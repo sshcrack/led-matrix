@@ -13,7 +13,7 @@ class RailwayViaductScene final : public HobbySceneBase {
     std::vector<float> backdrop_;  // sky, valley, viaduct; rebuilt when the look changes
     std::vector<uint8_t> sky_;     // 1 where open sky shows through the backdrop
     std::vector<uint8_t> water_;   // 1 where open water shows through the backdrop
-    std::array<float, 12> backdropKey_{};
+    EnvironmentKey backdropKey_{};
     std::vector<Ripple> ripples_;
     Environment::SeasonalDrift drift_;
     float cycle_ = 0.0f;

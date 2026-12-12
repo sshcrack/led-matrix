@@ -348,6 +348,12 @@ Conditions conditions_from(const RuntimeInputs::Snapshot &snap, std::chrono::sys
             }
         }
         c = conditions_at(*lat, *lon, now, report, offset);
+        if (const auto wet = snap.number(id, "last_rain_unix"); report && wet) {
+            const double seconds = std::chrono::duration<double>(now.time_since_epoch()).count() - *wet;
+            constexpr double drying_seconds = 90 * 60;
+            if (seconds >= 0 && seconds < drying_seconds)
+                c.residual_wetness = static_cast<float>(0.6 * (1.0 - seconds / drying_seconds));
+        }
     }
 
     c.forced_time = parse_time_of_day(snap.text(id, "time_override").value_or("auto"));

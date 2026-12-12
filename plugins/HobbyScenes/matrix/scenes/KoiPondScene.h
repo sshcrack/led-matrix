@@ -34,7 +34,7 @@ class KoiPondScene final : public HobbySceneBase {
     std::vector<float> depth_;     // 0 outside the water, 0..1 towards the deep middle
     std::vector<float> canopy_;    // maple crown, rgb + alpha per pixel
     std::vector<float> ice_;       // ice cover alpha per pixel
-    std::array<float, 12> backdropKey_{};
+    EnvironmentKey backdropKey_{};
     std::vector<Koi> koi_;
     std::vector<Ripple> ripples_;
     std::vector<Pad> pads_;

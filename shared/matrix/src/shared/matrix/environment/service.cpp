@@ -255,6 +255,8 @@ void Service::publish_locked()
         s["snow_depth_m"] = static_cast<double>(weather_->snow_depth_m);
         s["precipitation_mm"] = static_cast<double>(weather_->precipitation_mm);
         s["utc_offset_seconds"] = static_cast<std::int64_t>(weather_->utc_offset_seconds);
+        if (last_rain_)
+            s["last_rain_unix"] = std::chrono::duration<double>(last_rain_->time_since_epoch()).count();
         s["weather_unix"] = std::chrono::duration<double>(weather_at_.time_since_epoch()).count();
     }
     RuntimeInputs::set_available(RuntimeInputIds::Environment, true, std::move(s));
@@ -287,8 +289,10 @@ void Service::run()
             lon_ = lon;
             location_label_ = label;
             location_source_ = source;
-            if (moved)
+            if (moved) {
                 weather_.reset();
+                last_rain_.reset();
+            }
             next_locate = Clock::now();
             next_weather = Clock::now();
             last_error_.clear();
@@ -340,6 +344,10 @@ void Service::run()
                 if (report) {
                     weather_ = *report;
                     weather_at_ = std::chrono::system_clock::now();
+                    const auto family = weather_from_wmo(weather_->wmo_code).first;
+                    if ((family == Weather::Rain || family == Weather::Drizzle || family == Weather::Storm) &&
+                        (weather_->precipitation_mm < 0 || weather_->precipitation_mm >= 0.05f))
+                        last_rain_ = weather_at_;
                     last_error_.clear();
                     next_weather = Clock::now() + kWeatherInterval;
                 } else {

@@ -33,7 +33,7 @@ class ChristmasMarketScene final : public AudioHobbyScene {
     std::vector<Stroller> people_;
     std::vector<Puff> steam_;
     std::vector<float> backdrop_;
-    std::array<float, 12> backdropKey_{};
+    EnvironmentKey backdropKey_{};
     float horizon_ = 0.0f, steamCarry_ = 0.0f;
     void build_backdrop();
 
@@ -57,7 +57,7 @@ class ChristmasSleighScene final : public HobbySceneBase {
     std::vector<Spark> trail_;
     std::vector<float> backdrop_;
     std::vector<uint8_t> sky_;  // 1 where open sky shows through the backdrop
-    std::array<float, 12> backdropKey_{};
+    EnvironmentKey backdropKey_{};
     float horizon_ = 0.0f, smokeCarry_ = 0.0f;
     float sleighT_ = 0.35f;     // 0..1 across the sky, < 0 waiting
     float sleighWait_ = 0.0f;

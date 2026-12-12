@@ -172,3 +172,12 @@ For every new or changed scene, decide and verify:
 - [ ] **Preview spec?** Fixtures declared; deterministic under `--virtual-time-only`.
 - [ ] **Startup look?** Complete within 3 s and alive after 60 s+, for every variant (`scene_startup_liveness` passes; GIF checked).
 - [ ] **Media and review:** silent video in the PR, blind visual review at 8+ (or stalled and shipped).
+
+### After rain
+
+Use `Look::wetness` for puddles and reflections, and `Look::rain` for drops
+and splashes. In automatic weather, wet surfaces fade over 90 minutes from
+the last rainy observation. The environment service remembers that timestamp
+in memory and shares it with workers, so changing scenes does not reset it.
+Changing location or restarting the service clears that history. Fixed weather
+looks and scenes that exclude rain stay independent of recent showers.

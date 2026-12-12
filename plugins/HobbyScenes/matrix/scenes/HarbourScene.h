@@ -19,7 +19,7 @@ class HarbourScene final : public HobbySceneBase {
     std::vector<uint8_t> sky_;     // 1 where open sky shows (clouds paint there)
     std::vector<uint8_t> water_;   // 1 where open water shows
     std::vector<uint8_t> pier_;    // 1 on the pier (hides a far boat behind it)
-    std::array<float, 12> backdropKey_{};
+    EnvironmentKey backdropKey_{};
     std::vector<Gull> gulls_;
     std::vector<Ripple> ripples_;
     float voyage_ = 0.0f;  // seconds into the departure cycle

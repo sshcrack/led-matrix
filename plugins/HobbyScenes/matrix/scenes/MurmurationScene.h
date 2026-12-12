@@ -66,7 +66,7 @@ class MurmurationScene final : public HobbySceneBase {
     std::vector<uint8_t> sky_, water_;  // open sky / open water masks
     std::vector<float> reedTop_;        // per pixel column: top row of the reeds, or the canvas height
     std::vector<float> ink_;            // bird darkness per pixel this frame
-    std::array<float, 12> backdropKey_{};
+    EnvironmentKey backdropKey_{};
 
     PropertyPointer<int> birdCount_ = MAKE_PROPERTY_MINMAX("birds", int, 700, 150, 1200);
     PropertyPointer<bool> falconOn_ = MAKE_PROPERTY("falcon", bool, true);

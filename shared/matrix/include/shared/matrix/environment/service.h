@@ -64,6 +64,7 @@ private:
     std::string location_label_, location_source_;
     std::optional<WeatherReport> weather_;
     std::chrono::system_clock::time_point weather_at_{};
+    std::optional<std::chrono::system_clock::time_point> last_rain_;
     std::string last_error_;
 };
 
