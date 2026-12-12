@@ -1,0 +1,41 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bauanleitung · Matrix 128</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#192f34;background:#f6f6f1;font:15px/1.5 Arial,sans-serif}
+header,footer,.row,.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{height:66px;background:#142b31;color:white;padding:0 3vw;gap:15px}
+header b{font-size:18px;letter-spacing:-.7px}small,.tag{font:600 11px/1.5 Arial,sans-serif;letter-spacing:1px;text-transform:uppercase}
+header small{color:#b4d7cd}header i{background:repeating-linear-gradient(90deg,transparent 0 5px,#142b31 5px 8px),repeating-linear-gradient(#67e6c6 0 5px,#142b31 5px 8px);width:29px;height:29px}
+#progress{margin-left:auto}progress{width:90px;accent-color:#68dbba;height:8px}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,31vw,460px);min-height:calc(100dvh - 66px)}
+section{position:sticky;top:0;height:calc(100dvh - 66px);min-height:470px;display:flex;flex-direction:column;background:radial-gradient(#bac7c880 .8px,transparent 1px) 0 0/19px 19px,#e6ebe9}
+.tools,footer{padding:16px 3%;justify-content:center}button,select{cursor:pointer;color:inherit;background:#fff;border:1px solid #cbd6d3;border-radius:8px;padding:10px 13px;font-family:Arial,sans-serif;font-weight:550;font-size:13px;min-height:41px}
+button:hover,select:hover{border-color:#008b73}button.on,#next{background:#116855;color:white}button:disabled{opacity:.45}
+#stage{min-height:0;flex:1;position:relative}canvas{display:block;touch-action:none;width:100%;height:100%}
+#pick{text-align:center;font-size:13px;min-height:24px;padding:0 15px}
+footer{padding-top:8px}input{accent-color:#087960}aside{background:white;padding:26px;border-left:1px solid #d5dddb}
+select{width:100%;margin-bottom:26px}h1{font-size:clamp(23px,2.1vw,32px);line-height:1.13;letter-spacing:-1px;margin:10px 0 16px}
+.tag{color:#16715e}#parts{border-left:3px solid #e48d38;background:#fff5e7;padding:12px 14px;font-size:14px}
+#checks label{display:flex;gap:11px;padding:14px 0;border-bottom:1px solid #e0e6e5;cursor:pointer}
+#checks input{width:18px;height:18px;flex:none;margin-top:3px}label:has(:checked){color:#558079}
+.row{margin-top:22px;justify-content:space-between}#route{margin:10px 0}#route button{margin:2px}
+details{margin-top:20px;font-size:13px}summary{cursor:pointer}#reset{margin-top:14px}
+#legend{font-size:13px;font-weight:bold;color:#12654f}#note{font-size:13px;color:#496368}#warning{padding:1em;color:#9b3100}
+@media(max-width:800px){main{display:block}header{height:54px}header small,progress{display:none}section{height:48dvh;min-height:310px;position:relative}aside{padding:16px}.tools,footer{gap:4px;padding:6px}button{padding:7px 9px}select{margin-bottom:12px}input[type=range]{width:95px}}
+BOOK_CSS
+</style>
+<nav><a href="#top">Übersicht</a>NAV_DATA<button id="switch">3D-Modell</button></nav>
+<div id="book">BOOK_DATA</div>
+<div id="cadview" hidden>
+<header><i></i><b>Matrix 128</b><small>Werkstattanleitung / 0.8</small><span id="progress"></span><progress></progress></header>
+<main><section><div class="tools"><button id="angle">3D</button><button id="back">Hinten</button><button id="front">Vorne</button><button id="inside">Innen ↑</button><button id="zoom">Einpassen</button></div>
+<div id="stage"><div id="warning" hidden>3D braucht WebGL 2. Die Checkliste funktioniert trotzdem.</div></div>
+<div id="pick" aria-live="polite">Ziehen zum Drehen · Scrollen zum Zoomen · Teil antippen</div>
+<footer><small>Explosion</small><input type="range" min="0" max="100" value="44" aria-label="Explosionsansicht" id="spread"><button id="fix">Schrauben</button><button id="all">Alle Teile</button></footer></section>
+<aside><select id="step" aria-label="Montageschritt"></select><div class="tag" id="number"></div><h1></h1><div id="parts"></div><div id="route"></div><div id="legend"></div><div id="checks"></div>
+<p id="note"></p><div class="row"><button id="prev">← Zurück</button><button id="next">Nächster Schritt →</button></div>
+<details><summary>Legende &amp; Werkstattdateien</summary><p>Orange markiert die Schrauben des aktuellen Schritts. Platinen und Stecker sind gemessene Platzhalter-Boxen. Klemmenbilder unter „Verdrahtung“. Kabel vor dem Ablängen probeweise verlegen. Positionen sind von der Wandseite beschrieben.</p>
+<a href="https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-anleitung-A4.pdf">A4-Anleitung</a> · <a href="https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-bohrschablone-A3.pdf">A3-Schablonen</a>
+<p id="save">Checkliste wird auf diesem Gerät gespeichert.</p><button id="reset">Checkliste zurücksetzen</button></details></aside></main></div>
+<script id="cad" type="application/octet-stream">MODEL_DATA</script>
+<script>SCRIPT_DATA</script><!-- THREE_LICENSE --></html>

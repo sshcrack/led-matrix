@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v0.8 · LED panel wiring</title>
+<style>
+*{box-sizing:border-box}
+body{max-width:980px;margin:auto;padding:2rem;color:#17283b;font:16px/1.45 system-ui,sans-serif}
+h1,h2{line-height:1.15;margin:1.2em 0 .6em}
+h1{margin-top:0}h2{font-size:1.15rem}
+aside{background:#fff5d8;border-left:4px solid #d99012;padding:.8rem}
+.flow{display:flex;align-items:stretch;gap:.45rem;margin:.5rem 0}
+.flow span{flex:1;padding:.6rem;border:1px solid #bbcad5;border-radius:6px;background:#f3f7fa}
+.flow span+span:before{content:"→ ";font-weight:bold}
+.flow .input{background:#ffefeb;border-color:#eaa291}
+.flow .output{background:#e2f6ec;border-color:#85c1aa}
+.flow .signal{background:#e2f0ff;border-color:#84b1e4}
+small{display:block;color:#455669}a{color:#145c94}
+@media(max-width:640px){body{padding:1rem}.flow{flex-direction:column;gap:.12rem;margin:1rem 0}.flow span+span:before{content:"↓ "}}
+@media print{body{font-size:10pt;padding:0}.flow,aside{break-inside:avoid}h2{break-after:avoid}}
+</style>
+<main>
+<h1>LED panel · v0.8 wiring</h1>
+<aside><b>Prototype · five converters</b> · Disconnect power before changing wiring.
+Verify all four socket contacts with a meter before joining pairs. Check each unloaded output
+and confirm load voltage limits before connecting hardware. Keep all five positive outputs separate.
+See the <a href="README.md">wiring guide</a> for commissioning and open checks.</aside>
+<h2>01 &nbsp; DC input and distribution</h2>
+<p>Each WAGO pair uses one connector for positive and a separate connector for return.
+Arrows show power flow. Both fuses go in positive leads only.</p>
+<div class="flow"><span class="input">24 V brick → Kycon socket<small>Two + cups and two returns, individually insulated</small></span>
+<span>Join each polarity separately<small>Two wires in, one out per connector</small></span>
+<span class="input">7.5 A input fuse<small>Return bypasses fuse</small></span>
+<span>Feed pair · 221-413<small>Input, board 5, jumper</small></span></div>
+<div class="flow"><span>Feed pair · jumpers</span><span>Panel pair · 221-415<small>One jumper and four outputs per polarity</small></span><span class="input">Boards 1–4 · VIN±<small>One pair to each board</small></span></div>
+<h2>02 &nbsp; Converter outputs · rear view</h2>
+<p>Each panel takes VCC and GND from its own converter. In the top-right group the physical order from top to bottom is 5, 1, 2.</p>
+<div class="flow"><span>Panel pair</span><span>Board 1 · top right group</span><span class="output">Top-left panel</span></div>
+<div class="flow"><span>Panel pair</span><span>Board 2 · top right group</span><span class="output">Top-right panel</span></div>
+<div class="flow"><span>Panel pair</span><span>Board 3 · bottom left</span><span class="output">Bottom-left panel</span></div>
+<div class="flow"><span>Panel pair</span><span>Board 4 · bottom right</span><span class="output">Bottom-right panel</span></div>
+<div class="flow"><span>Feed pair · direct</span><span>Board 5 · top right group</span><span class="output">Pi and halo pair · 221-413<small>Board output, Pi branch, halo branch</small></span></div>
+<div class="flow"><span>Pi branch</span><span>Electrodragon VIN and GND</span><span class="output">Pi 3B · no simultaneous USB supply</span></div>
+<div class="flow"><span>Halo branch</span><span>3 A fuse on positive<small>Return goes directly to strip GND</small></span><span class="output">Strip input and Pro Micro RAW<small>1000 µF across strip input, observe polarity</small></span></div>
+<h2>03 &nbsp; Halo data · common ground</h2>
+<div class="flow"><span class="signal">Pi GPIO14 TX · pin 8</span><span>730 Ω → RXI (0)<small>Pro Micro GND to Electrodragon GND</small></span><span>Pro Micro pin 6 → 330 Ω</span><span class="signal">Strip DIN · top left<small>Four segments of ten in series</small></span></div>
+<p>Disconnect RAW before plugging USB into the Pro Micro. The earlier RAW bench result is outside the stated input spec. HUB75 ribbons are omitted here.</p>
+</main>
+</html>
