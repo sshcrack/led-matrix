@@ -22,7 +22,7 @@ class AllotmentScene final : public HobbySceneBase {
     std::vector<float> backdrop_;  // sky, field, shed, beds and crops; rebuilt when the look changes
     std::vector<uint8_t> sky_;     // 1 where open sky shows (clouds paint there)
     std::vector<uint8_t> field_;   // 1 where the far field shows (the tractor drives there)
-    std::array<float, 12> backdropKey_{};
+    EnvironmentKey backdropKey_{};
     std::array<Crow, 3> crows_{};
     float crowWait_ = 0.0f;
     float tractor_ = 0.0f;  // seconds into the tractor's cycle

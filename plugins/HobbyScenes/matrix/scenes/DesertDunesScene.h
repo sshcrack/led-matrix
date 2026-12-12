@@ -35,7 +35,7 @@ class DesertDunesScene final : public HobbySceneBase {
     std::vector<float> backdrop_, previous_;  // current and outgoing backdrop (sky and dunes)
     float fade_ = 0.0f;                       // weight of the outgoing backdrop during a crossfade
     std::vector<uint8_t> sky_;                // 1 where open sky shows through the backdrop
-    std::array<float, 12> backdropKey_{};
+    EnvironmentKey backdropKey_{};
     Build build_;
     // Per column, in pixels: the sand under the caravan's path, the top of the
     // nearer dunes that can hide it, and the skyline.

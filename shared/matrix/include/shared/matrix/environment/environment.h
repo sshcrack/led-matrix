@@ -44,6 +44,7 @@ struct Conditions {
     double moon_phase = 0.5;         // 0 new, 0.5 full, 1 new again
     double moon_illumination = 1.0;  // 0..1 lit fraction
     Weather weather = Weather::Clear;
+    float residual_wetness = 0.0f;   // wet ground remaining from a previous shower
     float weather_intensity = 0.0f;  // 0..1 within the family
     float cloud_cover = 0.0f;        // 0..1
     float temperature_c = 15.0f;

@@ -71,7 +71,8 @@ protected:
     void paint_weather(float raw_dt, float horizon, const Environment::Precipitation::GroundFn& ground = {});
     // True when the look moved enough that a cached backdrop must be redrawn
     // (every frame during a cross-fade, otherwise rarely). Updates `key`.
-    bool environment_changed(std::array<float, 12>& key) const;
+    using EnvironmentKey = std::array<float, 13>;
+    bool environment_changed(EnvironmentKey& key) const;
     // Figure clothing under the current light.
     void light_look(Look& look) const;
 

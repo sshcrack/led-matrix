@@ -167,6 +167,24 @@ void layering()
     check(look.weather == Weather::Rain && look.rain > 0.2f && look.season == Season::Autumn, "real weather and season apply");
     check(approx(look.sun_x, 0.5, 0.01), "a south sun is in the middle of the view");
 
+    const RuntimeInputs::Snapshot reports({{"environment",
+                                            {.available = true,
+                                             .ttl_seconds = std::nullopt,
+                                             .signals = {{"latitude", 52.52},
+                                                         {"longitude", 13.405},
+                                                         {"weather_unix", 10000.0},
+                                                         {"weather_code", 0.0},
+                                                         {"last_rain_unix", 10000.0}}}}});
+    const auto after = [&](int seconds) {
+        return conditions_from(reports, std::chrono::system_clock::time_point{std::chrono::seconds{10000 + seconds}});
+    };
+    const auto damp = after(2700);
+    look = target_look(damp, d, all, TimeChoice::AUTO, WeatherChoice::AUTO, SeasonChoice::AUTO);
+    check(approx(look.wetness, 0.3, 0.001) && look.rain == 0, "ground dries without new rainfall");
+    check(after(5400).residual_wetness == 0 && after(-1).residual_wetness == 0, "bounded drying interval");
+    check(!after(10801).weather_known, "stale weather discarded");
+    check(target_look(damp, d, all, TimeChoice::AUTO, WeatherChoice::CLEAR, SeasonChoice::AUTO).wetness == 0, "fixed clear look stays dry");
+
     // Global override beats the real world.
     c.forced_weather = Weather::Snow;
     c.forced_time = TimeOfDay::Night;

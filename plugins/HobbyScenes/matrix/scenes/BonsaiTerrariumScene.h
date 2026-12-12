@@ -33,7 +33,7 @@ class BonsaiTerrariumScene final : public HobbySceneBase {
     std::vector<float> fog_;       // condensation on the front glass, 0..1
     std::vector<float> fogTarget_;
     std::vector<uint8_t> glass_;  // 1 on the front pane, 2 on the gable pane
-    std::array<float, 12> lightKey_{};
+    EnvironmentKey lightKey_{};
     int growthStep_ = -1;
     float growthOffset_ = 0.0f;  // where in the growth cycle this showing starts
     float condensation_ = 0.5f;  // how much the glass fogs under this light

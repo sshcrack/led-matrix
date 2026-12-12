@@ -63,12 +63,12 @@ void HobbySceneBase::paint_weather(float raw_dt, float horizon, const Environmen
     lightning_.update_and_draw(s, env(), raw_dt, horizon);
 }
 
-bool HobbySceneBase::environment_changed(std::array<float, 12>& key) const
+bool HobbySceneBase::environment_changed(EnvironmentKey& key) const
 {
     const auto& L = env();
-    const std::array<float, 12> now{L.sun_elevation * 0.5f, L.sun_x * 40.0f, L.overcast * 20.0f, L.fog * 20.0f,
-                                    L.snow_cover * 20.0f, L.winter * 20.0f, L.autumn * 20.0f, L.spring * 20.0f,
-                                    L.clouds * 10.0f, L.storm * 20.0f, L.rain * 10.0f, L.moon_phase * 30.0f};
+    const EnvironmentKey now{L.sun_elevation * 0.5f, L.sun_x * 40.0f,      L.overcast * 20.0f, L.fog * 20.0f,    L.snow_cover * 20.0f,
+                             L.winter * 20.0f,       L.autumn * 20.0f,     L.spring * 20.0f,   L.clouds * 10.0f, L.storm * 20.0f,
+                             L.rain * 10.0f,         L.moon_phase * 30.0f, L.wetness * 20.0f};
     bool changed = false;
     for (size_t i = 0; i < now.size(); ++i)
         if (std::fabs(now[i] - key[i]) > 0.5f)

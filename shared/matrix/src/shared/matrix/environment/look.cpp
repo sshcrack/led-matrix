@@ -247,7 +247,6 @@ void derive_palette(Look &l)
     l.sun_color = k.sun;
     l.haze = mix(l.horizon, mix(l.horizon, Rgb{0.7f, 0.72f, 0.76f} * (0.15f + 0.85f * l.daylight), 0.6f), l.fog);
     l.lights = clamp01(smooth(6.0f, -5.0f, e) + 0.35f * l.storm + 0.15f * l.overcast * smooth(15.0f, 2.0f, e));
-    l.wetness = clamp01(l.rain * 1.2f);
 }
 
 Look target_look(const Conditions &c, const Defaults &d, const Adapt &a, TimeChoice tc, WeatherChoice wc,
@@ -350,6 +349,9 @@ Look target_look(const Conditions &c, const Defaults &d, const Adapt &a, TimeCho
     }
 
     l.occasions = c.occasions;
+    l.wetness = clamp01(l.rain * 1.2f);
+    if (real_weather && l.rain == 0 && l.snow == 0 && allowed(a, Weather::Rain))
+        l.wetness = c.residual_wetness;
     derive_palette(l);
     return l;
 }
@@ -407,6 +409,7 @@ const Look &SceneEnvironment::update(float dt)
         look_.morning = target.morning;
         look_.clouds = ease(look_.clouds, target.clouds, k);
         look_.overcast = ease(look_.overcast, target.overcast, k);
+        look_.wetness = ease(look_.wetness, target.wetness, k);
         look_.rain = ease(look_.rain, target.rain, k);
         look_.snow = ease(look_.snow, target.snow, k);
         look_.fog = ease(look_.fog, target.fog, k);

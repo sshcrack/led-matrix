@@ -36,7 +36,7 @@ class NewYearRooftopScene final : public HobbySceneBase {
     };
     std::vector<float> backdrop_;  // sky and skyline, rebuilt when the look changes
     std::vector<uint8_t> sky_;     // 1 where open sky shows (flash and smoke paint only there)
-    std::array<float, 12> backdropKey_{};
+    EnvironmentKey backdropKey_{};
     std::vector<Rocket> rockets_;
     std::vector<Spark> sparks_;
     std::vector<Puff> smoke_;

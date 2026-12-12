@@ -28,7 +28,7 @@ class HalloweenLaneScene final : public HobbySceneBase {
         float x, y, speed, len, closeness;  // not "near": a macro on Windows
     };
     std::vector<Streak> rain_;
-    std::array<float, 12> backdropKey_{};
+    EnvironmentKey backdropKey_{};
     std::array<Bat, 5> bats_{};
     float batPause_ = 0.0f;  // seconds until the next flight crosses
     Ghost ghost_;

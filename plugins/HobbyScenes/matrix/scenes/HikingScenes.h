@@ -72,7 +72,7 @@ class AlpineLakeScene final : public AudioHobbyScene {
     Stone stone_;
     float throwT_ = -1.0f, nextThrow_ = 14.0f, mist_ = 0.0f, nextFish_ = 5.0f;
     float horizon_ = 0.0f;
-    std::array<float, 12> backdropKey_{};
+    EnvironmentKey backdropKey_{};
     void build_backdrop();
     void start_throw();
 

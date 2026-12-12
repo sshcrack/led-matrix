@@ -27,7 +27,7 @@ class ForestPathScene final : public HobbySceneBase {
     std::vector<Tree> trees_;      // mid-ground, far to near
     std::vector<float> backdrop_;  // sky, hills, treeline, ground, path
     std::vector<uint8_t> sky_;     // 1 where open sky shows through the backdrop
-    std::array<float, 12> backdropKey_{};
+    EnvironmentKey backdropKey_{};
     Environment::SeasonalDrift drift_;
     float horizon_ = 0.0f;
     // Deer: wanders in, grazes, looks up, leaves.
@@ -74,7 +74,7 @@ class CottageScene final : public HobbySceneBase {
     std::vector<Spark> sparks_;
     std::vector<float> backdrop_;
     std::vector<uint8_t> sky_;  // 1 where open sky shows through the backdrop
-    std::array<float, 12> backdropKey_{};
+    EnvironmentKey backdropKey_{};
     Environment::SeasonalDrift drift_;
     float horizon_ = 0.0f, smokeCarry_ = 0.0f, nextFirework_ = 3.0f;
     PropertyPointer<Plugins::EnumProperty<CottageDecorations>> decorations_ =
