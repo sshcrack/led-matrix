@@ -136,8 +136,7 @@ namespace ConfigData {
         p.automatic_director_seed = j.value("automatic_director_seed", std::uint64_t{0});
         p.automatic_director_mode = j.contains("automatic_director_mode") && j.at("automatic_director_mode").is_string()
             ? j.at("automatic_director_mode").get<std::string>() : std::string("mixed");
-        if (p.automatic_director_mode != "mixed" && p.automatic_director_mode != "environment"
-            && p.automatic_director_mode != "party" && p.automatic_director_mode != "chill")
+        if (!ConfigData::valid_director_mode(p.automatic_director_mode))
             p.automatic_director_mode = "mixed";
         p.automatic_preferences = j.value("automatic_preferences", std::map<string, string>());
         p.update_settings = j.value("update_settings", UpdateSettings());

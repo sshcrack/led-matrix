@@ -19,12 +19,9 @@ public:
     SceneRenderer(RGBMatrixBase* matrix, TimeSource* time_source, FrameSink* sink, const std::atomic<bool>* exit_flag,
                   const std::atomic<bool>* interrupt_flag, DesktopHandoff* handoff = nullptr);
 
-    bool render_scene_phase(
-        std::shared_ptr<Scenes::Scene> scene,
-        FrameCanvas *&composite_offscreen_canvas,
-        tmillis_t end_ms,
-        std::function<bool()> inputs_still_available = {},
-        std::function<bool()> switch_requested = {});
+    bool render_scene_phase(std::shared_ptr<Scenes::Scene> scene, FrameCanvas*& composite_offscreen_canvas, tmillis_t end_ms,
+                            std::function<bool()> inputs_still_available = {}, std::function<bool()> switch_requested = {},
+                            bool* skipped = nullptr);
 
     void render_fallback();
 

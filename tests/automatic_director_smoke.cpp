@@ -764,7 +764,8 @@ int main()
     // Modes, real-world fit (fits:<id> tags) and holiday gating (occasion:<id>).
     {
         using Mode = AutomaticDirector::Mode;
-        for (const auto mode : {Mode::Mixed, Mode::Environment, Mode::Party, Mode::Chill})
+        for (const auto mode :
+             {Mode::Mixed, Mode::Environment, Mode::Party, Mode::Chill, Mode::Focus, Mode::Cinema, Mode::Sleep, Mode::Cozy})
             if (AutomaticDirector::parse_mode(AutomaticDirector::mode_name(mode)) != mode) {
                 std::cerr << "director mode name does not round-trip\n";
                 return 60;
@@ -791,6 +792,46 @@ int main()
                     return c.score;
             return std::nullopt;
         };
+        {
+            AutomaticDirector adaptive(12);
+            const auto view = [](std::string id, std::vector<std::string> tags) {
+                return std::make_shared<TestScene>(id, .2f, .1f, .2f, false, id, .2f, std::move(tags));
+            };
+            const auto cottage = view("cottage", {"calm", "cozy", "home"});
+            const auto dunes = view("dunes", {"calm", "desert"});
+            const auto room = view("room", {"calm", "cozy", "home"});
+            const auto ocean = view("ocean", {"calm", "sea"});
+            const std::vector<std::shared_ptr<Scenes::Scene>> views{dunes, room, ocean};
+            const auto inputs = RuntimeInputs::snapshot();
+            adaptive.record_played(cottage);
+            const auto before = adaptive.rank(views, inputs);
+            if (before.size() != 3 || *score_of(before, "dunes") <= *score_of(before, "ocean") ||
+                *score_of(before, "room") >= *score_of(before, "ocean")) {
+                std::cerr << "palette continuity or subject diversity missing\n";
+                return 91;
+            }
+            adaptive.report_outcome(dunes, {.render_load = std::nullopt, .skipped = true});
+            const auto after = adaptive.rank(views, inputs);
+            if (after.size() != 3 || *score_of(after, "dunes") >= *score_of(before, "dunes")) {
+                std::cerr << "skip should discourage a look without excluding it\n";
+                return 92;
+            }
+            adaptive.advance_journey(900001);
+            const auto recovered = adaptive.rank(views, inputs);
+            if (*score_of(recovered, "dunes") <= *score_of(recovered, "ocean")) {
+                std::cerr << "skip penalty did not expire\n";
+                return 93;
+            }
+            adaptive.set_mode(Mode::Chill);
+            const auto normal = adaptive.presentation_duration(cottage, inputs);
+            for (auto mood : {Mode::Sleep, Mode::Focus, Mode::Cinema, Mode::Cozy}) {
+                adaptive.set_mode(mood);
+                if (adaptive.presentation_duration(cottage, inputs) <= normal) {
+                    std::cerr << "quiet mood did not extend calm dwell\n";
+                    return 94;
+                }
+            }
+        }
         AutomaticDirector modes(11);
         if (score_of(modes.rank(pool, RuntimeInputs::snapshot()), "xmas")) {
             std::cerr << "holiday scene played without its holiday\n";

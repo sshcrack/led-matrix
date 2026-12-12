@@ -311,8 +311,9 @@ void CanvasCoordinator::run(std::shared_ptr<Scenes::Scene> pinned_scene)
 
         const auto scene_errors_before = automatic_mode
             ? Diagnostics::RuntimeDiagnostics::instance().scene_error_count(scene->get_name()) : 0;
-        bool early_exit = renderer_.render_scene_phase(
-            scene, composite, end_ms, std::move(inputs_still_available), std::move(director_switch_requested));
+        bool skipped = false;
+        bool early_exit = renderer_.render_scene_phase(scene, composite, end_ms, std::move(inputs_still_available),
+                                                       std::move(director_switch_requested), &skipped);
 
         advance_journey();
         if (automatic_mode) {
@@ -324,9 +325,10 @@ void CanvasCoordinator::run(std::shared_ptr<Scenes::Scene> pinned_scene)
             const bool interrupted = *interrupt_flag_ || *exit_flag_;
             const bool inputs_lost = !RuntimeInputs::satisfies(
                 scene->get_effective_runtime_inputs(), runtime_inputs_fn_());
-            const bool gave_up_early = early_exit && !director_switch_triggered && !interrupted && !inputs_lost
-                && time_source_->now_ms() - scene_started_ms < 3000;
+            const bool gave_up_early = early_exit && !skipped && !director_switch_triggered && !interrupted && !inputs_lost &&
+                                       time_source_->now_ms() - scene_started_ms < 3000;
             AutomaticDirector::PresentationOutcome outcome;
+            outcome.skipped = skipped;
             outcome.failed = gave_up_early
                 || diagnostics.scene_error_count(scene->get_name()) > scene_errors_before;
             if (const auto p95 = diagnostics.scene_render_p95(scene->get_name()); p95.has_value())

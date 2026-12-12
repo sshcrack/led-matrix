@@ -20,3 +20,20 @@ This recognizes changes in instrumentation without requiring a simultaneous perc
 - `section_tracker_smoke`: sustained changes, transient/percussion rejection, silence/resume, and multiple update cadences.
 - `audio_analyzer_benchmark`: full FFT/feature pipeline, a smooth instrumentation crossfade followed by a volume change, steady drums across 72–180 BPM, silence, noise, resume, and tempo changes.
 - Built-in shader smoke tests and the five-frame shader review workflow cover idle and music rendering at 128×128.
+
+## Automatic styles and feedback
+
+The style picker also offers Cozy (warm interiors and scenery), Cinema
+(landscapes and space), Focus (steady, minimal motion) and Sleep (low activity).
+These styles give scenes more time, up to 210 seconds. Sleep does not change
+panel brightness. Media timing and the render-cost cap still apply.
+
+For ordinary transitions the director uses tags such as garden, desert and
+night to estimate palette continuity. Repeating the same subject costs more
+than matching its palette earns. No frame capture is needed. A music drop can
+break the pattern. Diagnostics explain both adjustments.
+
+Skipping an automatic look lowers its score for 15 minutes of automatic
+playback, with the penalty fading linearly. This affects the exact variant,
+keeps it eligible in small collections, and clears on reseed or restart.
+Explicit favorites and hidden looks remain saved separately.

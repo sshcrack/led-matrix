@@ -216,6 +216,14 @@ std::optional<AutomaticDirector::Mode> AutomaticDirector::parse_mode(std::string
         return Mode::Environment;
     if (id == "party")
         return Mode::Party;
+    if (id == "cozy")
+        return Mode::Cozy;
+    if (id == "focus")
+        return Mode::Focus;
+    if (id == "cinema")
+        return Mode::Cinema;
+    if (id == "sleep")
+        return Mode::Sleep;
     if (id == "chill")
         return Mode::Chill;
     return std::nullopt;
@@ -227,6 +235,14 @@ const char* AutomaticDirector::mode_name(Mode mode)
         case Mode::Mixed: return "mixed";
         case Mode::Environment: return "environment";
         case Mode::Party: return "party";
+        case Mode::Cozy:
+            return "cozy";
+        case Mode::Focus:
+            return "focus";
+        case Mode::Cinema:
+            return "cinema";
+        case Mode::Sleep:
+            return "sleep";
         case Mode::Chill: return "chill";
     }
     return "mixed";
@@ -241,6 +257,19 @@ void AutomaticDirector::shape_for_mode(Context& c) const
             c.target_intensity = 0.18f + 0.30f * c.target_intensity;
             c.target_motion = 0.20f + 0.30f * c.target_motion;
             break;
+        case Mode::Sleep:
+            c.target_intensity = 0.08f;
+            c.target_motion = 0.06f;
+            break;
+        case Mode::Focus:
+            c.target_intensity = 0.20f;
+            c.target_motion = 0.12f;
+            break;
+        case Mode::Cinema:
+            c.target_intensity = 0.30f + 0.20f * c.target_intensity;
+            c.target_motion = 0.24f + 0.20f * c.target_motion;
+            break;
+        case Mode::Cozy:
         case Mode::Chill:
             c.target_intensity = 0.16f + 0.25f * c.target_intensity;
             c.target_motion = 0.16f + 0.25f * c.target_motion;

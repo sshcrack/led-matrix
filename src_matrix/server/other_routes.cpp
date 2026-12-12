@@ -332,7 +332,7 @@ std::unique_ptr<Server::router_t> Server::add_other_routes(std::unique_ptr<route
         try {
             const auto body = json::parse(req->body());
             if (!body.is_object() || !body.contains("mode") || !body["mode"].is_string())
-                return reply_with_error(req, "Expected {\"mode\": \"mixed|environment|party|chill\"}");
+                return reply_with_error(req, "Expected {\"mode\": \"mixed|environment|party|chill|cozy|focus|cinema|sleep\"}");
             if (!cfg->set_automatic_director_mode(body["mode"].template get<std::string>()))
                 return reply_with_error(req, "Could not persist the Automatic Mode style", restinio::status_internal_server_error());
             return reply_with_json(req, {{"mode", cfg->get_automatic_director_mode()}});
