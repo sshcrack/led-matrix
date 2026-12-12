@@ -810,7 +810,7 @@ int main()
                 std::cerr << "palette continuity or subject diversity missing\n";
                 return 91;
             }
-            adaptive.report_outcome(dunes, {.skipped = true});
+            adaptive.report_outcome(dunes, {.render_load = std::nullopt, .skipped = true});
             const auto after = adaptive.rank(views, inputs);
             if (after.size() != 3 || *score_of(after, "dunes") >= *score_of(before, "dunes")) {
                 std::cerr << "skip should discourage a look without excluding it\n";
