@@ -43,6 +43,7 @@ import { readFileSync } from 'node:fs'
 const REL = 'https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/'
 const PDF = {
   a3: REL + 'v08-bohrschablone-A3.pdf',
+  in3: REL + 'v08-innenschablone-A3.pdf',
   a4: REL + 'v08-anleitung-A4.pdf',
   book: REL + 'v08-workshop-A4.pdf',
 }
@@ -147,7 +148,7 @@ step(
   },
 )
 step(
-  'Bohrschablonen drucken und nachmessen',
+  'Beide Schablonen drucken und nachmessen',
   sheet(30, 40, 210, 150, 'A1') +
     sheet(260, 40, 210, 150, 'B1') +
     rep(2, (i) => r(140 + 230 * i, 170, 84, 7, ink, 1)) +
@@ -161,9 +162,9 @@ step(
     tick(620, 240, true, 1.2),
   {
     h: 280,
-    parts: [['2', 'A3-Blätter', 'paper']],
-    html: `<p class="pdfs inline"><a href="${PDF.a3}">Bohrschablonen A3 (2 Blätter)</a></p>`,
-    ok: 'A3 quer, 100 %. Auf beiden Blättern misst der schwarze Balken unten rechts genau 100 mm.',
+    parts: [['4', 'A3-Blätter', 'paper']],
+    html: `<p class="pdfs inline"><a href="${PDF.a3}">Bohrschablone A1 + B1 (Wandseite)</a><a href="${PDF.in3}">Innenschablone I1 + I2</a></p>`,
+    ok: 'A3 quer, 100 %. Auf allen vier Blättern misst der schwarze Balken unten rechts genau 100 mm.',
     d: 'Weicht ein Balken mehr als 0,3 mm ab: Druckereinstellung prüfen und neu drucken. Ein Copyshop kann A3 genau drucken.',
   },
 )
@@ -616,28 +617,20 @@ const insidePlan = (() => {
     t(475, 120, 'seine 2 K-Löcher', 15, ink, 'start') +
     r(442, 140, 22, 14, fill.Halter, 2, ink) +
     t(475, 152, '7,5 A: zwischen K-Löcher', 15, ink, 'start') +
-    t(475, 170, '3 A: nach Tabelle', 15, ink, 'start') +
+    t(475, 170, '3 A: Innenschablone', 15, ink, 'start') +
     r(442, 190, 22, 14, fill.WAGO, 2, ink) +
-    t(475, 202, 'WAGO: nach Tabelle', 15, ink, 'start') +
+    t(475, 202, 'WAGO: Innenschablone', 15, ink, 'start') +
     t(442, 260, 'Maßstäblich, aus dem CAD', 13, '#46606d', 'start')
   )
 })()
-const fmtmm = (v) => String(Math.round(v * 2) / 2).replace('.', ',')
-const insideTable =
-  '<table class="mtab"><thead><tr><th>Teil (ohne Loch)</th><th>Mitte X ab links</th><th>Mitte Y ab unten</th></tr></thead><tbody>' +
-  IN.parts
-    .filter(([kind, lab]) => kind === 'WAGO' || lab === '3 A')
-    .map(
-      ([kind, lab, x0, x1, y0, y1]) =>
-        `<tr><td>${kind === 'WAGO' ? '<b>' + WNO[lab] + '</b> WAGO ' + lab : '3-A-Halter'}</td><td>${fmtmm((x0 + x1) / 2)}</td><td>${fmtmm((y0 + y1) / 2)}</td></tr>`,
-    )
-    .join('') +
-  '</tbody></table>'
-const sMap = step('Brett wenden und die Plätze anzeichnen', insidePlan, {
+const sMap = step('Brett wenden, Innenschablone auflegen, Umrisse anzeichnen', insidePlan, {
   h: 450,
-  html: insideTable,
-  ok: 'Innenseite oben, OBEN bleibt oben. Wandler und 7,5-A-Halter liegen zwischen ihren gebohrten K-Löchern (rot). Für WAGOs und 3-A-Halter die Mitte mit Lineal ab Holzkante links und unten anzeichnen (Tabelle, Maße in mm, ± 5 mm reicht).',
-  d: 'Wandler 1–4 versorgen Panel P1–P4, Wandler 5 Pi und Halo. Jeden Wandler mit seiner Nummer beschriften. Bauteile oben, DC-Buchse rechts. Derselbe Plan steht auf Seite 4 der A4-Bohranleitung.',
+  parts: [
+    ['2', 'Innenschablone I1 + I2', 'paper'],
+    ['1', 'Bleistift', 'paper'],
+  ],
+  ok: 'I1 auf I2 kleben wie die Bohrschablone. Innenseite oben, OBEN oben, Holzkante auf die Brettkante: die grauen Kreise liegen genau über den gebohrten Löchern. Ankleben. Jeden bunten Umriss mit dem Cutter ausschneiden und innen mit Bleistift nachfahren. Schablone ab.',
+  d: 'Wandler 1–4 versorgen Panel P1–P4, Wandler 5 Pi und Halo. Jeden Wandler mit seiner Nummer beschriften. Bauteile oben, DC-Buchse rechts. Auf der Schablone: blau = Wandler (DC rechts), orange = Sicherungshalter, grau = WAGO (Pfeil = Seite, von der die Drähte kommen). Derselbe Plan mit Maßen steht auf Seite 4 der A4-Bohranleitung.',
 })
 step(
   'Wandler festmachen',
@@ -682,7 +675,7 @@ step(
       ['1×', 'Kabelbinder', 'tie'],
       ['6+2', 'WAGO', 'tape'],
     ],
-    ok: `7,5-A-Halter mit einem Binder durch seine zwei K-Löcher. 3-A-Halter und WAGOs mit Schaumband, auf ihren Bleistift-Kreuzen aus ${ref(sMap)}. Die Sicherungskappen lassen sich drehen.`,
+    ok: `7,5-A-Halter mit einem Binder durch seine zwei K-Löcher. 3-A-Halter und WAGOs mit Schaumband, auf ihren Bleistift-Umrissen aus ${ref(sMap)}. Die Sicherungskappen lassen sich drehen.`,
     d: 'Zwei 5er (Panel-Verteiler) und sechs 3er. Die zwei Reserve-WAGOs bleiben lose in der Kiste.',
   },
 )
@@ -1020,7 +1013,7 @@ const overview = `<article id="top" class="intro"><div class="folio">MATRIX 128�
       `<a class="chap ${c.id}" href="#${c.id}"><span class="cl">${c.letter}</span><b>${c.title}</b><small>${c.where} ${c.who} · Schritt ${c.from}–${c.from + c.steps.length - 1}</small></a>`,
   )
   .join('')}</div>
-<p class="pdfs"><b>Zum Drucken:</b><a href="${PDF.a3}">Bohrschablonen A3 (Schritt 2)</a><a href="${PDF.a4}">Einkaufsliste + Bohrtabelle A4</a><a href="${PDF.book}">Diese Anleitung als A4-Heft</a></p></article>`
+<p class="pdfs"><b>Zum Drucken:</b><a href="${PDF.a3}">Bohrschablone A3 (Schritt 2)</a><a href="${PDF.in3}">Innenschablone A3 (Schritt 2)</a><a href="${PDF.a4}">Einkaufsliste + Bohrtabelle A4</a><a href="${PDF.book}">Diese Anleitung als A4-Heft</a></p></article>`
 export const guide =
   overview +
   chapters

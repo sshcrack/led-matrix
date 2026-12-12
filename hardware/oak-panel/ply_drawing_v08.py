@@ -194,7 +194,7 @@ lines(lx, 170, [
     "S. 3  Bohrtabelle und Fenstermaße",
     "S. 4  Innenseite: wo die Teile liegen",
     "Bauanleitung: v08-workshop.html (Browser)",
-    "Schablonen: A3-Datei, Blatt 1 (A1) + 2 (B1)" if a3 else "S. 5-10  Schablonen A1 bis C2 (1:1)",
+    "Bohrschablone A1 + B1, Innenschablone I1 + I2 (A3)" if a3 else "S. 5-10  Schablonen A1 bis C2 (1:1)",
     "",
     "Die Übersicht ist verkleinert.",
     "Zum Übertragen die Schablonen verwenden.",
@@ -356,6 +356,7 @@ c.setFillColorRGB(0.8, 0.15, 0.15)
 c.circle((OX + 2) * mm, 13 * mm, 0.9 * mm, stroke=0, fill=1)
 txt(OX + 4, 12.2, "K-Löcher (gebohrt): Wandler und 7,5-A-Halter liegen genau zwischen ihren zwei K-Löchern.", 7.5)
 tx = 190
+txt(tx, 186, "Einfacher: Innenschablone I1 + I2 (A3)", 9, True)
 txt(tx, 182, "Ohne Löcher: Mitte anzeichnen", 10, True)
 txt(tx, 176, "Lineal ab Holzkante links und unten,", 8)
 txt(tx, 172, "Innenseite oben. ± 5 mm reicht.", 8)
@@ -383,154 +384,239 @@ lines(tx, y, [
 LABEL = {"panel screw": "P6", "M3 halo": "H3,5", "M3 pod": "G3,5", "M3 bumper": "U3,5", "M3 rail": "S6",
          "cable tie": "K4", "vent": "L10"}
 
-for row in range(ROWS - 1, -1, -1):
-    for col in range(COLS):
-        c.showPage()
-        c.setPageSize(landscape(A3 if a3 else A4))
-        tx0 = col * (TW - OVER)
-        ty0 = row * (TH - OVER)
-        name = f"{'ABC'[ROWS - 1 - row]}{col + 1}"
-        if a3:
-            # The centre seam would pass through the cable tie marks at Y=195.5.
-            # Put the overlap at Y=181..191, between the P and K rows.
-            ty0, TH = (181.0, FULL - 181.0) if row else (0.0, 181.0 + OVER)
-            assert all(y + d / 2 < 181 or y - d / 2 > 181 + OVER for _, y, _, d in holes)
-            assert wy0 > 181 + OVER
-            position = "OBEN" if row else "UNTEN"
-            txt(MX, 276, f"{name}   /   {position}     Rückwand 383 x 383 mm    ·    A3 quer    ·    1:1", 16, True)
-            txt(MX + TW, 276, f"v0.8    |    Blatt {2 - row} von 2", 11, anchor="right")
-            txt(MX, 266, "Wandseite nach oben. Bei 100 % drucken, ohne Seitenanpassung. Beide Prüflängen je Blatt müssen 100 ± 0,3 mm messen.", 11)
-            txt(MX, 257, "A1: Grau behalten! Am unteren Rand des grauen Streifens schneiden. Grau auf Grau über B1 legen. Beide Passkreuze ausrichten und kleben.", 10)
-        else:
-            header(f"Schablone {name} (1:1)  -  links {fmt(tx0)} bis {fmt(tx0 + TW)}, unten {fmt(ty0)} bis {fmt(ty0 + TH)}",
-                   "Mit 100 % drucken (nicht 'an Seite anpassen'), beide 100-mm-Balken nachmessen. Grau: 10 mm Überlappung "
-                   "mit der Nachbarschablone. A oben, C unten; 1 links, 2 rechts.")
-            tile_map(237, 113, 17, name)
+WAGO_ENTRY_IN = {WAGO_DE[n]: (-w[3][0], w[3][1]) for n, w in v08.WAGOS.items()}  # mirrored for the inside view
 
-        def T(x, y):
-            return MX + x - tx0, MY + y - ty0
 
-        def inside(x, y, m=0.0):
-            return tx0 - m <= x <= tx0 + TW + m and ty0 - m <= y <= ty0 + TH + m
-        # tile frame and overlap bands
-        c.setFillColorRGB(0.9, 0.9, 0.9)
-        if col > 0:
-            c.rect(MX * mm, MY * mm, OVER * mm, TH * mm, stroke=0, fill=1)
-        if col < COLS - 1:
-            c.rect((MX + TW - OVER) * mm, MY * mm, OVER * mm, TH * mm, stroke=0, fill=1)
-        if row > 0:
-            c.rect(MX * mm, MY * mm, TW * mm, OVER * mm, stroke=0, fill=1)
-        if row < ROWS - 1:
-            c.rect(MX * mm, (MY + TH - OVER) * mm, TW * mm, OVER * mm, stroke=0, fill=1)
-        c.setStrokeColorRGB(*GREY)
-        c.setLineWidth(0.2)
-        c.rect(MX * mm, MY * mm, TW * mm, TH * mm, stroke=1, fill=0)
-        if a3 and row:
-            mline(MX, MY, MX + TW, MY, 0.4, dash=(3, 1))
-            txt(MX, MY - 9, "Hier abschneiden, Grau bleibt an A1", 8, True)
-        # board edges (thick) where they fall on this tile
-        for x in (0.0, FULL):
-            if tx0 <= x <= tx0 + TW:
-                mline(*T(x, ty0), *T(x, ty0 + TH), 0.8)
-                txt(T(x, 0)[0] + (2 if x == 0 else -2), MY + TH / 2, "Holzkante", 7, anchor="left" if x == 0 else "right")
-        for y in (0.0, FULL):
-            if ty0 <= y <= ty0 + TH:
-                mline(*T(tx0, y), *T(tx0 + TW, y), 0.8)
-                txt(MX + TW / 2, T(0, y)[1] + (2 if y == 0 else -4), "Holzkante", 7, anchor="centre")
-        # 10 mm ticks along the bottom and left tile border with board coordinates
-        for v in range(0, int(FULL) + 1, 10):
-            if tx0 <= v <= tx0 + TW:
-                x, _ = T(v, 0)
-                mline(x, MY, x, MY - (3 if v % 50 == 0 else 1.5), 0.2)
-                if v % 50 == 0:
-                    txt(x, MY - 6, str(v), 6, anchor="centre")
-            if ty0 <= v <= ty0 + TH:
-                _, y = T(0, v)
-                mline(MX, y, MX - (3 if v % 50 == 0 else 1.5), y, 0.2)
-                if v % 50 == 0:
-                    txt(MX - 4, y - 1, str(v), 6, anchor="right")
-        # Clip the actual window outline so a tile seam never becomes a cut line.
-        c.saveState()
-        tile = c.beginPath()
-        tile.rect(MX * mm, MY * mm, TW * mm, TH * mm)
-        c.clipPath(tile, stroke=0)
-        c.setDash(3, 2)
-        c.setLineWidth(0.5)
+def outside_outlines(T, th):
+    """Drill sheets (wall side): dashed outlines of the parts screwed on this side."""
+    c.saveState()
+    clip = c.beginPath()
+    clip.rect(MX * mm, MY * mm, TW * mm, th * mm)
+    c.clipPath(clip, stroke=0)
+    c.setDash(4, 2)
+    c.setLineWidth(0.4)
+    c.setStrokeColorRGB(*GREY)
+    shapes = [("Gehäuse (Pi, Buchse)", (v08.POD["x0"], v08.POD["x1"], v08.POD["y0"], v08.POD["y1"]))]
+    for sx in (-1, 1):
+        cx, cy = v08.quadrant_centre(sx, 1)
+        b = v08.build_rail(sx).val().BoundingBox()
+        shapes.append(("Schiene", (cx + b.xmin, cx + b.xmax, cy + b.ymin, cy + b.ymax)))
+    for name, (x0, x1, y0, y1) in shapes:
+        a, b = T(x0 + E, y0 + E)
+        c.rect(a * mm, b * mm, (x1 - x0) * mm, (y1 - y0) * mm, stroke=1, fill=0)
+        txt(*T((x0 + x1) / 2 + E, y1 + E - (14 if name.startswith("Geh") else 5)), name, 8, anchor="centre", colour=GREY)
+    for bx, by in v08.BUMPERS:
+        x, y = T(bx + E, by + E)
+        c.circle(x * mm, y * mm, v08.BUMPER_D / 2 * mm, stroke=1, fill=0)
+        txt(x, y - v08.BUMPER_D / 2 - 3.5, "Puffer", 8, anchor="centre", colour=GREY)
+    c.restoreState()
+
+
+def inside_outlines(T, ty0, th):
+    """Inside sheets: each part's true-size outline, clipped to this sheet."""
+    c.saveState()
+    clip = c.beginPath()
+    clip.rect(MX * mm, MY * mm, TW * mm, th * mm)
+    c.clipPath(clip, stroke=0)
+    fills = {"Wandler": (0.74, 0.84, 0.97), "Halter": (0.98, 0.82, 0.64), "WAGO": (0.88, 0.89, 0.9)}
+    for kind, label, x0, x1, y0, y1 in inside_parts:
+        a, b = T(x0, y0)
+        c.setFillColorRGB(*fills[kind])
         c.setStrokeColorRGB(*INK)
-        x0, y0 = T(wx0, wy0)
-        c.rect(x0 * mm, y0 * mm, (wx1 - wx0) * mm, (wy1 - wy0) * mm, stroke=1, fill=0)
-        c.restoreState()
-        if inside((wx0 + wx1) / 2, (wy0 + wy1) / 2):
-            txt(*T((wx0 + wx1) / 2, (wy0 + wy1) / 2), "Fenster aussägen (Ecken Ø 8)", 8, anchor="centre")
-        for ex, ey in ((wx0 + 4, wy0 + 4), (wx1 - 4, wy0 + 4), (wx0 + 4, wy1 - 4), (wx1 - 4, wy1 - 4)):
-            if inside(ex, ey):  # starter holes just inside the cut lines, clear of the pod screws
-                px, py = T(ex, ey)
-                c.setDash()
-                c.circle(px * mm, py * mm, 4 * mm, stroke=1, fill=0)
-                mline(px - 1.5, py, px + 1.5, py, 0.2)
-                mline(px, py - 1.5, px, py + 1.5, 0.2)
-        # Dashed lines show the inside edge of each grey overlap strip.
-        if col > 0:
-            mline(MX + OVER, MY, MX + OVER, MY + TH, dash=(2, 2), col=GREY)
-        if col < COLS - 1:
-            mline(MX + TW - OVER, MY, MX + TW - OVER, MY + TH, dash=(2, 2), col=GREY)
-        if row > 0:
-            mline(MX, MY + OVER, MX + TW, MY + OVER, dash=(2, 2), col=GREY)
-        if row < ROWS - 1:
-            mline(MX, MY + TH - OVER, MX + TW, MY + TH - OVER, dash=(2, 2), col=GREY)
-        # holes: true-size circle, a cross through the centre, label
-        for hx, hy, what, d in holes:
-            if not inside(hx, hy):
-                continue
-            x, y = T(hx, hy)
-            c.setLineWidth(0.25)
-            rings = {3.5: (0, .39, .31), 4: (.62, .20, .04), 6: (.06, .23, .6), 10: (.43, .16, .55)}
-            c.setStrokeColorRGB(*rings.get(d, INK))
-            c.circle(x * mm, y * mm, d / 2 * mm, stroke=1, fill=0)
-            r = d / 2 + 3
-            mline(x - r, y, x + r, y, 0.15)
-            mline(x, y - r, x, y + r, 0.15)
-            c.setFillColorRGB(*INK)
-            c.circle(x * mm, y * mm, 0.35 * mm, stroke=0, fill=1)
-            txt(x + d / 2 + 1.2, y + 1.2, LABEL[what], 7 if a3 else 5.5, colour=GREY if not a3 else INK)
-        if a3:
-            for u in (30, FULL - 30):
-                x, y = T(u, 186)
-                mline(x - 4, y, x + 4, y, 0.6)
-                mline(x, y - 4, x, y + 4, 0.6)
-                c.setLineWidth(0.5)
-                c.circle(x * mm, y * mm, 2.5 * mm)
-            txt(MX + TW / 2, T(0, 186)[1] - 1, "10 mm Überlappung    ·    Passkreuze nicht bohren", 9, True, "centre")
-            txt(MX, 22, "P6 Panel Ø6   ·   S6 Schiene Ø6   ·   H / G / U Ø3,5   ·   K4 Kabelbinder Ø4   ·   L10 Lüftung Ø10", 10)
-            txt(MX, 15, f"Maße in mm ab links unten. Dieses Blatt zeigt Y = {fmt(ty0)} bis {fmt(ty0 + TH)}. Nur Beschriftetes bohren.", 9)
-            x, y = 300, 16
-            mline(x, y, x + 100, y, 0.7)
-            mline(408, 90, 408, 190, 0.7)
-            for i in range(11):
-                tick = 4 if i % 5 == 0 else 2
-                mline(x + 10 * i, y, x + 10 * i, y + tick, 0.5)
-                mline(408, 90 + 10 * i, 408 - tick / 2, 90 + 10 * i, 0.5)
-            txt(x + 50, 22, "100 mm", 10, True, "centre")
-            c.saveState()
-            c.translate(404 * mm, 140 * mm)
-            c.rotate(90)
-            txt(0, 0, "100 mm", 7, True, "centre")
-            c.restoreState()
+        c.setLineWidth(0.8)
+        c.rect(a * mm, b * mm, (x1 - x0) * mm, (y1 - y0) * mm, stroke=1, fill=1)
+        xm, ym = (x0 + x1) / 2, (y0 + y1) / 2
+        if kind == "Wandler":
+            txt(*T(xm, ym - 2), f"Wandler {label}", 11, True, anchor="centre")
+            txt(*T(x1 - 2, ym - 1.5), "DC", 8, True, anchor="right")
+            txt(*T(x0 + 2, ym - 1.5), "USB", 8, True)
+        elif kind == "Halter":
+            txt(*T(xm, ym - 1.5), f"{label} Sicherung", 9, True, anchor="centre")
+            txt(*T(xm, y0 + 2), "Kabel links + rechts", 6.5, anchor="centre")
         else:
-            # scale bar
-            mline(MX + 120, 14, MX + 220, 14, 0.5)
-            for i in range(11):
-                mline(MX + 120 + 10 * i, 14, MX + 120 + 10 * i, 14 + (3 if i % 5 == 0 else 1.6), 0.3)
-            txt(MX + 170, 18.5, "100 mm: nachmessen", 7, anchor="centre")
-            mline(222, 35, 222, 135, 0.5)  # vertical bar: printers can scale the two axes differently
-            for i in range(11):
-                mline(222, 35 + 10 * i, 222 + (3 if i % 5 == 0 else 1.6), 35 + 10 * i, 0.3)
+            no = WNO[label]
+            txt(*T(xm, ym + 1), no, 9, True, anchor="centre")
+            txt(*T(xm, ym - 3.5), label, 6, anchor="centre")
+            dx, dy = WAGO_ENTRY_IN[label]
+            ex, ey = (x1 + 6, ym) if dx > 0 else (x0 - 6, ym) if dx < 0 else (xm, y1 + 6) if dy > 0 else (xm, y0 - 6)
+            px, py = T(ex, ey)
+            qx, qy = T(xm + (ex - xm) * 0.55, ym + (ey - ym) * 0.55)
+            mline(px, py, qx, qy, 0.6)
+            mline(qx, qy, qx + (px - qx) * 0.3 + (py - qy) * 0.3, qy + (py - qy) * 0.3 - (px - qx) * 0.3, 0.6)
+            mline(qx, qy, qx + (px - qx) * 0.3 - (py - qy) * 0.3, qy + (py - qy) * 0.3 + (px - qx) * 0.3, 0.6)
+    c.restoreState()
+
+
+for inner in ((False, True) if a3 else (False,)):
+    for row in range(ROWS - 1, -1, -1):
+        for col in range(COLS):
+            c.showPage()
+            c.setPageSize(landscape(A3 if a3 else A4))
+            tx0 = col * (TW - OVER)
+            ty0 = row * (TH - OVER)
+            name = f"{'ABC'[ROWS - 1 - row]}{col + 1}"
+            if inner:
+                name = f"I{2 - row}"
+            if a3:
+                # The centre seam would pass through the cable tie marks at Y=195.5.
+                # Put the overlap at Y=181..191, between the P and K rows.
+                ty0, TH = (181.0, FULL - 181.0) if row else (0.0, 181.0 + OVER)
+                assert all(y + d / 2 < 181 or y - d / 2 > 181 + OVER for _, y, _, d in holes)
+                assert wy0 > 181 + OVER
+                position = "OBEN" if row else "UNTEN"
+                side = "INNENSEITE (zu den Panels)" if inner else "Rückwand 383 x 383 mm"
+                txt(MX, 276, f"{name}   /   {position}     {side}    ·    A3 quer    ·    1:1", 16, True)
+                txt(MX + TW, 276, f"v0.8    |    {'Innen-' if inner else ''}Blatt {2 - row} von 2", 11, anchor="right")
+                if inner:
+                    txt(MX, 266, "Erst nach dem Bohren. Innenseite nach oben, OBEN oben. Holzkante auf die Brettkante: die Kreise liegen über den gebohrten Löchern.", 11)
+                    txt(MX, 257, "I1: Grau behalten, unten am Grau schneiden, Grau auf Grau über I2 kleben. Dann jeden farbigen Umriss ausschneiden, auflegen, innen mit Bleistift nachfahren.", 10)
+                else:
+                    txt(MX, 266, "Wandseite nach oben. Bei 100 % drucken, ohne Seitenanpassung. Beide Prüflängen je Blatt müssen 100 ± 0,3 mm messen.", 11)
+                    txt(MX, 257, "A1: Grau behalten! Am unteren Rand des grauen Streifens schneiden. Grau auf Grau über B1 legen. Beide Passkreuze ausrichten und kleben.", 10)
+            else:
+                header(f"Schablone {name} (1:1)  -  links {fmt(tx0)} bis {fmt(tx0 + TW)}, unten {fmt(ty0)} bis {fmt(ty0 + TH)}",
+                       "Mit 100 % drucken (nicht 'an Seite anpassen'), beide 100-mm-Balken nachmessen. Grau: 10 mm Überlappung "
+                       "mit der Nachbarschablone. A oben, C unten; 1 links, 2 rechts.")
+                tile_map(237, 113, 17, name)
+
+            def T(x, y):
+                return MX + x - tx0, MY + y - ty0
+
+            def F(x):  # wall-view X to the view of this sheet (the inside sheets are mirrored)
+                return FULL - x if inner else x
+
+            def inside(x, y, m=0.0):
+                return tx0 - m <= x <= tx0 + TW + m and ty0 - m <= y <= ty0 + TH + m
+            # tile frame and overlap bands
+            c.setFillColorRGB(0.9, 0.9, 0.9)
+            if col > 0:
+                c.rect(MX * mm, MY * mm, OVER * mm, TH * mm, stroke=0, fill=1)
+            if col < COLS - 1:
+                c.rect((MX + TW - OVER) * mm, MY * mm, OVER * mm, TH * mm, stroke=0, fill=1)
+            if row > 0:
+                c.rect(MX * mm, MY * mm, TW * mm, OVER * mm, stroke=0, fill=1)
+            if row < ROWS - 1:
+                c.rect(MX * mm, (MY + TH - OVER) * mm, TW * mm, OVER * mm, stroke=0, fill=1)
+            c.setStrokeColorRGB(*GREY)
+            c.setLineWidth(0.2)
+            c.rect(MX * mm, MY * mm, TW * mm, TH * mm, stroke=1, fill=0)
+            if a3 and row:
+                mline(MX, MY, MX + TW, MY, 0.4, dash=(3, 1))
+                txt(MX, MY - 9, f"Hier abschneiden, Grau bleibt an {'I1' if inner else 'A1'}", 8, True)
+            # board edges (thick) where they fall on this tile
+            for x in (0.0, FULL):
+                if tx0 <= x <= tx0 + TW:
+                    mline(*T(x, ty0), *T(x, ty0 + TH), 0.8)
+                    txt(T(x, 0)[0] + (2 if x == 0 else -2), MY + TH / 2, "Holzkante", 7, anchor="left" if x == 0 else "right")
+            for y in (0.0, FULL):
+                if ty0 <= y <= ty0 + TH:
+                    mline(*T(tx0, y), *T(tx0 + TW, y), 0.8)
+                    txt(MX + TW / 2, T(0, y)[1] + (2 if y == 0 else -4), "Holzkante", 7, anchor="centre")
+            # 10 mm ticks along the bottom and left tile border with board coordinates
+            for v in range(0, int(FULL) + 1, 10):
+                if tx0 <= v <= tx0 + TW:
+                    x, _ = T(v, 0)
+                    mline(x, MY, x, MY - (3 if v % 50 == 0 else 1.5), 0.2)
+                    if v % 50 == 0:
+                        txt(x, MY - 6, str(v), 6, anchor="centre")
+                if ty0 <= v <= ty0 + TH:
+                    _, y = T(0, v)
+                    mline(MX, y, MX - (3 if v % 50 == 0 else 1.5), y, 0.2)
+                    if v % 50 == 0:
+                        txt(MX - 4, y - 1, str(v), 6, anchor="right")
+            # Clip the actual window outline so a tile seam never becomes a cut line.
             c.saveState()
-            c.translate(219 * mm, 85 * mm)
-            c.rotate(90)
-            txt(0, 0, "100 mm: nachmessen", 7, anchor="centre")
+            tile = c.beginPath()
+            tile.rect(MX * mm, MY * mm, TW * mm, TH * mm)
+            c.clipPath(tile, stroke=0)
+            c.setDash(3, 2)
+            c.setLineWidth(0.5)
+            c.setStrokeColorRGB(*INK)
+            x0, y0 = T(min(F(wx0), F(wx1)), wy0)
+            c.rect(x0 * mm, y0 * mm, (wx1 - wx0) * mm, (wy1 - wy0) * mm, stroke=1, fill=0)
             c.restoreState()
-            txt(MX, 26, "P6 Panelschraube Ø6 · S6 Schiene Ø6 · H/G/U Ø3,5 · K4 Kabelbinder Ø4 · L10 Lüftung Ø10", 7)
+            if inside((wx0 + wx1) / 2, (wy0 + wy1) / 2):
+                txt(*T(F((wx0 + wx1) / 2), (wy0 + wy1) / 2), "Fenster" if inner else "Fenster aussägen (Ecken Ø 8)", 8, anchor="centre")
+            for ex, ey in ((wx0 + 4, wy0 + 4), (wx1 - 4, wy0 + 4), (wx0 + 4, wy1 - 4), (wx1 - 4, wy1 - 4)):
+                if inside(ex, ey) and not inner:  # starter holes just inside the cut lines, clear of the pod screws
+                    px, py = T(ex, ey)
+                    c.setDash()
+                    c.circle(px * mm, py * mm, 4 * mm, stroke=1, fill=0)
+                    mline(px - 1.5, py, px + 1.5, py, 0.2)
+                    mline(px, py - 1.5, px, py + 1.5, 0.2)
+            # Dashed lines show the inside edge of each grey overlap strip.
+            if col > 0:
+                mline(MX + OVER, MY, MX + OVER, MY + TH, dash=(2, 2), col=GREY)
+            if col < COLS - 1:
+                mline(MX + TW - OVER, MY, MX + TW - OVER, MY + TH, dash=(2, 2), col=GREY)
+            if row > 0:
+                mline(MX, MY + OVER, MX + TW, MY + OVER, dash=(2, 2), col=GREY)
+            if row < ROWS - 1:
+                mline(MX, MY + TH - OVER, MX + TW, MY + TH - OVER, dash=(2, 2), col=GREY)
+            # holes: true-size circle, a cross through the centre, label
+            for hx, hy, what, d in holes:
+                if not inside(hx, hy):
+                    continue
+                x, y = T(F(hx), hy)
+                if inner:  # drilled already: thin circles to line the sheet up
+                    c.setLineWidth(0.3)
+                    c.setStrokeColorRGB(*GREY)
+                    c.circle(x * mm, y * mm, d / 2 * mm, stroke=1, fill=0)
+                    continue
+                c.setLineWidth(0.25)
+                rings = {3.5: (0, .39, .31), 4: (.62, .20, .04), 6: (.06, .23, .6), 10: (.43, .16, .55)}
+                c.setStrokeColorRGB(*rings.get(d, INK))
+                c.circle(x * mm, y * mm, d / 2 * mm, stroke=1, fill=0)
+                r = d / 2 + 3
+                mline(x - r, y, x + r, y, 0.15)
+                mline(x, y - r, x, y + r, 0.15)
+                c.setFillColorRGB(*INK)
+                c.circle(x * mm, y * mm, 0.35 * mm, stroke=0, fill=1)
+                txt(x + d / 2 + 1.2, y + 1.2, LABEL[what], 7 if a3 else 5.5, colour=GREY if not a3 else INK)
+            if a3:
+                for u in (30, FULL - 30):
+                    x, y = T(u, 186)
+                    mline(x - 4, y, x + 4, y, 0.6)
+                    mline(x, y - 4, x, y + 4, 0.6)
+                    c.setLineWidth(0.5)
+                    c.circle(x * mm, y * mm, 2.5 * mm)
+                txt(MX + TW / 2, T(0, 186)[1] - 1, "10 mm Überlappung    ·    Passkreuze nicht bohren", 9, True, "centre")
+                if inner:
+                    inside_outlines(T, ty0, TH)
+                    txt(MX, 22, "Blau: Wandler (DC-Buchse rechts)   ·   Orange: Sicherungshalter   ·   Grau: WAGO, Pfeil = Seite, von der die Drähte kommen", 10)
+                    txt(MX, 15, "Graue Kreise = schon gebohrte Löcher, nur zum Ausrichten. Bunte Umrisse = Teile. Maße in mm ab links unten (Innenansicht).", 9)
+                else:
+                    outside_outlines(T, TH)
+                    txt(MX, 22, "P6 Panel Ø6   ·   S6 Schiene Ø6   ·   H / G / U Ø3,5   ·   K4 Kabelbinder Ø4   ·   L10 Lüftung Ø10", 10)
+                    txt(MX, 15, f"Maße in mm ab links unten. Dieses Blatt zeigt Y = {fmt(ty0)} bis {fmt(ty0 + TH)}. Nur Beschriftetes bohren.", 9)
+                x, y = 300, 16
+                mline(x, y, x + 100, y, 0.7)
+                mline(408, 90, 408, 190, 0.7)
+                for i in range(11):
+                    tick = 4 if i % 5 == 0 else 2
+                    mline(x + 10 * i, y, x + 10 * i, y + tick, 0.5)
+                    mline(408, 90 + 10 * i, 408 - tick / 2, 90 + 10 * i, 0.5)
+                txt(x + 50, 22, "100 mm", 10, True, "centre")
+                c.saveState()
+                c.translate(404 * mm, 140 * mm)
+                c.rotate(90)
+                txt(0, 0, "100 mm", 7, True, "centre")
+                c.restoreState()
+            else:
+                # scale bar
+                mline(MX + 120, 14, MX + 220, 14, 0.5)
+                for i in range(11):
+                    mline(MX + 120 + 10 * i, 14, MX + 120 + 10 * i, 14 + (3 if i % 5 == 0 else 1.6), 0.3)
+                txt(MX + 170, 18.5, "100 mm: nachmessen", 7, anchor="centre")
+                mline(222, 35, 222, 135, 0.5)  # vertical bar: printers can scale the two axes differently
+                for i in range(11):
+                    mline(222, 35 + 10 * i, 222 + (3 if i % 5 == 0 else 1.6), 35 + 10 * i, 0.3)
+                c.saveState()
+                c.translate(219 * mm, 85 * mm)
+                c.rotate(90)
+                txt(0, 0, "100 mm: nachmessen", 7, anchor="centre")
+                c.restoreState()
+                txt(MX, 26, "P6 Panelschraube Ø6 · S6 Schiene Ø6 · H/G/U Ø3,5 · K4 Kabelbinder Ø4 · L10 Lüftung Ø10", 7)
 
 c.save()
 print(args.output, Counter(h[2] for h in holes))

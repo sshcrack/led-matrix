@@ -105,8 +105,10 @@ Two flat 0.20 mm layers. Add to a remaining 0.20 mm plate or print separately.
 Keep the original three plates unchanged. Bag thin and thick shims separately.
 The nominal eight clamps need 24 thin shims. Plate 1 includes 16 thin and 16 thick.
 
-[A4 instructions, pages 1–4](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-anleitung-A4.pdf)
-and [A3 drilling templates, pages 5–6](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-bohrschablone-A3.pdf).
+[A4 instructions, pages 1–4](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-anleitung-A4.pdf),
+[A3 drilling templates, pages 5–6](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-bohrschablone-A3.pdf)
+and [A3 inside templates, pages 7–8](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-innenschablone-A3.pdf)
+(mirrored, true-size outlines of the converters, holders and WAGOs, lined up on the drilled holes).
 The [combined PDF](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/sperrholz-bohrplan-v08-A4-A3.pdf) contains both paper sizes.
 Print the templates single-sided, landscape at 100% with scaling disabled.
 Check both 100 mm bars on each sheet and align the 10 mm overlap before drilling.
