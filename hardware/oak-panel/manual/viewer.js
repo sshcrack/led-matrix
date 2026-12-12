@@ -434,7 +434,7 @@ function view() {
   const cad = location.hash === '#model'
   $('#cadview').hidden = !cad
   $('#book').hidden = cad
-  $('#switch').textContent = cad ? 'Bilder' : '3D + Checkliste'
+  $('#switch').textContent = cad ? '← Zur Anleitung' : '3D-Modell'
   if (cad) {
     window.scrollTo(0, 0)
     if (!loaded) {

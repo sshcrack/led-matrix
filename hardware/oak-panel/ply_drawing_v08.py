@@ -14,7 +14,6 @@ touch) DOWN and the top edge away from you; that is also how it lies on the face
 
 import argparse
 from collections import Counter
-import math
 from pathlib import Path
 
 from reportlab.lib.pagesizes import A3, A4, landscape
@@ -191,16 +190,16 @@ lines(lx, 170, [
     "",
     "## Seiten",
     "S. 2  Einkaufsliste (abgehakt = vorhanden)",
-    "S. 3  Zusammenbau in 10 Bildern",
-    "S. 4  Bohrtabelle und Fenstermaße",
-    "Schablonen: A3-Datei, Blatt 1 (A1) + 2 (B1)" if a3 else "S. 5-10  Schablonen A1 bis C2 (1:1)",
+    "S. 3  Bohrtabelle und Fenstermaße",
+    "Bauanleitung: v08-workshop.html (Browser)",
+    "Schablonen: A3-Datei, Blatt 1 (A1) + 2 (B1)" if a3 else "S. 4-9  Schablonen A1 bis C2 (1:1)",
     "",
     "Die Übersicht ist verkleinert.",
     "Zum Übertragen die Schablonen verwenden.",
 ], 8.5, 4.3)
 tile_map(lx + 2, 21, 15)
 
-# --- Pages 2-3: shopping list and order of work ------------------------------------------------------
+# --- Page 2: shopping list ------------------------------------------------------
 c.showPage()
 guide_page()
 n_m3_12 = sum(1 for *_, L, _ in v08.inside_screws() if L == 12.0)
@@ -262,270 +261,11 @@ lines(158, 181, [
     "LED-Streifen mitnehmen!",
     "",
     "## Unterlagen",
-    f"Bohrtabelle S. 4, Schablonen {paper_name}.",
-    "Bildfolge + Draht für Draht: v08-workshop.html",
+    f"Bohrtabelle S. 3, Schablonen {paper_name}.",
+    "Bauanleitung: v08-workshop.html, Schritt 1-38",
 ], 9, 4.55)
 
-c.showPage()
-guide_page()
-header("Zusammenbau in 10 Schritten", "Wie bei IKEA: erst das Bild, dann die Zahl. Maße stehen auf der genannten Heft-Seite (v08-workshop). Geführt wird nach der Browser-Anleitung; dies ist die Übersicht.")
-
-ORANGE, BLUE, GREEN, RED = (0.93, 0.55, 0.15), (0.2, 0.42, 0.85), (0.15, 0.55, 0.3), (0.8, 0.15, 0.15)
-WOOD, LIGHT = (0.93, 0.85, 0.7), (0.92, 0.92, 0.92)
-
-
-def stroke(col=INK, w=0.5):
-    c.setStrokeColorRGB(*col)
-    c.setLineWidth(w)
-
-
-def rect(x, y, w, h, fill=None, col=INK, lw=0.5, r=0):
-    stroke(col, lw)
-    if fill:
-        c.setFillColorRGB(*fill)
-    if r:
-        c.roundRect(x * mm, y * mm, w * mm, h * mm, r * mm, stroke=1, fill=1 if fill else 0)
-    else:
-        c.rect(x * mm, y * mm, w * mm, h * mm, stroke=1, fill=1 if fill else 0)
-
-
-def seg(x1, y1, x2, y2, col=INK, lw=0.5, dash=None):
-    stroke(col, lw)
-    c.setDash(*dash) if dash else c.setDash()
-    c.line(x1 * mm, y1 * mm, x2 * mm, y2 * mm)
-    c.setDash()
-
-
-def arrow(x1, y1, x2, y2, col=INK, lw=0.9):
-    seg(x1, y1, x2, y2, col, lw)
-    a = math.atan2(y2 - y1, x2 - x1)
-    p = c.beginPath()
-    p.moveTo(x2 * mm, y2 * mm)
-    p.lineTo((x2 - 2.2 * math.cos(a - 0.45)) * mm, (y2 - 2.2 * math.sin(a - 0.45)) * mm)
-    p.lineTo((x2 - 2.2 * math.cos(a + 0.45)) * mm, (y2 - 2.2 * math.sin(a + 0.45)) * mm)
-    p.close()
-    c.setFillColorRGB(*col)
-    c.drawPath(p, stroke=0, fill=1)
-
-
-def dot(x, y, r=0.8, fill=INK, col=None):
-    stroke(col or fill, 0.4)
-    c.setFillColorRGB(*fill)
-    c.circle(x * mm, y * mm, r * mm, stroke=1, fill=1)
-
-
-def screw(x, y, length=8, label=None):
-    """Screw seen from the side, head up, with an IKEA-style count."""
-    rect(x - 1.6, y, 3.2, 1.2, fill=(0.75, 0.75, 0.75), lw=0.4)
-    seg(x, y, x, y - length, lw=1.1)
-    for k in range(1, int(length / 1.3)):
-        seg(x - 0.7, y - k * 1.3, x + 0.7, y - k * 1.3 - 0.5, lw=0.3)
-    if label:
-        txt(x + 2.5, y - length / 2 - 1, label, 8, True)
-
-
-def person(x, y, s=1.0):
-    dot(x, y + 5 * s, 1.5 * s, fill=(1, 1, 1), col=INK)
-    p = c.beginPath()
-    p.moveTo((x - 2.6 * s) * mm, y * mm)
-    p.curveTo((x - 2.6 * s) * mm, (y + 3.4 * s) * mm, (x + 2.6 * s) * mm, (y + 3.4 * s) * mm, (x + 2.6 * s) * mm, y * mm)
-    stroke(INK, 0.5)
-    c.drawPath(p, stroke=1, fill=0)
-
-
-def warn(x, y, s=4.5):
-    p = c.beginPath()
-    p.moveTo(x * mm, (y + s) * mm)
-    p.lineTo((x - s * 0.58) * mm, y * mm)
-    p.lineTo((x + s * 0.58) * mm, y * mm)
-    p.close()
-    stroke(INK, 0.6)
-    c.setFillColorRGB(1, 0.85, 0.2)
-    c.drawPath(p, stroke=1, fill=1)
-    txt(x, y + 0.7, "!", s * 1.6, True, anchor="centre")
-
-
-def board(x, y, s, fill=WOOD):
-    rect(x, y, s, s, fill=fill, lw=0.6)
-
-
-def tick(x, y, ok=True):
-    col = GREEN if ok else RED
-    if ok:
-        seg(x - 1.4, y, x - 0.3, y - 1.2, col, 1.0)
-        seg(x - 0.3, y - 1.2, x + 1.6, y + 1.5, col, 1.0)
-    else:
-        seg(x - 1.3, y - 1.3, x + 1.3, y + 1.3, col, 1.0)
-        seg(x - 1.3, y + 1.3, x + 1.3, y - 1.3, col, 1.0)
-
-
-def pic1(x, y):  # two landscape A3 sheets, stacked, grey band overlapping
-    rect(x + 6, y + 24, 36, 16, fill=(1, 1, 1))
-    rect(x + 6, y + 10, 36, 16, fill=(1, 1, 1))
-    rect(x + 6, y + 24, 36, 2, fill=LIGHT, lw=0.2)
-    txt(x + 9, y + 34, "A1", 8, True)
-    txt(x + 9, y + 14, "B1", 8, True)
-    for k in range(4):
-        dot(x + 20 + k * 5, y + 33, 0.6)
-        dot(x + 20 + k * 5, y + 17, 0.6)
-    rect(x + 8, y + 3, 26, 2.4, fill=(0.2, 0.2, 0.2), lw=0.2)
-    txt(x + 21, y + 0, "100 mm", 7, True, anchor="centre")
-    tick(x + 39, y + 4)
-    txt(x + 24, y + 42, "A3 quer, 100 %", 8, True, anchor="centre")
-
-
-def pic2(x, y):  # mark and drill
-    board(x + 6, y + 4, 30)
-    for i in range(4):
-        for j in range(4):
-            dot(x + 10 + i * 7.3, y + 8 + j * 7.3, 0.7)
-    rect(x + 30, y + 32, 14, 5, fill=(0.35, 0.35, 0.35), lw=0.3, r=1)
-    rect(x + 38, y + 26, 4, 7, fill=(0.35, 0.35, 0.35), lw=0.3)
-    seg(x + 31, y + 34.5, x + 22.2, y + 22.2, lw=1.0)
-    txt(x + 1, y + 40, "Ø2", 8, True)
-    arrow(x + 7, y + 41, x + 12, y + 41)
-    txt(x + 13, y + 40, "Ø3,5-10", 8, True)
-    person(x + 44, y + 6)
-    person(x + 39, y + 6)
-
-
-def pic3(x, y):  # outer parts on the inner face
-    board(x + 12, y + 6, 28)
-    for xx, yy, w, h in ((12, 32, 28, 2), (12, 6, 28, 2), (12, 6, 2, 28), (38, 6, 2, 28)):
-        rect(x + xx, y + yy, w, h, fill=ORANGE, lw=0.2)
-    rect(x + 18, y + 10, 2.6, 20, fill=(0.6, 0.6, 0.6), lw=0.3)
-    rect(x + 31.4, y + 10, 2.6, 20, fill=(0.6, 0.6, 0.6), lw=0.3)
-    rect(x + 22.5, y + 21, 7, 8, fill=(0.3, 0.3, 0.3), lw=0.3)
-    screw(x + 4, y + 38, 5)
-    txt(x + 0.5, y + 26, "24x", 8, True)
-    txt(x + 0.5, y + 22.5, "M3x12", 6)
-    screw(x + 46, y + 38, 8)
-    txt(x + 42.5, y + 23, "6x", 8, True)
-    txt(x + 41.5, y + 19.5, "M3x20", 6)
-
-
-def pic4(x, y):  # Pi into the pod
-    rect(x + 6, y + 14, 24, 22, fill=(0.3, 0.3, 0.3), lw=0.5)
-    rect(x + 9, y + 18, 18, 13, fill=GREEN, lw=0.3)
-    for k in range(10):
-        dot(x + 10 + k * 1.6, y + 29.5, 0.35, fill=(0.9, 0.8, 0.3))
-    txt(x + 18, y + 22, "1 Pi", 7, True, anchor="centre", colour=(1, 1, 1))
-    rect(x + 32, y + 26, 14, 9, fill=(0.1, 0.35, 0.65), lw=0.3)
-    txt(x + 39, y + 29, "2 HAT", 7, True, anchor="centre", colour=(1, 1, 1))
-    arrow(x + 32, y + 30, x + 27, y + 27)
-    screw(x + 10, y + 10, 5)
-    txt(x + 13, y + 5, "4x M2,5x10", 8, True)
-
-
-def pic5(x, y):  # electronics on the board
-    board(x + 4, y + 4, 36, fill=(0.97, 0.93, 0.85))
-    for k in range(5):
-        rect(x + 7 + k * 6.6, y + 30, 5, 7, fill=BLUE, lw=0.2)
-    for k in range(8):
-        rect(x + 7 + (k % 4) * 8, y + 20 - (k // 4) * 6, 6, 4, fill=ORANGE, lw=0.2)
-    rect(x + 8, y + 7, 7, 3, fill=(0.85, 0.2, 0.2), lw=0.2)
-    rect(x + 18, y + 7, 7, 3, fill=(0.85, 0.2, 0.2), lw=0.2)
-    txt(x + 27, y + 7.3, "2x Sich.", 6.5, True)
-    txt(x + 42, y + 33, "5x", 8, True)
-    txt(x + 42, y + 19, "8x", 8, True)
-    txt(x + 42, y + 15.5, "WAGO", 6.5)
-    txt(x + 4, y + 40.5, "Draht für Draht", 7.5, True, colour=BLUE)
-
-
-def pic6(x, y):  # open test, step by step
-    names = ("24 V", "Wandler", "Pi", "Panels", "Flachband")
-    for k, n in enumerate(names):
-        yy = y + 37 - k * 7.5
-        rect(x + 6, yy - 2, 20, 6, fill=(1, 1, 1), lw=0.4, r=1)
-        txt(x + 16, yy, n, 7.5, True, anchor="centre")
-        tick(x + 30, yy + 1)
-        if k:
-            arrow(x + 16, yy + 5.5, x + 16, yy + 4.2, lw=0.5)
-    warn(x + 41, y + 22, 7)
-    txt(x + 41, y + 15, "stromlos", 7, True, anchor="centre")
-    txt(x + 41, y + 11.5, "umstecken", 7, True, anchor="centre")
-
-
-def pic7(x, y):  # lower the board onto the panels
-    rect(x + 2, y + 4, 46, 6, fill=(0.2, 0.2, 0.2), lw=0.3)
-    for k in range(4):
-        rect(x + 6 + k * 12, y + 10, 2.4, 2, fill=(0.7, 0.7, 0.7), lw=0.2)
-    rect(x + 2, y + 26, 46, 3, fill=WOOD, lw=0.4)
-    for k in range(4):
-        xx = x + 7.2 + k * 12
-        rect(xx - 1.3, y + 20, 2.6, 6, fill=(1, 1, 1), lw=0.3)
-        screw(xx, y + 30.5, 13)
-    arrow(x + 50, y + 36, x + 50, y + 28)
-    txt(x + 2, y + 40, "16x M3x30 + 16x Röhrchen", 7.5, True)
-
-
-def pic8(x, y):  # closed back, long test
-    rect(x + 4, y + 6, 32, 32, fill=WOOD, lw=0.5)
-    rect(x + 4, y + 2, 32, 4, fill=(0.2, 0.2, 0.2), lw=0.3)
-    for i in range(2):
-        for j in range(2):
-            dot(x + 8 + 24 * i, y + 10 + 24 * j, 0.8, fill=(0.6, 0.6, 0.6))
-    c.setFillColorRGB(1, 1, 1)
-    stroke(INK, 0.6)
-    c.circle((x + 44) * mm, (y + 14) * mm, 5 * mm, stroke=1, fill=1)
-    seg(x + 44, y + 14, x + 44, y + 17.5, lw=0.7)
-    seg(x + 44, y + 14, x + 46.5, y + 14, lw=0.7)
-    txt(x + 44, y + 5, "30 min", 8, True, anchor="centre")
-    txt(x + 20, y + 22, "Testlauf", 8, True, anchor="centre")
-    txt(x + 20, y + 17, "Bild · WLAN · Wärme", 6, anchor="centre")
-
-
-def pic9(x, y):  # frame clamp, side cut
-    rect(x + 4, y + 18, 30, 4, fill=(0.75, 0.75, 0.78), lw=0.4)
-    rect(x + 4, y + 22, 3, 14, fill=(0.75, 0.75, 0.78), lw=0.4)
-    rect(x + 7, y + 22, 24, 3, fill=(0.2, 0.2, 0.2), lw=0.3)
-    rect(x + 7, y + 25, 34, 3, fill=WOOD, lw=0.4)
-    rect(x + 28, y + 28, 12, 4, fill=(0.95, 0.6, 0.25), lw=0.4)
-    rect(x + 26, y + 22, 8, 2, fill=(0.5, 0.5, 0.5), lw=0.3)
-    screw(x + 36, y + 39, 16)
-    txt(x + 4, y + 11, "8x Klemme + Plättchen", 8, True)
-    txt(x + 4, y + 6.5, "Plättchen nach Maß (Heft S. 14)", 7)
-
-
-def pic10(x, y):  # hang it
-    seg(x + 4, y + 2, x + 4, y + 42, lw=1.2)
-    for yy in (16, 32):
-        rect(x + 4, y + yy - 0.6, 5, 1.2, fill=(0.6, 0.6, 0.6), lw=0.2)
-        dot(x + 9, y + yy, 1.4, fill=(0.6, 0.6, 0.6), col=INK)
-    rect(x + 14, y + 6, 5, 34, fill=WOOD, lw=0.4)
-    arrow(x + 26, y + 22, x + 26, y + 32)
-    txt(x + 28, y + 26, "13-14 mm", 8, True)
-    arrow(x + 38, y + 32, x + 38, y + 22)
-    txt(x + 26, y + 15, "erst hoch, dann ab", 7.5, True)
-
-
-STEPS = [
-    (pic1, "Schablonen", "Balken messen: genau 100 mm,\nsonst neu drucken.", "02"),
-    (pic2, "Anzeichnen + bohren", "Auf den Panels nur prüfen, dann aufs\nHolz übertragen. Ø2 vor, aufbohren.", "02-03"),
-    (pic3, "Teile anschrauben", "Halo-Teile, Puffer, Gehäuse.\nSchienen nach Papierstreifen.", "04"),
-    (pic4, "Pi einbauen", "Erst Pi ans Dach, dann HAT.\nDC-Buchse ins Gehäuse.", "04, 06, 10-11"),
-    (pic5, "Elektrik kleben", "Schaumband + 2 Binder je Wandler.\nDann Draht für Draht.", "03, 05-11"),
-    (pic6, "Offen testen", "Test 1-5 aus Draht für Draht.\nUmstecken nur ohne Strom.", "13"),
-    (pic7, "Holz auf die Panels", "Alle 16 locker, Fugen prüfen,\ndann über Kreuz fest.", "13"),
-    (pic8, "30-min-Test", "Rückwand zu, vor dem Rahmen:\nBild, WLAN, Wärme prüfen.", "13"),
-    (pic9, "Frontrahmen klemmen", "Trocken anpassen, Kopf flach\nin der Mulde, Filz drückt leicht.", "14"),
-    (pic10, "Zu Hause", "Halo löten (Heft S. 12), dann\n13-14 mm hoch, einhängen, ab.", "12, 15"),
-]
-TW3, TH3 = 54.6, 85.0
-for i, (pic, title, note, page) in enumerate(STEPS):
-    tx, ty = 12 + (i % 5) * TW3, 186 - (i // 5 + 1) * TH3 - (i // 5) * 2
-    rect(tx + 0.8, ty, TW3 - 1.6, TH3, col=(0.78, 0.78, 0.78), lw=0.4, r=2)
-    txt(tx + 3, ty + TH3 - 11, str(i + 1), 22, True)
-    txt(tx + TW3 - 3.5, ty + TH3 - 5, f"Heft S. {page}", 6.5, anchor="right", colour=GREY)
-    txt(tx + TW3 - 3.5, ty + TH3 - 10, title, 8, True, anchor="right")
-    pic(tx + 2, ty + 18)
-    for k, row in enumerate(note.split("\n")):
-        txt(tx + 3.5, ty + 11 - k * 3.8, row, 7)
-
-warn(19, 9.3, 4)
-txt(24, 9.8, "Vor jedem Umstecken: Stecker raus.   Nichts erzwingen.   Bohren mit einem Helfer, Verdrahten allein.", 8, True)
-
-# --- Page 4: drill table ----------------------------------------------------------------------------
+# --- Page 3: drill table ----------------------------------------------------------------------------
 c.showPage()
 guide_page()
 header("Rückwand: Bohrtabelle", f"Wandansicht, Maße in mm ab Ecke unten links. Schablonen {paper_name} bei 100 %.")
@@ -549,7 +289,7 @@ for i, (hx, hy, what, d) in enumerate(rows):
     txt(x + 47, y, fmt(hx), 7.5, anchor="right")
     txt(x + 60, y, fmt(hy), 7.5, anchor="right")
 
-# --- Pages 5-10: templates at 1:1 ------------------------------------------------------------------
+# --- Pages 4-9: templates at 1:1 ------------------------------------------------------------------
 LABEL = {"panel screw": "P6", "M3 halo": "H3,5", "M3 pod": "G3,5", "M3 bumper": "U3,5", "M3 rail": "S6",
          "cable tie": "K4", "vent": "L10"}
 

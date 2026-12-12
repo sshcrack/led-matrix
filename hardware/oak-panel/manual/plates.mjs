@@ -186,24 +186,6 @@ const parts = (list) =>
         `<span class="part"><svg viewBox="0 0 40 40">${ICON[k] || ''}</svg><b>${n}</b><small>${name}</small></span>`,
     )
     .join('')}</div>`
-const pages = []
-function page(id, title, step, blocks, warn) {
-  const num = String(pages.length + 1).padStart(2, '0')
-  pages.push(
-    `<article id="${id}" class="ikea"><div class="folio">MATRIX 128　 /　 V0.8　 ·　 ${step}<b>${num}</b></div><h2>${title}</h2>` +
-      blocks
-        .map(
-          (b, i) =>
-            `<figure><h3><span>${i + 1}</span> ${b.l}</h3>${b.parts ? parts(b.parts) : ''}${pic(b.l, b.svg, b.h)}` +
-            (b.ok ? `<p class="ok">${b.ok}</p>` : '') +
-            (b.d ? `<details><summary>Details</summary><p>${b.d}</p></details>` : '') +
-            '</figure>',
-        )
-        .join('') +
-      (warn ? `<div class="check">⚠ ${warn}</div>` : '') +
-      '</article>',
-  )
-}
 const tick = (x, y, ok = true, k = 1) =>
   ok
     ? line(`${x - 14 * k} ${y}l${10 * k} ${10 * k}l${20 * k} -${24 * k}`, '#1f8a4c', 7 * k)
@@ -278,114 +260,6 @@ const partsGrid =
     '3',
     'Litze 1,5 / 0,75 / 0,25',
   )
-page(
-  'start',
-  'Alles einpacken',
-  'VORHER · ZU HAUSE',
-  [
-    {
-      l: 'Papier an beide Wandschrauben drücken',
-      parts: [['1×', 'Papierstreifen', 'paper']],
-      svg:
-        r(50, 34, 580, 59, white, 2, silver) +
-        rep(2, (i) => screw(108 + 464 * i, 64)) +
-        line('108 106v14H572v-14', teal, 3) +
-        t(340, 152, 'Zu Hause: Papier über beide Köpfe drücken', 21, green),
-      h: 175,
-      ok: 'Den Streifen mitnehmen. Damit werden die Schienen in der Werkstatt ausgerichtet.',
-    },
-    {
-      l: 'Alle Teile zählen',
-      svg: partsGrid,
-      h: 320,
-      ok: 'Dazu: Schaumband 2 mm, Kabelbinder, Schrumpfschlauch, Gewebeband, Multimeter, Lötkolben + Zinn.',
-      d: 'Litze auf der Rolle mitnehmen und vor Ort ablängen: die Wege hängen vom gebohrten Holz ab. 3-A-Sicherung und die zwei 30-cm-Flachbandkabel extra kaufen, sie waren nicht bestellt.',
-    },
-  ],
-  'Drucke: 1 Schienen, Puffer, Schuhe · 2 Gehäuse + Röhrchen · 3 Halo-Teile · dazu 16 dünne Extra-Plättchen.',
-)
-page(
-  'drill',
-  'Trocken anpassen, dann bohren',
-  'SCHRITT 1–2 · WANDSEITE',
-  [
-    {
-      l: 'Panels mit LEDs aufs Tuch, umgurten, Schablone prüfen',
-      parts: [
-        ['2', 'A3-Blätter', 'paper'],
-        ['1', 'Spanngurt', 'tie'],
-      ],
-      svg:
-        tiles +
-        r(15, 9, 299, 299, 'none', 9, teal) +
-        line('6 160H323', gold, 9) +
-        r(146, 148, 36, 24, ink, 3) +
-        r(368, 24, 270, 92, white, 3, ink) +
-        r(368, 108, 270, 92, white, 3, ink) +
-        r(369, 108, 268, 10, '#d6dde0', 0) +
-        t(392, 60, 'A1', 22) +
-        t(392, 176, 'B1', 22) +
-        rep(4, (i) => line(`${450 + 50 * i} 64h16m-8 -8v16M${450 + 50 * i} 158h16m-8 -8v16`, teal, 3)) +
-        r(390, 236, 200, 14, ink, 2) +
-        t(490, 280, '100 mm', 20) +
-        tick(620, 246),
-      ok: 'Jedes P-Kreuz trifft eine Hülse. Beide 100-mm-Balken messen genau 100 mm.',
-      d: 'A1 über B1, die grauen 10-mm-Streifen decken sich. Außenmaß 383 ± 0,5 mm in beide Richtungen, Diagonalen gleich (± 1 mm). Kreuze gegen das Licht ausrichten. Danach die Schablone wieder abnehmen.',
-    },
-    {
-      l: 'Schablone aufs Holz • Elektronik trocken auflegen',
-      svg:
-        r(20, 15, 254, 254, wood) +
-        r(48, 88, 88, 41, white) +
-        g(47, 51, 0.74, fuse(0, 0, '3 A')) +
-        g(48, 225, 0.74, fuse(0, 0, '7,5 A')) +
-        rep(5, (i) => g(i === 2 ? 60 : 177, [80, 103, 194, 194, 57][i], 0.12, buck())) +
-        r(330, 40, 300, 190, white, 8, silver) +
-        r(380, 90, 200, 90, 'none', 2, ink) +
-        `<path d="M380 90h200v90H380z" fill="none" stroke="${teal}" stroke-dasharray="8 6" stroke-width="3"/>` +
-        g(400, 100, 0.42, hat()) +
-        t(480, 70, 'Fenster der Schablone', 18, teal) +
-        line('136 88L380 90M136 129L380 180', teal, 2) +
-        tick(600, 210),
-      h: 282,
-      ok: 'Pi + HAT samt Kabeln passen ins Papierfenster. Je Sicherungshalter 2 Löcher Ø4 markieren.',
-      d: 'Erst sägen, wenn der verdrahtete Stapel ins Papierfenster passt. USB-Überstand und Flachbandkabel in der Tiefe prüfen. Alle Teile wieder abnehmen.',
-    },
-    {
-      l: 'Ohne Panels bohren',
-      parts: [
-        ['Ø2', 'überall vor', 'drill'],
-        ['Ø3,5', 'H G U', 'drill'],
-        ['Ø4', 'K', 'drill'],
-        ['Ø6', 'P S', 'drill'],
-        ['Ø8', 'Fensterecken', 'drill'],
-        ['Ø10', 'L', 'drill'],
-      ],
-      svg:
-        rep(2, (k) =>
-          g(
-            20 + 340 * k,
-            0,
-            1,
-            (k
-              ? r(20, 196, 260, 40, '#292931', 4) + rep(10, (i) => dot(36 + 25 * i, 216, 5, black, '#ffcb5c'))
-              : r(20, 214, 260, 16, ink, 2) + r(40, 230, 14, 34, ink) + r(246, 230, 14, 34, ink)) +
-              r(40, 166, 220, 30, wood, 3) +
-              r(112, 34, 80, 46, '#5a6670', 8) +
-              r(188, 44, 40, 70, '#5a6670', 8) +
-              r(140, 80, 24, 24, ink, 3) +
-              line('152 104V162', silver, 6),
-          ),
-        ) +
-        tick(300, 120) +
-        tick(640, 120, false),
-      h: 270,
-      ok: 'Nie über den Panels bohren: Späne und Bohrer treffen sonst die LEDs.',
-      d: 'Ø2 an jeder Marke vorbohren, dann auf Maß aufbohren. Fenster: Ecken Ø8, innen an der Linie sägen, entgraten. Die 4 Halterlöcher sind auf keiner Schablone, sie kommen vom Auflegen.',
-    },
-  ],
-  'Nur die A3-Schablonen sind 1:1. Diese Bilder zeigen nur, wie.<span class="pdfs inline"><a href="https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-bohrschablone-A3.pdf">Bohrschablonen A3</a><a href="https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-anleitung-A4.pdf">Bohrtabelle A4</a></span>',
-)
 // WAGO positions on the inside face (layout coordinates = 211 - x, 212 - y of v08.py); n = levers.
 const WAGOS = [
   { id: 'v5', x: 189, y: 112, n: 3, c: gold, label: '5 V' },
@@ -467,105 +341,6 @@ function layout(legend = true) {
       : '')
   )
 }
-page(
-  'map',
-  'Innenseite: wo kommt was hin',
-  'SCHRITT 5 · INNENSEITE',
-  [
-    {
-      l: 'Holz wenden: Innenseite oben, OBEN bleibt oben',
-      svg: layout(),
-      h: 420,
-      ok: 'Wandler 1–4 versorgen Panel P1–P4. Beide Enden jeder Leitung beschriften.',
-      d: 'P1–P4 zählen immer mit den LEDs nach unten (Rückansicht). Das P1-Stromkabel am 3-A-Halter vorbei führen. Die Positionen sind nicht maßstäblich: Abstand zu Lüftungslöchern, Schienen und Hebelweg der WAGOs beim Auflegen prüfen.',
-    },
-    {
-      l: 'Wandler: Schaumband + 2 Binder',
-      parts: [
-        ['10×', 'Binder Wandler', 'tie'],
-        ['2×', 'Binder Halter', 'tie'],
-        ['5×', 'Schaumband 2 mm', 'tape'],
-      ],
-      svg:
-        rep(3, (i) =>
-          g(162, 69 + 64 * i, 1, '<g transform="rotate(180)">' + g(0, 0, 0.36, buck()) + '</g>'),
-        ) +
-        rep(
-          2,
-          (i) =>
-            line(64 + i * 65 + ' 9v192', ink, 5) + rep(4, (j) => dot(64 + i * 65, 9 + j * 64, 6, white, ink)),
-        ) +
-        r(250, 120, 400, 18, '#9ad0e8', 3, ink) +
-        g(330, 50, 0.6, buck()) +
-        rep(2, (i) => line(`${360 + 156 * i} 36v116`, ink, 8)) +
-        t(546, 70, '2×', 30, ink, 'start'),
-      h: 215,
-      ok: 'Mittleres Loch: 2 Binder. An jedem Ende 20 mm frei für die Drähte.',
-      d: 'Hebelweg der WAGOs und Sicherungskappen testen. Klemmt ein Binder: anhalten, beide Seiten prüfen, erst dann ein Loch ändern. Erst nach dem Bohren montieren.',
-    },
-  ],
-  'Immer zuerst DC und USB am Wandler suchen – manche Bilder zeigen ihn gedreht.',
-)
-page(
-  'mount',
-  'Außenteile anschrauben',
-  'SCHRITT 3–4 · WANDSEITE',
-  [
-    {
-      l: 'Halo-Teile, Gehäuse, Puffer, Schienen',
-      parts: [
-        ['16×', 'M3×12 Halo', 'screw'],
-        ['6×', 'M3×12 Gehäuse', 'screw'],
-        ['2×', 'M3×12 Puffer', 'screw'],
-        ['6×', 'M3×20 Schienen', 'screw'],
-        ['6×', 'Scheibe M4', 'washer'],
-      ],
-      svg:
-        r(20, 10, 290, 290, wood) +
-        rep(
-          2,
-          (i) =>
-            r(40, 18 + 260 * i, 250, 15, ink) +
-            r(26 + 262 * i, 36, 14, 237, ink) +
-            r(60 + i * 162, 42, 49, 32, ink) +
-            dot(85 + i * 162, 61, 8, white) +
-            dot(85 + i * 162, 249, 14, ink),
-        ) +
-        r(55, 99, 104, 57, ink) +
-        rep(2, (i) => rep(4, (j) => dot([34, 94, 236, 295][j], i ? 286 : 26, 6, white, teal))) +
-        r(350, 40, 300, 36, white, 3, silver) +
-        rep(2, (i) => line(`${410 + 180 * i} 40v36`, red, 4)) +
-        rep(2, (i) => r(398 + 180 * i, 110, 24, 150, ink, 6) + dot(410 + 180 * i, 140, 9, white)) +
-        rep(2, (i) => t(410 + 180 * i, 100, '↓', 26, red)) +
-        t(500, 30, 'Papierstreifen', 16, '#46606d') +
-        t(500, 290, 'Schienen: Marke über den Schlitz', 18) +
-        t(107, 133, 'Gehäuse', 16, white) +
-        t(165, 30, 'Halo-Teil', 13, white),
-      ok: 'Schienen locker, Papierstreifen auflegen, Marken über die Schlitze, dann festziehen.',
-      d: 'TA/TB oben + unten, SA/SB an den Seiten, Eckschlitze nach außen. Unter jedem Halo-Teil bleibt ein P-Loch frei. Probehängen am Testbrett: zwei Schrauben im Papierabstand, 10 mm Luft unter dem Kopf.',
-    },
-    {
-      l: 'Pi kopfüber ans Dach, dann HAT',
-      parts: [
-        ['4×', 'M2,5×10', 'screw'],
-        ['2', 'Streifen Gewebeband', 'tape'],
-      ],
-      svg:
-        r(28, 30, 34, 166, wood) +
-        r(62, 101, 110, 24, silver) +
-        line('168 112l44 -37v74Z', ink, 9) +
-        line('62 68V52H168V68', teal) +
-        t(115, 40, '10 mm', 19, green) +
-        t(128, 229, 'Bis Kegelfuß') +
-        g(330, 26, 0.76, hat()) +
-        t(466, 230, '1 Pi  →  2 HAT'),
-      h: 255,
-      ok: 'Den HAT mit 2 Streifen Gewebeband am Pi sichern. Pro Micro daneben festkleben.',
-      d: 'Beide Stiftleisten genau ausrichten, dann den HAT aufstecken. Zugang für Buchse und Halo-Kabel frei lassen. Das Gehäuse zum Bestücken abnehmen und danach mit denselben 6 Schrauben wieder festschrauben.',
-    },
-  ],
-  'Stopp, wenn der Stapel wackelt oder die Sägekante berührt.',
-)
 const converter =
   g(160, 77, 1, buck()) +
   [
@@ -586,343 +361,8 @@ const converter =
   t(340, 41, 'HW-688  •  BAUTEILSEITE', 22) +
   t(189, 268, 'Hohlbuchse') +
   t(488, 268, 'USB-A')
-page(
-  'power',
-  'Wandler: die vier Schrauben',
-  'SCHRITT 5 · WANDLER',
-  [
-    {
-      l: 'Bauteile oben • DC links, USB rechts',
-      svg: converter,
-      h: 287,
-      ok: 'Oben = Plus. Hohlbuchse und USB bleiben leer.',
-      d: 'Beide äußeren Schrauben an der langen Platinenkante sind Plus. Jede Platine einzeln prüfen.',
-    },
-    {
-      l: 'Lötseite: Beschriftung bestätigen',
-      svg:
-        r(160, 36, 360, 158, '#24466b') +
-        r(160, 37, 72, 65, black) +
-        r(449, 37, 71, 65, silver) +
-        rep(
-          4,
-          (i) =>
-            dot(i < 2 ? 180 : 500, 142 + (i % 2) * 30, 8, wood) +
-            t(i < 2 ? 228 : 451, 149 + (i % 2) * 30, ['VIN−', 'VIN+', 'GND', '5V'][i], 19, white),
-        ) +
-        t(340, 235, 'LÖTSEITE  •  DC links / USB rechts'),
-      h: 257,
-      ok: 'Stromlos auf Kurzschluss prüfen.',
-    },
-  ],
-  'Jeder Wandler einzeln ohne Last an 24 V: 5,0–5,35 V → gut. Sonst nicht anschließen. Plus-Ausgänge verschiedener Wandler nie verbinden.',
-)
-page(
-  'socket',
-  'Buchse: Kelche bestimmen und anlöten',
-  'SCHRITT 5 · BUCHSE',
-  [
-    {
-      l: 'Stromlos: jeder Stift → welcher Kelch?',
-      svg:
-        t(117, 28, 'Netzteil-Stecker') +
-        r(23, 47, 104, 188, ink, 1) +
-        dot(117, 141, 92, white, ink) +
-        dot(117, 141, 81, white, ink) +
-        rep(3, (i) => dot([40, 117, 117][i], [141, 64, 218][i], 4, ink)) +
-        ['2−', '3−', '1+', '4+']
-          .map(
-            (l, i) =>
-              dot(90 + 54 * (i % 2), 114 + 54 * (i >> 1), 21, i < 2 ? ink : red) +
-              t(90 + 54 * (i % 2), 121 + 54 * (i >> 1), l, 18, white),
-          )
-          .join('') +
-        t(340, 132, 'Durchgang', 19) +
-        t(340, 164, '↔', 31, teal) +
-        t(340, 200, 'Stromlos', 17, red) +
-        t(555, 28, 'Kycon Lötseite') +
-        g(
-          444,
-          36,
-          0.99,
-          r(61, 0, 100, 243, ink, 43) +
-            rep(2, (i) => dot(111, 19 + 204 * i, 11, white)) +
-            dot(111, 122, 91, black) +
-            rep(2, (i) => r(94, 32 + 171 * i, 34, 8, silver)) +
-            rep(
-              4,
-              (i) =>
-                dot(81 + 60 * (i % 2), 92 + 60 * (i >> 1), 18, ink, wood) +
-                t(81 + 60 * (i % 2), 99 + 60 * (i >> 1), '?', 20, white),
-            ),
-        ),
-      h: 286,
-      ok: 'Kelche markieren: +A +B −A −B.',
-      d: 'Mit gestecktem Stecker (Netzteil aus der Steckdose!) per Durchgangsprüfung zuordnen. Auf die Steckercodierung achten. Pin-Nummern aus dem Datenblatt nie einfach übertragen. Flache Laschen frei lassen.',
-    },
-    {
-      l: 'Plus-Paar und Minus-Paar: je ein 3er-WAGO',
-      parts: [
-        ['4×', '0,75 mm² an die Kelche', 'wire'],
-        ['2×', 'M3×16 Buchse', 'screw'],
-      ],
-      svg:
-        pair(
-          ['Plus-Kelch A', 'Plus-Kelch B', '→ 7,5-A-Sicherung'],
-          'Buchse Plus (3er)',
-          ['Minus-Kelch A', 'Minus-Kelch B', '→ Haupt-Vert. −'],
-          'Buchse Minus (3er)',
-        ) +
-        line('65 265H600', red, 7) +
-        fuse(262, 244, '7,5 A') +
-        t(65, 242, 'Buchse +', 18, red) +
-        t(585, 242, 'Haupt +', 18, red),
-      h: 310,
-      ok: 'Schrumpfschlauch über jeden Kelch. Ab dem WAGO 1,5 mm².',
-      d: 'Flanschlöcher der Buchse auf Ø3,5 aufbohren und mit 2 × M3×16 ins Gehäuse. Die beiden Buchsen-WAGOs sitzen auf der Innenseite unter dem Fenster (Bild 03). Die 1,5-mm²-Leitung zur Sicherung gegen Scheuern schützen.',
-    },
-    {
-      l: 'Mit Netzteil messen: 24 V an jedem Paar',
-      svg:
-        dot(150, 140, 92, black) +
-        rep(
-          4,
-          (j) =>
-            dot(115 + 70 * (j % 2), 105 + 70 * (j >> 1), 20, j < 2 ? red : ink, wood) +
-            t(115 + 70 * (j % 2), 112 + 70 * (j >> 1), ['+A', '+B', '−A', '−B'][j], 15, white),
-        ) +
-        r(410, 50, 170, 200, '#f4c430', 18, ink) +
-        r(432, 72, 126, 56, '#cfe3c8', 6, ink) +
-        t(495, 112, '24,0', 34) +
-        t(150, 270, 'Netzteil AN', 18, red) +
-        dot(495, 196, 30, '#333', silver) +
-        line('115 105C260 20 380 40 440 250', red, 4) +
-        line('115 175C240 290 400 300 545 250', ink, 4),
-      h: 290,
-      ok: 'Alle vier Paare (+A/−A, +A/−B, +B/−A, +B/−B) zeigen +24 V.',
-      d: 'Zeigt ein Paar 0 V oder −24 V: Netzteil ausstecken, Markierung und Lötung prüfen. Erst danach weiter verdrahten.',
-    },
-  ],
-  'Vor jeder Änderung das Netzteil ausstecken.',
-)
-page(
-  'distribution',
-  '24 V verteilen',
-  'SCHRITT 5 · VERTEILUNG',
-  [
-    {
-      l: 'Haupt-Verteiler (3er) • ein Draht je Hebel',
-      svg:
-        pair(
-          ['von 7,5 A', '→ Panel-Vert. +', 'Wandler 5 VIN+'],
-          '24 V Plus • Haupt',
-          ['von Buchse −', '→ Panel-Vert. −', 'Wandler 5 VIN−'],
-          '24 V Minus • Haupt',
-        ) + t(340, 247, 'Je 1 Brücke: Haupt → Panel-Verteiler (+ und −)', 22),
-      h: 275,
-      ok: '11 mm abisolieren, Hebel zu, an jeder Ader ziehen.',
-      d: 'Plus und Minus in getrennte Klemmen. Die Portnummern sind nur zur Orientierung.',
-    },
-    {
-      l: 'Panel-Verteiler (5er) • Wandler 1–4',
-      svg: pair(
-        ['← Haupt +', 'Wandler 1 VIN+', 'Wandler 2 VIN+', 'Wandler 3 VIN+', 'Wandler 4 VIN+'],
-        '24 V Plus • Panels',
-        ['← Haupt −', 'Wandler 1 VIN−', 'Wandler 2 VIN−', 'Wandler 3 VIN−', 'Wandler 4 VIN−'],
-        '24 V Minus • Panels',
-      ),
-      h: 265,
-      ok: 'Je Wandler 0,75 mm² zur blauen Klemme neben der Hohlbuchse.',
-      d: 'Kabel weg von Lüftungslöchern und Schraubwegen.',
-    },
-  ],
-  'Test 1 + 2: an beiden Verteilern 24 V mit richtiger Polung, dann jeder Wandler einzeln ohne Last 5,0–5,35 V. Zwischen den Messungen stromlos.',
-)
-page(
-  'panels',
-  'Ein Panel pro Wandler',
-  'SCHRITT 5 · PANELSTROM',
-  [
-    {
-      l: 'Panel-Rückseite: IN links, Strom Mitte, OUT rechts',
-      svg:
-        g(18, 12, 0.91, panel()) +
-        tag(46, 100, 60, 'IN', blue) +
-        tag(157, 100, 60, '⚡', red) +
-        tag(221, 100, 60, 'OUT', blue) +
-        tag(340, 26, 310, '↑  OBEN     •     Pfeile →', green) +
-        t(495, 120, 'Bestückte Stecker nutzen', 18) +
-        tick(410, 160) +
-        t(495, 220, 'Leere Lötflächen', 18) +
-        tick(410, 250, false),
-      h: 310,
-      ok: 'Alle vier Panels liegen gleich: Pfeile nach oben und rechts.',
-      d: 'Rückansicht, LEDs unten. Die Stecker liegen über der Panelmitte. VCC und GND auf jeder Platine lesen.',
-    },
-    {
-      l: 'USB-Seite → Panel-Stromkabel • 4 ×',
-      svg:
-        g(22, 80, 0.72, buck()) +
-        line('267 95H386V71H517M387 95V116H517', red, 7) +
-        line('267 117H338V162H517M338 162V207H517', ink, 7) +
-        dot(386, 95, 5, red) +
-        dot(338, 162, 5, ink) +
-        r(513, 48, 55, 182, black) +
-        rep(
-          4,
-          (i) =>
-            r(522, 61 + i * 45, 33, 19, wood) +
-            t(610, 78 + i * 45, i < 2 ? 'VCC' : 'GND', 20, i < 2 ? red : ink),
-        ) +
-        t(152, 54, 'Wandler 1 / 2 / 3 / 4') +
-        t(340, 276, '1 → P1   •   2 → P2   •   3 → P3   •   4 → P4', 21),
-      h: 310,
-      ok: 'Das Kabel des Panels direkt in die Schraubklemme: rot = VCC, schwarz = GND.',
-      d: 'Erst trocken legen. Reicht ein Kabel nicht (P1 ist am weitesten weg), mit 1,5 mm² und den zwei Reserve-WAGOs verlängern. Beide Adern auf Durchgang prüfen.',
-    },
-  ],
-  'Panel-Stecker erst zu Test 4 einstecken – „Draht für Draht“ sagt wann. Plus-Ausgänge der Wandler nie verbinden.',
-)
-page(
-  'pi',
-  'Wandler 5 → Pi und Halo',
-  'SCHRITT 5 · PI + HALO',
-  [
-    {
-      l: 'Zwei 3er-WAGOs • 24 V fernhalten',
-      svg:
-        pair(
-          ['Wandler 5 5V', 'HAT VIN', '→ 3-A-Sicherung'],
-          '5 V Plus • Pi + Halo',
-          ['Wandler 5 GND', 'HAT GND', 'Streifen GND'],
-          'GND • Pi + Halo',
-          gold,
-        ) +
-        line('72 255H609', gold, 7) +
-        fuse(274, 234, '3 A') +
-        t(80, 231, '5-V-Verteiler') +
-        t(570, 231, 'Streifen +5 V'),
-      h: 294,
-      ok: 'Nie zwei Drähte in einen Hebel.',
-    },
-    {
-      l: 'MPC1119 V2 • 40-pol. Leiste oben',
-      svg:
-        g(207, 34, 1.22, hat()) +
-        line('56 62H238', ink, 7) +
-        line('56 101H238', gold, 7) +
-        t(110, 45, 'GND-Verteiler') +
-        t(110, 133, '5-V-Verteiler', 19, gold) +
-        line('56 179H238', ink, 5) +
-        t(99, 166, 'Pro Micro −', 16),
-      h: 332,
-      ok: 'Klemmen-Namen auf deiner Platine lesen. Pi-USB-Buchse bleibt leer.',
-      d: 'Unteres GND → Pro Micro GND, vorher Durchgang prüfen. Kein Panelstrom über den HAT.',
-    },
-  ],
-  'Test 3: Pi startet, am HAT unter Last mindestens 4,9 V. Sonst stoppen.',
-)
 const resistor = (x, y, n, c) =>
   g(x, y, 1, line('-48 0H48', c, 5) + r(-37, -12, 74, 24, wood, 9, ink) + t(0, 6, n, 16))
-page(
-  'signals',
-  'Pro Micro verdrahten',
-  'SCHRITT 5 · DATEN',
-  [
-    {
-      l: 'GPIO14 am HAT finden • Pin 8 prüfen',
-      svg:
-        g(14, 32, 0.94, hat()) +
-        line('277 93L353 52H408', violet, 4) +
-        dot(277, 93, 7, violet, white) +
-        r(402, 25, 264, 172, ink) +
-        rep(6, (i) =>
-          dot(450 + 83 * (i % 3), 93 + 44 * Math.floor(i / 3), 13, i === 1 ? violet : black, wood),
-        ) +
-        t(534, 62, 'IO2　 IO14　 IO3', 19, white) +
-        t(534, 180, 'IO21　 IO26　 IO16', 18, white) +
-        t(535, 231, 'EXTRA • oben Mitte', 18, violet),
-      h: 268,
-      ok: 'Stromlos Durchgang IO14 → Pi-Pin 8 prüfen.',
-      d: 'Manche MPC1119 sind fälschlich mit IO12 beschriftet. GPIO15 bleibt für die Panel-Adressierung.',
-    },
-    {
-      l: 'USB oben • 4 Drähte • TXO bleibt frei',
-      parts: [
-        ['1×', '730 Ω', 'wire'],
-        ['1×', '330 Ω', 'wire'],
-      ],
-      svg:
-        g(264, 18, 1, micro()) +
-        line('124 70H276', violet, 6) +
-        resistor(187, 70, '730 Ω', violet) +
-        t(13, 77, 'GPIO14', 20, violet, 'start') +
-        line('36 94H276', ink, 5) +
-        t(118, 126, 'HAT GND') +
-        line('119 238H276', blue, 6) +
-        resistor(185, 238, '330 Ω', blue) +
-        t(11, 245, 'LED-DIN', 19, blue, 'start') +
-        line('416 46H640', gold, 6) +
-        t(540, 78, 'RAW → Streifen +5 V', 17, gold),
-      h: 345,
-      ok: 'RXI ← Daten · GND ↔ HAT · 6 → Streifen · RAW ← +5 V vom Streifen.',
-      d: 'RXI ist Pin 0. Pin 6 ist links das neunte Loch von oben. RAW hängt am +5-V-Punkt des Streifens (hinter der 3-A-Sicherung). 5,2 V an RAW liegen unter SparkFuns Angabe (6 V), liefen am Tisch (23.11.) aber mit ca. 4,9 V.',
-    },
-  ],
-  'Vor dem Flashen per USB den RAW-Draht abziehen.',
-)
-page(
-  'ribbons',
-  'Die zwei Flachbandketten',
-  'SCHRITT 5 · HUB75',
-  [
-    {
-      l: 'Zwei Ketten: HAT → links → rechts',
-      parts: [
-        ['2×', '30 cm', 'wire'],
-        ['2×', 'kurz', 'wire'],
-      ],
-      svg:
-        g(30, 82, 0.61, hat()) +
-        rep(2, (i) =>
-          g(
-            281,
-            12 + 171 * i,
-            1,
-            rep(
-              2,
-              (j) => g(200 * j, 0, 0.49, panel()) + tag(200 * j + 51, 67, 55, 'P' + (2 * i + 1 + j), blue),
-            ) +
-              line('126 28H231', i ? violet : blue, 11) +
-              t(180, 56, '→', 25),
-          ),
-        ) +
-        line('80 194V232H18V29H312', blue, 9) +
-        line('150 194V322H247V211H312', violet, 9) +
-        t(155, 57, 'HAT P0 • 30 cm', 18, blue) +
-        t(198, 345, 'HAT P1 • 30 cm', 18, violet),
-      h: 352,
-      ok: 'HAT P0 → P1 IN. HAT P1 → P3 IN. Kurze Kabel: P1 → P2, P3 → P4. HAT P2 bleibt frei.',
-    },
-    {
-      l: 'Rote Ader = Pin 1 an beiden Enden',
-      svg:
-        r(55, 56, 210, 90, black) +
-        r(134, 49, 46, 16, white) +
-        rep(16, (i) => dot(75 + (i % 8) * 24, 84 + 36 * (i >> 3), 6, wood)) +
-        r(390, 24, 226, 176, silver) +
-        rep(15, (i) => line(410 + 13 * i + ' 25V185', '#8e9ba2', 5)) +
-        line('396 25V181', red, 8) +
-        r(377, 145, 250, 57, ink) +
-        r(480, 132, 39, 19, ink) +
-        t(325, 110, '↔', 32) +
-        t(340, 240, 'Codiernase in die Lücke'),
-      h: 263,
-      ok: 'Flach legen, nichts einklemmen.',
-    },
-  ],
-  'Flachband erst stecken, wenn alle vier Panels Strom haben (nach Test 4). Nie ein Panel ohne Strom ansteuern. Nur stromlos stecken.',
-)
 const cornerJoint =
   r(340, 60, 200, 40, white, 4, silver) +
   rep(3, (i) => r(500, 63 + 12 * i, 30, 9, wood, 2)) +
@@ -938,251 +378,6 @@ const cornerJoint =
   t(440, 132, '+5V  DO  GND', 15) +
   t(560, 330, '+5V  DI  GND', 15) +
   t(440, 40, 'Jede Ecke: 3 kurze Drähte', 18)
-page(
-  'halo',
-  'Halo-Streifen löten',
-  'ZU HAUSE · LÖTKOLBEN',
-  [
-    {
-      l: 'Daten laufen oben → rechts → unten → links (von der Wand)',
-      parts: [
-        ['4×', '10 LEDs', 'wire'],
-        ['9×', 'Draht 6 cm', 'wire'],
-      ],
-      svg:
-        r(28, 20, 266, 266, ink) +
-        rep(
-          4,
-          (j) =>
-            `<g transform="rotate(${90 * j} 161 153)">` +
-            rep(10, (i) => dot(50 + i * 25, 33, 6, '#89ead0')) +
-            '</g>',
-        ) +
-        t(160, 78, '→', 36, white) +
-        t(249, 164, '↓', 36, white) +
-        t(160, 245, '←', 36, white) +
-        t(72, 164, '↑', 36, white) +
-        dot(50, 33, 11, gold, white) +
-        t(50, 14, 'Start', 14, gold) +
-        rep(
-          3,
-          (i) =>
-            dot([272, 272, 50][i], [33, 273, 273][i], 10, 'none', gold) +
-            t([300, 300, 22][i], [33, 298, 298][i], 'E' + (i + 1), 15, gold),
-        ) +
-        t(160, 160, '40 LEDs', 23, white) +
-        t(161, 322, 'von der Wand gesehen', 15) +
-        cornerJoint,
-      h: 335,
-      ok: 'An jeder Ecke E1–E3: DO → DI, +5V → +5V, GND → GND. Das letzte DO bleibt frei.',
-      d: 'Reihenfolge: 1. den ganzen Streifen ungeschnitten am Tisch mit dem Pro Micro testen. 2. an den Schnittmarken in 4 × 10 schneiden. 3. nach dem Verschrauben der Rückwand jedes Stück von seiner Ecke durch den Schlitz in den Kanal schieben. 4. an den Ecken löten. Fehlten die Halo-Teile in der Werkstatt: 16 Panelschrauben raus, Rückwand abheben, Halo-Teile mit 16 × M3×12 von innen, wieder zu.',
-    },
-    {
-      l: 'Einspeisung oben links: 4 Drähte + Kondensator',
-      parts: [['1×', '1000 µF', 'wire']],
-      svg:
-        r(417, 38, 235, 192, white, 8, silver) +
-        r(523, 96, 60, 62, silver) +
-        dot(553, 127, 23, '#ffe7a7') +
-        t(614, 137, '→', 30) +
-        ['+5 V', 'DIN', 'GND']
-          .map(
-            (l, i) =>
-              line('151 ' + (69 + 65 * i) + 'H434', [gold, blue, ink][i], 7) +
-              r(422, 56 + 65 * i, 30, 26, wood) +
-              t(485, 76 + 65 * i, l, 18) +
-              t(80, 76 + 65 * i, ['Sich. 3 A', '6 • 330 Ω', 'GND-Vert.'][i], 19),
-          )
-          .join('') +
-        line('199 69V27H158', gold, 5) +
-        dot(199, 69, 6, gold) +
-        t(150, 33, 'Pro Micro RAW', 17, gold, 'end') +
-        line('303 69V125', white, 16) +
-        `<path d="M303 69V125a9 9 0 0 1 0 18V150M303 186V199" stroke="${ink}" stroke-width="4" fill="none"/>` +
-        dot(303, 69, 6, gold) +
-        dot(303, 199, 6, ink) +
-        r(283, 150, 40, 36, ink, 4) +
-        r(283, 176, 40, 10, silver) +
-        t(336, 168, '+', 20, ink, 'start') +
-        t(336, 190, '−', 20, ink, 'start') +
-        t(333, 261, '1000 µF: + an +5 V, Minus-Streifen an GND'),
-      h: 285,
-      ok: 'Pad-Namen am Streifen lesen, die Reihenfolge kann anders sein.',
-      d: 'Die Drähte kommen aus dem Loch oben links im Gehäuse, zwischen linker Schiene und Kanal. Alle vier müssen durch das Ø6-Loch passen. Danach Test 6: Halo an, ersten Pixel in der Web-UI zuordnen.',
-    },
-  ],
-  'Jede Ecke vor dem Einschalten auf Kurzschluss prüfen (+5 V gegen GND). Hinten oben links ist vorne oben rechts.',
-)
-page(
-  'close',
-  'Testen, dann Rückwand schließen',
-  'SCHRITT 6–7 · PRÜFEN',
-  [
-    {
-      l: 'Rückwand abstützen • Stufe für Stufe',
-      svg:
-        r(30, 203, 278, 28, ink) +
-        r(41, 106, 257, 17, wood) +
-        rep(2, (i) => r(43 + i * 229, 123, 24, 80, silver)) +
-        r(111, 63, 78, 43, ink) +
-        line('130 123V157H206V201', blue, 10) +
-        t(173, 269, 'Kein Zug auf Kabeln') +
-        ['24 V', 'Wandler ohne Last', 'Pi', 'Panel-Strom', 'Flachband', 'Halo (zu Hause)']
-          .map((s, i) => tag(330, 18 + 44 * i, 300, `${i + 1}   ${s}`, i === 5 ? '#7d8b93' : green))
-          .join(''),
-      h: 288,
-      ok: 'Zwischen zwei Stufen immer den Netzstecker ziehen.',
-      d: 'Die Stopps stehen auch in „Draht für Draht“. Kabel innerhalb 5 cm fixieren, an jedem Draht ziehen, alle WAGO-Hebel zu. Das P1-Kabel am 3-A-Halter vorbei.',
-    },
-    {
-      l: 'Röhrchen auf die Schrauben • absenken',
-      parts: [
-        ['16×', 'M3×30', 'screw'],
-        ['16×', 'Scheibe 3,2×9', 'washer'],
-        ['16×', 'Röhrchen', 'tube'],
-      ],
-      svg:
-        r(24, 66, 265, 54, wood) +
-        r(103, 46, 99, 20, silver, 3, ink) +
-        r(122, 20, 61, 26, ink) +
-        r(105, 120, 95, 111, ink) +
-        r(137, 120, 31, 20, teal) +
-        r(143, 43, 19, 205, silver, 1) +
-        r(45, 268, 217, 27, ink) +
-        r(130, 266, 45, 29, wood) +
-        line('193 130H309', teal, 3) +
-        t(320, 136, 'Röhrchen: enges Ende zum Holz', 18, ink, 'start') +
-        t(320, 250, 'Spitze 1–2 mm aus dem Röhrchen', 18, ink, 'start') +
-        t(52, 287, 'Panel', 15, white, 'start') +
-        rep(
-          4,
-          (i) =>
-            dot(560 + 60 * (i % 2), 30 + 50 * (i >> 1), 20, white, ink) +
-            t(560 + 60 * (i % 2), 38 + 50 * (i >> 1), [1, 3, 4, 2][i], 20),
-        ),
-      h: 300,
-      ok: 'Alle 16 erst locker, Fugen prüfen, dann über Kreuz fest. Gurt ab.',
-      d: 'Acht Scheiben fallen durch die Ø12-Öffnungen der Halo-Teile. Auf eingeklemmte Kabel prüfen. Der Halo-Streifen kommt erst danach (Seite 12).',
-    },
-  ],
-  '30 min Dauertest mit geschlossener Rückwand, vor dem Rahmen: dunkel, hell, alle Reihen, WLAN, Wärme. Stopp bei Wärme oder Bildfehlern.',
-)
-page(
-  'clamp',
-  'Rahmen festklemmen',
-  'SCHRITT 9 · RAHMENKLEMMEN',
-  [
-    {
-      l: '10 Stahllaschen bauen (Helfer)',
-      parts: [
-        ['10×', 'Lasche 10×7', 'tab'],
-        ['Ø2,5', 'dann M3', 'drill'],
-      ],
-      svg:
-        r(73, 57, 250, 175, silver, 2, ink) +
-        line('73 57H323', red, 6) +
-        t(198, 46, 'Innenende • 10 mm', 18, red) +
-        dot(198, 122, 31.25, white, ink) +
-        line('73 250V266H198V160', teal, 2) +
-        t(136, 290, '5', 20, green) +
-        line('340 57H356V122H230', teal, 2) +
-        t(374, 96, '2,6', 20, green, 'start') +
-        line('20 57H64M20 232H64M30 57V232', ink, 2) +
-        t(22, 152, '7', 20, ink, 'start') +
-        t(198, 210, 'Ø2,5 → M3', 17) +
-        r(440, 120, 200, 16, silver, 2, ink) +
-        t(540, 100, 'flach, 2 mm Stahl', 18) +
-        t(540, 170, 'nicht biegen', 16, red),
-      h: 300,
-      ok: 'Loch: 5 mm von der Seite (Mitte), 2,6 mm vom Innenende. Gewinde schneiden, entgraten.',
-    },
-    {
-      l: 'Flach einschieben • absenken • Schraube nach außen',
-      parts: [
-        ['8×', 'M3×16', 'screw'],
-        ['8×', 'Filz 1 mm', 'felt'],
-        ['d+0,2', 'Plättchen', 'shim'],
-      ],
-      svg:
-        rep(2, (i) =>
-          g(
-            10 + i * 334,
-            0,
-            1,
-            r(6, 164, 154, 77, ink) +
-              r(181, 183, 117, 60, '#566379') +
-              r(253, 118, 45, 67, '#566379') +
-              r(225, 118, 73, 18, '#566379') +
-              r(75, 81, 173, 29, ink) +
-              r(75, 106, 54, 48, ink) +
-              r(75, 154, 54, 10, wood) +
-              r(137, 111, 29, 13, teal) +
-              r(137 + 31 * i, 144, 82, 17, silver, 2, ink) +
-              r(161 + i * 31, 68, 12, 93, silver, 1) +
-              r(148 + i * 31, 55, 38, 17, silver, 4, ink) +
-              t(160, 35, i ? '2  absenken, anziehen' : '1  Lasche flach einschieben') +
-              t(105, 101, 'Schuh', 15, white) +
-              t(80, 215, 'Panel', 17, white) +
-              t(237, 215, 'Rahmen', 17, white),
-          ),
-        ) + t(340, 278, 'Grün = Plättchen unter der Ferse • Öffnung zum Rahmen'),
-      h: 298,
-      ok: 'Zwei je Kante, mittig am Panel. Anziehen, bis der Filz leicht nachgibt.',
-      d: 'Schwarzer Rahmen mit der Front nach unten, Diffusor matt nach unten, dann das Display. Überstand d an allen acht Stellen messen. Plättchenstapel = d + 0,2 mm (bei d = 1: 3 × 0,4). Lösen testen, bevor geklebt wird: lockern, Kopf anheben, nach innen schieben.',
-    },
-  ],
-  'Verkantete Lasche nie erzwingen.',
-)
-page(
-  'hang',
-  'Aufhängen',
-  'SCHRITT 10 · WAND',
-  [
-    {
-      l: 'DC-Stecker rein • Kabel unten links raus',
-      svg:
-        r(31, 12, 280, 280, wood) +
-        r(64, 90, 109, 56, ink) +
-        r(140, 145, 20, 34, black) +
-        line('150 178V212Q150 260 40 280', ink, 8) +
-        t(40, 306, '↙', 26) +
-        rep(
-          2,
-          (i) =>
-            r(54 + 181 * i, 34, 55, 28, ink) +
-            dot(81 + 181 * i, 50, 8, white) +
-            dot(81 + 181 * i, 242, 14, ink),
-        ) +
-        tag(360, 60, 280, 'Rückansicht • oben ist oben', green) +
-        tick(380, 160) +
-        t(510, 166, 'Display stützen', 19) +
-        tick(380, 230, false) +
-        t(510, 236, 'am Kabel tragen', 19),
-      h: 320,
-      ok: 'Kabel weg von Schienen, Lüftung und Streifen.',
-      d: 'Wanddübel und Tragkraft separat prüfen. Beide Schrauben sitzen wie am Testbrett.',
-    },
-    {
-      l: '13–14 mm anheben • einführen • absenken',
-      svg: rep(3, (i) =>
-        g(
-          22 + 220 * i,
-          35,
-          1,
-          r(0, 0, 180, 167, ink) +
-            r(73, 28, 34, 85, white, 17) +
-            dot(90, 112, 37, white) +
-            dot(i ? 90 : 28, i === 2 ? 50 : 112, 23, silver, green) +
-            t(90, 209, ['↑ 13–14 mm', 'Ins runde Loch', '↓ absenken'][i], 19),
-        ),
-      ),
-      h: 270,
-      ok: 'Beide Köpfe sitzen in den schmalen Schlitzen, dann loslassen.',
-      d: 'Abnehmen: Strom trennen, 13–14 mm anheben, nach vorn ziehen. Öffnen später: Streifen an den acht Zugangslöchern anheben, dann die 16 Rückwandschrauben lösen.',
-    },
-  ],
-  'Erst loslassen, wenn beide Puffer und alle Klemmen sitzen.',
-)
 
 // ---- Interactive wire-by-wire mode (browser only) ----
 const BOARD = { 1: [115, 155], 2: [115, 190], 3: [307, 328], 4: [115, 328], 5: [115, 120] }
@@ -1419,18 +614,45 @@ function end(kind, id, term) {
 const RED = '#d02a2a',
   BLK = '#20262e'
 const S = (grp, c, mm, a, b, note = '') => ({ grp, c, mm, a, b, note })
+// A test stop between wires: no wire, a picture and what to measure.
+const T = (title, note, svg) => ({ test: true, grp: 'STOPP · TEST', title, note, svg: VB(svg) })
+const meter = (x, y, val, k = 1) =>
+  g(
+    x,
+    y,
+    k,
+    r(0, 0, 110, 150, '#f4c430', 14, ink) +
+      r(12, 12, 86, 44, '#cfe3c8', 6, ink) +
+      t(55, 44, val, 24) +
+      dot(55, 100, 22, '#333', silver) +
+      dot(28, 136, 5, red) +
+      dot(82, 136, 5, ink),
+  )
+const plugIn = (x, y) =>
+  r(x, y, 34, 22, ink, 4) +
+  line(`${x + 8} ${y}v-10M${x + 26} ${y}v-10`, silver, 4) +
+  line(`${x + 17} ${y + 22}v20`, ink, 5)
+const miniWago = (x, y, c, n, label) =>
+  r(x, y, n * 14 + 8, 30, '#dde4e3', 3, '#6a7d84') +
+  r(x, y, n * 14 + 8, 7, c, 2) +
+  rep(n, (k) => r(x + 6 + 14 * k, y + 11, 9, 15, '#ff8935', 1.5)) +
+  t(x + (n * 14 + 8) / 2, y + 50, label, 13)
+const probes = (a, b, m) =>
+  line(`${a[0]} ${a[1]}C${a[0]} ${a[1] + 60} ${m[0] + 28} ${m[1] + 190} ${m[0] + 28} ${m[1] + 136}`, red, 3) +
+  line(`${b[0]} ${b[1]}C${b[0]} ${b[1] + 80} ${m[0] + 82} ${m[1] + 200} ${m[0] + 82} ${m[1] + 136}`, ink, 3)
+const stopBar = (s) => r(0, 0, 400, 30, '#e89522', 0) + t(200, 21, s, 15, white)
 const steps = [
   S(
     'Buchse',
     RED,
-    '0,75 mm² rot',
+    '0,75 mm² rot (zu Hause angelötet)',
     end('s', '+A'),
     end('w', 'jp', 1),
-    'Vorher alle vier Kelche gemessen und markiert (Seite 06)? Schrumpfschlauch über den Kelch.',
+    'Die vier Buchsen-Adern sind schon angelötet (Kapitel A). Durchs Fenster zur Innenseite führen.',
   ),
-  S('Buchse', RED, '0,75 mm² rot', end('s', '+B'), end('w', 'jp', 2)),
-  S('Buchse', BLK, '0,75 mm² schwarz', end('s', '−A'), end('w', 'jm', 1)),
-  S('Buchse', BLK, '0,75 mm² schwarz', end('s', '−B'), end('w', 'jm', 2)),
+  S('Buchse', RED, '0,75 mm² rot (zu Hause angelötet)', end('s', '+B'), end('w', 'jp', 2)),
+  S('Buchse', BLK, '0,75 mm² schwarz (zu Hause angelötet)', end('s', '−A'), end('w', 'jm', 1)),
+  S('Buchse', BLK, '0,75 mm² schwarz (zu Hause angelötet)', end('s', '−B'), end('w', 'jm', 2)),
   S(
     'Buchse',
     RED,
@@ -1449,17 +671,42 @@ const steps = [
     S('Wandler 1–4', RED, '0,75 mm² rot', end('w', 'pp', n + 1), end('b', n, 'VIN+')),
     S('Wandler 1–4', BLK, '0,75 mm² schwarz', end('w', 'pm', n + 1), end('b', n, 'VIN−')),
   ]),
-  S(
-    'Pi',
-    '#c76a00',
-    '1,5 mm² rot',
-    end('b', 5, '5V'),
-    end('w', 'v5', 1),
-    'STOPP – vorher Test 1 + 2: 24 V an beiden Verteilern (Polung!), dann jeder Wandler einzeln ohne Last 5,0–5,35 V. Danach Netzstecker raus.',
+  T(
+    'Test 1 · 24 V an den Verteilern',
+    'Netzstecker rein. An beiden Plus/Minus-Paaren messen: 23,5–24,5 V, kein Minus-Zeichen. Netzstecker raus.',
+    stopBar('STOPP · TEST 1') +
+      miniWago(20, 60, red, 3, 'Haupt +') +
+      miniWago(90, 60, ink, 3, 'Haupt −') +
+      miniWago(20, 140, red, 5, 'Panel +') +
+      miniWago(110, 140, ink, 5, 'Panel −') +
+      probes([40, 90], [110, 90], [250, 60]) +
+      meter(250, 60, '24,0') +
+      plugIn(190, 230),
   ),
+  T(
+    'Test 2 · jeder Wandler 5 V',
+    'Netzstecker rein. An jedem Wandler 1–5 die Klemmen 5V und GND messen: 5,0–5,35 V. Sonst den Wandler nicht anschließen. Netzstecker raus.',
+    stopBar('STOPP · TEST 2') +
+      g(14, 70, 0.55, buck()) +
+      t(105, 60, 'Wandler 1–5, je einzeln', 13) +
+      probes([200, 82], [200, 96], [260, 60]) +
+      meter(260, 60, '5,20') +
+      t(110, 250, '5,0 – 5,35 V = gut', 18, green),
+  ),
+  S('Pi', '#c76a00', '1,5 mm² rot', end('b', 5, '5V'), end('w', 'v5', 1)),
   S('Pi', BLK, '1,5 mm² schwarz', end('b', 5, 'GND'), end('w', 'g5', 1)),
   S('Pi', '#c76a00', '1,5 mm² rot', end('w', 'v5', 2), end('h', 'VIN')),
   S('Pi', BLK, '1,5 mm² schwarz', end('w', 'g5', 2), end('h', 'GND')),
+  T(
+    'Test 3 · Pi startet',
+    'Netzstecker rein. Die Pi-LED blinkt. Am HAT zwischen VIN und GND: mindestens 4,9 V. Netzstecker raus.',
+    stopBar('STOPP · TEST 3') +
+      g(14, 54, 0.6, hat()) +
+      dot(40, 210, 9, '#31d06e', ink) +
+      t(58, 216, 'LED blinkt', 13, ink, 'start') +
+      probes([30, 70], [30, 85], [262, 60]) +
+      meter(262, 60, '≥ 4,9'),
+  ),
   ...[1, 2, 3, 4].flatMap((n) => [
     S(
       'Panel-Strom',
@@ -1467,56 +714,86 @@ const steps = [
       '1,5 mm² · rotes Panelkabel',
       end('b', n, '5V'),
       end('p', n, 'VCC'),
-      n === 1
-        ? 'STOPP – vorher Test 3: Pi startet, am HAT mindestens 4,9 V. Netzstecker raus. Panelkabel: rot = VCC, schwarz = GND, Stecker jetzt ins Panel.'
-        : '',
+      n === 1 ? 'Jetzt die vier Stromkabel in die Panels stecken. Rot = VCC, schwarz = GND.' : '',
     ),
     S('Panel-Strom', BLK, '1,5 mm² · schwarzes Panelkabel', end('b', n, 'GND'), end('p', n, 'GND')),
   ]),
+  T(
+    'Test 4 · Panels haben Strom',
+    'Netzstecker rein. An jedem Wandler 1–4 zwischen 5V und GND: 4,9–5,35 V. Die Panels bleiben dunkel, das ist richtig. Netzstecker raus.',
+    stopBar('STOPP · TEST 4') +
+      rep(
+        4,
+        (i) =>
+          r(20 + 62 * (i % 2), 50 + 62 * (i >> 1), 58, 58, '#292931', 4) +
+          t(49 + 62 * (i % 2), 85 + 62 * (i >> 1), 'P' + (i + 1), 14, white),
+      ) +
+      t(80, 200, 'je Wandler 1–4', 13) +
+      probes([150, 70], [150, 90], [262, 60]) +
+      meter(262, 60, '5,10'),
+  ),
   S(
     'Flachband',
     '#105899',
     '30-cm-Flachband',
     end('h', 'P0'),
     end('p', 1, 'IN'),
-    'STOPP – vorher Test 4: alle vier Panels haben Strom, jede Spannung 4,9–5,35 V. Netzstecker raus. Rote Ader = Pin 1.',
+    'Nur stromlos stecken. Rote Ader = Pin 1, die Nase sitzt in der Lücke.',
   ),
   S('Flachband', '#105899', 'kurzes Flachband', end('p', 1, 'OUT'), end('p', 2, 'IN')),
   S('Flachband', '#7046bc', '30-cm-Flachband', end('h', 'P1'), end('p', 3, 'IN')),
   S('Flachband', '#7046bc', 'kurzes Flachband', end('p', 3, 'OUT'), end('p', 4, 'IN')),
-  S(
-    'Halo-Kabel',
-    '#c76a00',
-    '0,75 mm² rot',
-    end('w', 'v5', 3),
-    end('f', '3', 'a'),
-    'STOPP – vorher Test 5: dunkle Szene, dann hell, alle Reihen richtig. Netzstecker raus.',
+  T(
+    'Test 5 · Bild',
+    'Netzstecker rein. In der Web-UI erst eine dunkle, dann eine helle Szene. Alle vier Panels, alle Reihen richtig. Netzstecker raus.',
+    stopBar('STOPP · TEST 5') +
+      rep(4, (i) =>
+        g(
+          20 + 66 * (i % 2),
+          50 + 66 * (i >> 1),
+          1,
+          r(0, 0, 62, 62, '#292931', 4) +
+            rep(6, (k) =>
+              r(
+                5,
+                5 + 9 * k,
+                52,
+                5,
+                ['#ff6b6b', '#ffd166', '#06d6a0', '#118ab2', '#9b5de5', '#f15bb5'][k],
+                1,
+              ),
+            ),
+        ),
+      ) +
+      t(86, 210, 'keine Lücken, keine Streifen', 13) +
+      tick(300, 130, true, 2),
   ),
+  S('Halo-Kabel', '#c76a00', '0,75 mm² rot', end('w', 'v5', 3), end('f', '3', 'a')),
   S(
     'Halo-Kabel',
     '#c76a00',
     '0,75 mm² rot',
     end('f', '3', 'b'),
     end('l', '+5V'),
-    'Durchs Loch oben links im Gehäuse zur Ecke. Ende isoliert lassen: gelötet wird zu Hause (Seite 12).',
+    'Durchs Loch oben links im Gehäuse nach außen. 20 cm Reserve, Ende isolieren: gelötet wird zu Hause.',
   ),
-  S('Halo-Kabel', BLK, '0,75 mm² schwarz', end('w', 'g5', 3), end('l', 'GND'), 'Ende isoliert lassen.'),
+  S('Halo-Kabel', BLK, '0,75 mm² schwarz', end('w', 'g5', 3), end('l', 'GND'), 'Ende isolieren.'),
   S(
     'Signale',
     '#7046bc',
-    '0,25 mm² · mit 730 Ω dazwischen',
+    '0,25 mm² · der Draht mit 730 Ω',
     end('h', 'IO14'),
     end('m', 'RXI'),
-    'Erst Durchgang IO14 → Pi-Pin 8 prüfen (manche Platinen sind falsch beschriftet).',
+    'Erst stromlos Durchgang IO14 → Pi-Pin 8 prüfen (manche Platinen sind falsch beschriftet).',
   ),
   S('Signale', BLK, '0,25 mm² schwarz', end('h', 'GND unten'), end('m', 'GND')),
   S(
     'Signale',
     '#008d76',
-    '0,25 mm² · mit 330 Ω dazwischen',
+    '0,25 mm² · der Draht mit 330 Ω',
     end('m', '6'),
     end('l', 'DIN'),
-    'Ende isoliert lassen.',
+    'Ende isolieren, es kommt mit den Halo-Drähten nach außen.',
   ),
   S(
     'Signale',
@@ -1524,33 +801,17 @@ const steps = [
     '0,25 mm² rot',
     end('m', 'RAW'),
     end('l', '+5V'),
-    'An denselben +5-V-Punkt wie die Zuleitung. Vor dem Flashen per USB abziehen. Ende isoliert lassen.',
+    'Kommt zu Hause an denselben +5-V-Punkt wie das Halo-Kabel. Ende isolieren.',
   ),
-  ...[1, 2, 3].flatMap((k) => [
-    S(
-      'Zu Hause: Halo-Ecken',
-      '#c76a00',
-      '0,25 mm² · 6 cm',
-      end('c', k, '+5V'),
-      end('c', k, '+5V '),
-      k === 1
-        ? 'Zu Hause mit Lötkolben: erst alle vier Stücke in die Kanäle schieben (Seite 12), dann jede Ecke 3 kurze Drähte.'
-        : '',
-    ),
-    S('Zu Hause: Halo-Ecken', '#008d76', '0,25 mm² · 6 cm', end('c', k, 'DO'), end('c', k, 'DI')),
-    S(
-      'Zu Hause: Halo-Ecken',
-      BLK,
-      '0,25 mm² · 6 cm',
-      end('c', k, 'GND'),
-      end('c', k, 'GND '),
-      k === 3
-        ? 'Danach: Feed-Drähte und Kondensator oben links anlöten, jede Ecke auf Kurzschluss prüfen, Test 6: Halo.'
-        : '',
-    ),
-  ]),
+  T(
+    'Fertig verkabelt',
+    'Kabel alle 5 cm mit Bindern fixieren. An jedem Draht ziehen, jeden WAGO-Hebel prüfen. Weiter mit Kapitel D.',
+    r(0, 0, 400, 30, green, 0) + t(200, 21, 'FERTIG', 15, white) + tick(200, 140, true, 3),
+  ),
 ]
+let wireNo = 0
 const wireData = steps.map((s, i) => {
+  if (s.test) return { test: 1, grp: s.grp, label: s.title, note: s.note, svg: s.svg, i }
   // Mark which WAGO levers are taken so far, so close-ups show earlier wires.
   for (const e of [s.a, s.b]) {
     const m = e.n.match(/^(.*) · Hebel (\d)$/)
@@ -1559,7 +820,22 @@ const wireData = steps.map((s, i) => {
       slotUse[id] = [...(slotUse[id] || []), +m[2]]
     }
   }
-  return { grp: s.grp, c: s.c, mm: s.mm, a: s.a.n, b: s.b.n, note: s.note, ca: s.a.svg(), cb: s.b.svg(), i }
+  wireNo++
+  return {
+    grp: s.grp,
+    c: s.c,
+    mm: s.mm,
+    a: s.a.n,
+    b: s.b.n,
+    note: s.note,
+    ca: s.a.svg(),
+    cb: s.b.svg(),
+    i,
+    k: wireNo,
+  }
+})
+wireData.forEach((d) => {
+  if (!d.test) d.label = 'Draht ' + d.k + ' / ' + wireNo
 })
 const route = (a, b) => `M${a.x} ${a.y}L${b.x} ${a.y}L${b.x} ${b.y}`
 const wireMap =
@@ -1573,33 +849,38 @@ const wireMap =
     )
   }) +
   steps
-    .map(
-      (s, i) =>
-        `<path class="wire" data-i="${i}" d="${route(s.a, s.b)}" stroke="${s.c}" stroke-width="2.5" fill="none" stroke-linejoin="round"/>`,
+    .map((s, i) =>
+      s.test
+        ? ''
+        : `<path class="wire" data-i="${i}" d="${route(s.a, s.b)}" stroke="${s.c}" stroke-width="2.5" fill="none" stroke-linejoin="round"/>`,
     )
     .join('') +
   `<circle id="ea" r="7"/><circle id="eb" r="7"/></svg>`
-export const wires = `<article id="wires" class="live"><div class="folio">MATRIX 128　 /　 V0.8　 ·　 INTERAKTIV<b>⚡</b></div><h2>Draht für Draht</h2>
-<p class="lead">Ein Draht pro Schritt. Blauer Kreis = hier anfangen (VON), roter Kreis = hier enden (NACH). Alles stromlos verdrahten.</p>
-<div class="wgrid"><div class="wmapbox"><div class="zbar"><button id="zin" aria-label="Hineinzoomen">+</button><button id="zout" aria-label="Herauszoomen">−</button><button id="zwire">Draht zeigen</button><button id="zall">Ganzes Brett</button></div><div class="zwrap">${wireMap}</div><small>Innenseite des Sperrholzes, OBEN ist oben. Kabelwege sind nur grob – Panel-Stecker liegen unter dem Holz.</small></div>
+export const wireCount = wireNo
+export const wires = `<div id="wires" class="live">
+<p class="lead">Ein Draht pro Schritt: <b class="cv">VON</b> blauer Kreis, <b class="cn">NACH</b> roter Kreis. Immer stromlos verdrahten. Bei <b>STOPP</b> messen, bevor es weitergeht.</p>
+<div class="wgrid"><div class="wmapbox"><div class="zbar"><button id="zin" aria-label="Hineinzoomen">+</button><button id="zout" aria-label="Herauszoomen">−</button><button id="zwire">Draht zeigen</button><button id="zall">Ganzes Brett</button></div><div class="zwrap">${wireMap}</div><small>Innenseite, OBEN ist oben. Kabelwege nur grob.</small></div>
 <div class="wcard"><div class="wtop"><b id="wnum"></b><span id="wgrp"></span></div><progress id="wprog"></progress>
 <div class="row wbtn"><button id="wprev">← Zurück</button><button id="wnext">✓ Fertig, weiter</button></div>
-<div class="wchip"><i id="wcol"></i><span id="wmm"></span></div>
+<div id="wwire"><div class="wchip"><i id="wcol"></i><span id="wmm"></span></div>
 <div class="wend von"><b>VON</b><span id="wa"></span><div id="wca"></div></div>
-<div class="wend nach"><b>NACH</b><span id="wb"></span><div id="wcb"></div></div>
+<div class="wend nach"><b>NACH</b><span id="wb"></span><div id="wcb"></div></div></div>
+<div id="wtest" class="wtest"><div id="wtsvg"></div></div>
 <p id="wnote" class="check"></p>
-<details><summary>Alle Drähte</summary><ol id="wlist"></ol></details></div></div>
-<script>(()=>{const D=${JSON.stringify(wireData)};let i=0,done=[];try{done=JSON.parse(localStorage.getItem('wires-done')||'[]');i=Math.min(+localStorage.getItem('wires-at')||0,D.length-1)}catch(e){}
-const $=s=>document.querySelector(s),paths=[...document.querySelectorAll('#wmap .wire')];
-const save=()=>{try{localStorage.setItem('wires-done',JSON.stringify(done));localStorage.setItem('wires-at',i)}catch(e){}};
-$('#wlist').innerHTML=D.map((d,k)=>'<li data-k="'+k+'"><i style="background:'+d.c+'"></i>'+d.a.replace(/ · .*/,'')+' → '+d.b.replace(/ · .*/,'')+'</li>').join('');
-function show(){const d=D[i];$('#wnum').textContent='Draht '+(i+1)+' / '+D.length;$('#wgrp').textContent=d.grp;$('#wprog').max=D.length;$('#wprog').value=done.length;
-$('#wcol').style.background=d.c;$('#wmm').textContent=d.mm;$('#wa').textContent=d.a;$('#wb').textContent=d.b;$('#wca').innerHTML=d.ca;$('#wcb').innerHTML=d.cb;
-$('#wnote').textContent=d.note;$('#wnote').hidden=!d.note;$('#wprev').disabled=!i;$('#wnext').textContent=i===D.length-1?'✓ Fertig':'✓ Fertig, weiter';
-paths.forEach((p,k)=>{p.classList.toggle('now',k===i);p.classList.toggle('done',done.includes(k)&&k!==i)});
-const p=paths[i],L=p.getTotalLength(),A=p.getPointAtLength(0),B=p.getPointAtLength(L);for(const[e,q]of[['#ea',A],['#eb',B]]){$(e).setAttribute('cx',q.x);$(e).setAttribute('cy',q.y)}
-p.parentNode.insertBefore(p,$('#ea'));if(Z.follow)Z.fit(p);
-document.querySelectorAll('#wlist li').forEach((li,k)=>{li.className=(k===i?'now ':'')+(done.includes(k)?'done':'')});save()}
+<details class="wall"><summary>Alle Drähte und Tests</summary><ol id="wlist"></ol></details></div></div>
+<script>(()=>{const D=${JSON.stringify(wireData)};let i=0,done=[];try{done=JSON.parse(localStorage.getItem('wires2-done')||'[]');i=Math.min(+localStorage.getItem('wires2-at')||0,D.length-1)}catch(e){}
+const $=s=>document.querySelector(s),P={};document.querySelectorAll('#wmap .wire').forEach(p=>P[p.dataset.i]=p);const paths=Object.values(P);
+const save=()=>{try{localStorage.setItem('wires2-done',JSON.stringify(done));localStorage.setItem('wires2-at',i)}catch(e){}};
+$('#wlist').innerHTML=D.map((d,k)=>'<li data-k="'+k+'"'+(d.test?' class="t"':'')+'>'+(d.test?'<b>'+d.label+'</b>':'<i style="background:'+d.c+'"></i>'+d.a.replace(/ · .*/,'')+' → '+d.b.replace(/ · .*/,''))+'</li>').join('');
+function show(){const d=D[i],p=P[i];$('#wnum').textContent=d.label;$('#wgrp').textContent=d.grp;$('#wprog').max=D.length;$('#wprog').value=done.length;
+$('#wwire').hidden=!!d.test;$('#wtest').hidden=!d.test;$('.wcard').classList.toggle('stop',!!d.test);
+if(d.test){$('#wtsvg').innerHTML=d.svg}else{$('#wcol').style.background=d.c;$('#wmm').textContent=d.mm;$('#wa').textContent=d.a;$('#wb').textContent=d.b;$('#wca').innerHTML=d.ca;$('#wcb').innerHTML=d.cb}
+$('#wnote').textContent=d.note;$('#wnote').hidden=!d.note;$('#wprev').disabled=!i;$('#wnext').textContent=i===D.length-1?'✓ Fertig':d.test?'✓ Gemessen, passt':'✓ Fertig, weiter';
+paths.forEach(q=>{const k=+q.dataset.i;q.classList.toggle('now',k===i);q.classList.toggle('done',done.includes(k)&&k!==i)});
+for(const e of['#ea','#eb'])$(e).style.display=p?'':'none';
+if(p){const L=p.getTotalLength(),A=p.getPointAtLength(0),B=p.getPointAtLength(L);for(const[e,q]of[['#ea',A],['#eb',B]]){$(e).setAttribute('cx',q.x);$(e).setAttribute('cy',q.y)}
+p.parentNode.insertBefore(p,$('#ea'));if(Z.follow)Z.fit(p)}
+document.querySelectorAll('#wlist li').forEach((li,k)=>{li.classList.toggle('now',k===i);li.classList.toggle('done',done.includes(k))});save()}
 $('#wnext').onclick=()=>{if(!done.includes(i))done.push(i);if(i<D.length-1)i++;show()};$('#wprev').onclick=()=>{if(i)i--;show()};
 $('#wlist').onclick=e=>{const li=e.target.closest('li');if(li){i=+li.dataset.k;show();$('#wires').scrollIntoView()}};
 const svg=$('#wmap'),FULL=[10,8,405,405];let v=FULL.slice(),moved=false;
@@ -1617,45 +898,53 @@ const up=e=>{ptrs.delete(e.pointerId);pinch=0;if(ptrs.size===1){const q=[...ptrs
 svg.addEventListener('click',e=>{if(moved){e.stopPropagation();e.preventDefault()}},true);
 svg.addEventListener('dblclick',e=>{const[x,y]=pt(e);Z.at(0.5,x,y)});
 $('#zin').onclick=()=>Z.at(1/1.5,v[0]+v[2]/2,v[1]+v[3]/2);$('#zout').onclick=()=>Z.at(1.5,v[0]+v[2]/2,v[1]+v[3]/2);
-$('#zall').onclick=()=>Z.set(FULL);$('#zwire').onclick=()=>Z.fit(paths[i]);
-paths.forEach((p,k)=>p.addEventListener('click',()=>{i=k;show()}));show()})()</script></article>`
-
-const job = (cls, who, when, items) =>
-  `<div class="job ${cls}"><div class="who">${who}</div><div class="when">${when}</div><ol>${items.map((x) => `<li>${x}</li>`).join('')}</ol></div>`
-const plan = `<article id="plan-who"><div class="folio">MATRIX 128　 /　 V0.8　 ·　 ARBEITSTEILUNG<b>00</b></div><h2>Wer macht was?</h2>
-<p class="lead">In dieser Reihenfolge, ① bis ⑤. Bohren und Schließen zu zweit, Verdrahten allein, den Halo zu Hause löten.</p>
-<div class="pdfs" id="pdfs"><b>Holzarbeiten als PDF:</b><a href="https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-bohrschablone-A3.pdf">Bohrschablonen A3 (1:1, 2 Blätter)</a><a href="https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-anleitung-A4.pdf">Bohrtabelle + Holz-Anleitung A4</a><a href="https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-workshop-A4.pdf">Ganzes Heft A4 (Bilder + Holz)</a></div><div class="jobs">${job(
-  'home',
-  '① 🏠 Zu Hause, vorher',
-  'allein, mit Lötkolben',
-  [
-    'Papierstreifen an die Wandschrauben drücken (S. 01)',
-    'A3-Schablonen drucken, beide 100-mm-Balken messen',
-    'Jeden Wandler einzeln an 24 V: 5,0–5,35 V notieren',
-    'Buchse: Kelche messen, markieren, 0,75-mm²-Adern anlöten (S. 06)',
-    'Widerstände 730 Ω / 330 Ω in die Signaldrähte löten',
-    'Pro Micro flashen, ganzen LED-Streifen am Tisch testen – noch nicht schneiden',
-    'Alles nach S. 01 einpacken, Litze auf der Rolle',
-  ],
-)}${job('help', '② 👥 Werkstatt, zu zweit', 'Holz', [
-  'Panels aufs Tuch, umgurten, Schablone prüfen (S. 02)',
-  'Schablone aufs Holz, Elektronik trocken auflegen, Halterlöcher markieren',
-  'Ohne Panels bohren: Ø2 vor, 90 Löcher, Fenster sägen, entgraten',
-])}${job('solo', '③ 🔧 Werkstatt, allein', 'Helfer baut parallel 10 Laschen + Testbrett (S. 14)', [
-  'Außenteile anschrauben, Schienen ausrichten (S. 04)',
-  'Wandler, Halter, WAGOs mit Schaumband + Bindern (S. 03)',
-  '„Draht für Draht“ mit den Test-Stopps 1–5',
-])}${job('help', '④ 👥 Werkstatt, zu zweit', 'Schließen', [
-  'Rückwand absenken, 16 Schrauben über Kreuz (S. 13)',
-  '30 min Dauertest bei geschlossener Rückwand',
-  'Rahmen: d messen, Plättchen kleben, 8 Klemmen (S. 14)',
-  'Probehängen am Testbrett',
-])}${job('after', '⑤ 🏠 Zu Hause danach', 'Lötkolben + Schraubendreher', [
-  'Falls Halo-Teile fehlten: 16 Panelschrauben raus, Halo-Teile mit 16 × M3×12 von innen, wieder zu',
-  'Streifen schneiden, einschieben, Ecken und Einspeisung löten (S. 12)',
-  'Test 6: Halo',
-  'An die Wand hängen (S. 15)',
-])}</div><div class="check">Nichts mitnehmen, was gebohrt werden muss: alle Löcher, Laschen und das Fenster entstehen in der Werkstatt.</div></article>`
-
-export const plates = pages.join('')
-export { plan }
+$('#zall').onclick=()=>Z.set(FULL);$('#zwire').onclick=()=>{if(P[i])Z.fit(P[i])};
+paths.forEach(p=>p.addEventListener('click',()=>{i=+p.dataset.i;show()}));show()})()</script>
+<div class="wprint">${wireData
+  .map((d) =>
+    d.test
+      ? `<p class="check"><b>${d.label}:</b> ${d.note}</p>`
+      : `<p class="wrow"><i style="background:${d.c}"></i><b>${d.k}</b> ${d.a} <b>→</b> ${d.b} <small>${d.mm}${d.note ? ' · ' + d.note : ''}</small></p>`,
+  )
+  .join('')}</div></div>`
+export {
+  ink,
+  green,
+  red,
+  gold,
+  blue,
+  violet,
+  white,
+  silver,
+  black,
+  wood,
+  teal,
+  rep,
+  r,
+  dot,
+  t,
+  g,
+  line,
+  tag,
+  screw,
+  panel,
+  buck,
+  hat,
+  micro,
+  fuse,
+  pair,
+  pic,
+  parts,
+  tick,
+  tiles,
+  strip,
+  partsGrid,
+  layout,
+  converter,
+  resistor,
+  cornerJoint,
+  meter,
+  probes,
+  WAGOS,
+  wagoIcon,
+}
