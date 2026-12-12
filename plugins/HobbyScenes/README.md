@@ -67,7 +67,7 @@ quality and remote-contract rules.
 
 `river_village` follows a mountain village along the water. A local train
 passes every three minutes, individual homes settle down for the night, and
-fireflies gather on warm evenings. The timetable, lights, and reflections
+fireflies gather on summer evenings. Lanterns reflect in wet paving, and a meteor crosses clear night skies every eleven minutes. The timetable, lights, and reflections
 are functions of wall time, so they continue across scene changes and
 restarts without simulation in the background. Speed scales the timetable
 as well as the animation. Deterministic renders use the preview timeline,

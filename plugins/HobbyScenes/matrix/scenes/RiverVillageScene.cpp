@@ -77,11 +77,14 @@ void RiverVillageScene::village(double seconds)
     for (int x : {20, 56, 83, 114}) {
         Environment::paint_tree(surface(), l, x * a.sx, 92 * a.sy, (x == 114 ? 35 : 20) * a.sy, x, 0, 0.1f);
     }
-    a.rect(0, 91, 128, 3, terrain({0.38f, 0.34f, 0.35f}));
+    const float wet = l.wetness * (1 - l.snow_cover);
+    const auto paving = mix(terrain({0.38f, 0.34f, 0.35f}), from_env(l.sky(0.7f)), wet * 0.45f);
+    a.rect(0, 91, 128, 3, paving);
     for (int x = 3; x < 128; x += 17) {
         a.rect(x, 83, 1, 9, timber);
         a.rect(x - 1, 83, 3, 4, mix(subject({0.8f, 0.12f, 0.05f}), amber, l.lamp()));
         a.rect(x - 1, 82, 3, 1, tiles);
+        a.rect(x - 2, 92, 5, 1, mix(paving, amber, wet * l.lamp() * 0.6f));
         cv_.glow(x * a.sx, 85 * a.sy, 7 * a.sx, amber, 0.4f * l.lamp());
     }
 }
@@ -116,6 +119,16 @@ bool RiverVillageScene::render(rgb_matrix::FrameCanvas* canvas)
     const Artwork a(cv_);
     paint_sky_layers(69 * a.sy);
     paint_music_layer(nullptr, music_bars(65 * a.sy, 55 * a.sy));
+    // A brief meteor on clear nights, once every eleven minutes.
+    const float streak = static_cast<float>(std::fmod(seconds + 656.0, 660.0));
+    if (streak < 1.f && env().night > 0.1f) {
+        const float strength = env().night * (1 - env().overcast) * std::sin(streak * 3.14159265f);
+        for (int i = 0; i < 12; ++i) {
+            const float x = 108 - 47 * streak + i;
+            cv_.add(static_cast<int>(x * a.sx), static_cast<int>((6 + 18 * streak - 0.38f * i) * a.sy), {0.72f, 0.87f, 1.f},
+                    strength * (1 - i / 12.f));
+        }
+    }
     village(seconds);
     river(phase);
     Environment::paint_fog(surface(), env(), t_, 50 * a.sy, cv_.h);
