@@ -62,3 +62,13 @@ emulator_build/install/bin/preview_gen --scenes season_forest_path/rain,season_c
 Use `preview_gen --dump-manifest --manifest-out /tmp/scenes.json` to list the
 current variants. See [scene execution](../../docs/SCENE_EXECUTION.md) for timing,
 quality and remote-contract rules.
+
+## River Village
+
+`river_village` follows a mountain village along the water. A local train
+passes every three minutes, individual homes settle down for the night, and
+fireflies gather on summer evenings. Lanterns reflect in wet paving, and a meteor crosses clear night skies every eleven minutes. The timetable, lights, and reflections
+are functions of wall time, so they continue across scene changes and
+restarts without simulation in the background. Speed scales the timetable
+as well as the animation. Deterministic renders use the preview timeline,
+starting during a crossing. Pin the time, season or weather for a fixed look.

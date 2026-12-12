@@ -18,6 +18,8 @@ register_plugin(HobbyScenes
         matrix/scenes/SeasonScenes.h
         matrix/scenes/RailwayViaductScene.cpp
         matrix/scenes/RailwayViaductScene.h
+        matrix/scenes/RiverVillageScene.cpp
+        matrix/scenes/RiverVillageScene.h
         matrix/scenes/HarbourScene.cpp
         matrix/scenes/DesertDunesScene.cpp
         matrix/scenes/DesertDunesScene.h
