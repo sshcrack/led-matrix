@@ -51,8 +51,8 @@ void AutomaticDirector::record_played(const std::shared_ptr<Scenes::Scene>& scen
     const auto descriptor = scene->get_descriptor();
     const auto* variant = Scenes::find_variant(descriptor, scene->get_variant_id());
     const auto profile = with_music_layer(Scenes::effective_profile(descriptor, variant), last_context_.music_layer);
-    history_.push_back({scene->get_name(), descriptor.family, scene->get_variant_id(), presentation_role(profile),
-                        profile.intensity, profile.motion, is_music_look(profile)});
+    history_.push_back({scene->get_name(), descriptor.family, scene->get_variant_id(), presentation_role(profile), profile.intensity,
+                        profile.motion, is_music_look(profile), profile.tags});
     while (history_.size() > 8)
         history_.pop_front();
     auto& memory = memory_[scene->get_name()];
@@ -72,6 +72,8 @@ void AutomaticDirector::report_outcome(const std::shared_ptr<Scenes::Scene>& sce
     if (!scene)
         return;
     auto& memory = memory_[scene->get_name()];
+    if (outcome.skipped)
+        skipped_at_[look_key(*scene)] = clock_ms_;
     if (outcome.render_load.has_value()) {
         const float load = std::max(0.0f, *outcome.render_load);
         memory.render_load = memory.render_load.has_value() ? *memory.render_load * 0.65f + load * 0.35f : load;
@@ -93,6 +95,7 @@ void AutomaticDirector::reseed(std::uint64_t seed)
     seed_ = seed;
     rng_.seed(seed_);
     history_.clear();
+    skipped_at_.clear();
     for (auto& [_, memory] : memory_) {
         memory.last_shown_ms.reset();
         memory.presentations = 0;

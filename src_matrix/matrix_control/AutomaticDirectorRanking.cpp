@@ -13,6 +13,31 @@
 using namespace AutomaticDirectorDetail;
 
 namespace {
+// Only infer a palette for looks with an identifiable colour cue.
+// fits: tags describe when a scene suits the room, not what it paints.
+std::string_view palette(const std::vector<std::string>& tags)
+{
+    if (has_any_tag(tags, {"time:night", "weather:snow", "season:winter"}))
+        return "cool";
+    if (has_any_tag(tags, {"time:dusk", "time:dawn", "season:autumn"}))
+        return "warm";
+    if (has_any_tag(tags, {"cozy", "desert", "warm", "sunset", "fire"}))
+        return "warm";
+    if (has_any_tag(tags, {"water", "sea", "space", "night", "cool"}))
+        return "cool";
+    if (has_any_tag(tags, {"garden", "forest", "green"}))
+        return "green";
+    return {};
+}
+
+bool similar_subject(const std::vector<std::string>& a, const std::vector<std::string>& b)
+{
+    for (auto tag : {"garden", "forest", "home", "desert", "space", "city", "sea", "water", "spectrum", "tunnel", "particles", "fractal"})
+        if (has_tag(a, tag) && has_tag(b, tag))
+            return true;
+    return false;
+}
+
 // How well a scene's `fits:<id>` tags match the moment, -1..1. Each aspect
 // (time, weather, season) the scene declares counts once: +1 when the moment
 // is one it fits, -1 when it is not; aspects the moment does not know are
@@ -335,6 +360,31 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
                     if (occasion_on)
                         candidate.score += 0.30f;
                     break;
+                case Mode::Cinema:
+                    add_fit(0.35f);
+                    if (scenery || has_any_tag(profile.tags, {"space", "depth", "cinematic"})) {
+                        candidate.score += 0.85f;
+                        candidate.reasons.push_back("wide scenery for Cinema");
+                    }
+                    break;
+                case Mode::Focus:
+                    candidate.score -= profile.motion * 1.4f;
+                    if (has_any_tag(profile.tags, {"minimal", "soft", "geometric", "organic"}))
+                        candidate.score += 0.55f;
+                    candidate.reasons.push_back("steady motion preferred for Focus");
+                    break;
+                case Mode::Sleep:
+                    candidate.score -= 1.8f * (profile.intensity + profile.motion);
+                    if (has_any_tag(profile.tags, {"dark", "night", "time:night", "soft"}))
+                        candidate.score += 0.6f;
+                    candidate.reasons.push_back("low activity preferred for Sleep");
+                    break;
+                case Mode::Cozy:
+                    if (palette(profile.tags) == "warm" || has_tag(profile.tags, "home")) {
+                        candidate.score += 0.85f;
+                        candidate.reasons.push_back("warm scenery for Cozy");
+                    }
+                    [[fallthrough]];
                 case Mode::Chill:
                     add_fit(0.50f);
                     if (calm_tags)
@@ -377,6 +427,17 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
 
             if (!history_.empty()) {
                 const auto& previous = history_.back();
+                if (context.drop < 0.35f && role != "media" && previous.role != "media") {
+                    const auto tone = palette(profile.tags);
+                    if (!tone.empty() && tone == palette(previous.tags)) {
+                        candidate.score += 0.18f;
+                        candidate.reasons.push_back("continues the previous palette");
+                    }
+                    if (similar_subject(profile.tags, previous.tags)) {
+                        candidate.score -= 0.32f;
+                        candidate.reasons.push_back("similar subject to the last scene");
+                    }
+                }
                 const float intensity_delta = std::abs(profile.intensity - previous.intensity);
                 const float motion_delta = std::abs(profile.motion - previous.motion);
                 const float continuity = 1.0f - std::clamp(0.62f * intensity_delta + 0.38f * motion_delta, 0.0f, 1.0f);
@@ -393,6 +454,14 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
                     candidate.score += weight::follows_energy_trend;
                 else if (context.energy_trend < -0.14f && profile.intensity + 0.06f < previous.intensity)
                     candidate.score += weight::follows_energy_trend;
+            }
+
+            if (const auto skip = skipped_at_.find(look_key(*scene)); skip != skipped_at_.end()) {
+                const float remaining = 1.f - static_cast<float>(clock_ms_ - skip->second) / 900000.f;
+                if (remaining > 0) {
+                    candidate.score -= 1.2f * remaining;
+                    candidate.reasons.push_back("recently skipped by viewer");
+                }
             }
 
             const float history = history_multiplier(scene->get_name(), descriptor.family, role);
@@ -529,6 +598,10 @@ tmillis_t AutomaticDirector::presentation_duration(
     if (presentation_role(profile) != "media") {
         const float influence = context.audio_active ? 0.25f : 1.0f;
         seconds *= 1.0f + (journey_.frame().dwell_scale - 1.0f) * influence;
+        if (mode_ == Mode::Sleep || mode_ == Mode::Focus)
+            seconds *= mode_ == Mode::Sleep ? 4.f : 3.f;
+        else if (mode_ == Mode::Cinema || mode_ == Mode::Cozy)
+            seconds *= 2.5f;
         // Scenery wants long looks, a party quick ones.
         seconds *= mode_ == Mode::Environment ? 1.4f : mode_ == Mode::Chill ? 1.3f : mode_ == Mode::Party ? 0.75f : 1.0f;
     }
@@ -538,5 +611,6 @@ tmillis_t AutomaticDirector::presentation_duration(
     if (effective_cost(scene, profile, measured_load, offloadable_) > performance_budget + 0.12f)
         seconds = std::min(seconds, 18.0f);
 
-    return static_cast<tmillis_t>(std::clamp(seconds, 12.0f, mode_ == Mode::Party ? 60.0f : 90.0f) * 1000.0f);
+    const bool extended = mode_ == Mode::Sleep || mode_ == Mode::Focus || mode_ == Mode::Cozy || mode_ == Mode::Cinema;
+    return static_cast<tmillis_t>(std::clamp(seconds, 12.0f, extended ? 210.f : mode_ == Mode::Party ? 60.0f : 90.0f) * 1000.0f);
 }

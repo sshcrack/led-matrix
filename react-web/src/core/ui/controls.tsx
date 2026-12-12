@@ -1,4 +1,4 @@
-import { Check, CloudSun, Coffee, Loader2, Moon, PartyPopper, Power, Shuffle, Sparkles, TriangleAlert, Hand } from 'lucide-react'
+import { Armchair, Focus, Film, Check, CloudSun, Coffee, Loader2, Moon, PartyPopper, Power, Shuffle, Sparkles, TriangleAlert, Hand } from 'lucide-react'
 import type { DirectorMode } from '~/apiTypes/status'
 import { cn } from '~/lib/utils'
 import { useMatrix } from '../matrixContext'
@@ -28,6 +28,10 @@ const DIRECTOR_MODES: { id: DirectorMode; label: string; hint: string; icon: Rea
   { id: 'mixed', label: 'Mixed', hint: 'Everything; music looks lead while music plays', icon: <Shuffle className="h-3.5 w-3.5" /> },
   { id: 'environment', label: 'Outside', hint: 'Calm scenery that matches the real time, weather, season and holidays', icon: <CloudSun className="h-3.5 w-3.5" /> },
   { id: 'party', label: 'Party', hint: 'High-energy music looks and quicker cuts', icon: <PartyPopper className="h-3.5 w-3.5" /> },
+  { id: 'cozy', label: 'Cozy', hint: 'Warm colors and familiar places', icon: <Armchair className="h-3.5 w-3.5" /> },
+  { id: 'focus', label: 'Focus', hint: 'Steady, minimal motion for concentration', icon: <Focus className="h-3.5 w-3.5" /> },
+  { id: 'cinema', label: 'Cinema', hint: 'Long views of landscapes and space', icon: <Film className="h-3.5 w-3.5" /> },
+  { id: 'sleep', label: 'Sleep', hint: 'Slow, low-activity looks at your current brightness', icon: <Moon className="h-3.5 w-3.5" /> },
   { id: 'chill', label: 'Chill', hint: 'Low intensity, slow motion, long looks', icon: <Coffee className="h-3.5 w-3.5" /> },
 ]
 

@@ -11,6 +11,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "image_providers/general.h"
@@ -20,6 +21,12 @@ using json = nlohmann::json;
 
 namespace ConfigData
 {
+inline bool valid_director_mode(std::string_view mode)
+{
+    return mode == "mixed" || mode == "environment" || mode == "party" || mode == "chill" || mode == "cozy" || mode == "focus" ||
+           mode == "cinema" || mode == "sleep";
+}
+
     struct Preset
     {
         std::vector<std::shared_ptr<Scenes::Scene>> scenes;
@@ -109,7 +116,7 @@ namespace ConfigData
         std::atomic<bool> turned_off;
         std::string operation_mode = "automatic";
         std::uint64_t automatic_director_seed = 0;
-        /// "mixed" | "environment" | "party" | "chill" (what Automatic Mode is for).
+        /// "mixed" | "environment" | "party" | "chill", "cozy", "focus", "cinema", "sleep" (what Automatic Mode is for).
         std::string automatic_director_mode = "mixed";
         /// Look key ("scene" or "scene/variant") -> "favorite" | "on" | "hidden".
         /// Absent keys follow the look's automatic_default.

@@ -151,6 +151,12 @@ int main()
     FrameSink sink(&matrix, &time_source, nullptr, &presenter);
     SceneRenderer renderer(&matrix, &time_source, &sink, &exit_flag, &interrupt_flag);
 
+    PlaybackControl::skip();
+    bool skipped = false;
+    if (!renderer.render_scene_phase(scene, canvas, 5000, {}, {}, &skipped) || !skipped) {
+        std::cerr << "user skip was not identified\n";
+        return 9;
+    }
     const auto wall_start = std::chrono::steady_clock::now();
     renderer.render_scene_phase(scene, canvas, 5000);
     const double elapsed_ms = std::chrono::duration<double, std::milli>(

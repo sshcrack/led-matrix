@@ -159,8 +159,8 @@ namespace Config {
 
     bool MainConfig::set_automatic_director_mode(const string& mode)
     {
-        if (mode != "mixed" && mode != "environment" && mode != "party" && mode != "chill")
-            throw std::invalid_argument("mode must be 'mixed', 'environment', 'party' or 'chill'");
+        if (!ConfigData::valid_director_mode(mode))
+            throw std::invalid_argument("mode must be 'mixed', 'environment', 'party', 'chill', 'cozy', 'focus', 'cinema' or 'sleep'");
         return change([&](ConfigData::Root& d) { return std::exchange(d.automatic_director_mode, mode) != mode; });
     }
 

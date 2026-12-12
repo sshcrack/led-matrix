@@ -80,7 +80,7 @@ public:
     std::uint64_t get_automatic_director_generation() const;
     bool set_automatic_director_seed(std::uint64_t seed);
     std::string get_automatic_director_mode();
-    /// "mixed", "environment", "party" or "chill"; throws on anything else.
+    /// "mixed", "environment", "party" or "chill", "cozy", "focus", "cinema", "sleep"; throws on anything else.
     bool set_automatic_director_mode(const std::string& mode);
     std::map<std::string, std::string> get_automatic_preferences();
     bool get_steady_brightness();

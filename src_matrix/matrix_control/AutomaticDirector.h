@@ -26,7 +26,11 @@ public:
         Mixed,        // everything, music-first while music plays
         Environment,  // calm scenery that fits the real moment (time, weather, season, holidays)
         Party,        // high-energy music looks, quicker cuts
-        Chill,        // low intensity, slow motion, long dwell
+        Cozy,
+        Focus,
+        Cinema,
+        Sleep,
+        Chill,  // low intensity, slow motion, long dwell
     };
     [[nodiscard]] static std::optional<Mode> parse_mode(std::string_view id);
     [[nodiscard]] static const char* mode_name(Mode mode);
@@ -58,6 +62,7 @@ public:
     struct PresentationOutcome {
         std::optional<float> render_load;
         bool failed = false;
+        bool skipped = false;
     };
 
     /// "Can this scene run on the desktop worker now?" Production passes
@@ -164,6 +169,7 @@ private:
         float intensity = 0.5f;
         float motion = 0.5f;
         bool music_look = false;
+        std::vector<std::string> tags;
     };
 
     /// Long-lived per-scene knowledge, keyed by scene name (variants share
@@ -228,6 +234,7 @@ private:
     /// reseeds (cooldowns are expressed against it).
     std::uint64_t clock_ms_ = 0;
     std::deque<HistoryEntry> history_;
+    std::map<std::string, std::uint64_t> skipped_at_;
     std::unordered_map<std::string, SceneMemory> memory_;
     std::map<std::string, std::string> preferences_;
     Mode mode_ = Mode::Mixed;

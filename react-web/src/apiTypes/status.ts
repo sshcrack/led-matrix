@@ -1,4 +1,4 @@
-export type DirectorMode = 'mixed' | 'environment' | 'party' | 'chill'
+export type DirectorMode = 'mixed' | 'environment' | 'party' | 'chill' | 'cozy' | 'focus' | 'cinema' | 'sleep'
 
 export type Status = {
   current: string

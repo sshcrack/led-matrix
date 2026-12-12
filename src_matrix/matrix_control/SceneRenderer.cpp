@@ -27,13 +27,20 @@ SceneRenderer::SceneRenderer(RGBMatrixBase* matrix, TimeSource* time_source, Fra
 {
 }
 
-bool SceneRenderer::render_scene_phase(
-    std::shared_ptr<Scenes::Scene> scene,
-    FrameCanvas *&composite_offscreen_canvas,
-    tmillis_t end_ms,
-    std::function<bool()> inputs_still_available,
-    std::function<bool()> switch_requested)
+bool SceneRenderer::render_scene_phase(std::shared_ptr<Scenes::Scene> scene, FrameCanvas*& composite_offscreen_canvas, tmillis_t end_ms,
+                                       std::function<bool()> inputs_still_available, std::function<bool()> switch_requested, bool* skipped)
 {
+    if (skipped)
+        *skipped = false;
+    const auto interrupted = [&] {
+        if (*exit_flag_ || *interrupt_flag_ || PlaybackControl::restart_pending())
+            return true;
+        if (!PlaybackControl::consume_skip())
+            return false;
+        if (skipped)
+            *skipped = true;
+        return true;
+    };
     auto &diagnostics = Diagnostics::RuntimeDiagnostics::instance();
     diagnostics.set_active_scene(scene->get_name());
     diagnostics.reset_presentation_cadence();
@@ -48,12 +55,12 @@ bool SceneRenderer::render_scene_phase(
         // VSync already consumes part (or all) of the frame budget. Wait only
         // for the remainder of the absolute deadline, in cancellable slices.
         while (time_source_->now_us() < cadence.deadline_us()) {
-            if (*exit_flag_ || *interrupt_flag_ || PlaybackControl::restart_pending() || PlaybackControl::consume_skip())
+            if (interrupted())
                 return true;
             time_source_->sleep_us(std::min<std::int64_t>(10000,
                 cadence.deadline_us() - time_source_->now_us()));
         }
-        if (*exit_flag_ || *interrupt_flag_ || PlaybackControl::restart_pending() || PlaybackControl::consume_skip())
+        if (interrupted())
             return true;
         const auto now_ms = time_source_->now_ms();
         if (now_ms >= end_ms) break;
