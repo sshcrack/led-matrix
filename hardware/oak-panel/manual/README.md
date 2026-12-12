@@ -1,7 +1,8 @@
 # Offline assembly guide
 
-Generate the v0.8 assembly with make-v08.py first. From this directory run
-`npm ci && npm run build`. Open `../exports/v08/v08-workshop.html` locally.
+Generate the v0.8 assembly with make-v08.py first, then the drill sheets with
+`ply_drawing_v08.py --mixed` (it also writes `inside-layout.json`, the to-scale
+inside plan the guide draws). From this directory run `npm ci && npm run build`. Open `../exports/v08/v08-workshop.html` locally.
 The guide is one numbered list of steps in five chapters (A home, B wood,
 C fitting and wiring, D closing, E home), one action and one picture each
 (`guide.mjs`). Wiring is a single step holding the wire-by-wire stepper with

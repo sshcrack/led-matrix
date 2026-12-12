@@ -13,6 +13,7 @@ touch) DOWN and the top edge away from you; that is also how it lies on the face
 """
 
 import argparse
+import json
 from collections import Counter
 from pathlib import Path
 
@@ -191,8 +192,9 @@ lines(lx, 170, [
     "## Seiten",
     "S. 2  Einkaufsliste (abgehakt = vorhanden)",
     "S. 3  Bohrtabelle und Fenstermaße",
+    "S. 4  Innenseite: wo die Teile liegen",
     "Bauanleitung: v08-workshop.html (Browser)",
-    "Schablonen: A3-Datei, Blatt 1 (A1) + 2 (B1)" if a3 else "S. 4-9  Schablonen A1 bis C2 (1:1)",
+    "Schablonen: A3-Datei, Blatt 1 (A1) + 2 (B1)" if a3 else "S. 5-10  Schablonen A1 bis C2 (1:1)",
     "",
     "Die Übersicht ist verkleinert.",
     "Zum Übertragen die Schablonen verwenden.",
@@ -289,7 +291,95 @@ for i, (hx, hy, what, d) in enumerate(rows):
     txt(x + 47, y, fmt(hx), 7.5, anchor="right")
     txt(x + 60, y, fmt(hy), 7.5, anchor="right")
 
-# --- Pages 4-9: templates at 1:1 ------------------------------------------------------------------
+# --- Page 4: inside layout --------------------------------------------------------------------------
+# Seen from the inside (panel side): X mirrors, Y stays. Converters and the 7.5 A holder sit between
+# their drilled K holes; WAGOs and the 3 A holder are placed by their centre from the edges.
+BOARD_NO = {"panel top-left": 1, "panel top-right": 2, "panel bottom-left": 3, "panel bottom-right": 4, "pi + halo": 5}
+WAGO_DE = {"+24 V": "Panel +", "24 V return": "Panel −", "+24 V feed": "Haupt +", "24 V return feed": "Haupt −",
+           "5 V Pi/halo": "5 V", "GND Pi/halo": "GND", "+24 V socket": "Buchse +", "24 V return socket": "Buchse −"}
+
+
+def inner(x0, x1, y0, y1):
+    return FULL - (x1 + E), FULL - (x0 + E), y0 + E, y1 + E
+
+
+inside_parts = [("Wandler", str(BOARD_NO[n]), *inner(*r)) for n, r in v08.board_rects().items()]
+inside_parts += [("Halter", "7,5 A" if "7.5" in n else "3 A", *inner(*v08.fuse_rect(n))) for n in v08.FUSES]
+inside_parts += [("WAGO", WAGO_DE[n], *inner(*v08.wago_rect(*w))) for n, w in v08.WAGOS.items()]
+(args.output.parent / "inside-layout.json").write_text(json.dumps({  # drawn by the browser guide
+    "full": FULL, "window": [FULL - wx1, FULL - wx0, wy0, wy1],
+    "holes": [[round(FULL - hx, 1), hy, what, d] for hx, hy, what, d in holes],
+    "parts": [[k, lab, round(x0, 1), round(x1, 1), round(y0, 1), round(y1, 1)] for k, lab, x0, x1, y0, y1 in inside_parts]}))
+WNO = {lab: f"W{i + 1}" for i, (_, lab, *_) in enumerate(p for p in inside_parts if p[0] == "WAGO")}
+c.showPage()
+guide_page()
+header("Innenseite: wo die Teile liegen", "Maßstäblich (1:2,3), aus dem CAD. Innenseite oben, OBEN oben. Maße in mm ab Holzkante links und unten.")
+K = 0.43
+OX, OY = 14, 20
+
+
+def P(x, y):
+    return OX + x * K, OY + y * K
+
+
+c.setStrokeColorRGB(*INK)
+c.setFillColorRGB(0.98, 0.93, 0.84)
+c.setLineWidth(0.6)
+c.rect(OX * mm, OY * mm, FULL * K * mm, FULL * K * mm, stroke=1, fill=1)
+txt(OX + FULL * K / 2, OY + FULL * K + 2, "OBEN", 8, True, anchor="centre")
+iw0, iw1 = FULL - wx1, FULL - wx0
+c.setFillColorRGB(1, 1, 1)
+c.setDash(2, 1)
+c.rect(P(iw0, wy0)[0] * mm, P(iw0, wy0)[1] * mm, (iw1 - iw0) * K * mm, (wy1 - wy0) * K * mm, stroke=1, fill=1)
+c.setDash()
+txt(*P((iw0 + iw1) / 2, (wy0 + wy1) / 2 - 2), "Fenster", 6.5, anchor="centre", colour=GREY)
+for hx, hy, what, d in holes:
+    x, y = P(FULL - hx, hy)
+    c.setLineWidth(0.2)
+    if what == "cable tie":
+        c.setStrokeColorRGB(0.8, 0.15, 0.15)
+        c.setFillColorRGB(0.8, 0.15, 0.15)
+        c.circle(x * mm, y * mm, 0.9 * mm, stroke=0, fill=1)
+    else:
+        c.setStrokeColorRGB(0.6, 0.6, 0.6)
+        c.circle(x * mm, y * mm, d / 2 * K * mm, stroke=1, fill=0)
+FILL = {"Wandler": (0.75, 0.85, 0.97), "Halter": (0.97, 0.84, 0.7), "WAGO": (0.95, 0.95, 0.95)}
+for kind, label, x0, x1, y0, y1 in inside_parts:
+    a, b = P(x0, y0)
+    c.setFillColorRGB(*FILL[kind])
+    c.setStrokeColorRGB(*INK)
+    c.setLineWidth(0.4)
+    c.rect(a * mm, b * mm, (x1 - x0) * K * mm, (y1 - y0) * K * mm, stroke=1, fill=1)
+    txt(*P((x0 + x1) / 2, (y0 + y1) / 2 - 2.2), WNO.get(label, label) if kind == "WAGO" else label, 7 if kind == "Wandler" else 6,
+        kind != "Halter", anchor="centre")
+c.setFillColorRGB(0.8, 0.15, 0.15)
+c.circle((OX + 2) * mm, 13 * mm, 0.9 * mm, stroke=0, fill=1)
+txt(OX + 4, 12.2, "K-Löcher (gebohrt): Wandler und 7,5-A-Halter liegen genau zwischen ihren zwei K-Löchern.", 7.5)
+tx = 190
+txt(tx, 182, "Ohne Löcher: Mitte anzeichnen", 10, True)
+txt(tx, 176, "Lineal ab Holzkante links und unten,", 8)
+txt(tx, 172, "Innenseite oben. ± 5 mm reicht.", 8)
+txt(tx, 164, "Teil", 8, True)
+txt(tx + 52, 164, "X links", 8, True, anchor="right")
+txt(tx + 72, 164, "Y unten", 8, True, anchor="right")
+txt(tx + 92, 164, "Größe", 8, True, anchor="right")
+rows_in = [p for p in inside_parts if p[0] != "Wandler" and p[1] != "7,5 A"]
+for i, (kind, label, x0, x1, y0, y1) in enumerate(rows_in):
+    y = 158 - i * 5.2
+    txt(tx, y, f"{WNO[label]}  WAGO {label}" if kind == "WAGO" else f"Halter {label}", 8)
+    txt(tx + 52, y, fmt((x0 + x1) / 2), 8, anchor="right")
+    txt(tx + 72, y, fmt((y0 + y1) / 2), 8, anchor="right")
+    txt(tx + 92, y, f"{round(x1 - x0)} × {round(y1 - y0)}", 7, anchor="right", colour=GREY)
+y = 158 - len(rows_in) * 5.2 - 6
+lines(tx, y, [
+    "Zum Prüfen (gebohrt):",
+] + [f"Wandler {label}: Mitte {fmt((x0 + x1) / 2)} / {fmt((y0 + y1) / 2)}" for kind, label, x0, x1, y0, y1 in sorted(inside_parts)
+     if kind == "Wandler"] + [
+    "",
+    "Wandler: Bauteile oben, DC-Buchse rechts.",
+], 8, 4.4)
+
+# --- Pages 5-10: templates at 1:1 ------------------------------------------------------------------
 LABEL = {"panel screw": "P6", "M3 halo": "H3,5", "M3 pod": "G3,5", "M3 bumper": "U3,5", "M3 rail": "S6",
          "cable tie": "K4", "vent": "L10"}
 

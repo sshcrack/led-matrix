@@ -38,6 +38,7 @@ import {
   wires,
   wireCount,
 } from './plates.mjs'
+import { readFileSync } from 'node:fs'
 
 const REL = 'https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/'
 const PDF = {
@@ -575,10 +576,68 @@ step(
     ok: 'Schienen locker anschrauben, Papierstreifen auflegen, Marken über die Schlitze schieben, dann festziehen.',
   },
 )
-const sMap = step('Brett wenden: so kommt alles hin', layout(), {
-  h: 420,
-  ok: 'Innenseite oben, OBEN bleibt oben. Wandler 1–4 versorgen Panel P1–P4, Wandler 5 Pi und Halo.',
-  d: 'Die Karte ist nicht maßstäblich. Abstand zu Lüftungslöchern, Schienen und Hebelweg der WAGOs beim Auflegen prüfen. Jeden Wandler mit seiner Nummer beschriften.',
+// To-scale inside plan from the CAD (written by ply_drawing_v08.py next to the PDFs).
+const IN = JSON.parse(readFileSync(new URL('../exports/v08/inside-layout.json', import.meta.url), 'utf8'))
+const WNO = Object.fromEntries(IN.parts.filter((p) => p[0] === 'WAGO').map((p, i) => [p[1], 'W' + (i + 1)]))
+const insidePlan = (() => {
+  const k = 400 / IN.full,
+    X = (x) => 20 + x * k,
+    Y = (y) => 30 + (IN.full - y) * k
+  const fill = { Wandler: '#bcd6f5', Halter: '#f6d5b3', WAGO: '#eef1f2' }
+  const [w0, w1, wy0, wy1] = IN.window
+  return (
+    r(20, 30, 400, 400, wood, 3, '#c7a46d') +
+    t(220, 22, '↑ OBEN · Innenseite', 15) +
+    `<rect x="${X(w0)}" y="${Y(wy1)}" width="${(w1 - w0) * k}" height="${(wy1 - wy0) * k}" fill="#fff" stroke="${ink}" stroke-dasharray="5 4"/>` +
+    t(X((w0 + w1) / 2), Y((wy0 + wy1) / 2) + 5, 'Fenster', 13, '#46606d') +
+    IN.holes
+      .map(([x, y, what, d]) =>
+        what === 'cable tie'
+          ? dot(X(x), Y(y), 4, '#d02a2a')
+          : `<circle cx="${X(x)}" cy="${Y(y)}" r="${(d / 2) * k}" fill="none" stroke="#a89878" stroke-width="1"/>`,
+      )
+      .join('') +
+    IN.parts
+      .map(
+        ([kind, lab, x0, x1, y0, y1]) =>
+          `<rect x="${X(x0)}" y="${Y(y1)}" width="${(x1 - x0) * k}" height="${(y1 - y0) * k}" rx="2" fill="${fill[kind]}" stroke="${ink}" stroke-width="1.5"/>` +
+          t(
+            X((x0 + x1) / 2),
+            Y((y0 + y1) / 2) + (kind === 'Wandler' ? 7 : 5),
+            kind === 'WAGO' ? WNO[lab] : lab,
+            kind === 'Wandler' ? 20 : 13,
+          ),
+      )
+      .join('') +
+    dot(450, 60, 6, '#d02a2a') +
+    t(465, 66, 'K-Loch (gebohrt)', 15, ink, 'start') +
+    r(442, 90, 22, 14, fill.Wandler, 2, ink) +
+    t(475, 102, 'Wandler: zwischen', 15, ink, 'start') +
+    t(475, 120, 'seine 2 K-Löcher', 15, ink, 'start') +
+    r(442, 140, 22, 14, fill.Halter, 2, ink) +
+    t(475, 152, '7,5 A: zwischen K-Löcher', 15, ink, 'start') +
+    t(475, 170, '3 A: nach Tabelle', 15, ink, 'start') +
+    r(442, 190, 22, 14, fill.WAGO, 2, ink) +
+    t(475, 202, 'WAGO: nach Tabelle', 15, ink, 'start') +
+    t(442, 260, 'Maßstäblich, aus dem CAD', 13, '#46606d', 'start')
+  )
+})()
+const fmtmm = (v) => String(Math.round(v * 2) / 2).replace('.', ',')
+const insideTable =
+  '<table class="mtab"><thead><tr><th>Teil (ohne Loch)</th><th>Mitte X ab links</th><th>Mitte Y ab unten</th></tr></thead><tbody>' +
+  IN.parts
+    .filter(([kind, lab]) => kind === 'WAGO' || lab === '3 A')
+    .map(
+      ([kind, lab, x0, x1, y0, y1]) =>
+        `<tr><td>${kind === 'WAGO' ? '<b>' + WNO[lab] + '</b> WAGO ' + lab : '3-A-Halter'}</td><td>${fmtmm((x0 + x1) / 2)}</td><td>${fmtmm((y0 + y1) / 2)}</td></tr>`,
+    )
+    .join('') +
+  '</tbody></table>'
+const sMap = step('Brett wenden und die Plätze anzeichnen', insidePlan, {
+  h: 450,
+  html: insideTable,
+  ok: 'Innenseite oben, OBEN bleibt oben. Wandler und 7,5-A-Halter liegen zwischen ihren gebohrten K-Löchern (rot). Für WAGOs und 3-A-Halter die Mitte mit Lineal ab Holzkante links und unten anzeichnen (Tabelle, Maße in mm, ± 5 mm reicht).',
+  d: 'Wandler 1–4 versorgen Panel P1–P4, Wandler 5 Pi und Halo. Jeden Wandler mit seiner Nummer beschriften. Bauteile oben, DC-Buchse rechts. Derselbe Plan steht auf Seite 4 der A4-Bohranleitung.',
 })
 step(
   'Wandler festmachen',
@@ -599,7 +658,7 @@ step(
       ['5×', 'Schaumband 2 mm', 'tape'],
       ['10×', 'Kabelbinder', 'tie'],
     ],
-    ok: 'Jeder Wandler an seinem Platz, mit Schaumband und 2 Bindern durch die K-Löcher. An beiden Enden 20 mm frei für die Drähte.',
+    ok: 'Jeder Wandler zwischen seinen K-Löchern, mit Schaumband und 2 Bindern durch die K-Löcher. An beiden Enden 20 mm frei für die Drähte.',
   },
 )
 step(
@@ -623,7 +682,7 @@ step(
       ['1×', 'Kabelbinder', 'tie'],
       ['6+2', 'WAGO', 'tape'],
     ],
-    ok: `7,5-A-Halter mit einem Binder durch seine zwei K-Löcher. 3-A-Halter und WAGOs mit Schaumband, alle an ihrem Platz aus ${ref(sMap)}. Die Sicherungskappen lassen sich drehen.`,
+    ok: `7,5-A-Halter mit einem Binder durch seine zwei K-Löcher. 3-A-Halter und WAGOs mit Schaumband, auf ihren Bleistift-Kreuzen aus ${ref(sMap)}. Die Sicherungskappen lassen sich drehen.`,
     d: 'Zwei 5er (Panel-Verteiler) und sechs 3er. Die zwei Reserve-WAGOs bleiben lose in der Kiste.',
   },
 )

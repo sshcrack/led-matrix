@@ -756,3 +756,18 @@ h2 .cl,
     flex-wrap: wrap;
   }
 }
+.mtab {
+  border-collapse: collapse;
+  font-size: 15px;
+  margin: 6px 0;
+}
+.mtab th,
+.mtab td {
+  border-bottom: 1px solid #dfe6e5;
+  padding: 4px 12px 4px 0;
+  text-align: left;
+}
+.mtab td + td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
