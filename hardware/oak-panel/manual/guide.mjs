@@ -433,7 +433,7 @@ step(
   {
     h: 270,
     parts: [['Ø2', 'Bohrer', 'drill']],
-    ok: 'Durchs Papier, gerade, an jedem Kreuz mit Buchstabe: 92 Löcher. Papier bleibt noch drauf.',
+    ok: 'Durchs Papier, gerade, an jedem Kreuz mit Buchstabe: 101 Löcher. Papier bleibt noch drauf.',
     warn: 'Nie auf den Panels bohren. Immer Restholz unterlegen.',
   },
 )
@@ -444,16 +444,17 @@ step(
     ['H  G  U', 3.5, '24×'],
     ['K', 4, '18×'],
     ['L', 10, '28×'],
+    ['M', 2, '9× bleibt'],
   ]
     .map(([l, d, c], i) => {
-      const x = 20 + 165 * i
+      const x = 20 + 130 * i
       return (
-        r(x, 20, 150, 250, '#f1f5f5', 10) +
-        t(x + 75, 66, l, 26, ink) +
-        t(x + 75, 110, '↓', 28, teal) +
-        dot(x + 75, 165, d * 4, white, ink) +
-        t(x + 75, 236, 'Ø' + String(d).replace('.', ','), 26, green) +
-        t(x + 75, 262, c, 16, '#46606d')
+        r(x, 20, 120, 250, '#f1f5f5', 10) +
+        t(x + 60, 66, l, 26, ink) +
+        t(x + 60, 110, '↓', 28, teal) +
+        dot(x + 60, 165, d * 4, white, ink) +
+        t(x + 60, 236, 'Ø' + String(d).replace('.', ','), 26, green) +
+        t(x + 60, 262, c, 16, '#46606d')
       )
     })
     .join(''),
@@ -465,8 +466,8 @@ step(
       ['Ø6', '', 'drill'],
       ['Ø10', '', 'drill'],
     ],
-    ok: 'Jedes Loch hat die Größe, die neben seinem Kreuz steht. Zusammen 92 Löcher.',
-    d: 'Mit dem kleinsten Bohrer anfangen und durch alle Löcher seiner Buchstaben gehen, dann den nächsten. P = Panelschrauben, S = Schienen, H = Halo-Teile, G = Gehäuse, U = Puffer, K = Kabelbinder, L = Lüftung. Die Kreise am Fenster kommen im nächsten Schritt.',
+    ok: 'Jedes Loch hat die Größe, die neben seinem Kreuz steht. Die 9 M-Löcher bleiben Ø2: sie markieren nur, wo innen WAGOs und 3-A-Halter hinkommen.',
+    d: 'Mit dem kleinsten Bohrer anfangen und durch alle Löcher seiner Buchstaben gehen, dann den nächsten. P = Panelschrauben, S = Schienen, H = Halo-Teile, G = Gehäuse, U = Puffer, K = Kabelbinder, L = Lüftung, M = Markierung. Die Kreise am Fenster kommen im nächsten Schritt.',
   },
 )
 step(
@@ -594,7 +595,9 @@ const insidePlan = (() => {
       .map(([x, y, what, d]) =>
         what === 'cable tie'
           ? dot(X(x), Y(y), 4, '#d02a2a')
-          : `<circle cx="${X(x)}" cy="${Y(y)}" r="${(d / 2) * k}" fill="none" stroke="#a89878" stroke-width="1"/>`,
+          : what === 'mark'
+            ? ''
+            : `<circle cx="${X(x)}" cy="${Y(y)}" r="${(d / 2) * k}" fill="none" stroke="#a89878" stroke-width="1"/>`,
       )
       .join('') +
     IN.parts
@@ -603,11 +606,15 @@ const insidePlan = (() => {
           `<rect x="${X(x0)}" y="${Y(y1)}" width="${(x1 - x0) * k}" height="${(y1 - y0) * k}" rx="2" fill="${fill[kind]}" stroke="${ink}" stroke-width="1.5"/>` +
           t(
             X((x0 + x1) / 2),
-            Y((y0 + y1) / 2) + (kind === 'Wandler' ? 7 : 5),
+            kind === 'Wandler' ? Y((y0 + y1) / 2) + 7 : lab === '7,5 A' ? Y((y0 + y1) / 2) + 5 : Y(y1) - 4,
             kind === 'WAGO' ? WNO[lab] : lab,
             kind === 'Wandler' ? 20 : 13,
           ),
       )
+      .join('') +
+    IN.holes
+      .filter((h) => h[2] === 'mark')
+      .map(([x, y]) => dot(X(x), Y(y), 3.5, ink, white))
       .join('') +
     dot(450, 60, 6, '#d02a2a') +
     t(465, 66, 'K-Loch (gebohrt)', 15, ink, 'start') +
@@ -616,15 +623,17 @@ const insidePlan = (() => {
     t(475, 120, 'seine 2 K-Löcher', 15, ink, 'start') +
     r(442, 140, 22, 14, fill.Halter, 2, ink) +
     t(475, 152, '7,5 A: zwischen K-Löcher', 15, ink, 'start') +
-    t(475, 170, '3 A: nach Tabelle', 15, ink, 'start') +
+    t(475, 170, '3 A: mittig aufs M-Loch', 15, ink, 'start') +
     r(442, 190, 22, 14, fill.WAGO, 2, ink) +
-    t(475, 202, 'WAGO: nach Tabelle', 15, ink, 'start') +
+    t(475, 202, 'WAGO: mittig aufs M-Loch', 15, ink, 'start') +
+    dot(453, 232, 4, ink) +
+    t(475, 238, 'M-Loch (Ø2, gebohrt)', 15, ink, 'start') +
     t(442, 260, 'Maßstäblich, aus dem CAD', 13, '#46606d', 'start')
   )
 })()
 const fmtmm = (v) => String(Math.round(v * 2) / 2).replace('.', ',')
 const insideTable =
-  '<table class="mtab"><thead><tr><th>Teil (ohne Loch)</th><th>Mitte X ab links</th><th>Mitte Y ab unten</th></tr></thead><tbody>' +
+  '<table class="mtab"><thead><tr><th>Teil auf M-Loch</th><th>Mitte X ab links</th><th>Mitte Y ab unten</th></tr></thead><tbody>' +
   IN.parts
     .filter(([kind, lab]) => kind === 'WAGO' || lab === '3 A')
     .map(
@@ -633,10 +642,10 @@ const insideTable =
     )
     .join('') +
   '</tbody></table>'
-const sMap = step('Brett wenden und die Plätze anzeichnen', insidePlan, {
+const sMap = step('Brett wenden: wo kommt was hin', insidePlan, {
   h: 450,
   html: insideTable,
-  ok: 'Innenseite oben, OBEN bleibt oben. Wandler und 7,5-A-Halter liegen zwischen ihren gebohrten K-Löchern (rot). Für WAGOs und 3-A-Halter die Mitte mit Lineal ab Holzkante links und unten anzeichnen (Tabelle, Maße in mm, ± 5 mm reicht).',
+  ok: 'Innenseite oben, OBEN bleibt oben. Wandler und 7,5-A-Halter liegen zwischen ihren gebohrten K-Löchern (rot). WAGOs und 3-A-Halter kommen mittig auf ihr kleines M-Loch (Ø2). Die Tabelle ist nur zur Kontrolle: Mitte in mm ab Holzkante links und unten.',
   d: 'Wandler 1–4 versorgen Panel P1–P4, Wandler 5 Pi und Halo. Jeden Wandler mit seiner Nummer beschriften. Bauteile oben, DC-Buchse rechts. Derselbe Plan steht auf Seite 4 der A4-Bohranleitung.',
 })
 step(
@@ -682,7 +691,7 @@ step(
       ['1×', 'Kabelbinder', 'tie'],
       ['6+2', 'WAGO', 'tape'],
     ],
-    ok: `7,5-A-Halter mit einem Binder durch seine zwei K-Löcher. 3-A-Halter und WAGOs mit Schaumband, auf ihren Bleistift-Kreuzen aus ${ref(sMap)}. Die Sicherungskappen lassen sich drehen.`,
+    ok: `7,5-A-Halter mit einem Binder durch seine zwei K-Löcher. 3-A-Halter und WAGOs mit Schaumband, jeweils mittig über ihrem M-Loch (${ref(sMap)}). Die Sicherungskappen lassen sich drehen.`,
     d: 'Zwei 5er (Panel-Verteiler) und sechs 3er. Die zwei Reserve-WAGOs bleiben lose in der Kiste.',
   },
 )

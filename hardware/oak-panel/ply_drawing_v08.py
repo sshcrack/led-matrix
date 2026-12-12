@@ -41,8 +41,8 @@ args.output.parent.mkdir(parents=True, exist_ok=True)
 E = v08.E
 INK, GREY = (0, 0, 0), (0.45, 0.45, 0.45)
 WHAT_DE = {"panel screw": "Panelschraube", "M3 halo": "Halo", "M3 pod": "Pi-Gehäuse", "M3 bumper": "Puffer",
-           "M3 rail": "Schiene", "cable tie": "Kabelbinder", "vent": "Lüftung"}
-MARK = {"panel screw": "P", "M3 halo": "H", "M3 pod": "G", "M3 bumper": "U", "M3 rail": "S", "cable tie": "K", "vent": "L"}
+           "M3 rail": "Schiene", "cable tie": "Kabelbinder", "vent": "Lüftung", "mark": "Markierung"}
+MARK = {"panel screw": "P", "M3 halo": "H", "M3 pod": "G", "M3 bumper": "U", "M3 rail": "S", "cable tie": "K", "vent": "L", "mark": "M"}
 
 c = canvas.Canvas(str(args.output), pagesize=paper)
 c.setTitle("v0.8 Sperrholz-Rückwand: Bohrplan")
@@ -184,6 +184,7 @@ lines(lx, 170, [
     f"U  Puffer: {sum(1 for h in holes if h[2] == 'M3 bumper')} x Ø 3,5",
     f"{'K' if a3 else 'o'}  Kabelbinder: {sum(1 for h in holes if h[2] == 'cable tie')} x Ø 4",
     f"L  Lüftung: {sum(1 for h in holes if h[2] == 'vent')} x Ø {fmt(v08.VENT_D)} (unten Luft rein, oben raus)",
+    f"M  Markierung: {sum(1 for h in holes if h[2] == 'mark')} x Ø 2, nur vorbohren (WAGO / 3-A-Halter mittig drauf)",
     "",
     "## Fenster",
     f"{fmt(wx1 - wx0)} x {fmt(wy1 - wy0)} mm, links {fmt(wx0)}, unten {fmt(wy0)}.",
@@ -272,7 +273,7 @@ c.showPage()
 guide_page()
 header("Rückwand: Bohrtabelle", f"Wandansicht, Maße in mm ab Ecke unten links. Schablonen {paper_name} bei 100 %.")
 txt(12, 10, f"Fenster: X {fmt(wx0)} bis {fmt(wx1)}, Y {fmt(wy0)} bis {fmt(wy1)}. Eckbohrungen Ø 8.", 8)
-order = ["panel screw", "M3 rail", "M3 pod", "M3 halo", "M3 bumper", "cable tie", "vent"]
+order = ["panel screw", "M3 rail", "M3 pod", "M3 halo", "M3 bumper", "cable tie", "vent", "mark"]
 rows = sorted(holes, key=lambda h: (order.index(h[2]), h[1], h[0]))
 col_w, per_col = 68, 34
 for i, (hx, hy, what, d) in enumerate(rows):
@@ -336,7 +337,10 @@ txt(*P((iw0 + iw1) / 2, (wy0 + wy1) / 2 - 2), "Fenster", 6.5, anchor="centre", c
 for hx, hy, what, d in holes:
     x, y = P(FULL - hx, hy)
     c.setLineWidth(0.2)
-    if what == "cable tie":
+    if what == "mark":
+        c.setFillColorRGB(*INK)
+        c.circle(x * mm, y * mm, 0.7 * mm, stroke=0, fill=1)
+    elif what == "cable tie":
         c.setStrokeColorRGB(0.8, 0.15, 0.15)
         c.setFillColorRGB(0.8, 0.15, 0.15)
         c.circle(x * mm, y * mm, 0.9 * mm, stroke=0, fill=1)
@@ -354,11 +358,14 @@ for kind, label, x0, x1, y0, y1 in inside_parts:
         kind != "Halter", anchor="centre")
 c.setFillColorRGB(0.8, 0.15, 0.15)
 c.circle((OX + 2) * mm, 13 * mm, 0.9 * mm, stroke=0, fill=1)
-txt(OX + 4, 12.2, "K-Löcher (gebohrt): Wandler und 7,5-A-Halter liegen genau zwischen ihren zwei K-Löchern.", 7.5)
+txt(OX + 4, 12.2, "K-Löcher (rot): Wandler und 7,5-A-Halter liegen zwischen ihren zwei K-Löchern.", 7.5)
+c.setFillColorRGB(*INK)
+c.circle((OX + 2) * mm, 8 * mm, 0.7 * mm, stroke=0, fill=1)
+txt(OX + 4, 7.2, "M-Löcher (schwarz, Ø2): WAGOs und 3-A-Halter liegen mittig darüber.", 7.5)
 tx = 190
-txt(tx, 182, "Ohne Löcher: Mitte anzeichnen", 10, True)
-txt(tx, 176, "Lineal ab Holzkante links und unten,", 8)
-txt(tx, 172, "Innenseite oben. ± 5 mm reicht.", 8)
+txt(tx, 182, "WAGOs + 3 A: mittig aufs M-Loch", 10, True)
+txt(tx, 176, "Zur Kontrolle die Mitte ab Holzkante", 8)
+txt(tx, 172, "links und unten, Innenseite oben.", 8)
 txt(tx, 164, "Teil", 8, True)
 txt(tx + 52, 164, "X links", 8, True, anchor="right")
 txt(tx + 72, 164, "Y unten", 8, True, anchor="right")
@@ -381,7 +388,7 @@ lines(tx, y, [
 
 # --- Pages 5-10: templates at 1:1 ------------------------------------------------------------------
 LABEL = {"panel screw": "P6", "M3 halo": "H3,5", "M3 pod": "G3,5", "M3 bumper": "U3,5", "M3 rail": "S6",
-         "cable tie": "K4", "vent": "L10"}
+         "cable tie": "K4", "vent": "L10", "mark": "M2"}
 
 for row in range(ROWS - 1, -1, -1):
     for col in range(COLS):
@@ -501,7 +508,7 @@ for row in range(ROWS - 1, -1, -1):
                 c.setLineWidth(0.5)
                 c.circle(x * mm, y * mm, 2.5 * mm)
             txt(MX + TW / 2, T(0, 186)[1] - 1, "10 mm Überlappung    ·    Passkreuze nicht bohren", 9, True, "centre")
-            txt(MX, 22, "P6 Panel Ø6   ·   S6 Schiene Ø6   ·   H / G / U Ø3,5   ·   K4 Kabelbinder Ø4   ·   L10 Lüftung Ø10", 10)
+            txt(MX, 22, "P6 Panel Ø6   ·   S6 Schiene Ø6   ·   H / G / U Ø3,5   ·   K4 Kabelbinder Ø4   ·   L10 Lüftung Ø10   ·   M2 Markierung: nur Ø2", 10)
             txt(MX, 15, f"Maße in mm ab links unten. Dieses Blatt zeigt Y = {fmt(ty0)} bis {fmt(ty0 + TH)}. Nur Beschriftetes bohren.", 9)
             x, y = 300, 16
             mline(x, y, x + 100, y, 0.7)
