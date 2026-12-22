@@ -10,6 +10,16 @@
 using json = nlohmann::json;
 using namespace spdlog;
 
+static json brightness_status(const ConfigData::BrightnessSchedule& schedule)
+{
+    json result = schedule;
+    const auto output = schedule.current();
+    result["current_brightness"] = output.brightness;
+    result["current_warmth"] = output.warmth;
+    result["clock_fallback"] = output.clock_fallback;
+    return result;
+}
+
 std::unique_ptr<Server::router_t> Server::add_schedule_routes(std::unique_ptr<router_t> router, Config::MainConfig* cfg)
 {
     // GET routes
@@ -35,15 +45,8 @@ std::unique_ptr<Server::router_t> Server::add_schedule_routes(std::unique_ptr<ro
         return reply_with_json(req, json(it->second));
     });
 
-    router->http_get("/brightness_schedule", [cfg](const auto& req, auto) {
-        const auto schedule = cfg->get_brightness_schedule();
-        json j = schedule;
-        const auto now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
-        std::tm local{};
-        localtime_r(&now, &local);
-        j["current_brightness"] = schedule.enabled ? schedule.brightness_at(local.tm_hour * 60 + local.tm_min) : -1;
-        return reply_with_json(req, j);
-    });
+    router->http_get("/brightness_schedule",
+                     [cfg](const auto& req, auto) { return reply_with_json(req, brightness_status(cfg->get_brightness_schedule())); });
 
     router->http_post("/brightness_schedule", [cfg](const auto& req, auto) {
         ConfigData::BrightnessSchedule schedule;
@@ -56,7 +59,7 @@ std::unique_ptr<Server::router_t> Server::add_schedule_routes(std::unique_ptr<ro
         }
         if (!cfg->set_brightness_schedule(schedule))
             return reply_with_error(req, "Could not save the brightness schedule", restinio::status_internal_server_error());
-        return reply_with_json(req, json(cfg->get_brightness_schedule()));
+        return reply_with_json(req, brightness_status(cfg->get_brightness_schedule()));
     });
 
     router->http_get("/scheduling_status", [cfg](const auto& req, auto) {

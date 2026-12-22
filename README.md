@@ -441,7 +441,7 @@ Plus **7 post-processing effects** (flash, rotate, glow, RGB split, glitch, pixe
 | **Automatic Mode** | The Director picks from curated looks, plans long arcs, and uses music state when it is available. Every look can be starred or excluded in the Scenes page. Pick a style on the home screen: **Mixed** (everything, music first), **Outside** (calm scenery that matches the real time, weather, season and holidays), **Party** (energetic music looks, quicker cuts) or **Chill** (slow and soft, long dwell). Holiday scenes such as the Christmas market only play while their holiday is on. |
 | **Presets** | Ordered lists of scenes with per-scene properties and transitions. Edits autosave, and deleting a preset can be undone. Three one-tap ambiance packs are included. |
 | **Scene Lab** | Try a scene or curated look on the real Pi renderer with temporary controls, then save it only if you like it. |
-| **Schedules** | Switch presets by time and weekday (overnight ranges work) and dim the panel at night with a smooth brightness fade. While *Auto Scheduling* is on, an active schedule takes over from Automatic Mode, and the display turns **off** outside every schedule window. Add windows for all the hours you want lit, or leave it off. |
+| **Schedules** | Switch presets by time and weekday (overnight ranges work) and set panel brightness independently of preset switching. Choose **Fixed**, **Clock**, or **Sunrise & sunset**. While *Auto Scheduling* is on, an active schedule takes over from Automatic Mode, and the display turns **off** outside every schedule window. Add windows for all the hours you want lit, or leave it off. |
 | **Real-world scenery** | Outdoor scenes follow the real time of day, weather and season where the matrix is: sunset light, rain, fog, snow on the ground, autumn leaves, decorations at Christmas. The location is detected from the IP address or set by city. You can override it for every scene (snow all winter, always night) or pin a single scene, or turn it off. See [Real-world scenery](#real-world-scenery-optional). |
 | **Live preview** | A real-time view of the composed matrix frame, pulled on demand so an idle page costs the Pi nothing. |
 | **Plugin UIs** | Plugins can ship their own web controls, for example the YouTube playlist editor. |
@@ -515,6 +515,10 @@ Open **Integrations → Real-world scenery** in the web UI to:
 - override every scene: a time of day, a weather (rain, snow, fog, …), a season, or holiday decorations (by the calendar, none, or always the ones you pick).
 
 Each adapting scene also has **Time of day**, **Weather** and **Season** properties in its *Environment* group. *Auto* follows the settings above; any other value pins that scene. Fixed looks (`night`, `rain`, `winter`, …) are also available as variants in Scene Lab and presets. Every aspect resolves on its own, in this order: scene property, then the global override, then the real world, then the scene's design.
+
+Under **Schedules → Panel brightness**, **Sunrise & sunset** fades between your day and night levels as the sun moves from the horizon to 6° below it. Night warmth reduces blue and green during the same fade. Set it to zero for neutral colours. The panel uses the real sun even when a scene time is forced. Without a location or with real-world sync disabled, it uses the fallback hours and fade on the Pi’s clock. Existing schedules keep their clock settings. Turning brightness control off restores the startup brightness.
+
+**Mixed** gives livelier scenes a boost at dusk when music is not driving the selection. After dark, **Mixed** and **Outside** favour lower intensity and less movement. Other moods keep their own pacing.
 
 Automatic Mode uses the same moment: it leans towards scenes that fit it (a rainy-window scene when it rains, night drives after dark), strongly in the **Outside** style and gently in **Mixed**. Holiday scenes (the Christmas market and sleigh) only play in Automatic Mode while their holiday is on, by the calendar or forced here.
 
@@ -608,7 +612,7 @@ curl -X POST "localhost:8080/post_processing/flash?duration=0.3&intensity=1.0"
 | | POST | `/scene_lab/save_preset`, `/save_variant` | Keep what you tuned |
 | **Automation** | GET / POST / DELETE | `/schedule[?id=]`, `/schedules` | Manage time schedules |
 | | GET / POST | `/scheduling_status` | Read or set whether schedules are active |
-| | GET / POST | `/brightness_schedule` | Night brightness fade |
+| | GET / POST | `/brightness_schedule` | Panel brightness and warmth (modes `fixed`, `clock`, `solar`) |
 | | GET / POST | `/automatic_director/preferences` | Favourite and excluded looks |
 | | POST | `/automatic_director/seed` | Set a reproducible random seed |
 | | GET / POST | `/automatic_director/mode` | Automatic Mode style: `mixed`, `environment`, `party` or `chill` (POST `{"mode": "party"}`) |

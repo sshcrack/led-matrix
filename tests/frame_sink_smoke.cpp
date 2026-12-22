@@ -234,15 +234,21 @@ int main()
 
     // 3. The brightness schedule applies to frames presented by a transition.
     {
-        std::optional<int> scheduled = 40;
-        sink.set_brightness_provider([&] { return scheduled; });
+        ConfigData::BrightnessSchedule::Output scheduled{40, 100, false};
+        sink.set_brightness_provider([scheduled] { return scheduled; });
         matrix.events.clear();
         auto a = make_scene(50);
         auto b = make_scene(150);
         (void)engine.render_transition_phase(a, b, first, second, composite, 32, 32, 100, "blend", 0, {});
         if (backing->brightness() != 40 || matrix.events.empty() || matrix.events.front() != "brightness=40")
             return fail("transition frames skipped the brightness schedule");
-        sink.set_brightness_provider({});
+        uint8_t r{}, g{}, blue{};
+        backing->GetPixel(0, 0, &r, &g, &blue);
+        if (!(r > g && g > blue))
+            return fail("night warmth did not reach the display");
+        sink.visible()->GetPixel(0, 0, &r, &g, &blue);
+        if (r != g || g != blue)
+            return fail("warmth leaked into transition source");
     }
 
     // 4. Live capture is pull-based: nothing is captured until a viewer asks,

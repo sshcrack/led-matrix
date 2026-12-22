@@ -77,6 +77,26 @@ int main() {
     const auto partial = nlohmann::json{{"enabled", true}}.get<ConfigData::BrightnessSchedule>();
     expect("json defaults", partial.night_brightness, ConfigData::BrightnessSchedule{}.night_brightness);
 
+    expect("old schedules stay on clock", partial.mode == "clock", true);
+    s.mode = "solar";
+    s.night_warmth = 80;
+    expect("daylight", s.resolve(0, 12).brightness, 100);
+    expect("sunset", s.resolve(0, 0).warmth, 0);
+    expect("mid twilight", s.resolve(0, -3).brightness, 60);
+    expect("mid warmth", s.resolve(0, -3).warmth, 40);
+    expect("night", s.resolve(720, -12).brightness, 20);
+    expect("full warmth", s.resolve(720, -6).warmth, 80);
+    expect("no location", s.resolve(0, {}).clock_fallback, true);
+    expect("clock fallback fade", s.resolve(22 * 60 + 10, {}).warmth, 40);
+    auto solar = nlohmann::json(s).get<ConfigData::BrightnessSchedule>();
+    expect("persist solar", solar.mode == "solar", true);
+    expect("persist warmth", solar.night_warmth, 80);
+    s.mode = "fixed";
+    expect("manual at night", s.resolve(0, -12).brightness, 100);
+    expect("manual neutral", s.resolve(0, -12).warmth, 0);
+    s.enabled = false;
+    expect("disabled", s.resolve(0, -12).brightness, -1);
+
     if (failures == 0) std::cout << "brightness_schedule_smoke: all checks passed\n";
     return failures == 0 ? 0 : 1;
 }

@@ -34,15 +34,7 @@ CanvasCoordinator::CanvasCoordinator(RGBMatrixBase* matrix, TimeSource* time_sou
       renderer_(matrix, time_source, &frame_sink_, exit_flag, interrupt_flag, &desktop_handoff_),
       transition_engine_(time_source, transition_manager, &frame_sink_, exit_flag, interrupt_flag, &desktop_handoff_)
 {
-    frame_sink_.set_brightness_provider([cfg]() -> std::optional<int> {
-        const auto schedule = cfg->get_brightness_schedule();
-        if (!schedule.enabled)
-            return std::nullopt;
-        const auto now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
-        std::tm local{};
-        localtime_r(&now, &local);
-        return schedule.brightness_at(local.tm_hour * 60 + local.tm_min);
-    });
+    frame_sink_.set_brightness_provider([cfg] { return cfg->get_brightness_schedule().current(); });
     first_offscreen_canvas_ = matrix->CreateFrameCanvas();
     second_offscreen_canvas_ = matrix->CreateFrameCanvas();
     composite_offscreen_canvas_ = matrix->CreateFrameCanvas();

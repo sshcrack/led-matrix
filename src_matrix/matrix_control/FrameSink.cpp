@@ -17,13 +17,29 @@ void FrameSink::present(FrameCanvas*& canvas, const int target_fps)
     if (post_processor_)
         post_processor_->apply_effects(canvas);
 
+    visible_ = canvas;
+    if (warmth_ > 0) {
+        // Keep the untinted composition for held-frame transitions. Rotate one
+        // extra matrix-owned buffer so the next blend cannot apply warmth twice.
+        if (!spare_)
+            spare_ = matrix_->CreateFrameCanvas();
+        const int w = matrix_->width(), h = matrix_->height();
+        rgb_.resize(static_cast<size_t>(w) * h * 3);
+        canvas->GetRGB(0, 0, w, h, rgb_.data());
+        const int green = 1000 - 2 * warmth_;
+        const int blue = 1000 - 5 * warmth_;
+        for (size_t i = 0; i < rgb_.size(); i += 3) {
+            rgb_[i + 1] = static_cast<uint8_t>((rgb_[i + 1] * green + 500) / 1000);
+            rgb_[i + 2] = static_cast<uint8_t>((rgb_[i + 2] * blue + 500) / 1000);
+        }
+        spare_->SetRGB(0, 0, w, h, rgb_.data());
+        std::swap(canvas, spare_);
+    }
     LiveFrame::SnapshotStore::instance().capture_if_requested(canvas, matrix_->width(), matrix_->height());
     Halo::Service::instance().offer(canvas, matrix_->width(), matrix_->height());
 
     apply_scheduled_brightness();
-    FrameCanvas* const shown = canvas;
     canvas = matrix_->SwapOnVSync(canvas, 1);
-    visible_ = shown;
     presenter_->present();
     Diagnostics::RuntimeDiagnostics::instance().record_presentation(target_fps);
 }
@@ -38,7 +54,8 @@ void FrameSink::apply_scheduled_brightness()
     next_brightness_check_ms_ = now_ms + 1000;
 
     const auto desired = brightness_provider_();
-    if (!desired.has_value()) {
+    warmth_ = desired.warmth;
+    if (desired.brightness < 0) {
         // Schedule switched off: restore the brightness the matrix had before we took over (--led-brightness).
         if (brightness_takeover_ && brightness_takeover_->restore_to > 0) {
             matrix_->SetBrightness(static_cast<uint8_t>(brightness_takeover_->restore_to));
@@ -47,7 +64,7 @@ void FrameSink::apply_scheduled_brightness()
         brightness_takeover_.reset();
         return;
     }
-    const int brightness = std::clamp(*desired, 1, 100);
+    const int brightness = std::clamp(desired.brightness, 1, 100);
     if (brightness_takeover_ && brightness == brightness_takeover_->applied)
         return;
     if (!brightness_takeover_)
