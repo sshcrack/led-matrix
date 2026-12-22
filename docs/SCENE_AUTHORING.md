@@ -85,6 +85,25 @@ How it works:
 - Coverage minimums are floors that keep a style from going empty, not a reason to keep a weak scene. Hiphop sits exactly at its minimum of 10 (2026-11-27): retiring or retagging a hiphop scene needs a replacement in the same PR. The thresholds stay as they are.
 - Check with real music: `audio_analysis_dump <song.wav> <out.audr>` records the analyzer output; `render_scene_video.sh --replay out.audr` drives the scene with it; `director_music_sim <song.audr> [--desktop] [--spotify] [--genre "a,b"]` replays it through the real director.
 
+### Halo light
+
+A rear halo strip repeats the picture's edge colours on the wall. Override `paint_halo(Halo::Layer&) const` only when the scene has light that belongs **outside** the picture: a beam that leaves it, bursts that light the surroundings, a fire that glows from below. Skip it for abstract full-screen scenes and videos, where the edge colours already say it all.
+
+```cpp
+void MyScene::paint_halo(Halo::Layer& layer) const
+{
+    layer.glow({200, 210, 255}, 0.35f * flash_);                       // all around
+    layer.light(0.625f, 0.25f, {255, 130, 40}, 0.4f * fire_);          // loop position, reach
+    layer.light_near({x_ / 128.0f, y_ / 128.0f}, 0.8f, color, level);  // a point of the picture
+}
+```
+
+- Loop positions run 0..1 clockwise from the top-left corner, seen from the front (0.125 middle of the top, 0.625 middle of the bottom). `ray_exit()` finds where a ray leaves the picture, `paint_beam()` is the lighthouse. Never think in LEDs.
+- `level` is linear light. 0.5 is already strong next to a night scene; the sum is capped at 0.6 and its changes are slowed down, so design glows and sweeps, not strobes.
+- It runs after `render()` on the same thread, at most 15 times a second and only while a halo shows it. Read state, change nothing: with the halo off it is never called.
+- It works unchanged on the desktop worker and in transitions. A scene that hosts another one forwards the call (`MusicDirectorScene`).
+- Look at it with `scripts/halo-preview/render_video.sh <out dir> my_scene`. More: [Rear halo light](HALO.md#scene-lights).
+
 ## 7. Startup look and long runs
 
 A scene must look complete within about 3 s of activation and never freeze, collapse or sit near-black during a long run. This was the most common fault in the 2026-11-27 audit (#300): `julia_set` collapsed into a still blob, `game_of_life`/`reaction_diffusion` started empty for 30–40 s, `wave_pattern` looks were near-black, `boids` started with an empty sky.
@@ -167,6 +186,7 @@ For every new or changed scene, decide and verify:
 - [ ] **Environment?** Outdoor scenery follows time, weather and season; `Adapt` for fixed identities; `add_variants()`.
 - [ ] **Music layer?** Open sky above a horizon and not already a music visual → add it.
 - [ ] **Music showcase?** `music-showcase` plus honest `style:*` tags; coverage tests pass.
+- [ ] **Halo light?** Only when light leaves the picture; calm, checked with `render_video.sh`.
 - [ ] **Quality scale?** Optional work follows `render_quality_scale()`; `--quality 0.6` still looks right; static geometry cached.
 - [ ] **Contract?** `remote_contract_version()` bumped for incompatible property/variant/state changes.
 - [ ] **Preview spec?** Fixtures declared; deterministic under `--virtual-time-only`.

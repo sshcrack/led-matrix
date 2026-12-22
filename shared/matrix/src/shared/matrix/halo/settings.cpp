@@ -100,6 +100,7 @@ void to_json(nlohmann::json& j, const Settings& s)
         {"mode", s.mode},
         {"brightness", s.brightness},
         {"boost", s.boost},
+        {"scene_lights", s.scene_lights},
         {"color", s.color},
         {"led_count", s.led_count},
         {"protocol", s.protocol},
@@ -131,6 +132,7 @@ void from_json(const nlohmann::json& j, Settings& s)
     get("mode", s.mode);
     get("brightness", s.brightness);
     get("boost", s.boost);
+    get("scene_lights", s.scene_lights);
     get("color", s.color);
     get("led_count", s.led_count);
     get("protocol", s.protocol);

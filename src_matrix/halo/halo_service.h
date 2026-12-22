@@ -11,6 +11,7 @@
 #include <thread>
 #include <vector>
 
+#include "shared/matrix/halo/layer.h"
 #include "shared/matrix/halo/protocol.h"
 #include "shared/matrix/halo/sampler.h"
 #include "shared/matrix/halo/settings.h"
@@ -61,22 +62,27 @@ public:
     std::string show_firmware_status();
     [[nodiscard]] nlohmann::json status();
 
-    /// Render-thread hook, called with the composed canvas about to be shown.
-    void offer(rgb_matrix::FrameCanvas* canvas, int width, int height)
+    /// Render-thread hook, called with the composed canvas about to be shown. `layer` paints
+    /// the light the shown scene adds, if any; a frame offered without one has none, so a
+    /// layer never outlives its scene. `tint` is the display's own white (night warmth).
+    void offer(rgb_matrix::FrameCanvas* canvas, int width, int height, const Painter& layer = {}, Rgb tint = {255, 255, 255})
     {
         if (sample_wanted_.load(std::memory_order_relaxed))
-            sample(canvas, width, height);
+            sample(canvas, width, height, layer, tint);
     }
+    /// Whether scene layers are shown right now ("match" mode, not switched off, no setup test).
+    [[nodiscard]] bool layer_wanted() const { return layer_wanted_.load(std::memory_order_relaxed); }
     /// The display is blanked (matrix turned off): match mode follows to black.
     void submit_black();
     // Display lifecycle only. Alignment tests deliberately bypass the envelope.
     void set_power_gain(int gain) { power_gain_.store(std::clamp(gain, 0, 255), std::memory_order_relaxed); }
-    /// Latest edge colours; also what offer() stores. Public for tests.
-    void submit_zones(const Zones& zones);
+    /// Latest edge colours and scene layer; also what offer() stores. Public for tests.
+    void submit_zones(const Zones& zones, const Layer& layer = {});
 
 private:
     Service() = default;
-    void sample(rgb_matrix::FrameCanvas* canvas, int width, int height);
+    void sample(rgb_matrix::FrameCanvas* canvas, int width, int height, const Painter& layer, Rgb tint);
+    void set_layer_wanted(bool wanted);
     void run();
     void tick();
     void ensure_open(const std::string& device);
@@ -100,6 +106,8 @@ private:
     std::atomic<bool> sample_wanted_{false};
     std::mutex zones_mutex_;
     Zones latest_{};
+    Layer latest_layer_{};
+    std::atomic<bool> layer_wanted_{false};
 
     // Used by the sender thread (and start/stop around it).
     int fd_ = -1;
@@ -109,7 +117,8 @@ private:
     unsigned test_tick_ = 0;
     std::atomic<int> status_requests_{0};
     std::atomic<int> power_gain_{255};
-    ZoneSmoother smoother_{0.24f, 0.9f};
+    MatchMixer mixer_;
+    std::atomic<bool> layer_lit_{false};
 
     int preopened_fd_ = -1;
     std::string preopened_device_;

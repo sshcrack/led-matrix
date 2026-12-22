@@ -213,6 +213,7 @@ public:
     }
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     void register_properties() override;
+    void paint_halo(Halo::Layer& layer) const override;
     std::string get_name() const override { return "audio_campfire"; }
     [[nodiscard]] SceneDescriptor get_descriptor() const override;
 };
@@ -246,6 +247,7 @@ public:
     }
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     void register_properties() override;
+    void paint_halo(Halo::Layer& layer) const override;
     std::string get_name() const override { return "audio_lighthouse"; }
     [[nodiscard]] SceneDescriptor get_descriptor() const override;
 };

@@ -81,6 +81,11 @@ A change to the shared command/audio/runtime-input/frame contract bumps
 `RemoteRenderProtocol::Version` instead. Existing self-update behavior still keeps
 release installations aligned, but matching releases are not an offload requirement.
 
+The rear halo's scene layer (`Scene::paint_halo()`) is additive and needs no version: start and state
+commands carry `halo_layer: true` while the matrix shows such layers, and a worker that knows the flag
+sends a `HaloPacket` (first byte `0xA1`, same UDP plugin ID as frames) beside them, at most about 15 per
+second. Older matrices never ask, older workers never answer, and the halo then follows the edge colours.
+
 Every start command carries `scene_contract`. The worker's
 `Scene::from_remote_command()` validates protocol, scene availability, offload
 capability and contract **before** loading properties, applying variants or

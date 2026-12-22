@@ -13,6 +13,7 @@
 
 namespace rgb_matrix { class FrameCanvas; }
 namespace Scenes { class Scene; }
+namespace Halo { class Layer; }
 
 /// Port to the desktop scene worker. Production: `DesktopLink::remote_render()`
 /// (the RemoteRender transport); tests supply an in-memory worker.
@@ -39,6 +40,9 @@ public:
     [[nodiscard]] virtual bool accepts_base64_snapshot() { return false; }
     /// The worker resolves `from_frame` references to frames it sent.
     [[nodiscard]] virtual bool accepts_frame_reference() { return false; }
+
+    /// The halo layer the worker sent for `session`. False when it sends none.
+    [[nodiscard]] virtual bool copy_halo_layer(std::uint32_t /*session*/, Halo::Layer& /*layer*/) { return false; }
 
     static DesktopLink &remote_render();
 };
@@ -121,6 +125,11 @@ public:
     void begin_local_transition(const Scenes::Scene &next, int width, int height);
     /// Copy a desktop frame of the incoming scene, if it is desktop-rendered.
     bool incoming_frame(rgb_matrix::FrameCanvas *canvas);
+
+    /// Halo layer of `scene` for the frame about to be shown: from the desktop when that frame
+    /// is (its local simulation then stands still), else from the scene itself. A worker that
+    /// sends none leaves the layer empty.
+    void paint_halo(const Scenes::Scene& scene, bool desktop_frame, Halo::Layer& layer) const;
 
 private:
     DesktopLink &link_;

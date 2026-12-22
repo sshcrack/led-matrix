@@ -117,6 +117,26 @@ const std::vector<std::uint8_t>* RenderRuntime::find_sent_frame(const nlohmann::
     return best ? &best->rgb : nullptr;
 }
 
+std::optional<RemoteRenderProtocol::HaloLight> RenderRuntime::halo_light(Clock::time_point now)
+{
+    if (!halo_wanted || !scene || now < next_halo)
+        return std::nullopt;
+    next_halo = now + std::chrono::milliseconds(60);
+    Halo::Layer layer;
+    scene->paint_halo(layer);
+    const bool lit = !layer.empty();
+    if (!lit && !halo_sent)
+        return std::nullopt;
+    halo_sent = lit;
+    RemoteRenderProtocol::HaloLight light{.session = session, .sequence = sequence, .rgb = {}};
+    light.rgb.reserve(Halo::kLayerSamples * 3);
+    for (const auto& sample : layer.samples()) {
+        const auto c = Halo::to_bytes(sample, true);
+        light.rgb.insert(light.rgb.end(), {c.r, c.g, c.b});
+    }
+    return light;
+}
+
 void RenderRuntime::drop_outgoing()
 {
     if (outgoing_scene) {
@@ -180,6 +200,8 @@ void RenderRuntime::reset()
     matrix = nullptr;
     session = sequence = 0;
     width = height = 0;
+    halo_wanted = halo_sent = false;
+    next_halo = {};
     CrashReporter::set_activity("scene worker idle");
 }
 
@@ -195,6 +217,7 @@ void RenderRuntime::apply_state(const nlohmann::json& command)
             next_frame = Clock::now() + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(1.0 / fps));
         }
     }
+    halo_wanted = command.value("halo_layer", halo_wanted);
     if (const auto it = command.find("inputs"); it != command.end())
         RuntimeInputs::replace_from_json(*it);
     if (const auto it = command.find("audio"); it != command.end())
@@ -237,6 +260,7 @@ void RenderRuntime::start(const nlohmann::json& command)
     target_fps = std::clamp(command.value("target_fps", 60), 1, 60);
     if (session == 0)
         throw std::runtime_error("remote session id is zero");
+    halo_wanted = command.value("halo_layer", false);
 
     scene = Scenes::Scene::from_remote_command(command);
 

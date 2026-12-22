@@ -149,6 +149,15 @@ void MusicDirectorScene::restore_frame(rgb_matrix::FrameCanvas* canvas, const st
         }
 }
 
+void MusicDirectorScene::paint_halo(Halo::Layer& layer) const
+{
+    if (!child_)
+        return;
+    child_->paint_halo(layer);
+    if (child_transition_started_at_ >= 0.0 && child_transition_duration_ > 0.0)
+        layer.fade_from({}, static_cast<float>((frame_context().elapsed_seconds - child_transition_started_at_) / child_transition_duration_));
+}
+
 void MusicDirectorScene::blend_child_transition(rgb_matrix::FrameCanvas* canvas)
 {
     if (!canvas || child_transition_started_at_ < 0.0 || child_transition_duration_ <= 0.0 ||

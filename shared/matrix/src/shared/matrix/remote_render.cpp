@@ -14,6 +14,7 @@
 #include "shared/common/remote_render_protocol.h"
 #include "shared/matrix/Scene.h"
 #include "shared/matrix/audio_state.h"
+#include "shared/matrix/halo/layer.h"
 #include "shared/matrix/media_artwork_state.h"
 #include "shared/matrix/runtime_inputs.h"
 
@@ -21,6 +22,7 @@ namespace RemoteRender {
 namespace {
 using Clock = std::chrono::steady_clock;
 constexpr auto WorkerHeartbeatTimeout = std::chrono::milliseconds(2800);
+constexpr double HaloLayerMaxAgeMs = 500.0;
 
 struct FrameSnapshot {
     std::uint32_t session = 0;
@@ -29,6 +31,13 @@ struct FrameSnapshot {
     int height = 0;
     Clock::time_point received_at{};
     std::vector<std::uint8_t> rgb;
+};
+
+struct HaloSnapshot {
+    std::uint32_t session = 0;
+    std::uint32_t sequence = 0;
+    Clock::time_point received_at{};
+    Halo::Layer layer;
 };
 
 struct WorkerSnapshot {
@@ -51,6 +60,9 @@ struct State {
     int target_fps = 60;
     nlohmann::json start_command;
     std::atomic<std::shared_ptr<const FrameSnapshot>> latest_frame{};
+    std::mutex halo_mutex;  // only guards `halo`, held for a copy
+    HaloSnapshot halo;
+    std::atomic<bool> halo_wanted{false};
     Clock::time_point last_state_publish{};
     std::atomic<std::shared_ptr<const WorkerSnapshot>> latest_worker{};
     std::atomic<std::shared_ptr<const SceneContracts>> local_contracts{};
@@ -186,6 +198,7 @@ void ensure_state_publisher(State &s)
                 {"audio", audio_snapshot_json()},
                 {"inputs", RuntimeInputs::to_json(RuntimeInputs::snapshot())},
                 {"artwork", MediaArtworkState::to_json(MediaArtworkState::snapshot())},
+                {"halo_layer", s.halo_wanted.load(std::memory_order_relaxed)},
             };
 
             {
@@ -307,6 +320,7 @@ std::optional<std::uint32_t> request_scene(
                 {"inputs", input_snapshot},
                 {"audio", audio_snapshot},
                 {"artwork", MediaArtworkState::to_json(MediaArtworkState::snapshot())},
+                {"halo_layer", s.halo_wanted.load(std::memory_order_relaxed)},
             };
             session = s.session;
             // The transition (up to ~65 KB of snapshot) goes only into the sent
@@ -408,6 +422,42 @@ std::optional<double> latest_frame_age_ms(std::uint32_t session)
     if (!frame || session == 0 || frame->session != session)
         return std::nullopt;
     return age_ms(frame->received_at);
+}
+
+void set_halo_layer_wanted(bool wanted)
+{
+    state().halo_wanted.store(wanted, std::memory_order_relaxed);
+}
+
+bool submit_halo_layer(std::uint32_t session, std::uint32_t sequence, std::span<const std::uint8_t> rgb)
+{
+    const int count = static_cast<int>(rgb.size() / 3);
+    if (count == 0 || !session_requested(session))
+        return false;
+    auto& s = state();
+    std::lock_guard lock(s.halo_mutex);
+    if (s.halo.session == session && sequence <= s.halo.sequence)
+        return false;
+    s.halo.session = session;
+    s.halo.sequence = sequence;
+    s.halo.received_at = Clock::now();
+    auto& samples = s.halo.layer.samples();
+    for (int i = 0; i < Halo::kLayerSamples; ++i) {
+        const auto* c = &rgb[static_cast<std::size_t>(i * count / Halo::kLayerSamples) * 3];
+        const auto linear = [](std::uint8_t v) { return static_cast<float>(v * v) / (255.f * 255.f); };
+        samples[static_cast<std::size_t>(i)] = {linear(c[0]), linear(c[1]), linear(c[2])};
+    }
+    return true;
+}
+
+bool copy_halo_layer(std::uint32_t session, Halo::Layer& layer)
+{
+    auto& s = state();
+    std::lock_guard lock(s.halo_mutex);
+    if (session == 0 || s.halo.session != session || age_ms(s.halo.received_at) > HaloLayerMaxAgeMs)
+        return false;
+    layer = s.halo.layer;
+    return true;
 }
 
 std::optional<nlohmann::json> reconnect_command()

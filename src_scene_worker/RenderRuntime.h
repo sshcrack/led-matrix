@@ -1,5 +1,6 @@
 #pragma once
 
+#include <shared/common/remote_render_protocol.h>
 #include <shared/common/timesource/TimeSource.h>
 #include <shared/matrix/Scene.h>
 #include <shared/matrix/transition_composer.h>
@@ -10,6 +11,7 @@
 #include <deque>
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <vector>
 
 #include "emulator.h"
@@ -78,6 +80,12 @@ struct RenderRuntime {
     static constexpr std::size_t SentFrameHistory = 16;
     std::deque<SentFrame> sent_frames;
 
+    /// The matrix shows halo layers and asked for this scene's (`halo_layer`).
+    bool halo_wanted = false;
+    /// The halo layer to send beside the frame `sequence`, at most about 15 times a second.
+    /// Empty when the matrix does not want one or the scene has none.
+    std::optional<RemoteRenderProtocol::HaloLight> halo_light(Clock::time_point now);
+
     void remember_sent_frame(const std::vector<std::uint8_t>& rgb);
 
     /// The referenced frame, else the closest one of that session.
@@ -98,6 +106,9 @@ struct RenderRuntime {
 
     /// The frame to send for the scene's latest render: the blend while one runs, else the scene's canvas.
     rgb_matrix::FrameCanvas* output_frame();
+
+    Clock::time_point next_halo{};
+    bool halo_sent = false;  ///< the last layer had light: send one dark one after it
 
     void reset();
     void apply_state(const nlohmann::json& command);

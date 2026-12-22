@@ -247,6 +247,27 @@ void CoverOnlyScene::draw(rgb_matrix::FrameCanvas *canvas, float dt)
     present(canvas);
 }
 
+void CoverOnlyScene::paint_halo(Halo::Layer& layer) const
+{
+    if (!has_artwork())
+        return;
+    // The aura around the cover carries on over the wall in the cover's colours: bass at the
+    // bottom, treble at the top, mirrored left and right.
+    const Artwork* prev = previous();
+    const float fade = smooth01(transition());
+    constexpr int Lights = 12;
+    for (int i = 0; i < Lights; ++i) {
+        const float p = static_cast<float>(i) / Lights;     // 0 at the bottom centre, like the aura
+        const float m = 1.0f - std::fabs(p * 2.0f - 1.0f);  // 0 bottom .. 1 top
+        Rgb c = sample_accent(current(), m * 0.999f + time_ * 0.02f);
+        if (prev && fade < 1.0f)
+            c = mix(sample_accent(*prev, m * 0.999f), c, fade);
+        const float aura = aura_.empty() ? 0.0f : std::clamp(aura_[static_cast<size_t>(p * aura_.size())], 0.0f, 1.0f);
+        layer.light(0.625f - p, 0.11f, Halo::unit_rgb(c.r / 255.0f, c.g / 255.0f, c.b / 255.0f),
+                    0.07f + 0.20f * aura + 0.3f * pulse_ * beat_pulse_strength->get());
+    }
+}
+
 void CoverOnlyScene::on_track_changed()
 {
     sparkles_.clear();

@@ -529,6 +529,16 @@ void HarbourScene::draw_lighthouse()
     cv_.glow(LighthouseX * sx, (LampY + 1.5f) * sy, (3.0f + 9.0f * flash) * k, {1.0f, 0.90f, 0.62f}, lamp * (0.45f + 0.5f * flash));
 }
 
+void HarbourScene::paint_halo(Halo::Layer& layer) const
+{
+    const auto& L = env();
+    const float lamp = std::max(L.lamp(), 0.6f * L.fog);
+    if (lamp >= 0.03f)
+        Halo::paint_beam(layer, {LighthouseX / 128.0f, (LampY + 1.0f) / 128.0f}, std::cos(beam_), std::sin(beam_), 0.09f + 0.05f * L.fog,
+                         {255, 230, 170}, 0.5f * lamp);
+    layer.glow({200, 210, 255}, 0.35f * L.flash);
+}
+
 bool HarbourScene::render(rgb_matrix::FrameCanvas* canvas)
 {
     float dt = 0.0f;

@@ -68,6 +68,7 @@ class MusicDirectorScene final : public Scene {
 public:
     MusicDirectorScene() = default;
     ~MusicDirectorScene() override { stop_child(); }
+    void paint_halo(Halo::Layer& layer) const override;
 
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     void initialize(int width, int height) override;

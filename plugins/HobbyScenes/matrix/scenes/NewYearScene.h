@@ -65,6 +65,7 @@ public:
     void register_properties() override;
     void initialize(int width, int height) override;
     bool render(rgb_matrix::FrameCanvas* canvas) override;
+    void paint_halo(Halo::Layer& layer) const override;
     [[nodiscard]] std::string get_name() const override { return "new_year_rooftop"; }
     [[nodiscard]] std::string get_category() const override { return "Holidays"; }
     [[nodiscard]] Scenes::SceneDescriptor get_descriptor() const override;

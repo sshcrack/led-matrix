@@ -21,6 +21,7 @@
 #include "halo/halo_service.h"
 #include "halo/mini_uart.h"
 #include "shared/matrix/config/data.h"
+#include "shared/matrix/halo/layer.h"
 #include "shared/matrix/halo/protocol.h"
 #include "shared/matrix/halo/sampler.h"
 #include "shared/matrix/halo/settings.h"
@@ -435,6 +436,8 @@ void settings()
     check(d.sample_columns == 8 && d.sample_depth == 6 && d.boost == 50, "old-config sampling defaults");
     check(Settings(nlohmann::json{{"boost", 130}}).boost == 100, "boost is clamped");
     check(nlohmann::json(Settings(nlohmann::json{{"boost", 20}}))["boost"] == 20, "boost round trip");
+    check(d.scene_lights && Settings(nlohmann::json{{"boost", 20}}).scene_lights, "older configs show scene lights");
+    check(nlohmann::json(Settings(nlohmann::json{{"scene_lights", false}}))["scene_lights"] == false, "scene lights round trip");
     Settings bad_boost;
     bad_boost.boost = -1;
     check(!bad_boost.validate().empty(), "strict validate rejects boost");
@@ -730,6 +733,108 @@ void service_over_pty()
     }
 }
 
+// Light a scene adds around the frame.
+void layers()
+{
+    const auto near = [](float a, float b) { return std::abs(a - b) < 0.02f; };
+    // Positions run clockwise from the top-left corner, seen from the front.
+    check(near(ray_exit({0.5f, 0.5f}, 0, -1), 0.125f) && near(ray_exit({0.5f, 0.5f}, 1, 0), 0.375f) &&
+              near(ray_exit({0.5f, 0.5f}, 0, 1), 0.625f) && near(ray_exit({0.5f, 0.5f}, -1, 0), 0.875f),
+          "layer: rays leave through the middle of each edge");
+    check(near(ray_exit({0.87f, 0.15f}, -1, 0), 0.9625f), "layer: a lamp near the top lights the wall at its height");
+    for (int i = 0; i < 16; ++i) {
+        const float p = (i + 0.5f) / 16;
+        const auto at = frame_point(p);
+        check(near(ray_exit({0.5f, 0.5f}, at.x - 0.5f, at.y - 0.5f), p), "layer: frame_point and ray_exit agree");
+    }
+
+    Layer spot;
+    spot.light(0.98f, 0.1f, {255, 0, 0}, 0.5f);
+    check(spot.at(0.98f).r > 0.45f && spot.at(0.03f).r > 0.2f && spot.at(0.5f).r == 0 && spot.at(0.98f).g == 0,
+          "layer: a light wraps around the corner");
+    Layer burst;
+    burst.light_near({0.2f, 0.1f}, 0.5f, {0, 0, 255}, 0.5f);
+    check(burst.at(0.05f).b > 0.4f && burst.at(0.375f).b == 0 && burst.at(0.625f).b == 0, "layer: only the frame nearby catches a point light");
+
+    // The strip layout only changes which LED shows a position.
+    Zones edge{};
+    edge.fill({40, 60, 90});
+    MatchMixer mixer;
+    for (int i = 0; i < 20; ++i) mixer.step(edge, spot, 50);
+    for (const int count : {16, 40, 60}) {
+        int brightest[2] = {};
+        for (int reverse = 0; reverse < 2; ++reverse)
+            for (int i = 1; i < count; ++i)
+                if (mixer.at({0.25f, reverse == 1}, i, count).r > mixer.at({0.25f, reverse == 1}, brightest[reverse], count).r)
+                    brightest[reverse] = i;
+        check(std::abs(brightest[0] - 0.73f * count) <= 1 && std::abs(brightest[1] - 0.27f * count) <= 1,
+              "layer: position holds for " + std::to_string(count) + " LEDs, either way round");
+    }
+
+    // Without a layer the colours are exactly the edge colours.
+    MatchMixer plain;
+    ZoneSmoother reference{0.24f, 0.9f};
+    edge[3] = {255, 10, 0};
+    plain.step(edge, {}, 50);
+    std::array<Light, kEdgeZones> zones;
+    std::ranges::transform(reference.step(edge), zones.begin(), [](Rgb c) { return to_light(c, 50); });
+    bool same = !plain.layer_lit();
+    for (int i = 0; i < 40; ++i) {
+        const Light a = plain.at({}, i, 40), b = loop_light(zones, {}, i, 40);
+        same = same && a.r == b.r && a.g == b.g && a.b == b.b;
+    }
+    check(same, "layer: none leaves the edge colours untouched");
+
+    // Mixing adds light, is capped and keeps the hue.
+    Layer strong;
+    for (int i = 0; i < 5; ++i) strong.glow({255, 128, 0}, 1);
+    MatchMixer capped;
+    for (int i = 0; i < 30; ++i) capped.step({}, strong, 50);
+    const Light c = capped.at({}, 0, 40), orange = to_light({255, 128, 0});
+    check(near(c.r, kMaxLayerLight) && near(c.g / c.r, orange.g / orange.r) && c.b == 0, "layer: capped with its hue");
+    Zones white{};
+    white.fill({255, 255, 255});
+    for (int i = 0; i < 30; ++i) capped.step(white, strong, 50);
+    const Light full = capped.at({}, 0, 40);
+    check(full.r <= 1 && full.r > full.g && full.g > full.b, "layer: too much light keeps its hue");
+
+    // Cross-fade and the way out: straight to dark, never up again, within a second.
+    Layer half;
+    half.glow({0, 0, 255}, 0.4f);
+    Layer from;
+    from.glow({255, 0, 0}, 0.4f);
+    half.fade_from(from, 0.25f);
+    check(near(half.at(0).r, 0.3f) && near(half.at(0).b, 0.1f), "layer: cross-fade");
+    LayerSmoother smoother;
+    for (int i = 0; i < 10; ++i) smoother.step(strong);
+    float last = smoother.value().at(0).r;
+    bool falls = true, hue = true;
+    for (int i = 0; i < 12; ++i) {
+        smoother.step({});
+        const Light now = smoother.value().at(0);
+        falls = falls && now.r <= last;
+        hue = hue && (now.r < 0.01f || near(now.g / now.r, orange.g / orange.r));
+        last = now.r;
+    }
+    check(falls && hue && !smoother.lit() && last == 0, "layer: fades out within a second and keeps its hue");
+
+    // A strobing scene cannot strobe the wall: above 3 flashes a second only a ripple is left.
+    for (const int period : {2, 3, 4, 5}) {
+        LayerSmoother wall;
+        Layer flash;
+        flash.glow({255, 255, 255}, 1);
+        float low = 1, high = 0;
+        for (int i = 0; i < 90; ++i) {
+            wall.step(i % period == 0 ? flash : Layer{});
+            if (i > 45) {
+                low = std::min(low, wall.value().at(0).r);
+                high = std::max(high, wall.value().at(0).r);
+            }
+        }
+        check(high - low <= 0.16f, "layer: strobe at " + std::to_string(15 / period) + " Hz is a ripple");
+    }
+}
+
 // Finding the mini UART's control register from a fake sysfs tty directory.
 void mini_uart()
 {
@@ -768,6 +873,7 @@ int main()
     firmware();
     sampling();
     settings();
+    layers();
     mini_uart();
     service_over_pty();
     if (failures) {

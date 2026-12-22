@@ -1,3 +1,7 @@
+#include <shared/matrix/frame_stream.h>
+#include <shared/matrix/halo/layer.h>
+#include <thread>
+#include <cmath>
 #include <emulator.h>
 #include <led-matrix.h>
 #include <shared/common/remote_render_protocol.h>
@@ -337,6 +341,50 @@ int main(int argc, char **argv)
             std::cerr << "remote frame counters are wrong: " << after.dump() << "\n";
             return 36;
         }
+    }
+
+    // Halo layers: additive, only requested while the halo shows them, never mistaken for a frame.
+    {
+        if (RemoteRender::reconnect_command()->at("halo_layer") != false)
+            return 37;
+        RemoteRender::set_halo_layer_wanted(true);
+        (void)RemoteRender::request_scene(scene, 32, 32, 60, transition);
+        const auto wanted = RemoteRender::request_scene(scene, 32, 32, 60);
+        RemoteRender::set_halo_layer_wanted(false);
+        if (!wanted || sent().back().at("halo_layer") != true)
+            return 38;
+
+        Halo::Layer layer;
+        const auto deliver_halo = [&](std::uint32_t for_session, std::uint32_t sequence, std::uint8_t red) {
+            std::vector<std::uint8_t> rgb(Halo::kLayerSamples * 3, 0);
+            for (std::size_t i = 0; i < rgb.size() / 2; i += 3) rgb[i] = red;  // the first half of the loop
+            const auto payload = RemoteRenderProtocol::HaloPacket({for_session, sequence, rgb}).toData();
+            if (FrameStream::parse_chunk(payload.data(), payload.size(), RemoteRenderProtocol::Version))
+                return false;
+            return transport.on_udp_packet(RemoteRenderProtocol::PluginId, payload.data(), payload.size());
+        };
+        if (RemoteRender::copy_halo_layer(*wanted, layer) || !deliver_halo(*wanted, 5, 128) || !RemoteRender::copy_halo_layer(*wanted, layer))
+            return 39;
+        if (std::abs(layer.at(0.25f).r - 0.252f) > 0.01f || layer.at(0.75f).r != 0 || layer.at(0.25f).g != 0) {
+            std::cerr << "halo layer did not survive the transport\n";
+            return 40;
+        }
+        // Old packets and other sessions change nothing.
+        layer.clear();
+        if (!deliver_halo(*wanted, 4, 255) || !deliver_halo(*wanted + 1, 9, 255) || RemoteRender::copy_halo_layer(*wanted + 1, layer) ||
+            !RemoteRender::copy_halo_layer(*wanted, layer) || layer.at(0.25f).r > 0.3f)
+            return 41;
+        auto damaged = RemoteRenderProtocol::HaloPacket({*wanted, 6, std::vector<std::uint8_t>(192, 9)}).toData();
+        damaged.pop_back();
+        if (transport.on_udp_packet(RemoteRenderProtocol::PluginId, damaged.data(), damaged.size()) ||
+            RemoteRenderProtocol::parse_halo_packet(damaged.data(), 5))
+            return 42;
+        // A worker that stops sending must not leave its light behind.
+        std::this_thread::sleep_for(std::chrono::milliseconds(550));
+        if (RemoteRender::copy_halo_layer(*wanted, layer))
+            return 43;
+        if (RemoteRender::request_scene(scene, 32, 32, 60, transition) == wanted || RemoteRender::copy_halo_layer(*wanted + 1, layer))
+            return 44;
     }
 
     if (argc > 1 && std::string_view(argv[1]) == "--benchmark-packets") {

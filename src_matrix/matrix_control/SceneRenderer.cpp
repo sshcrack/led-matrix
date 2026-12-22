@@ -49,6 +49,8 @@ bool SceneRenderer::render_scene_phase(std::shared_ptr<Scenes::Scene> scene, Fra
 
     tmillis_t next_input_check_ms = time_source_->now_ms();
     tmillis_t next_switch_check_ms = next_input_check_ms;
+    bool used_remote_frame = false;
+    const Halo::Painter halo = [&](Halo::Layer& layer) { handoff_->paint_halo(*scene, used_remote_frame, layer); };
     FrameCadence cadence(time_source_->now_us(), scene->get_declared_target_fps());
 
     while (time_source_->now_ms() < end_ms) {
@@ -82,7 +84,7 @@ bool SceneRenderer::render_scene_phase(std::shared_ptr<Scenes::Scene> scene, Fra
         bool cont = true;
         bool local_frame_updated = false;
         const auto source = handoff_->scene_frame(composite_offscreen_canvas);
-        const bool used_remote_frame = source == DesktopHandoff::FrameSource::Remote;
+        used_remote_frame = source == DesktopHandoff::FrameSource::Remote;
         const bool render_local = source == DesktopHandoff::FrameSource::Local;
 
         if (render_local) {
@@ -116,7 +118,7 @@ bool SceneRenderer::render_scene_phase(std::shared_ptr<Scenes::Scene> scene, Fra
         if (!frame_updated)
             diagnostics.reset_presentation_cadence();
         if (frame_updated) {
-            sink_->present(composite_offscreen_canvas, scene->get_declared_target_fps());
+            sink_->present(composite_offscreen_canvas, scene->get_declared_target_fps(), halo);
         }
 
         if (!cont || *interrupt_flag_ || *exit_flag_) {

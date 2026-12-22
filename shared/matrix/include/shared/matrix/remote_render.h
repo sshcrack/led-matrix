@@ -13,6 +13,7 @@
 
 namespace rgb_matrix { class FrameCanvas; }
 namespace Scenes { class Scene; }
+namespace Halo { class Layer; }
 
 namespace RemoteRender {
 
@@ -94,6 +95,16 @@ std::optional<double> latest_frame_age_ms(std::uint32_t session);
 /// Sequence of the newest complete frame of `session` (0 when none), without
 /// taking the state lock.
 [[nodiscard]] std::uint32_t latest_sequence(std::uint32_t session);
+
+/// Whether the halo shows scene layers. Sent with start and state commands; a worker that
+/// knows the flag then sends the running scene's layer beside its frames.
+void set_halo_layer_wanted(bool wanted);
+/// Called by the UDP plugin. `rgb`: square roots of linear light, any number of evenly
+/// spaced colours around the frame. Old sessions and sequences are discarded.
+bool submit_halo_layer(std::uint32_t session, std::uint32_t sequence, std::span<const std::uint8_t> rgb);
+/// The newest layer of `session`. False (layer untouched) when none arrived recently: an older
+/// worker, a scene without one, or lost packets. The halo then only follows the edge colours.
+bool copy_halo_layer(std::uint32_t session, Halo::Layer& layer);
 
 /// Return a start command for a newly reconnected desktop, if a session is
 /// currently requested.
