@@ -1,4 +1,5 @@
 #include "MusicDirectorScene.h"
+#include "shared/matrix/halo/layer.h"
 
 #include <shared/matrix/diagnostics.h>
 #include <shared/matrix/music_style.h>

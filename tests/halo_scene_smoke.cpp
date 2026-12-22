@@ -1,6 +1,7 @@
 // Scene halo layers through the real render path: SceneRenderer / TransitionEngine -> FrameSink ->
 // Halo::Service -> UART (a pty). Runs in real time, because the halo has its own 15 Hz thread.
 #include <emulator.h>
+#include "shared/matrix/halo/layer.h"
 #include <fcntl.h>
 #include <led-matrix.h>
 #include <pty.h>

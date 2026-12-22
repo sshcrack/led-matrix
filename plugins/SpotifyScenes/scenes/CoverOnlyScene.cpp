@@ -1,4 +1,5 @@
 #include "CoverOnlyScene.h"
+#include "shared/matrix/halo/layer.h"
 
 #include <algorithm>
 #include <array>

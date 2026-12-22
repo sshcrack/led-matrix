@@ -1,4 +1,5 @@
 #include "DesktopHandoff.h"
+#include "shared/matrix/halo/layer.h"
 
 #include <algorithm>
 #include <utility>

@@ -1,4 +1,5 @@
 #include "AmbientMusicScenes.h"
+#include "shared/matrix/halo/layer.h"
 
 namespace Scenes {
 using namespace AudioKit;

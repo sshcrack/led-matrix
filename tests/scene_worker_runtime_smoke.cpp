@@ -2,6 +2,7 @@
 // session start/stop, the blend into a session's first frames, a transition that starts from a
 // frame the worker sent itself, and the outgoing scene that keeps moving under that blend.
 #include <shared/common/remote_render_protocol.h>
+#include "shared/matrix/halo/layer.h"
 #include <shared/matrix/Scene.h>
 #include <shared/matrix/plugin_loader/loader.h>
 #include <shared/matrix/wrappers.h>

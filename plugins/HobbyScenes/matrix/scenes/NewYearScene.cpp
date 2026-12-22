@@ -1,4 +1,5 @@
 #include "NewYearScene.h"
+#include "shared/matrix/halo/layer.h"
 
 #include <chrono>
 #include <ctime>
