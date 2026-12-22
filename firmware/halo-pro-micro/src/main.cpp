@@ -6,14 +6,16 @@
 // - show() disables interrupts (~30 us per LED, ~1.2 ms for 40) and UART bytes
 //   arriving meanwhile are lost. So the strip is updated right after a valid
 //   frame, in the quiet gap before the next one (the Pi sends one frame every
-//   ~66 ms, a frame takes ~3 ms). Free-running ticks only happen once the line
+//   ~66 ms, a frame takes ~5 ms). Free-running ticks only happen once the line
 //   has been silent for kSilentMs (the failsafe fade).
 // - The strip object is sized to the LED count the Pi sends, so show() never
 //   clocks out unused pixels.
 // - The total current estimate is capped regardless of what the Pi sends.
 // - No valid frame for HALO_FAILSAFE_MS: fade to off.
+// - A hung sketch is reset by the watchdog after 1 s; setup() then blanks the strip.
 #include <Adafruit_NeoPixel.h>
 #include <Arduino.h>
+#include <avr/wdt.h>
 
 #include "shared/matrix/halo/protocol.h"
 
@@ -123,17 +125,32 @@ static void step()
     render(false);
 }
 
+// The Arduino core starts a USB upload by shortening the watchdog to 120 ms and
+// letting it expire. Feeding it then would block the reset into the bootloader,
+// so only feed it while it still has the timeout set in setup().
+static void feed_watchdog()
+{
+    const uint8_t prescaler = _BV(WDP3) | _BV(WDP2) | _BV(WDP1) | _BV(WDP0);
+    if ((WDTCSR & prescaler) == (_BV(WDP2) | _BV(WDP1)))  // WDTO_1S
+        wdt_reset();
+}
+
 void setup()
 {
+    // After a watchdog reset the watchdog stays on until WDRF is cleared.
+    MCUSR &= ~_BV(WDRF);
+    wdt_disable();
     strip.begin();
     strip.clear();
     strip.show();
     Serial1.begin(Halo::kBaud);
     last_valid_ms = millis();
+    wdt_enable(WDTO_1S);
 }
 
 void loop()
 {
+    feed_watchdog();
     bool got_frame = false;
     while (Serial1.available() > 0) {
         last_byte_ms = millis();

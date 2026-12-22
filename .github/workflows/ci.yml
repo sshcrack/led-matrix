@@ -44,6 +44,23 @@ jobs:
       - name: Check formatting of changed C++ lines
         run: scripts/check_cpp_format.sh "origin/${{ github.base_ref }}"
 
+  halo-firmware:
+    # The Pro Micro firmware shares halo/protocol.h with the daemon, so daemon changes can break it.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: platformio-${{ runner.os }}-6.2.0-${{ hashFiles('firmware/halo-pro-micro/platformio.ini') }}
+
+      - name: Install PlatformIO
+        run: pipx install platformio==6.2.0
+
+      - name: Build firmware
+        run: pio run --project-dir firmware/halo-pro-micro
+
   react-web:
     runs-on: ubuntu-latest
     steps:
