@@ -16,6 +16,7 @@
 #include "server/live_frame_ws.h"
 #include "server/request_guard.h"
 #include "server/server.h"
+#include "server_port.h"
 #include "shared/matrix/config/MainConfig.h"
 #include "shared/matrix/diagnostics.h"
 #include "shared/matrix/environment/service.h"
@@ -50,25 +51,26 @@ using json = nlohmann::json;
 using Plugins::PluginManager;
 
 namespace {
-    constexpr uint16_t default_http_port = 8080;
-    // rpi-rgb-led-matrix pins its SCHED_FIFO refresh thread to this core.
-    constexpr int refresh_cpu = 3;
+// rpi-rgb-led-matrix pins its SCHED_FIFO refresh thread to this core.
+constexpr int refresh_cpu = 3;
 
-    bool cpu_list_contains(const string &list, int cpu)
-    {
-        stringstream stream(list);
-        string range;
-        while (getline(stream, range, ',')) {
-            try {
-                const auto dash = range.find('-');
-                const int first = stoi(range.substr(0, dash));
-                const int last = dash == string::npos ? first : stoi(range.substr(dash + 1));
-                if (cpu >= first && cpu <= last)
-                    return true;
-            } catch (...) {}
+bool cpu_list_contains(const string& list, int cpu)
+{
+    stringstream stream(list);
+    string range;
+    while (getline(stream, range, ',')) {
+        try {
+            const auto dash = range.find('-');
+            const int first = stoi(range.substr(0, dash));
+            const int last = dash == string::npos ? first : stoi(range.substr(dash + 1));
+            if (cpu >= first && cpu <= last)
+                return true;
         }
-        return false;
+        catch (...) {
+        }
     }
+    return false;
+}
 
     /// Visible flicker on the Pi is almost always the refresh thread losing its
     /// core, not blank frames. The library already pins the refresh thread to
@@ -146,7 +148,7 @@ namespace {
 #endif
         Diagnostics::RuntimeDiagnostics::instance().set_hardware_state(std::move(state));
     }
-}
+    }  // namespace
 
 // ---------------------------------------------------------------------------
 // Emulator-only helpers
@@ -274,7 +276,11 @@ Daemon::Daemon(int argc, char* argv[])
     // privileges and the process then lacks the dialout group.
     Halo::Service::instance().preopen(string(LED_MATRIX_DATA_DIR) + "/config.json");
 
+    // Port 80 is opened after the drop, once the routes exist.
+    port_ = ServerPort::from_env();
+    ServerPort::before_privilege_drop(port_);
     matrix_.reset(rgb_matrix::MatrixFactory::CreateMatrix(options));
+    ServerPort::after_privilege_drop();
     if (!matrix_)
         throw runtime_error("Failed to create matrix");
     if (!options.use_emulator)
@@ -365,24 +371,7 @@ Daemon::Daemon(int argc, char* argv[])
          PluginManager::instance()->get_image_providers().size());
 
     // -------------------------------------------------------------------
-    // 11. PORT environment
-    // -------------------------------------------------------------------
-    port_ = default_http_port;
-    if (const char* port_env = getenv("PORT")) {
-        try {
-            int parsed = stoi(port_env);
-            if (parsed < 0 || parsed > 65535) {
-                warn("PORT env value '{}' out of range [0,65535]. Using default {}.", port_env, default_http_port);
-                parsed = default_http_port;
-            }
-            port_ = static_cast<uint16_t>(parsed);
-        } catch (const exception& e) {
-            warn("Invalid PORT env value '{}': {}. Using default {}.", port_env, e.what(), default_http_port);
-        }
-    }
-
-    // -------------------------------------------------------------------
-    // 12. Emulator pinned scene
+    // 11. Emulator pinned scene
     // -------------------------------------------------------------------
 #ifdef ENABLE_EMULATOR
     if (!pinned_scene_name_.empty()) {
@@ -394,7 +383,7 @@ Daemon::Daemon(int argc, char* argv[])
 #endif
 
     // -------------------------------------------------------------------
-    // 13. HTTP server + control thread
+    // 12. HTTP server + control thread
     // -------------------------------------------------------------------
     string host = "0.0.0.0";
     http_server_ =
@@ -435,7 +424,7 @@ Daemon::Daemon(int argc, char* argv[])
     });
 
     // -------------------------------------------------------------------
-    // 14. Plugin after-server init
+    // 13. Plugin after-server init
     // -------------------------------------------------------------------
     // The HTTP server is already listening here (some hooks, e.g. Spotify's
     // first-run OAuth flow, block on a request to it). Plugins must therefore
@@ -449,7 +438,7 @@ Daemon::Daemon(int argc, char* argv[])
     }
 
     // -------------------------------------------------------------------
-    // 15. UDP pixel receiver
+    // 14. UDP pixel receiver
     // -------------------------------------------------------------------
     debug("Starting UDP server on port {}", port_);
     udp_server_ = make_unique<UdpServer>(port_);

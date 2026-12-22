@@ -147,7 +147,7 @@ blends them per LED.
 3. Reboot. `/dev/serial0` exists. On a Pi 3B it is the mini UART (`ttyS0`) unless you add
    `dtoverlay=disable-bt` (then PL011); 115200 baud works on both once `enable_uart=1` pins the
    core clock.
-4. Enable the halo in the web UI or `curl -X POST :8080/halo -d '{"enabled":true}'`.
+4. Enable the halo in the web UI or `curl -X POST localhost/halo -d '{"enabled":true}'`.
 
 **Privileges.** The service starts as root and the matrix library then drops to `pi:pi` with
 `setresgid/setresuid` only (no `initgroups`, `rpi-rgb-led-matrix/lib/led-matrix.cc`

@@ -2,7 +2,7 @@
 """Live preset-switch regression probe (requires Python websockets).
 
 Run against an emulator or Pi with its desktop connected:
-  python tests/video_preset_api_integration.py --api http://ledmat:8080 \
+  python tests/video_preset_api_integration.py --api http://ledmat \
       --client-id <desktop-client-id> --preset 'Driving Monke' --preset Campfire
 
 Temporarily activates the selected presets, checks that each URL is dispatched

@@ -28,6 +28,7 @@
 #include "recovery_page.h"
 #include "recovery_state.h"
 #include "server/request_guard.h"
+#include "server_port.h"
 #include "shared/common/Version.h"
 #include "shared/common/utils/durable_file.h"
 #include "shared/common/utils/utils.h"
@@ -410,7 +411,10 @@ int run(int argc, char** argv, Reason reason)
         rgb_matrix::MatrixFactory::PrintMatrixFactoryFlags(stderr);
         return 1;
     }
+    const auto port = ServerPort::from_env();
+    ServerPort::before_privilege_drop(port);
     std::unique_ptr<rgb_matrix::RGBMatrixBase> matrix(rgb_matrix::MatrixFactory::CreateMatrix(options));
+    ServerPort::after_privilege_drop();
     if (!matrix) {
         spdlog::error("Recovery mode could not open the matrix");
         return 1;
@@ -422,14 +426,6 @@ int run(int argc, char** argv, Reason reason)
     const auto font_path = get_share_dir("led-matrix", LED_MATRIX_SHARE_DIR) / "7x13.bdf";
     if (!font.LoadFont(font_path.c_str()))
         spdlog::error("Recovery mode could not load {}", font_path.string());
-
-    uint16_t port = 8080;
-    if (const char* value = getenv("PORT"))
-        try {
-            port = static_cast<uint16_t>(std::stoi(value));
-        }
-        catch (...) {
-        }
 
     Installer installer;
     auto policy = Server::RequestGuard::policy_from_env();

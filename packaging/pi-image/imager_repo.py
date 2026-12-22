@@ -44,7 +44,7 @@ def main():
     entry = {
         'name': f'LED Matrix {a.version}',
         'description': 'Ready-to-run LED matrix panel: read-only system, safe to unplug. '
-                       'Open http://led-matrix.local:8080 after the first boot.',
+                       'Open http://led-matrix.local after the first boot.',
         'url': a.url,
         'icon': a.icon,
         'website': 'https://github.com/sshcrack/led-matrix',

@@ -33,6 +33,8 @@ int main()
     CHECK(!parse_action_state(R"(["repair"])"));
 
     CHECK(address_lines("192.168.178.65", 8080, 19) == std::vector<std::string>{"192.168.178.65:8080"});
+    // Browsers use port 80 by default, so the short address is enough.
+    CHECK(address_lines("192.168.178.65", 80, 18) == std::vector<std::string>{"192.168.178.65"});
     // 128 px wide panel with a 7 px font: 18 characters per line.
     CHECK((address_lines("192.168.178.65", 8080, 18) == std::vector<std::string>{"192.168.178.", "65:8080"}));
     // 64 px: 9 characters.

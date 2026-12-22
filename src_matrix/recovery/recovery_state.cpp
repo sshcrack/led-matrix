@@ -52,7 +52,7 @@ bool is_helper_action(std::string_view action)
 
 std::vector<std::string> address_lines(const std::string& ip, uint16_t port, std::size_t max_chars)
 {
-    const std::string address = ip + ":" + std::to_string(port);
+    const std::string address = port == 80 ? ip : ip + ":" + std::to_string(port);
     if (address.size() <= max_chars || max_chars == 0)
         return {address};
     // Split after a dot so each part fits: "192.168." / "178.65:8080".
