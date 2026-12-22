@@ -8,10 +8,14 @@ Ethernet end faces -X (SD card toward +X). Small details are illustrative, sizes
 
 import cadquery as cq
 
+import v08
+
 COLOURS = {
     "pcb_blue": (0.04, 0.32, 0.55),
     "pcb_green": (0.05, 0.4, 0.3),
+    "pcb_red": (0.72, 0.08, 0.07),
     "terminal": (0.15, 0.55, 0.82),
+    "terminal_green": (0.1, 0.55, 0.3),
     "metal": (0.78, 0.8, 0.82),
     "dark": (0.08, 0.09, 0.1),
     "inductor": (0.45, 0.45, 0.47),
@@ -94,41 +98,55 @@ def fuse(name, env):
     return out
 
 
-def pi_stack(name, env):
-    """Raspberry Pi 3B upside down under the roof, MPC1119 HAT below it on the 40-pin header."""
-    x0, x1, y0, y1, z0, z1 = _bounds(env)
-    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    top = z1
-    zb = top - 1.6
-    out = [("Pi 3B PCB", "pcb_green", _box(x0, x1, y0, y1, zb, top))]
+def pi_board(name, env):
+    """Raspberry Pi 3B upside down under the roof, components toward the panels."""
+    z1 = _bounds(env)[5]
+    x0, x1, y0, y1 = v08.PI_BOARD
+    cx, cy, zb = (x0 + x1) / 2, (y0 + y1) / 2, z1 - 1.6
+    out = [("Pi 3B PCB", "pcb_green", _box(x0, x1, y0, y1, zb, z1))]
     out.append(("Pi Ethernet", "metal", _box(x0 - 2, x0 + 19, cy - 25, cy - 9, zb - 13.5, zb)))
     for k in range(2):
         out.append((f"Pi USB {k + 1}", "metal", _box(x0 - 2, x0 + 15, cy - 6 + 15 * k, cy + 7 + 15 * k, zb - 15.5, zb)))
     out.append(("Pi SoC", "dark", _cbox(cx + 7, cy - 2, zb, 14, 14, 1.2)))
     hy = y1 - 3.5  # 40-pin header along the +Y long edge
-    out.append(("Pi 40-pin header", "dark", _box(cx - 22, cx + 29, hy - 2.5, hy + 2.5, zb - 8.5, zb)))
-    hz = zb - 8.5
-    hat = _box(x0 + 8, x1, y0, y1, hz - 1.6, hz)
-    out.append(("Pi HAT MPC1119 PCB", "pcb_green", hat))
-    hb = hz - 1.6
-    for k in range(3):  # HUB75 outputs P0-P2 along the -Y edge
-        out.append((f"Pi HAT P{k} IDC16", "dark", _box(x0 + 14 + 22 * k, x0 + 34 + 22 * k, y0 + 1, y0 + 10, hb - 9, hb)))
-    out.append(("Pi HAT power terminal", "terminal", _box(x1 - 8, x1 - 1, y0 + 14, y0 + 38, hb - 10, hb)))
-    for k in range(4):
-        out.append(("Pi HAT terminal screw", "metal", _cyl_down(x1 - 4.5, y0 + 17 + 6 * k, hb - 9.4, 3, 0.8)))
+    out.append(("Pi 40-pin header", "dark", _box(cx - 15.5, cx + 35.5, hy - 2.5, hy + 2.5, v08.hat_z()[0], zb)))
+    return out
+
+
+def hat(name, env):
+    """Electrodragon MPC1119 V2: past the Pi's SD card end, angled HUB75 sockets opening toward -Y."""
+    x0, x1, y0, y1 = v08.HAT_BOARD
+    z1, zb = v08.hat_z()
+    sx0, sx1, sy0, _ = v08.HAT_SOCKETS
+    tx0, tx1, ty0, ty1 = v08.HAT_TERMINALS
+    out = [("Pi HAT MPC1119 PCB", "pcb_red", _box(x0, x1, y0, y1, zb, z1))]
+    w = (sx1 - sx0 - 2.0) / 3
+    for k in range(3):  # P0 is next to the power terminals
+        a = sx1 - (k + 1) * w - k
+        shell = _box(a, a + w, sy0, sy0 + 9, zb - 9, zb).cut(_box(a + 1.2, a + w - 1.2, sy0, sy0 + 7.5, zb - 7.8, zb - 1.2))
+        out.append((f"Pi HAT P{k} HUB75 socket", "dark", shell))
+        for i in range(8):
+            for r in (0, 1):
+                px = a + w / 2 + (i - 3.5) * 2.54
+                out.append((f"Pi HAT P{k} pin", "gold", _cbox(px, sy0 + 4.5, zb - 2.9 - 2.54 * r, 0.6, 7, 0.6)))
+    for k in range(2):
+        y = ty0 + 15.0 * k
+        out.append((f"Pi HAT power terminal {k + 1}", "terminal_green", _box(tx0, tx1, y + 0.5, y + 14.5, zb - 10, zb)))
+        for j in (0, 1):
+            out.append(("Pi HAT terminal screw", "metal", _cyl_down((tx0 + tx1) / 2, y + 4 + 7 * j, zb - 10, 5, 0.8)))
     return out
 
 
 def pro_micro(name, env):
-    """Pro Micro with two rows of Dupont housings hanging down."""
+    """Pro Micro along Y with two rows of Dupont housings hanging down."""
     x0, x1, y0, y1, z0, z1 = _bounds(env)
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     zb = z1 - 1.6
-    out = [("Pro Micro PCB", "pcb_blue", _cbox(cx, cy, z1, 33, 18, 1.6))]
-    out.append(("Pro Micro USB", "metal", _cbox(cx - 13.5, cy, zb, 6, 8, 3)))
-    out.append(("Pro Micro chip", "dark", _cbox(cx + 2, cy, zb, 7, 7, 1.2)))
+    out = [("Pro Micro PCB", "pcb_blue", _cbox(cx, cy, z1, 18, 33, 1.6))]
+    out.append(("Pro Micro USB", "metal", _cbox(cx, cy - 13.5, zb, 8, 6, 3)))
+    out.append(("Pro Micro chip", "dark", _cbox(cx, cy + 2, zb, 7, 7, 1.2)))
     for s in (-1, 1):
-        out.append(("Pro Micro pin row", "dark", _cbox(cx + 2.5, cy + s * 7.6, zb, 30, 2.6, z1 - z0 - 1.6)))
+        out.append(("Pro Micro pin row", "dark", _cbox(cx + s * 7.6, cy + 1.5, zb, 2.6, 30, z1 - z0 - 1.6)))
     return out
 
 
@@ -139,7 +157,9 @@ def detailed(name, kind, shape, wagos=None):
     if kind == "fuse":
         return fuse(name, shape)
     if kind == "pi":
-        return pi_stack(name, shape)
+        return pi_board(name, shape)
+    if kind == "hat":
+        return hat(name, shape)
     if kind == "pro_micro":
         return pro_micro(name, shape)
     if kind == "wago" and wagos:

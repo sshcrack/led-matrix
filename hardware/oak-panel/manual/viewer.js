@@ -20,7 +20,7 @@ const steps = [
     [
       'In Originalgröße drucken. Beide 100-mm-Balken auf ±0,3 mm prüfen. 10-mm-Überlappung gegen das Licht kleben.',
       'Wandseite oben, OBEN von dir weg. Panels mit LEDs nach unten aufs Tuch, umgurten, Fugen schließen, Schablone prüfen. Alle 16 P-Marken auf die Einsätze.',
-      'Ø2 mm vorbohren. Die 90 markierten Stellen nach Tabelle bohren. G vor dem 133 × 62-mm-Fenster bohren. Fensterecken mit Ø8 mm anbohren.',
+      'Ø2 mm vorbohren. Die 92 markierten Stellen nach Tabelle bohren. G vor dem 135,5 × 76,5-mm-Fenster bohren. Fensterecken mit Ø8 mm anbohren.',
     ],
     'Vor dem Bohren den verdrahteten HAT ins Papierfenster halten und je Sicherungshalter zwei Löcher markieren, beide Seiten frei. Nie mit montierter Elektronik bohren.',
   ],
@@ -46,10 +46,10 @@ const steps = [
   ],
   [
     'Gehäuse bestücken',
-    '4 × M2,5 × 10 für Pi · 2 × M3 × 16 für Buchse',
+    '4 × M2,5 × 10 für Pi · 2 × M3 × 20 + 2 Muttern für Buchse',
     [
       'Netzteil abgesteckt: die vier Buchsenadern einzeln vorbereiten und isolieren. Kontaktbelegung mit Stecker prüfen, bevor Paare verbunden werden.',
-      'Flanschlöcher der Buchse außerhalb auf Ø3,5 mm aufbohren. Buchse nach unten zur Unterkante zeigend einsetzen.',
+      'Flanschlöcher der Buchse außerhalb auf Ø3,5 mm aufbohren. Je eine M3-Mutter innen in die Sechskant-Tasche, Buchse von unten einsetzen und durchschrauben.',
       'Pi kopfüber ans Dach schrauben. HAT aufstecken und sichern. Pro Micro daneben befestigen.',
     ],
     'Pi, HAT, Buchse und Controller sind nur Platzhalter-Boxen. Ausrichtung der Stiftleisten an den echten Platinen prüfen.',
@@ -306,7 +306,7 @@ async function init() {
   // These markers indicate axes only, not the fasteners' head profiles.
   for (const x of [-134.5, -76.5])
     for (const y of [33.5, 82.5]) marker('M2.5 × 10 · Pi roof pilot', x, y, 49.5, false)
-  for (const x of [-54.5, -35.5]) marker('M3 × 16 · DC flange pilot', x, 16.5, 48.5, true)
+  for (const x of [-71.5, -52.5]) marker('M3 × 20 + nut · DC flange', x, 16.5, 48.5, true)
   function marker(name, x, y, z, side) {
     const geom = new T.CylinderGeometry(1.7, 1.7, 14, 16)
     if (!side) geom.rotateX(Math.PI / 2)

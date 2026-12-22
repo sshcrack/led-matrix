@@ -101,13 +101,13 @@ const tie = (x, y, w, h) => r(x, y, w, h, 'none', 8, ink) + r(x + w - 6, y - 8, 
 const foam = (x, y, w) => r(x, y, w, 8, '#9ad0e8', 2, ink)
 
 // Side cut: a printed part on the wall side, the screw comes from the inside face.
-const fromInside = (label) =>
+const fromInside = (label, screwLabel = 'Schraube') =>
   r(380, 150, 270, 22, wood, 2, '#c7a46d') +
   r(450, 98, 130, 52, '#e8711a', 6) +
   t(515, 86, label, 17, '#c25a0c') +
   r(507, 110, 16, 72, silver, 1, ink) +
   r(497, 172, 36, 10, silver, 3, ink) +
-  t(515, 215, '↑ Schraube von der Innenseite', 16) +
+  t(515, 215, `↑ ${screwLabel} von der Innenseite`, 16) +
   t(660, 165, 'Holz', 14, ink, 'end') +
   t(390, 60, '↑ zur Wand', 14, '#46606d', 'start')
 // The wall side of the back, with the outside parts; `on` marks which group this step adds.
@@ -115,11 +115,44 @@ function wallSide(on, done = []) {
   const col = (k) => (k === on ? '#e8711a' : done.includes(k) ? ink : '#c8d0d3')
   return (
     board(20, 10, 290) +
-    rep(2, (i) => r(40, 18 + 260 * i, 250, 15, col('halo')) + r(26 + 262 * i, 36, 14, 237, col('halo'))) +
-    r(55, 99, 104, 57, col('pod')) +
+    (on === 'halo'
+      ? haloMounts(col('halo'))
+      : rep(2, (i) => r(40, 18 + 260 * i, 250, 15, col('halo')) + r(26 + 262 * i, 36, 14, 237, col('halo')))) +
+    r(42, 79, 111, 74, col('pod')) +
     rep(2, (i) => r(60 + i * 162, 42, 49, 32, col('rail')) + dot(85 + i * 162, 61, 8, white)) +
     rep(2, (i) => dot(85 + i * 162, 249, 14, col('bump'))) +
     t(165, 318, 'Wandseite, OBEN oben', 14, '#46606d')
+  )
+}
+
+function haloMounts(color) {
+  const center = 165
+  const low = 31
+  const high = 299
+  const offset = (mm) => (mm * 290) / 383
+  const half = (label, x, y, dx, dy) => {
+    const tipX = x + dx * offset(169.5)
+    const tipY = y + dy * offset(169.5)
+    const horizontal = dy === 0
+    const end = horizontal ? x + dx * 2 : y + dy * 2
+    return (
+      (horizontal
+        ? r(Math.min(tipX, end), y - 10, Math.abs(tipX - end), 20, color, 3)
+        : r(x - 10, Math.min(tipY, end), 20, Math.abs(tipY - end), color, 3)) +
+      t(x + dx * offset(95), y + dy * offset(95) + 5, label, 15, ink) +
+      [50, 140].map((mm) => dot(x + dx * offset(mm), y + dy * offset(mm), 3.5, ink)).join('')
+    )
+  }
+  // Looking at the wall face with the board upright, as in the drilling template.
+  return (
+    half('TB', center, low - 10, -1, 0) +
+    half('TA', center, low - 10, 1, 0) +
+    half('TA', center, high - 10, -1, 0) +
+    half('TB', center, high - 10, 1, 0) +
+    half('SA', low, 155, 0, -1) +
+    half('SB', low, 155, 0, 1) +
+    half('SB', high, 155, 0, -1) +
+    half('SA', high, 155, 0, 1)
   )
 }
 
@@ -475,18 +508,19 @@ step(
   r(40, 40, 300, 160, wood, 3) +
     `<rect x="70" y="70" width="240" height="100" fill="#fff9" stroke="${ink}" stroke-width="3" stroke-dasharray="10 6"/>` +
     rep(4, (i) => dot(70 + 240 * (i % 2), 70 + 100 * (i >> 1), 12, white, ink)) +
-    t(190, 128, '133 × 62', 18) +
+    t(190, 128, '135,5 × 76,5', 18) +
     t(190, 230, '1  Ecken Ø8   2  innen an der Linie sägen', 16) +
-    r(400, 30, 250, 150, '#f1f5f5', 8) +
-    `<rect x="415" y="55" width="220" height="100" fill="none" stroke="${teal}" stroke-width="3" stroke-dasharray="8 6"/>` +
-    g(430, 62, 0.37, hat()) +
+    r(400, 30, 250, 156, '#f1f5f5', 8) +
+    `<rect x="415" y="50" width="220" height="124" fill="none" stroke="${teal}" stroke-width="3" stroke-dasharray="8 6"/>` +
+    rep(2, (i) => r(456 + 46 * i, 150, 38, 20, '#9aa9b0', 3)) +
+    g(454, 55, 0.397, hat()) +
     t(525, 205, 'Vorher: Pi + HAT samt', 15) +
     t(525, 225, 'Kabeln passen ins Papierfenster', 15) +
     tick(640, 20),
   {
     h: 260,
     parts: [['Ø8', 'Ecken', 'drill']],
-    ok: 'Erst Pi + HAT mit Flachband-Steckern aufs Papierfenster halten: passt. Dann Ecken Ø8 bohren und dazwischen sägen. Kanten entgraten.',
+    ok: 'Erst Pi + HAT mit eingesteckten Flachbändern aufs Papierfenster halten: Die Stecker stehen seitlich über die HAT-Kante hinaus und müssen frei bleiben. Passt es nicht, Fenster größer anzeichnen. Dann Ecken Ø8 bohren und dazwischen sägen. Kanten entgraten.',
   },
 )
 chapter(
@@ -499,12 +533,20 @@ chapter(
   'Verkabeln',
 )
 
-step('Halo-Teile anschrauben', wallSide('halo') + fromInside('Halo-Teil'), {
-  h: 330,
-  parts: [['16×', 'M3×12', 'screw']],
-  ok: 'TA/TB oben und unten, SA/SB an den Seiten, Eckschlitze nach außen. Schrauben von der Innenseite.',
-  d: 'Fehlen die Halo-Teile noch: überspringen. Sie können später kommen, dann müssen aber die 16 Panelschrauben wieder raus (Kapitel E).',
-})
+step(
+  'Halo-Teile anschrauben',
+  wallSide('halo') +
+    fromInside('Halo-Teil', 'M3×12') +
+    dot(406, 259, 3.5, ink) +
+    t(418, 264, 'H-Loch · 2 pro Teil', 16, ink, 'start'),
+  {
+    h: 330,
+    parts: [['16×', 'M3×12', 'screw']],
+    ok: 'Teile wie gezeigt auf die Wandseite legen. Schrift aufs Holz, Eckschlitze zu den vier Ecken. Pro Teil zwei M3×12 von der Panelseite durch die H-Löcher einschrauben.',
+    warn: 'Vor dem Festziehen prüfen, ob die große Öffnung jedes Halo-Teils über dem zugehörigen P-Loch sitzt.',
+    d: 'Fehlen die Halo-Teile noch: überspringen. Sie können später kommen, dann müssen aber die 16 Panelschrauben wieder raus (Kapitel E).',
+  },
+)
 step(
   'Pi kopfüber ins Gehäuse, HAT drauf',
   r(28, 30, 34, 166, wood) +
@@ -515,15 +557,16 @@ step(
     t(128, 229, 'Bis Kegelfuß') +
     g(330, 26, 0.76, hat()) +
     t(466, 230, '1 Pi  →  2 HAT  →  3 Gewebeband') +
-    g(250, 60, 0.3, micro()) +
-    t(275, 175, 'Pro Micro', 13),
+    g(299, 185, 0.3, `<g transform="rotate(180)">${micro()}</g>`) +
+    t(275, 80, 'Pro Micro', 13),
   {
     h: 255,
     parts: [
       ['4×', 'M2,5×10', 'screw'],
       ['2', 'Streifen Gewebeband', 'tape'],
     ],
-    ok: 'Pi ans Dach geschraubt, HAT gerade aufgesteckt und mit 2 Streifen Gewebeband gesichert. Pro Micro daneben festkleben.',
+    ok: 'Pi ans Dach geschraubt, HAT gerade aufgesteckt und mit 2 Streifen Gewebeband gesichert. Pro Micro daneben festkleben, USB nach unten.',
+    warn: 'Die HUB75-Buchsen zeigen seitlich zur unteren Gehäusewand. Flachbänder jetzt probeweise einstecken: Sie dürfen weder Gehäuse noch Holz berühren.',
   },
 )
 step(
@@ -539,14 +582,16 @@ step(
     r(480, 70, 160, 120, '#f1f5f5', 8) +
     dot(560, 130, 30, black) +
     rep(2, (i) => dot(510 + 100 * i, 130, 9, white, ink)) +
-    t(560, 215, 'Flanschlöcher Ø3,5', 15),
+    t(560, 215, 'Flanschlöcher Ø3,5', 15) +
+    t(560, 240, 'Mutter innen in die Tasche', 15),
   {
     h: 290,
     parts: [
-      ['2×', 'M3×16', 'screw'],
+      ['2×', 'M3×20 + Mutter', 'screw'],
       ['Ø3,5', 'aufbohren', 'drill'],
     ],
-    ok: 'Flanschlöcher auf Ø3,5 aufbohren (außerhalb, ohne Elektronik daneben). Buchse mit 2 × M3×16 einschrauben.',
+    ok: 'Flanschlöcher auf Ø3,5 aufbohren (außerhalb, ohne Elektronik daneben). Je eine M3-Mutter innen in die Sechskant-Tasche legen. Buchse von unten einsetzen, sie muss ringsum flach aufliegen. Mit 2 × M3×20 durchschrauben.',
+    warn: 'Nicht nur in den Kunststoff schrauben: Beim ersten Aufbau ist die Buchse so ausgebrochen.',
   },
 )
 step('Gehäuse aufs Fenster schrauben', wallSide('pod', ['halo']) + fromInside('Gehäuse'), {
@@ -679,9 +724,15 @@ step(
     d: 'Zwei 5er (Panel-Verteiler) und sechs 3er. Die zwei Reserve-WAGOs bleiben lose in der Kiste.',
   },
 )
+const circuit = readFileSync(new URL('./circuit.svg', import.meta.url), 'utf8')
 const sWire = step('Verkabeln, Draht für Draht', '', {
   id: 'wire',
-  html: wires,
+  html: `<details class="circuit" id="schaltbild"><summary>Schaltbild ohne Klemmenbelegung</summary>
+    <p>Rot steht für Plus, Dunkel für Minus/GND und Blau für Halo-Daten. Punkte markieren elektrische Verbindungen, Bögen zeigen Kreuzungen ohne Verbindung. Die violetten Querschnitte gelten je Ader, bei einem Leitungspaar für Plus und Minus.</p>
+    <div class="circuit-scroll" tabindex="0" role="region" aria-label="Schaltbild, seitlich scrollbar">${circuit}</div>
+    <p><b>HUB75</b> · HAT P0 → P1 IN, dann P1 OUT → P2 IN. HAT P1 → P3 IN, dann P3 OUT → P4 IN.</p>
+    <p>Kycon-Kontakte vor dem Verbinden ausmessen. Vor dem Löten und Umklemmen das Netzteil vom Strom trennen. Wandlerausgänge vor Anschluss der Verbraucher messen. Die eingezeichnete Versorgung über Pro Micro RAW liegt unter der angegebenen Mindestspannung und wurde nur am Prüfaufbau erprobt. RAW vor USB trennen.</p>
+    </details>` + wires,
   ok: `${wireCount} Drähte und 5 Tests, in dieser Reihenfolge. Das Netzteil steckt nur während eines Tests.`,
 })
 step(

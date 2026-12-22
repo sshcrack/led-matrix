@@ -51,6 +51,9 @@ ESTIMATES = {
     "buck_board_mm": "Hailege H-1-1543 measured 63.3 x 27.6 x 11.8 with leads clipped to 1.5 (owner 2026-12-08); "
                      "BOARD envelope 67 x 30 x 13",
     "pi_stack_mm": "27 from the Pi underside to the highest wired fold (owner, rough)",
+    "hat_mm": "88 x 55.5 board, 23.5 past the Pi's SD card end, HUB75 sockets 4 past its long edge: scaled from the "
+              "vendor's V2 photos and layout by the 40-pin header (+-1)",
+    "hub75_plug_mm": "17 from the HAT edge to the outside of the ribbon bend: not measured, try your own plugs",
     "dc_plug_mm": "measured 13.6 diameter (owner 2026-12-08, caliper side to side), about 40 long; the 16 x 40 "
                   "envelope is kept, 1.7 mm of the real plug's clearance to the plywood",
     "pro_micro_mm": "33 x 18, 23 tall with the Dupont plugs on top",
@@ -132,8 +135,8 @@ WAGOS = {
     "GND Pi/halo": ((1, 1), -74.0, -41.0, (0, -1), 3),
     # The DC socket's two + cups and two - cups each join on their own 221-413 (0.75 mm2 per cup, 1.5 mm2
     # onward), just below the horizontal seam left of centre; the cup wires come down from the pod.
-    "+24 V socket": ((-1, -1), 51.0, 76.0, (0, 1), 3),
-    "24 V return socket": ((-1, -1), 71.0, 76.0, (0, 1), 3),
+    "+24 V socket": ((-1, -1), 41.5, 76.0, (0, 1), 3),
+    "24 V return socket": ((-1, -1), 61.5, 76.0, (0, 1), 3),
 }
 
 
@@ -212,8 +215,8 @@ def cable_zones():
         out.append((f"{name} lead out", "zone", box(x1, x1 + ll, ym - lw / 2, ym + lw / 2, z0, Z_CEIL)))
     # DC socket pigtail inside the pod: solder cups + 25 mm before the wires turn down
     sx, sz = dc_socket_x(), DC_SOCKET_Z
-    y = POD["y0"] + ep.DC_SOCKET["body_cutout"]
-    out.append(("DC socket pigtail", "zone", cyl_y(sx, sz, 14.0, y, y + 25.0)))
+    y = POD["y0"] + DC_SOCKET_PAD[1]
+    out.append(("DC socket pigtail", "zone", cyl_y(sx, sz, 12.0, y, y + 25.0)))
     # Paths between quadrants under the plywood (16 mm up from the panel frames)
     zc0 = Z_INSERT + 1.0
     out.append(("corridor horizontal seam", "corridor", box(-E, E, -6.0, 6.0, zc0, Z_CEIL)))
@@ -269,26 +272,42 @@ def panel_connector_envelopes():
 # --- Pi pod: printed box on the plywood, Pi hangs upside down from its roof ---------------------
 PI_STACK_H = 27.0  # Pi underside to the highest wired fold (ESTIMATES)
 PI_STANDOFF = (6.0, 6.5)  # M2.5 x 10 through the 1.6 mm board needs 8.4 mm: 6.5 + 2 mm roof
-PRO_MICRO = (33.0, 18.0, 23.0)
+PRO_MICRO = (18.0, 33.0, 23.0)  # turned: USB toward the bottom edge
 POD_WALL, POD_LEDGE, POD_ROOF, POD_BOSS_H = 2.5, 8.0, 2.0, 7.0
 POD_TOP = 58.0
-# Pi board (85 x 56, hole pattern 10 mm toward +X (SD card end) of the board centre... see ep.PI_HOLES) and Pro
-# Micro, global rectangles. Both reach through the plywood window down to >= 7 mm above the panels.
+# Pi board (85 x 56, hole pattern 10 mm toward +X (SD card end) of the board centre... see ep.PI_HOLES),
+# HAT and Pro Micro, global rectangles. They reach through the plywood window down to >= 7 mm above the panels.
 PI_BOARD = (-158.0, -73.0, 30.0, 86.0)
-PRO_MICRO_RECT = (-64.0, -31.0, 62.0, 80.0)
+PI_USB = (2.0, 21.0, 16.0)  # USB / Ethernet jacks: past the -X edge, depth from it, height below the board
+# Electrodragon MPC1119 V2: longer than the Pi and with ANGLED HUB75 sockets, so ribbons leave sideways
+# through the plywood's own plane (the first build had modelled a Pi-sized HAT with upright sockets and
+# neither the HAT nor the plugs fitted, owner 2026-12-22). GPIO header at +Y, HUB75 at -Y, power at +X.
+HAT_BOARD = (-137.5, -49.5, 31.0, 86.5)
+HAT_GAP = 11.0  # Pi component side to the HAT's near face, on its 8.5 mm header
+HAT_SOCKETS = (-140.5, -47.0, 27.0, 40.0)  # the three HUB75 sockets
+HAT_PLUG = 17.0  # HAT edge to the outside of the ribbon bend (ESTIMATES)
+HAT_TERMINALS = (-59.5, -46.5, 56.0, 86.0)  # two green power terminals at the +X end
+HAT_TERMINAL_WIRES = 16.0  # screwdriver and wire room beyond them
+PRO_MICRO_RECT = (-45.5, -27.5, 20.0, 53.0)
 WINDOW_MARGIN = 3.0
-DC_SOCKET_X = -45.0
+DC_SOCKET_X = -62.0  # above the HAT's overhang, past the Pi's SD card end
 DC_SOCKET_Z = Z_PLY + 8.5  # 48.5: plug envelope clears the plywood, body clears the roof
 DC_SOCKET_PAD = (34.0, 15.0)  # width along X, thickness from the outer face
+DC_SOCKET_WEB = 3.2  # height of the webs between body and screw bosses (Kycon IGES)
+DC_SOCKET_BODY = (12.6, 8.8)  # diameter, depth behind the flange (Kycon IGES)
+DC_SOCKET_TAIL = (12.4, 9.5)  # narrower bore for cups and shield tabs (11.7 across), from this depth on
+# Bolted through the pad: self-cut threads (8 mm deep, 1.1 mm of plastic beside the bore) tore out of the
+# first build. Flange 1.6 + pad 15 + nut 2.4 = 19 of the M3 x 20.
+DC_SOCKET_NUT = (5.8, 1.0)  # recess on the pad's inner face: across flats, depth
 DC_PLUG = (16.0, 40.0)  # envelope: diameter, length outside the socket (real plug 13.6 mm, ESTIMATES)
 HALO_EXIT = (-165.0, 6.0)  # x and diameter: halo cable leaves through the pod's +Y wall, up the free lane
 # between the left halo piece and rail-left to the top-left corner gap (strip feed and data start)
 
 
 def pod_window():
-    """Global (x0, x1, y0, y1) of the plywood window under the pod (Pi + Pro Micro + margin)."""
+    """Global (x0, x1, y0, y1) of the plywood window under the pod: Pi, HAT with plugged ribbons, Pro Micro."""
     m = WINDOW_MARGIN
-    return (PI_BOARD[0] - m, PRO_MICRO_RECT[1] + m, PI_BOARD[2] - m, PI_BOARD[3] + m)
+    return (PI_BOARD[0] - m, PRO_MICRO_RECT[1] + 2.0, HAT_BOARD[2] - HAT_PLUG - 1.0, HAT_BOARD[3] + m)
 
 
 def pod_outline():
@@ -324,14 +343,57 @@ def pi_holes():
     return [(cx + hx, cy + hy) for hx, hy in ep.PI_HOLES]
 
 
+def hat_z():
+    """(face toward the Pi, component side)."""
+    z = pi_board_z()[0] - 1.6 - HAT_GAP
+    return z, z - 1.6
+
+
 def pod_envelopes():
     zb, zl = pi_board_z()
     x0, x1, y0, y1 = PI_BOARD
-    out = [("Pi 3B + Electrodragon (27 mm wired)", "pi", box(x0, x1, y0, y1, zl, zb))]
+    over, depth, high = PI_USB
+    hz, hb = hat_z()
+    pi = box(x0, x1, y0, y1, hz, zb).union(box(x0 - over, x0 + depth - over, y0 + 1, y1 - 1, zb - 1.6 - high, zb))
+    out = [("Pi 3B", "pi", pi)]
+    x0, x1, y0, y1 = HAT_BOARD
+    sx0, sx1, sy0, sy1 = HAT_SOCKETS
+    tx0, tx1, ty0, ty1 = HAT_TERMINALS
+    hat = box(x0, x1, y0, y1, zl, hz).union(box(sx0, sx1, sy0, sy1, hb - 9.5, hz))
+    out.append(("Pi HAT MPC1119 V2", "hat", hat.union(box(tx0, tx1, ty0, ty1, hb - 11.0, hz))))
+    # ribbons may use this room and turn down toward the panels, nothing solid may
+    out.append(("HUB75 plugs at the HAT", "zone", box(sx0, sx1, y0 - HAT_PLUG, sy0, hb - 9.5, hz)))
+    out.append(("HAT power wires", "zone", box(tx1, tx1 + HAT_TERMINAL_WIRES, ty0, ty1, hb - 11.0, hz)))
     x0, x1, y0, y1 = PRO_MICRO_RECT
     z = roof_inner() - FOAM_T
     out.append(("Pro Micro with Dupont plugs", "pro_micro", box(x0, x1, y0, y1, z - PRO_MICRO[2], z)))
     return out
+
+
+def dc_socket_envelopes():
+    """[(name, kind, shape)]: the Kycon behind the pad's outer face, its two M3 x 20 and their nuts."""
+    sx, sz, y0 = DC_SOCKET_X, DC_SOCKET_Z, POD["y0"]
+    s = ep.DC_SOCKET["screw_spacing"] / 2
+    d, depth = DC_SOCKET_BODY
+    w = DC_SOCKET_WEB / 2
+    body = cyl_y(sx, sz, d, y0, y0 + depth).union(cyl_y(sx, sz, 11.7, y0 + depth, y0 + 14.0))
+    body = body.union(box(sx - s, sx + s, y0, y0 + 5.0, sz - w, sz + w))
+    back = y0 + DC_SOCKET_PAD[1] - DC_SOCKET_NUT[1]
+    out = []
+    for i, dx in enumerate((-s, s)):
+        body = body.union(cyl_y(sx + dx, sz, 4.8, y0, y0 + 6.0).cut(cyl_y(sx + dx, sz, 3.0, y0, y0 + 6.0)))
+        body = body.cut(cyl_y(sx + dx, sz, 3.0, y0, y0 + 6.0))
+        out.append((f"DC socket screw{i} shank", "steel", cyl_y(sx + dx, sz, 3.0, y0, back + 4.4)))
+        nut = _hex_y(sx + dx, sz, 5.5, back, back + 2.4)
+        out.append((f"DC socket screw{i} nut", "steel", nut.cut(cyl_y(sx + dx, sz, 3.0, back, back + 2.4))))
+    return [("DC socket body", "socket", body)] + out
+
+
+def _hex_y(x, z, flats, y0, y1):
+    """Hexagon along Y with corners toward +-Z (prints without support, roof down)."""
+    r = flats / math.sqrt(3)
+    pts = [(r * math.sin(math.radians(60 * i)), r * math.cos(math.radians(60 * i))) for i in range(6)]
+    return cq.Workplane("XZ").polyline(pts).close().extrude(-(y1 - y0)).translate((x, y0, z))
 
 
 def dc_socket_x():
@@ -364,15 +426,19 @@ def build_pod():
     pw, pt = DC_SOCKET_PAD
     pod = pod.union(box(sx - pw / 2, sx + pw / 2, y0, y0 + pt, Z_PLY, top - POD_ROOF))
     # teardrops pointing at the plywood: the pod prints roof-down, so every hole top (in print) is a 45 deg roof
-    pod = pod.cut(teardrop_y(sx, sz, ep.DC_SOCKET["body_cutout"], y0, y0 + pt))
+    pod = pod.cut(teardrop_y(sx, sz, ep.DC_SOCKET["body_cutout"], y0, y0 + DC_SOCKET_TAIL[1]))
+    pod = pod.cut(teardrop_y(sx, sz, DC_SOCKET_TAIL[0], y0, y0 + pt))
     s = ep.DC_SOCKET["screw_spacing"] / 2
     bd, bdepth = v07.DC_SOCKET_BOSS_POCKET
     for dx in (-s, s):
         pod = pod.cut(teardrop_y(sx + dx, sz, bd, y0, y0 + bdepth))
-        pod = pod.cut(teardrop_y(sx + dx, sz, M3_PILOT, y0, y0 + pt))  # M3 x 16 through the opened flange hole and boss
+        pod = pod.cut(teardrop_y(sx + dx, sz, M3_CLEAR, y0, y0 + pt))  # M3 x 20 through the opened flange hole and boss
+        pod = pod.cut(_hex_y(sx + dx, sz, DC_SOCKET_NUT[0], y0 + pt - DC_SOCKET_NUT[1], y0 + pt))
     # The boss pockets overlap the bore's edge; the slivers between them would start in mid-air (print
     # review 2026-12-09). Clear the band between the pocket centres down to the plywood face instead.
-    pod = pod.cut(box(sx - s, sx + s, y0, y0 + bdepth, Z_PLY - 1.0, sz))
+    # It also has to pass the roof side of the Kycon's 3.2 mm webs between body and bosses: the corners left
+    # there up to 2026-12-22 kept the owner's socket from seating.
+    pod = pod.cut(box(sx - s, sx + s, y0, y0 + bdepth, Z_PLY - 1.0, sz + DC_SOCKET_WEB / 2 + 0.6))
     # roof vents over the Pi, halo cable exit
     px0, px1, py0, py1 = PI_BOARD
     for i in range(7):

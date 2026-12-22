@@ -638,6 +638,63 @@ article.chapter.build {
 .step details {
   margin-top: 8px;
 }
+.circuit summary {
+  font-weight: 700;
+}
+.circuit-scroll {
+  overflow-x: auto;
+  border: 1px solid #bfc9d3;
+  border-radius: 8px;
+}
+.circuit-scroll svg {
+  display: block;
+  width: 100%;
+  min-width: 780px;
+  color: #192634;
+  background: #fff;
+}
+.circuit-scroll text {
+  fill: currentColor;
+  font-size: 14px;
+}
+.circuit-bold {
+  font-weight: 700;
+}
+.circuit-scroll .circuit-small {
+  font-size: 12px;
+}
+.circuit-scroll .circuit-gauge text {
+  fill: #4a2c83;
+  font-size: 12px;
+  font-weight: 700;
+}
+.circuit-part {
+  fill: #fff;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.circuit-wire {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+}
+.circuit-joint {
+  fill: currentColor;
+}
+.circuit-wire.circuit-plus {
+  stroke: #b32430;
+}
+.circuit-joint.circuit-plus {
+  fill: #b32430;
+}
+.circuit-wire.circuit-data {
+  stroke: #1e62a0;
+}
+@media print {
+  .circuit-scroll svg {
+    min-width: 0;
+  }
+}
 h2 .cl,
 .chap .cl {
   display: inline-grid;

@@ -14,10 +14,11 @@ table is the one place for measured results), [#171](https://github.com/sshcrack
 (enclosure and front), [#172](https://github.com/sshcrack/led-matrix/issues/172) (electronics),
 [#208](https://github.com/sshcrack/led-matrix/issues/208) (halo).
 
-## Status (2026-12-11)
+## Status (2026-12-22)
 
-The diffuser fits. The three main plates are with the shop. The harness, clamps, hanging
-hardware and closed-back temperatures still need physical checks. The earlier bench run
+The display is assembled. The Pi pod did not fit as designed and has been corrected in the CAD, see
+[what did not fit](#first-build-what-did-not-fit). Clamps, hanging hardware and closed-back
+temperatures have no recorded results yet. The earlier bench run
 used different converters. See the [print files and drill plan](#workshop-files).
 
 ## Plywood back
@@ -44,8 +45,8 @@ the pine box and the HDF.
   over them would not help. `v08.vent_holes()` places the holes wherever nothing sits on either
   face of the sheet.
 - On the back: a printed pod (Z 40–58) with the Pi hanging upside down from its roof through a
-  133 × 62 mm window, the Pro Micro and the DC socket (teardrop bore, M3 × 16 through the opened
-  flange holes); halo pieces, keyhole rails and bumpers, all screwed on from the sheet's inner
+  135.5 × 76.5 mm window, the Pro Micro and the DC socket (stepped teardrop bore, two M3 × 20
+  through the opened flange holes into metal nuts in the pod); halo pieces, keyhole rails and bumpers, all screwed on from the sheet's inner
   face. Eight of the panel screws pass through the halo pieces under the strip. ISO 7380 button
   heads or DIN 912 cylinder heads both fit (a 3 mm head leaves 0.7 mm to the strip at the side
   pieces; `make-v08.py` checks it).
@@ -86,6 +87,23 @@ the pine box and the HDF.
   between the halo pieces (the gap behind a halo piece to the wall is 12 mm).
 - Wall gap 30 mm: the rails and bumpers set it. The rail lip still bears on the wall-screw heads
   10 mm off the wall, so the wall screws stick out as before.
+## First build: what did not fit
+
+The first v0.8 build (December 2026) used the earlier pod and window. Three things failed. The
+sources, drill sheets, guide and pod now contain the corrections:
+
+| Fault | Cause | Correction |
+|---|---|---|
+| DC socket broke out | Two M3 × 16 screws cut into only 8 mm of plastic with a 1.1 mm wall | M3 × 20 through the pad into M3 nuts |
+| DC socket did not sit flat | A leftover corner of the bore cut touched the socket body | Bore follows the socket body with 0.6 mm clearance |
+| HAT hit the pod, HUB75 plugs hit the plywood | The CAD used one box for Pi and HAT. The MPC1119 **V2** has angled sockets: the plugs leave sideways over the board edge | Pi, HAT and plugs are separate parts; larger pod and window (was 133 × 62 mm) |
+
+The corrected pod passes the CAD checks but **has not been printed or fitted**. HAT size and
+overhang come from photos (about ±1 mm). The 17 mm for a plugged ribbon, from the HAT edge to
+the outside of its bend, is an estimate (`HAT_PLUG`). Hold your HAT with both ribbons plugged in
+against the paper window before sawing, and measure it before printing the pod. The older V1
+HAT has upright sockets and was not checked.
+
 ## Workshop files
 
 [Interactive assembly guide](https://github.com/sshcrack/led-matrix/releases/download/hardware-oak-panel/v08-workshop.html)

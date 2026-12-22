@@ -104,8 +104,9 @@ wires**: each positive cup reads about +24 V against each return cup. Unplug the
 soldering or changing connections.
 
 Socket: solder one 0.75 mm² wire per cup (≈3.4 A each at the brick's full 6.7 A) with heat-shrink
-over every cup before mounting it in the pod. Two M3 × 16 pan heads hold it through the flange
-holes (opened to 3.5 mm) into the pod. Leave the two shield tabs free.
+over every cup before mounting it in the pod. Two M3 × 20 pan heads hold it through the flange
+holes (opened to 3.5 mm) and the pod into M3 nuts on the inside. Screws cut into the plastic alone
+broke out on the first build. Leave the two shield tabs free.
 
 ### Panels
 
@@ -212,7 +213,7 @@ v0.8: Mean Well GST160A24-R7B, Kycon KPJX-PM-4S-S, 5 × Hailege H-1-1543 24→5.
 spare), 2 × TRU Components 1587493 inline blade fuse holders with 7.5 A and 3 A blade fuses,
 1000 µF 35 V capacitor (halo), WAGO 221-415 (5-way) × 2 and 221-413 (3-way) × 4 plus the two
 that join the socket leads, 2 × 16-pin HUB75 ribbon 30 cm (Pi to the two left panels; the CAD
-estimates 125 and 143 mm straight runs, so the 15 cm jumpers that came with the panels are too
+estimates 163 and 127 mm straight runs, so the 15 cm jumpers that came with the panels are too
 short).
 
 Already owned: Raspberry Pi 3B, four panels, Electrodragon MPC1119, 15 cm HUB75 jumpers, panel power

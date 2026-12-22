@@ -97,7 +97,7 @@ refs += v08.component_envelopes()
 refs += v08.pod_envelopes()
 refs += v08.cable_zones()
 sx, sz, y0 = v08.DC_SOCKET_X, v08.DC_SOCKET_Z, v08.POD["y0"]
-refs.append(("DC socket body", "socket", v07.cyl_y(sx, sz, 12.6, y0, y0 + 14.0)))
+refs += v08.dc_socket_envelopes()
 pd, pl = v08.DC_PLUG
 refs.append(("DC plug (envelope)", "plug-dc", v07.cyl_y(sx, sz, pd, y0 - pl, y0)))
 strip = v08.halo_strip_envelope()
@@ -130,6 +130,7 @@ ALLOWED_KINDS = {frozenset(p) for p in [("zone",), ("zone", "corridor"), ("corri
                                         ("lever", "panel"), ("lever", "plug"), ("lever", "corridor"), ("lever", "zone"),
                                         ("vent", "zone"), ("vent", "corridor"), ("vent", "plug"), ("vent", "lever")]}
 ALLOWED_NAMES = [("spacer-tube", "shank"),  # the tube's end pilot threads onto the panel screw
+                 ("Pi 3B", "Pi HAT"),  # plugged together; the sockets reach beside the Ethernet jack
                  ("DC plug", "DC socket"), ("wall screw shank", "wall"), ("wall screw head", "wall screw shank")]
 
 
@@ -268,7 +269,7 @@ for n, k, s in refs:
 under_ply = {n: [round(b.zmin, 2), round(b.zmax, 2)] for k in ("board", "wago", "fuse") for n, b in by_kind[k]}
 for n, (z0, z1) in under_ply.items():
     assert z1 <= v08.Z_CEIL + 1e-6 and z0 >= v08.Z_INSERT + 3.0, (n, z0, z1)
-pod_low = {n: round(b.zmin, 2) for k in ("pi", "pro_micro") for n, b in by_kind[k]}
+pod_low = {n: round(b.zmin, 2) for k in ("pi", "hat", "pro_micro") for n, b in by_kind[k]}
 for n, z in pod_low.items():
     assert z >= v08.Z_INSERT + 5.0, (n, z)
 behind = {n: round(s.BoundingBox().zmax, 2) for n, k, s in solids if n.startswith(("pi-pod", "halo-", "DC plug", "rail-"))}
@@ -283,10 +284,10 @@ for _, (a, u), _, _ in v08.halo_layout():
 # every halo piece carries exactly one panel screw, on a washer straight on the plywood
 assert len(v08.halo_bores()) == 8 and sum(1 for n, *_ in v08.panel_screws() if "through halo" in n) == 8
 
-# HUB75 ribbons: straight-line distance from the Pi stack centre to each chain input, + 30 mm
+# HUB75 ribbons: straight-line distance from the HAT's sockets to each chain input, + 30 mm
 # for the fold down to the plug. The real path is longer; the owner plans 30 cm ribbons.
-px0, px1, py0, py1 = v08.PI_BOARD
-pc = np.array([(px0 + px1) / 2, (py0 + py1) / 2])
+px0, px1, py0, _ = v08.HAT_SOCKETS
+pc = np.array([(px0 + px1) / 2, py0])
 ribbon = {}
 for q in [(-1, 1), (-1, -1)]:
     cx, cy = v07.quadrant_centre(*q)
@@ -422,7 +423,7 @@ manifest["total_solid_volume_cm3"] = round(sum(p["volume_cm3"] * p["quantity"] f
 
 # --- Coloured assembly (STEP for FreeCAD, GLB for the browser) ------------------------------
 COL = {"print": (0.12, 0.12, 0.13), "ply": (0.82, 0.68, 0.46), "panel": (0.2, 0.2, 0.22),
-       "plug": (0.85, 0.85, 0.8), "board": (0.1, 0.45, 0.2), "pi": (0.1, 0.5, 0.25), "pro_micro": (0.1, 0.3, 0.6),
+       "plug": (0.85, 0.85, 0.8), "board": (0.1, 0.45, 0.2), "pi": (0.1, 0.5, 0.25), "hat": (0.7, 0.1, 0.1), "pro_micro": (0.1, 0.3, 0.6),
        "wago": (0.9, 0.55, 0.1), "fuse": (0.8, 0.1, 0.1), "socket": (0.6, 0.6, 0.62), "plug-dc": (0.15, 0.15, 0.15),
        "strip": (1.0, 0.9, 0.5), "steel": (0.7, 0.7, 0.72), "zone": (0.95, 0.35, 0.6), "lever": (0.95, 0.75, 0.3),
        "corridor": (0.4, 0.7, 0.95), "vent": (0.6, 0.9, 1.0), "frame": (0.1, 0.1, 0.1), "diffuser": (0.9, 0.9, 0.92), "pad": (0.5, 0.35, 0.2), **em.COLOURS}

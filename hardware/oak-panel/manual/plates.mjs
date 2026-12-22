@@ -93,9 +93,11 @@ function hat() {
         0,
         1,
         r(70, 109, 30, 38, black) +
-          r(0, 163, 105, 38, black, 3, silver) +
-          rep(16, (j) => dot(11 + 12 * (j % 8), 175 + 13 * (j >> 3), 3, wood)) +
-          t(52, 220, 'P' + i, 16, white),
+          // Angled sockets (V2): they open sideways over the board edge.
+          r(0, 196, 105, 48, black, 3, silver) +
+          rep(8, (j) => r(8 + 12 * j, 184, 4, 12, wood)) +
+          r(40, 238, 25, 6, silver) +
+          t(52, 226, 'P' + i, 16, white),
       ),
     )
   )
@@ -268,8 +270,8 @@ const WAGOS = [
   { id: 'hm', x: 107, y: 297, n: 3, c: ink, label: '24V−' },
   { id: 'pp', x: 150, y: 366, n: 5, c: red, label: '24V+' },
   { id: 'pm', x: 104, y: 366, n: 5, c: ink, label: '24V−' },
-  { id: 'jp', x: 276, y: 232, n: 3, c: red, label: '+', below: true },
-  { id: 'jm', x: 216, y: 232, n: 3, c: ink, label: '−', below: true },
+  { id: 'jp', x: 276, y: 236, n: 3, c: red, label: '+', below: true },
+  { id: 'jm', x: 236, y: 236, n: 3, c: ink, label: '−', below: true },
 ]
 const wagoSlot = (w, k) => [w.x - (w.n - 1) * 5 + 10 * k, w.y + 3]
 function wagoIcon(w) {
@@ -283,8 +285,8 @@ function wagoIcon(w) {
     '</g>'
   )
 }
-// DC socket: in the pod's bottom wall at v08 x = -45; its wires come through the window.
-const SOCKET = [256, 196]
+// DC socket: in the pod's bottom wall at v08 x = -62; its wires come through the window.
+const SOCKET = [273, 201]
 const socketIcon = () =>
   `<g data-comp="socket"><circle cx="${SOCKET[0]}" cy="${SOCKET[1]}" r="11" fill="#131c27" stroke="#c4d2d6" stroke-width="2"/>` +
   ['+A', '+B', '−A', '−B']
@@ -301,15 +303,19 @@ const centers = [
   [96, -116],
   [96, 92],
 ]
+// HAT and Pro Micro in the window: v08.HAT_BOARD and PRO_MICRO_RECT, [x, y, scale]. The Pro
+// Micro is turned, its USB points down.
+const HAT = [260.5, 125.5, 0.244]
+const MICRO = [256.5, 192, 0.107]
 function layout(legend = true) {
   const X = (x) => 211 - x,
     Y = (y) => 212 - y
   return (
     r(19.5, 20.5, 383, 383, wood, 3, '#c7a46d') +
     t(211, 15, '↑ OBEN', 16) +
-    r(235, 117, 133, 62, white) +
-    g(256, 120, 0.24, hat()) +
-    g(238, 127, 0.135, micro()) +
+    r(236.5, 122.5, 135.5, 76.5, white) +
+    g(HAT[0], HAT[1], HAT[2], hat()) +
+    g(MICRO[0], MICRO[1], MICRO[2], `<g transform="rotate(180)">${micro()}</g>`) +
     centers
       .map(([x, y], i) =>
         g(
@@ -522,13 +528,13 @@ function end(kind, id, term) {
       GND: [26, 23],
       'GND unten': [26, 119],
       IO14: [280, 65],
-      P0: [64, 182],
-      P1: [179, 182],
+      P0: [64, 220],
+      P1: [179, 220],
     }
     const [lx, ly] = L[id]
     return {
-      x: 256 + lx * 0.24,
-      y: 120 + ly * 0.24,
+      x: HAT[0] + lx * HAT[2],
+      y: HAT[1] + ly * HAT[2],
       n: `HAT (MPC1119) · ${id}`,
       svg: () =>
         VB(
@@ -542,8 +548,8 @@ function end(kind, id, term) {
     const L = { RXI: [12, 52], GND: [12, 76], 6: [12, 220], RAW: [152, 28] }
     const [lx, ly] = L[id]
     return {
-      x: 238 + lx * 0.135,
-      y: 127 + ly * 0.135,
+      x: MICRO[0] - lx * MICRO[2],
+      y: MICRO[1] - ly * MICRO[2],
       n: `Pro Micro · Pin ${id}`,
       svg: () =>
         VB(
