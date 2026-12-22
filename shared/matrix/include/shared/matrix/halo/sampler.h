@@ -8,7 +8,8 @@
 
 namespace Halo {
 
-constexpr int kEdgeZones = 8;
+constexpr int kEdgeZones = 16;  // four per edge, the most one protocol frame carries
+constexpr int kZonesPerEdge = kEdgeZones / 4;
 constexpr int kDefaultSampleColumns = 8;
 constexpr int kMaxSampleColumns = 16;
 constexpr int kOuterSampleDepth = 2;
@@ -62,11 +63,10 @@ struct EdgeColour {
 };
 
 /// Samples a sparse set of pixels along the display edge and returns the representative
-/// colour of each of the 8 zones, clockwise from the top-left, seen from the
-/// front: top-left, top-right, right-top, right-bottom, bottom-right,
-/// bottom-left, left-bottom, left-top. Per zone it reads `along` x 2 pixels
-/// (two rows inside the edge, middle 75 % of the half edge), 16 by default, i.e. 128 reads per
-/// call. `get(x, y)` returns an Rgb.
+/// colour of each of the 16 zones, clockwise from the top-left corner, seen from
+/// the front: four per edge, top, right, bottom, left. Per zone it reads `along`
+/// x 2 pixels (two rows inside the edge, middle 75 % of the zone), 16 by default,
+/// i.e. 256 reads per call. `get(x, y)` returns an Rgb.
 template <class GetPixel>
 Zones sample_zones(int width, int height, GetPixel&& get, int along = kDefaultSampleColumns, int inner_depth = kDefaultSampleDepth)
 {
@@ -78,16 +78,16 @@ Zones sample_zones(int width, int height, GetPixel&& get, int along = kDefaultSa
     const int depth_h_a = std::min(kOuterSampleDepth, height / 2 - 1), depth_h_b = std::min(inner_depth, height / 2 - 1);
 
     for (int zone = 0; zone < kEdgeZones; ++zone) {
-        const int edge = zone / 2;  // 0 top, 1 right, 2 bottom, 3 left
-        const int half = zone % 2;  // 0 = first half in clockwise direction
+        const int edge = zone / kZonesPerEdge;  // 0 top, 1 right, 2 bottom, 3 left
+        const int part = zone % kZonesPerEdge;  // in clockwise direction
         const int span = (edge % 2 == 0) ? width : height;
-        const int half_len = span / 2;
+        const int part_len = span / kZonesPerEdge;
         EdgeColour colour;
         for (int i = 0; i < along; ++i) {
             // centre of the i-th of `along` equal slices of the middle 75 % of
-            // this half edge (corners belong to two zones; keep them out)
-            const int offset = half_len / 8 + (2 * i + 1) * (3 * half_len / 4) / (2 * along);
-            const int along_pos = half * half_len + offset;  // clockwise distance from the edge start
+            // this zone, so neighbours stay distinct
+            const int offset = part_len / 8 + (2 * i + 1) * (3 * part_len / 4) / (2 * along);
+            const int along_pos = part * part_len + offset;  // clockwise distance from the edge start
             for (int d = 0; d < 2; ++d) {
                 int x = 0, y = 0;
                 switch (edge) {
@@ -116,56 +116,88 @@ Zones sample_zones(int width, int height, GetPixel&& get, int along = kDefaultSa
     return zones;
 }
 
-/// Shift zones clockwise by `rotation` and optionally reverse their order, to
-/// match where the strip starts and which way it runs.
-inline Zones arrange_zones(const Zones& in, int rotation, bool reverse)
+/// Linear light, 0..1 per channel.
+struct Light {
+    float r = 0, g = 0, b = 0;
+};
+
+/// Converts a display colour to the light the WS2812B strip must emit. The panel
+/// library applies a CIE1931 curve to its RGB values, the strip is linear, so
+/// unconverted colours look washed out and dark scenes far too bright.
+/// `boost` (0..100) lifts dark colours without changing their hue: 0 is the
+/// panel's own light, higher values compress the brightness range.
+inline Light to_light(Rgb c, int boost = 0)
+{
+    const auto cie = [](std::uint8_t v) {
+        const float l = v * (100.f / 255.f);
+        return l <= 8.f ? l / 902.3f : std::pow((l + 16.f) / 116.f, 3.f);
+    };
+    Light out{cie(c.r), cie(c.g), cie(c.b)};
+    const float peak = std::max({out.r, out.g, out.b});
+    if (peak <= 0)
+        return {};
+    const float gain = std::pow(peak, -0.006f * std::clamp(boost, 0, 100));
+    return {out.r * gain, out.g * gain, out.b * gain};
+}
+
+/// Where the strip starts on the loop (0..1, clockwise from the top-left corner,
+/// seen from the front) and which way it runs.
+struct StripLayout {
+    float start = 0;
+    bool reverse = false;
+};
+
+/// Layout for LED 0 at one of `led_count` equal slots.
+inline StripLayout layout_from_slot(int first_led, int led_count, bool reverse)
+{
+    return {float(first_led) / float(led_count), reverse};
+}
+
+/// Layout of the older rotation settings, which count in eighths of the loop.
+inline StripLayout layout_from_rotation(int rotation, bool reverse, bool start_between_zones)
+{
+    const float eighths = float(reverse ? 7 + rotation : rotation) + 0.5f;
+    return {(eighths + (start_between_zones ? (reverse ? -0.5f : 0.5f) : 0.f)) / 8.f, reverse};
+}
+
+/// Colour of the loop at position `index` of `count` evenly spaced ones, counted
+/// from LED 0 along the strip. Blends neighbouring zones in linear light.
+inline Light loop_light(const std::array<Light, kEdgeZones>& zones, StripLayout layout, int index, int count)
+{
+    const float along = float(index) / float(count);
+    // Zone centres sit half a zone after the corner.
+    float pos = (layout.start + (layout.reverse ? -along : along)) * kEdgeZones - 0.5f;
+    pos -= std::floor(pos / kEdgeZones) * kEdgeZones;
+    const int zone = int(pos) % kEdgeZones;
+    const float f = pos - std::floor(pos);
+    const Light &a = zones[zone], &b = zones[(zone + 1) % kEdgeZones];
+    const auto blend = [f](float x, float y) { return x + (y - x) * f; };
+    return {blend(a.r, b.r), blend(a.g, b.g), blend(a.b, b.b)};
+}
+
+/// Strip bytes for a light level: linear, or its square root (protocol format 1).
+inline Rgb to_bytes(Light light, bool square_root)
+{
+    const auto byte = [=](float v) {
+        v = std::clamp(v, 0.f, 1.f);
+        return static_cast<std::uint8_t>((square_root ? std::sqrt(v) : v) * 255.f + 0.5f);
+    };
+    return {byte(light.r), byte(light.g), byte(light.b)};
+}
+
+/// The 16 linear strip colours of a version 1 frame.
+inline Zones resample_loop(const std::array<Light, kEdgeZones>& zones, StripLayout layout)
 {
     Zones out{};
-    const int rot = ((rotation % kEdgeZones) + kEdgeZones) % kEdgeZones;
-    for (int i = 0; i < kEdgeZones; ++i) {
-        const int src = reverse ? (kEdgeZones - 1 - i) : i;
-        out[i] = in[(src + rot) % kEdgeZones];
-    }
-    return out;
-}
-
-/// Start halfway into the arranged loop while preserving every original anchor.
-inline std::array<Rgb, 2 * kEdgeZones> start_between_zones(const Zones& zones)
-{
-    std::array<Rgb, 2 * kEdgeZones> out{};
-    const auto average = [](std::uint8_t a, std::uint8_t b) { return static_cast<std::uint8_t>((a + b + 1) / 2); };
-    for (int i = 0; i < kEdgeZones; ++i) {
-        const auto a = zones[i], b = zones[(i + 1) % kEdgeZones];
-        out[2 * i] = {average(a.r, b.r), average(a.g, b.g), average(a.b, b.b)};
-        out[2 * i + 1] = b;
-    }
-    return out;
-}
-
-/// Resample the loop from a specific strip position. Slot zero is the top-left
-/// corner, halfway before the first screen sample. Positions count clockwise
-/// as seen from the front, regardless of the strip's wiring direction.
-inline std::array<Rgb, 2 * kEdgeZones> align_to_led(const Zones& zones, int first_led, int led_count, bool reverse)
-{
-    std::array<Rgb, 2 * kEdgeZones> out{};
-    const int units_per_zone = 2 * led_count;
-    const int loop_units = kEdgeZones * units_per_zone;
-    const int start = 2 * first_led * kEdgeZones - led_count;
-    for (int i = 0; i < 2 * kEdgeZones; ++i) {
-        const int pos = (start + (reverse ? -i : i) * led_count + 2 * loop_units) % loop_units;
-        const int zone = pos / units_per_zone, fraction = pos % units_per_zone;
-        const auto a = zones[zone], b = zones[(zone + 1) % kEdgeZones];
-        const auto blend = [=](std::uint8_t left, std::uint8_t right) {
-            return static_cast<std::uint8_t>((left * (units_per_zone - fraction) + right * fraction + led_count) / units_per_zone);
-        };
-        out[i] = {blend(a.r, b.r), blend(a.g, b.g), blend(a.b, b.b)};
-    }
+    for (int i = 0; i < kEdgeZones; ++i) out[i] = to_bytes(loop_light(zones, layout, i, kEdgeZones), false);
     return out;
 }
 
 /// Exponential smoothing towards the latest sample (called once per send tick).
 class ZoneSmoother {
 public:
+    /// Channel change (0..255) treated as a full scene cut.
+    static constexpr float kCutDelta = 96.f;
     /// alpha in (0,1]: share of the way to the target per step.
     explicit ZoneSmoother(float alpha = 0.35f, float responsiveness = 0) : alpha_(alpha), responsiveness_(responsiveness) {}
 
@@ -183,7 +215,7 @@ public:
                 // settle faster than small fluctuations from neighbouring pixels.
                 float delta = 0;
                 for (int c = 0; c < 3; ++c) delta = std::max(delta, std::abs(t[c] - value_[i][c]));
-                const float rate = alpha_ + responsiveness_ * (1 - alpha_) * (delta / 255.f);
+                const float rate = alpha_ + responsiveness_ * (1 - alpha_) * std::min(1.f, delta / kCutDelta);
                 for (int c = 0; c < 3; ++c) value_[i][c] += (t[c] - value_[i][c]) * rate;
             }
         }

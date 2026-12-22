@@ -18,6 +18,8 @@ export interface HaloSettings {
   enabled: boolean
   mode: 'fixed' | 'match'
   brightness: number
+  boost?: number
+  protocol?: number
   color: string
   led_count: number
   device: string
@@ -38,7 +40,7 @@ export interface HaloStatus {
   test_first_led?: number
 }
 
-type Patch = Partial<Pick<HaloSettings, 'enabled' | 'mode' | 'brightness' | 'color'> & HaloSetupSettings>
+type Patch = Partial<Pick<HaloSettings, 'enabled' | 'mode' | 'brightness' | 'boost' | 'color'> & HaloSetupSettings>
 
 function HaloForm({ status, onSaved }: { status: HaloStatus, onSaved: (next: HaloStatus) => void }) {
   const apiUrl = useApiUrl()
@@ -51,10 +53,13 @@ function HaloForm({ status, onSaved }: { status: HaloStatus, onSaved: (next: Hal
   const testStatus = useHaloAlignment(setupOpen && canTest ? apiUrl : null, testLayout)
   // Sliders and the colour picker fire continuously: show the local value and send it once it settles.
   const [draftBrightness, setDraftBrightness] = useState<number | null>(null)
+  const [draftBoost, setDraftBoost] = useState<number | null>(null)
   const [draftColor, setDraftColor] = useState<string | null>(null)
   const brightness = draftBrightness ?? s.brightness
+  const boost = draftBoost ?? s.boost
   const color = draftColor ?? s.color
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const pending = useRef<Patch>({})
   useEffect(() => () => clearTimeout(timer.current), [])
 
   const save = async (patch: Patch) => {
@@ -69,6 +74,7 @@ function HaloForm({ status, onSaved }: { status: HaloStatus, onSaved: (next: Hal
       if (!res.ok) throw new Error(await res.text())
       onSaved((await res.json()) as HaloStatus)
       setDraftBrightness(null)
+      setDraftBoost(null)
       setDraftColor(null)
       return true
     } catch {
@@ -80,7 +86,12 @@ function HaloForm({ status, onSaved }: { status: HaloStatus, onSaved: (next: Hal
   }
   const later = (patch: Patch) => {
     clearTimeout(timer.current)
-    timer.current = setTimeout(() => void save(patch), 300)
+    pending.current = { ...pending.current, ...patch }
+    timer.current = setTimeout(() => {
+      const settled = pending.current
+      pending.current = {}
+      void save(settled)
+    }, 300)
   }
 
   return (
@@ -119,6 +130,13 @@ function HaloForm({ status, onSaved }: { status: HaloStatus, onSaved: (next: Hal
             className="block h-10 w-full" aria-label="Halo brightness"
             onChange={(e) => { const v = Number(e.target.value); setDraftBrightness(v); later({ brightness: v }) }} />
         </div>
+        {s.mode === 'match' && boost !== undefined && (
+          <div className="space-y-1.5">
+            <Label htmlFor="halo-boost">Lift dark scenes {boost}%</Label>
+            <input id="halo-boost" type="range" min={0} max={100} value={boost} className="block h-10 w-full"
+              onChange={(e) => { const v = Number(e.target.value); setDraftBoost(v); later({ boost: v }) }} />
+          </div>
+        )}
         {s.mode === 'fixed' && (
           <div className="space-y-1.5">
             <Label htmlFor="halo-color">Colour</Label>

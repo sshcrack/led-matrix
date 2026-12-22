@@ -8,7 +8,7 @@ export interface HaloAlignmentLayout {
 }
 
 export const wrap = (position: number, count: number) => (position % count + count) % count
-export const maxLeds = 120 // Stock Pro Micro firmware limit.
+export const maxLeds = 200 // Firmware 2. Version 1 firmware stops at 120.
 
 export function initialHaloAlignment(settings: HaloSettings) {
   const legacyAnchor = 2 * (settings.rotation - (settings.reverse ? 1 : 0))

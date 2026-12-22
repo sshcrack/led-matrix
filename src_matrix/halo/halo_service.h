@@ -9,6 +9,7 @@
 #include <span>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "shared/matrix/halo/protocol.h"
 #include "shared/matrix/halo/sampler.h"
@@ -49,6 +50,8 @@ public:
     };
     /// Temporarily show the first LED, direction and display corner. Zero ends the test.
     void test_alignment(Alignment alignment);
+    /// Asks the firmware to show its status on the strip. Returns a reason when it cannot.
+    std::string show_firmware_status();
     [[nodiscard]] nlohmann::json status();
 
     /// Render-thread hook, called with the composed canvas about to be shown.
@@ -72,6 +75,9 @@ private:
     void ensure_open(const std::string& device);
     void close_fd();
     void send(std::uint8_t brightness, int led_count, std::span<const Rgb> zones);
+    void send_lights(std::uint8_t brightness, int led_count, const std::array<Light, kEdgeZones>& zones, StripLayout layout);
+    /// Writes one frame. False when it was not sent.
+    bool write_frame(const std::uint8_t* data, size_t size);
     void note_error(const std::string& message, bool warn);
 
     std::mutex mutex_;
@@ -91,8 +97,9 @@ private:
     std::string fd_device_;
     std::chrono::steady_clock::time_point next_open_try_{};
     int off_frames_left_ = 0;
+    std::atomic<int> status_requests_{0};
     std::atomic<int> power_gain_{255};
-    ZoneSmoother smoother_{0.24f, 0.55f};
+    ZoneSmoother smoother_{0.24f, 0.9f};
 
     int preopened_fd_ = -1;
     std::string preopened_device_;
@@ -101,6 +108,9 @@ private:
     std::atomic<bool> running_open_{false};
     std::mutex status_mutex_;
     std::string last_error_;
+    // What the last frame carried, for GET /halo.
+    std::uint8_t sent_brightness_ = 0;
+    std::vector<Rgb> sent_colors_;
 };
 
 }  // namespace Halo

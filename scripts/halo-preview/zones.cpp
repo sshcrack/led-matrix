@@ -1,5 +1,6 @@
-// Feed a sequence of 128x128 RGB888 frames. Compare the original arithmetic
-// mean and fixed EMA with the actual daemon sampler on exactly the same pixels.
+// Feed a sequence of 128x128 RGB888 frames. Per frame, writes the 16 strip colours
+// without the panel's brightness curve (raw display values) and then with it, as the
+// daemon sends them. Both use the actual daemon sampler on exactly the same pixels.
 #include <iostream>
 
 #include "shared/matrix/halo/sampler.h"
@@ -7,29 +8,19 @@
 int main()
 {
     using namespace Halo;
-    ZoneSmoother old_filter, new_filter(0.24f, 0.55f);
+    ZoneSmoother filter(0.24f, 0.9f);
     std::array<Rgb, 128 * 128> frame{};
     static_assert(sizeof(Rgb) == 3);
     while (std::cin.read(reinterpret_cast<char*>(frame.data()), sizeof(frame))) {
-        int totals[kEdgeZones][3]{};
-        int reads = 0;
-        constexpr int per_zone = 2 * kDefaultSampleColumns;
-        auto sampled = sample_zones(128, 128, [&](int x, int y) {
-            auto& sum = totals[reads++ / per_zone];
-            const auto c = frame[y * 128 + x];
-            sum[0] += c.r;
-            sum[1] += c.g;
-            sum[2] += c.b;
-            return c;
-        });
-        Zones old{};
+        const auto& zones = filter.step(sample_zones(128, 128, [&](int x, int y) { return frame[y * 128 + x]; }));
+        std::array<Light, kEdgeZones> raw, light;
         for (int i = 0; i < kEdgeZones; ++i) {
-            auto& t = totals[i];
-            old[i] = {uint8_t(t[0] / per_zone), uint8_t(t[1] / per_zone), uint8_t(t[2] / per_zone)};
+            raw[i] = {zones[i].r / 255.f, zones[i].g / 255.f, zones[i].b / 255.f};
+            light[i] = to_light(zones[i], 50);
         }
-        for (const auto& zones : {old_filter.step(old), new_filter.step(sampled)}) {
-            auto anchors = align_to_led(zones, 0, 40, false);
-            std::cout.write(reinterpret_cast<const char*>(anchors.data()), sizeof(anchors));
+        for (const auto& colours : {raw, light}) {
+            const auto strip = resample_loop(colours, {});
+            std::cout.write(reinterpret_cast<const char*>(strip.data()), sizeof(strip));
         }
     }
 }

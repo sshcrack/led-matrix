@@ -15,18 +15,23 @@ struct Settings {
     std::string mode = "match";
     /// Halo brightness 0..100 %, independent of the matrix brightness.
     int brightness = 50;
+    /// Lifts dark display colours in "match" mode, 0..100 (0 = as dark as the panel).
+    int boost = 50;
     /// Colour of the "fixed" mode, "#rrggbb".
     std::string color = "#ffb070";
     /// LEDs on the strip (sent to the firmware, 1..200).
     int led_count = 40;
+    /// Protocol version the Pro Micro understands. 2 needs firmware 2; older firmware
+    /// ignores such frames and stays dark, so 1 is the default.
+    int protocol = 1;
     /// Serial device wired to the Pro Micro (is_allowed_device()).
     std::string device = "/dev/serial0";
-    /// Shift the 8 edge zones clockwise by this many steps (0..7), and/or
+    /// Shift the colours clockwise by this many eighths of the loop (0..7), and/or
     /// reverse their direction, to fit where the strip starts and which way it
-    /// runs. Zone 0 is the top-left half of the top edge, seen from the front.
+    /// runs. 0 is the middle of the left half of the top edge, seen from the front.
     int rotation = 0;
     bool reverse = false;
-    /// Start halfway between the first two arranged zones.
+    /// Start another sixteenth of the loop further along the strip.
     bool start_between_zones = false;
     /// Clockwise slot of physical LED zero, from the upper-left corner.
     /// -1 keeps the legacy zone alignment.
