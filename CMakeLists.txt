@@ -231,6 +231,7 @@ else()
         src_matrix/hardware/panel_options.cpp
         src_matrix/server/server.cpp
         src_matrix/server/update_routes.cpp
+        src_matrix/server_port.cpp
         src_matrix/udp_server.cpp
     )
 endif()

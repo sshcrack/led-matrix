@@ -61,7 +61,7 @@ The image and its checksum are also on the [Releases](https://github.com/sshcrac
 
 ### 2. Set up the panel
 
-Open **`http://led-matrix.local:8080/`** on a phone or computer on the same network (or `http://<pi-ip-address>:8080/`; your router shows the address). On a phone, use *Add to Home Screen* to install it like an app.
+Open **`http://led-matrix.local/`** on a phone or computer on the same network (or `http://<pi-ip-address>/`; your router shows the address). On a phone, use *Add to Home Screen* to install it like an app.
 
 The page asks you to **set up your panel**. The image starts with settings for four 64×64 panels in a 2×2 grid (two chains of two, 128×128 pixels) on a Pi 3. On the **Panel hardware** card:
 1. Switch on **Show test pattern**. If the picture is already right, press **Looks right** and you are done.
@@ -88,7 +88,7 @@ The [desktop app](#desktop-app) adds music reactivity (from your PC's audio outp
 | **Windows** | Run `led-matrix-desktop-<version>-win64.exe` from [Releases](https://github.com/sshcrack/led-matrix/releases/latest) |
 | **Linux** (x86_64) | `curl -fsSL https://raw.githubusercontent.com/sshcrack/led-matrix/master/scripts/install-desktop.sh \| sh` |
 
-Start it and click **Connect**. It looks for the panel at `led-matrix.local` (port `8080`); enter the Pi's address instead if you changed the hostname or installed the package yourself.
+Start it and click **Connect**. It looks for the panel at `led-matrix.local` (port `80`); enter the Pi's address instead if you changed the hostname or installed the package yourself.
 
 ### Install on an existing Raspberry Pi OS
 
@@ -124,7 +124,7 @@ The installer downloads the latest `.deb` from [Releases](https://github.com/ssh
 
 Four 64×64 panels in a 2×2 grid are `64` / `64` / `2` / `2`. Other layouts are in [Working out the numbers](#working-out-the-numbers).
 
-Then open **`http://<pi-ip-address>:8080/`** (the installer prints the address) and continue with [Use it](#3-use-it).
+Then open **`http://<pi-ip-address>/`** (the installer prints the address) and continue with [Use it](#3-use-it).
 
 ### Set up with an AI agent
 
@@ -177,7 +177,7 @@ flowchart LR
         APP["Desktop app<br/>audio capture · shaders · video"]
         W["Scene worker<br/>full-quality offload"]
     end
-    WEB -- "HTTP + WebSocket :8080" --> D
+    WEB -- "HTTP + WebSocket :80" --> D
     APP -- "WebSocket (config, audio analysis)" --> D
     APP -- "UDP pixel stream" --> D
     W -- "rendered frames" --> D
@@ -293,7 +293,7 @@ The service starts as root (needed for GPIO) and drops privileges to `pi:pi` as 
 
 ```bash
 systemctl status led-matrix          # should be active (running)
-curl -s localhost:8080/status        # {"turned_on":true, ...}
+curl -s localhost/status        # {"turned_on":true, ...}
 journalctl -u led-matrix -f          # live logs
 ```
 
@@ -364,7 +364,7 @@ The app installs to `%LOCALAPPDATA%\led-matrix-desktop` or `~/.local/share/led-m
 
 ### Use
 
-1. Start the app, enter the Pi's **hostname or IP** and the **port** (`8080`), and add the **API token** if you set one.
+1. Start the app, enter the Pi's **hostname or IP** and the **port** (`80`), and add the **API token** if you set one.
 2. Click **Connect**. The status switches to *WebSocket is currently: Open* and the plugin tabs show what is active.
 3. Leave it running in the tray. Enable *Turn Matrix On on Start* if you like.
 
@@ -374,7 +374,7 @@ The app needs to be connected for shader scenes, desktop audio, videos and rende
 
 ## Web UI
 
-Open `http://<pi-ip>:8080/` in any browser. On a phone, use *Add to Home Screen* to install it like an app.
+Open `http://<pi-ip>/` in any browser. On a phone, use *Add to Home Screen* to install it like an app.
 
 <table>
 <tr>
@@ -481,7 +481,7 @@ Set persistent variables with a systemd override. Use `sudo systemctl edit led-m
 
 | Variable | Purpose |
 |:--|:--|
-| `PORT` | HTTP and UDP port (default `8080`). |
+| `PORT` | HTTP and UDP port (default `80`; the emulator uses `8080`). |
 | `SPOTIFY_CLIENT_ID` | Optional Spotify Client ID default. A Client ID saved in the web UI takes precedence. (`SPOTIFY_CLIENT_SECRET` is only used to keep older secret-based logins refreshing; new sign-ins use PKCE and need no secret.) |
 | `LED_MATRIX_API_TOKEN` | Require a token for the API and web UI (see [Security](#security)). |
 | `LED_MATRIX_ALLOWED_ORIGINS` | Comma-separated extra browser origins, e.g. a dev server. |
@@ -529,7 +529,7 @@ The live Weather scene still uses the latitude and longitude in its own properti
 The API is open to your local network by default. Browser requests from *other websites* are rejected, but any device on your network can use it. The Spotify OAuth callback is the exception: it validates a one-time, expiring login state instead of the API token.
 
 - **Set an API token** in the installer (or `sudo dpkg-reconfigure led-matrix`). The web UI asks for it once and the desktop app has a matching field. API clients send `Authorization: Bearer <token>` or `X-Api-Token`.
-- Don't expose port 8080 to the internet. Use a VPN or SSH tunnel for remote access.
+- Don't expose port 80 to the internet. Use a VPN or SSH tunnel for remote access.
 
 ### Files and paths
 
@@ -555,12 +555,13 @@ Back up `/var/lib/led-matrix/config.json` to keep your presets.
 | **Wrong colours** | Set `--led-rgb-sequence` (`RBG`, `BGR`, …). |
 | **Scrambled, striped or half-lit image** | Try other `--led-multiplexing` values (0–24) and `--led-row-addr-type` (0–5). |
 | **Image is mirrored, rotated or in the wrong order** | Use `--led-pixel-mapper`, or re-check that `chain` and `parallel` match your wiring. |
-| **Web UI won't load** | Confirm the IP, port 8080 and `curl localhost:8080/status` on the Pi. If you set an API token, the UI asks for it once. |
+| **Web UI won't load** | Confirm the IP, port 80 and `curl localhost/status` on the Pi. If you set an API token, the UI asks for it once. |
 | **Scene is slow or choppy** | Open **Health**. Heavy scenes shift to the desktop scene worker when it is connected, and quality adapts otherwise. Connect the [desktop app](#desktop-app). |
 | **Heavy scenes don't move to the desktop** | Check protocol and scene-contract compatibility in **Health**. With *Match Matrix Version* on (the default), the app switches to the Pi's version within minutes; the update status is shown in the app's *LED Matrix Controller* menu. **Health** → `render_placement.reason` says why a scene stayed on the Pi. |
 | **Shader, video or music scenes are black or missing** | They need the [desktop app](#desktop-app) connected. Check the *WebSocket is currently: Open* line. |
 | **No audio reactivity** | The desktop app captures *system output*, so play something on that PC. Check the capture device in the AudioVisualizer tab. |
 | **My settings reverted after an upgrade** | You edited `/etc/default/led-matrix` by hand. Use `debconf-set-selections` and `dpkg-reconfigure` ([Change settings later](#change-settings-later)). |
+| **Updating from 1.24 or older** | The default port changed from 8080 to 80 in 1.25, and the updater of older packages only checks 8080, so it switches back. Install the new package once with the [install script](#install-on-an-existing-raspberry-pi-os) (panel image: flash the new image), open port 80 in your firewall, and set port 80 in the desktop app. To stay on 8080, add `PORT=8080` to `/etc/default/led-matrix`. |
 | **Update failed** | Read `/var/log/led-matrix-update.log`. The updater rolls back by itself and reports on the Updates page. |
 | **The service crashed** | Crash reports are in `/var/lib/led-matrix/crashes/`. Please attach one to an issue. |
 
@@ -570,18 +571,18 @@ Still stuck? [Open an issue](https://github.com/sshcrack/led-matrix/issues) with
 
 ## REST API
 
-Everything the web UI does goes through a REST API on port 8080. Examples assume no token. If you set one, add `-H "Authorization: Bearer $TOKEN"`.
+Everything the web UI does goes through a REST API on port 80. Examples assume no token. If you set one, add `-H "Authorization: Bearer $TOKEN"`.
 
 **GET only reads.** Anything that changes the matrix is a `POST` (or `DELETE` to remove something). Parameters can go in the query string or in a JSON body. The old GET forms of `/set_active`, `/set_enabled`, `/toggle`, `/skip`, `/operation_mode?mode=` and `/video/search` answer `405 Method Not Allowed` with `Allow: POST` and change nothing. Paths keep their names: the `/api/` prefix is only used by the groups that already have it (updates, custom assets, recovery). New routes are grouped by feature (`/halo`, `/environment`, …).
 
 ```bash
-curl localhost:8080/status                                    # power, mode, active preset
-curl localhost:8080/list_presets                              # all presets
-curl -X POST "localhost:8080/set_active?id=<preset-id>"       # play a preset
-curl -X POST "localhost:8080/operation_mode?mode=automatic"   # or: manual
-curl -X POST "localhost:8080/set_enabled?enabled=false"       # turn the display off
-curl -X POST localhost:8080/skip                              # next scene
-curl -X POST "localhost:8080/post_processing/flash?duration=0.3&intensity=1.0"
+curl localhost/status                                    # power, mode, active preset
+curl localhost/list_presets                              # all presets
+curl -X POST "localhost/set_active?id=<preset-id>"       # play a preset
+curl -X POST "localhost/operation_mode?mode=automatic"   # or: manual
+curl -X POST "localhost/set_enabled?enabled=false"       # turn the display off
+curl -X POST localhost/skip                              # next scene
+curl -X POST "localhost/post_processing/flash?duration=0.3&intensity=1.0"
 ```
 
 <details>
@@ -698,7 +699,7 @@ ctest --test-dir emulator_build --output-on-failure  # unit and smoke tests
 cd react-web && pnpm install && pnpm dev             # web UI dev server, proxies to localhost:8080
 ```
 
-`LED_MATRIX_DEV_API=http://<pi>:8080 pnpm dev` points the dev server at a real matrix. For Pi builds use `cmake --preset cross-compile && cmake --build --preset cross-compile --target package`, or `./build_upload.sh` to build, copy and install on a Pi called `ledmat`.
+`LED_MATRIX_DEV_API=http://<pi> pnpm dev` points the dev server at a real matrix. For Pi builds use `cmake --preset cross-compile && cmake --build --preset cross-compile --target package`, or `./build_upload.sh` to build, copy and install on a Pi called `ledmat`.
 
 New git worktrees build in seconds thanks to a shared ccache and vcpkg binary cache. Run `scripts/setup_worktree.sh --build`.
 

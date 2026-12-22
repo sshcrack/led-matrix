@@ -78,6 +78,7 @@ elif command == 'systemctl':
         sys.exit(0 if state['active'] else 1)
 elif command == 'curl':
     state = load(); url = next(a for a in args if a.startswith('http'))
+    if scenario == 'port-change' and (':8080/' in url) != (state['running'] == '1.0.0'): sys.exit(7)
     if url.endswith('/api/update/status'):
         version = state['running']
         if scenario == 'wrong-version' and version != '1.0.0': version = 'wrong'
@@ -180,6 +181,16 @@ class UpdaterTests(Fixture):
         self.assertIsNone(self.flag('.update_error'))
         self.assertGreaterEqual((self.root / 'commands.log').read_text().count('/api/update/status'), 3)
         self.assertEqual(sorted(p.name for p in (self.root / 'app/versions').iterdir()), [self.link('current')[9:]])
+
+    def test_update_across_the_default_port_change(self):
+        # The running version still names its own port 8080; the new one listens on 80.
+        for port in ('80', '8080'):
+            with self.subTest(port=port):
+                result = subprocess.run(['bash', str(self.wrapper), str(SCRIPT), str(self.deb(build=port))],
+                                        env={**self.env, 'SCENARIO': 'port-change', 'LED_MATRIX_UPDATE_PORT': port},
+                                        capture_output=True, text=True, timeout=20)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(self.state()['running'], '1.1.0')
 
     def test_next_update_keeps_one_previous_version(self):
         self.assertEqual(self.run_update(deb=self.deb('1.1.0')).returncode, 0)

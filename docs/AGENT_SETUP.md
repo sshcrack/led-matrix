@@ -3,7 +3,7 @@
 > **Audience: an AI coding agent** (Claude Code, Codex, Cursor, …) that has been asked to set up the LED Matrix Controller for a human.
 > **Humans:** you don't need to read this. Paste the prompt from the [README](../README.md#set-up-with-an-ai-agent) into your agent.
 
-You are setting up [led-matrix](https://github.com/sshcrack/led-matrix): a daemon on a Raspberry Pi that drives HUB75 LED panels, with a web UI on port 8080 and an optional desktop app. The product is a calm, passive ambient display.
+You are setting up [led-matrix](https://github.com/sshcrack/led-matrix): a daemon on a Raspberry Pi that drives HUB75 LED panels, with a web UI on port 80 and an optional desktop app. The product is a calm, passive ambient display.
 
 Your job has up to eight phases (Phase 0 only if they're starting from scratch). **Do them in order. Interview first, act second, and verify everything.**
 
@@ -13,11 +13,11 @@ Most often you run on the human's **own computer** (their work or desktop PC), t
 
 ```text
  this machine (you + desktop app)  ──ssh──▶  Raspberry Pi (led-matrix daemon + panels)
-                                   ──TCP/UDP :8080──▶
+                                   ──TCP/UDP :80────▶
 ```
 
-- **Commands for the Pi** (Phases 2–4, 6) run through SSH: `ssh pi@<pi-host> '<command>'`, or an interactive session. `localhost:8080` in those commands means the Pi itself.
-- **Commands for the desktop app** ([Phase 5](#desktop-app-on-this-machine)) run on this machine, in its own shell (bash on Linux, PowerShell on Windows). Here the API is `http://<pi-host>:8080`.
+- **Commands for the Pi** (Phases 2–4, 6) run through SSH: `ssh pi@<pi-host> '<command>'`, or an interactive session. `localhost` in those commands means the Pi itself.
+- **Commands for the desktop app** ([Phase 5](#desktop-app-on-this-machine)) run on this machine, in its own shell (bash on Linux, PowerShell on Windows). Here the API is `http://<pi-host>`.
 - If you run **on the Pi** instead, do everything there, and give the human the desktop app steps to run on their PC.
 - The desktop app exists for **Windows x64 and Linux x86_64** only. On macOS or another architecture, skip it and say so.
 
@@ -51,7 +51,7 @@ There are two ways onto the Pi:
 5. **Confirm before anything destructive or hard to reverse:** `apt purge`, deleting `/var/lib/led-matrix`, changing SSH or network config, rebooting a machine you're connected to. State what you're about to do and wait.
 6. **One change at a time** when tuning. Change a flag, reconfigure, ask what they see, repeat.
 7. **Don't edit `/etc/default/led-matrix` by hand.** It is regenerated from debconf on every upgrade and reconfigure, so your edit will vanish. Change the panel flags with `POST /hardware`; it validates them, restarts and rolls back by itself if the daemon doesn't come up. Everything else goes through `debconf-set-selections` plus `dpkg-reconfigure` ([how](#changing-settings-later)).
-8. **Never** run the emulator build on the Pi, build from source on the Pi, or open port 8080 to the internet.
+8. **Never** run the emulator build on the Pi, build from source on the Pi, or open port 80 to the internet.
 9. Report honestly. If a step failed or was skipped, say so with the error output.
 
 ---
@@ -147,7 +147,7 @@ If the person isn't sure which panels are on which chain, start with `chain` = t
 tr -d '\0' < /proc/device-tree/model; echo     # Pi model (Pi 3 or 4; the Pi 5 is untested)
 /usr/local/sbin/led-matrix-system-mode status  # now: read-only; data: /dev/mmcblk0p3 rw
 systemctl is-active led-matrix                 # active
-curl -fsS localhost:8080/hardware | jq '{supported, setup_needed, running}'
+curl -fsS localhost/hardware | jq '{supported, setup_needed, running}'
 ```
 
 `sudo` asks for the password set in Imager (unlike a stock Pi, there is no passwordless `sudo`). Most of the setup needs no root: panel settings, presets, schedules and Spotify all go through the API. If you need root, have the human run the command or use your private-secret mechanism for the password.
@@ -163,12 +163,12 @@ sudo -n true && echo "sudo ok"             # passwordless sudo? If not, ask the 
 df -h / | tail -1                          # need roughly 1 GB free (the package is about 165 MB).
 curl -fsS -o /dev/null -w "github: %{http_code}\n" https://api.github.com/repos/sshcrack/led-matrix/releases/latest
 systemctl is-active led-matrix 2>/dev/null || echo "not installed yet"
-ss -ltn | grep ':8080 ' || echo "port 8080 free"
+ss -ltn | grep ':80 ' || echo "port 80 free"
 ```
 
 On **this machine**, if the human wants the desktop app, also check the platform (Linux: `uname -sm` must be `Linux x86_64`; Windows: `[Environment]::Is64BitOperatingSystem` and an x64 CPU) and that it can reach the Pi: `ping -c 1 <pi-host>` (Windows: `Test-Connection <pi-host> -Count 1`).
 
-**Stop and ask** if: the OS is 32-bit, the Pi is a model 5, GitHub is unreachable, port 8080 is used by something else (the daemon honours a `PORT` environment variable, see [Configuration](#changing-settings-later)), or an existing install is present and the human hasn't said whether to keep it.
+**Stop and ask** if: the OS is 32-bit, the Pi is a model 5, GitHub is unreachable, port 80 is used by something else (the daemon honours a `PORT` environment variable, see [Configuration](#changing-settings-later)), or an existing install is present and the human hasn't said whether to keep it.
 
 **One-time hardware prep.** The Pi's onboard sound conflicts with the LED driver. Ask permission, then:
 
@@ -264,8 +264,8 @@ sudo grep '^MATRIX_OPTS' /etc/default/led-matrix
 ```bash
 systemctl is-active led-matrix            # active
 journalctl -u led-matrix -n 40 --no-pager # no repeated errors/crash loops
-curl -fsS localhost:8080/status           # {"turned_on":true,"operation_mode":"automatic",...}
-curl -fsS localhost:8080/list_scenes | jq 'length'   # roughly 60+ scenes
+curl -fsS localhost/status           # {"turned_on":true,"operation_mode":"automatic",...}
+curl -fsS localhost/list_scenes | jq 'length'   # roughly 60+ scenes
 ```
 
 If you set an API token, add `-H "Authorization: Bearer $LED_MATRIX_API_TOKEN"` (the human must supply it; `/status` is protected too).
@@ -277,10 +277,10 @@ If the service is not active, read the full log (`journalctl -u led-matrix -n 20
 Show the **test pattern** (scene `panel_test`, the same as the web UI's *Show test pattern* switch on Integrations → Panel hardware). It runs as a Scene Lab session for 45 seconds after the last heartbeat:
 
 ```bash
-SID=$(curl -fsS -X POST localhost:8080/scene_lab/start -H 'Content-Type: application/json' -d '{"scene":"panel_test","fps":10}' | jq .session_id)
+SID=$(curl -fsS -X POST localhost/scene_lab/start -H 'Content-Type: application/json' -d '{"scene":"panel_test","fps":10}' | jq .session_id)
 # keep it on while the human looks (repeat every ~15 s), then stop it:
-curl -fsS -X POST localhost:8080/scene_lab/heartbeat -H 'Content-Type: application/json' -d "{\"session_id\":$SID}"
-curl -fsS -X POST localhost:8080/scene_lab/stop -H 'Content-Type: application/json' -d "{\"session_id\":$SID}"
+curl -fsS -X POST localhost/scene_lab/heartbeat -H 'Content-Type: application/json' -d "{\"session_id\":$SID}"
+curl -fsS -X POST localhost/scene_lab/stop -H 'Content-Type: application/json' -d "{\"session_id\":$SID}"
 ```
 
 Ask: **"Is the red corner top left, green top right, blue bottom left and yellow bottom right? Does the white arrow point up, and does a white frame run round the whole picture? Is the magenta diagonal straight, and does the cyan line sweep from left to right across all panels?"** Use the answers in the tree below ([what each part means](PANEL_HARDWARE.md#test-pattern)). The human can also do this check alone in the web UI, which has a **Looks right** button.
@@ -288,15 +288,15 @@ Ask: **"Is the red corner top left, green top right, blue bottom left and yellow
 Older installs without the `panel_test` scene (Scene Lab answers with an error) use a test preset with the `clock` scene instead. Digits make mirroring, rotation and panel order obvious:
 
 ```bash
-curl -fsS -X POST "localhost:8080/add_preset?id=setup-test" -H 'Content-Type: application/json' -d '{
+curl -fsS -X POST "localhost/add_preset?id=setup-test" -H 'Content-Type: application/json' -d '{
   "display_name":"Setup test","transition_duration":0,"transition_name":"blend",
   "scenes":[{"type":"clock","arguments":{"duration":600000}}]}'
-curl -fsS -X POST "localhost:8080/operation_mode?mode=manual"
-curl -fsS -X POST "localhost:8080/set_active?id=setup-test"
-curl -fsS -X POST "localhost:8080/set_enabled?enabled=true"
+curl -fsS -X POST "localhost/operation_mode?mode=manual"
+curl -fsS -X POST "localhost/set_active?id=setup-test"
+curl -fsS -X POST "localhost/set_enabled?enabled=true"
 ```
 
-Then ask: **"What do you see on the panels? Is the clock readable, upright, complete and the right colours?"** Use their answer in the tree below. Afterwards switch back with `curl -fsS -X POST "localhost:8080/operation_mode?mode=automatic"` and delete the test preset (play a different preset first; the active one can't be deleted).
+Then ask: **"What do you see on the panels? Is the clock readable, upright, complete and the right colours?"** Use their answer in the tree below. Afterwards switch back with `curl -fsS -X POST "localhost/operation_mode?mode=automatic"` and delete the test preset (play a different preset first; the active one can't be deleted).
 
 ### 4.3 Tuning decision tree
 
@@ -323,9 +323,9 @@ Flags are the upstream [rpi-rgb-led-matrix](https://github.com/hzeller/rpi-rgb-l
 **Panel flags** (both install routes): `POST /hardware` with every option. Read the running ones, change one, send them back:
 
 ```bash
-NEW=$(curl -fsS localhost:8080/hardware | jq -c '{options: (.running | .slowdown = 4)}')
-curl -fsS -X POST localhost:8080/hardware -H 'Content-Type: application/json' -d "$NEW"   # {"restart":true,...}
-sleep 10; curl -fsS localhost:8080/hardware | jq '{pending, result, running}'               # repeat until pending is false
+NEW=$(curl -fsS localhost/hardware | jq -c '{options: (.running | .slowdown = 4)}')
+curl -fsS -X POST localhost/hardware -H 'Content-Type: application/json' -d "$NEW"   # {"restart":true,...}
+sleep 10; curl -fsS localhost/hardware | jq '{pending, result, running}'               # repeat until pending is false
 ```
 
 The options are `rows`, `cols`, `chain`, `parallel`, `slowdown`, `gpio_mapping`, `pixel_mapper`, `multiplexing`, `row_addr_type`, `panel_type`, `pwm_bits`, `pwm_lsb_nanoseconds`, `pwm_dither_bits` and `rgb_sequence`. An invalid value answers `400` with the reason. The daemon restarts with the new flags; `result.state` is `applied`, or `failed` when it did not come up again and the old flags were put back by themselves. Sending the options it already runs with restarts nothing and confirms the layout (it clears `setup_needed` and the web UI's "Set up your panel" banner): do that once the human says the picture is right. If `supported` is `false`, `unsupported_reason` says why (the emulator, or a package that only ever got app updates; installing the current `.deb` once fixes that).
@@ -369,7 +369,7 @@ Use the [Spotify plugin guide](../plugins/SpotifyScenes/README.md) for the redir
 
 ### API token
 
-Set `led-matrix/api-token` via debconf and reconfigure. The web UI prompts for the token once and remembers it. Scripts send `Authorization: Bearer <token>` or `X-Api-Token`. The desktop app has an *API token* field. Don't expose port 8080 beyond the LAN; recommend a VPN or SSH tunnel for remote access.
+Set `led-matrix/api-token` via debconf and reconfigure. The web UI prompts for the token once and remembers it. Scripts send `Authorization: Bearer <token>` or `X-Api-Token`. The desktop app has an *API token* field. Don't expose port 80 beyond the LAN; recommend a VPN or SSH tunnel for remote access.
 
 ### Desktop app (on this machine)
 
@@ -378,10 +378,10 @@ Do this when the human said yes to B4 and you run on their Windows or Linux PC. 
 **1. Find an address this machine can use for the Pi.** Prefer the Pi's IP (`ssh pi@<host> hostname -I`, first entry) over a `.local` name, which some networks don't resolve. Suggest a DHCP reservation in their router so the IP doesn't change. Check it from here:
 
 ```bash
-curl -fsS http://<pi-ip>:8080/status          # Windows PowerShell: curl.exe -fsS http://<pi-ip>:8080/status
+curl -fsS http://<pi-ip>/status          # Windows PowerShell: curl.exe -fsS http://<pi-ip>/status
 ```
 
-With an API token, add `-H "Authorization: Bearer <token>"` (from your private secret channel; don't echo it). If this fails while it works on the Pi, a firewall or client isolation (guest Wi-Fi) is blocking it: tell the human. The app only makes outgoing connections to the Pi (TCP and UDP port 8080), so this machine needs no inbound firewall rule.
+With an API token, add `-H "Authorization: Bearer <token>"` (from your private secret channel; don't echo it). If this fails while it works on the Pi, a firewall or client isolation (guest Wi-Fi) is blocking it: tell the human. The app only makes outgoing connections to the Pi (TCP and UDP port 80), so this machine needs no inbound firewall rule.
 
 **2. Close the app if it is already running.** Ask first, then on Linux `pkill -x led-matrix-desktop`, on Windows `Stop-Process -Name led-matrix-desktop -ErrorAction SilentlyContinue`.
 
@@ -393,7 +393,7 @@ Linux:
 PI_IP=192.168.1.50     # the Pi's IP from step 1
 CFG=~/.config/led-matrix-desktop/config.json
 mkdir -p "${CFG%/*}"; [ -s "$CFG" ] || echo '{}' > "$CFG"
-python3 - "$CFG" "$PI_IP" 8080 <<'PY'
+python3 - "$CFG" "$PI_IP" 80 <<'PY'
 import json, sys, os
 path, host, port = sys.argv[1], sys.argv[2], int(sys.argv[3])
 cfg = json.load(open(path))
@@ -414,7 +414,7 @@ New-Item -ItemType Directory -Force $dir | Out-Null
 $cfg = if (Test-Path $cfgPath) { Get-Content $cfgPath -Raw | ConvertFrom-Json } else { [pscustomobject]@{} }
 if (-not $cfg.general) { $cfg | Add-Member general ([pscustomobject]@{}) }
 if (-not $cfg.pluginSettings) { $cfg | Add-Member pluginSettings ([pscustomobject]@{}) }
-$set = @{ hostname = $PiIp; port = 8080; turnMatrixOnOnStart = $false; turnMatrixOffOnExit = $false;
+$set = @{ hostname = $PiIp; port = 80; turnMatrixOnOnStart = $false; turnMatrixOffOnExit = $false;
           apiToken = $(if ($env:LED_MATRIX_API_TOKEN) { $env:LED_MATRIX_API_TOKEN } elseif ($cfg.general.apiToken) { $cfg.general.apiToken } else { '' }) }
 foreach ($k in $set.Keys) { $cfg.general | Add-Member -Force $k $set[$k] }
 $cfg | ConvertTo-Json -Depth 20 | Set-Content -Encoding utf8 $cfgPath
@@ -438,7 +438,7 @@ The app follows the matrix's version. If the Pi runs a different release, the ap
 **6. Verify the connection.** Wait about 15 seconds, then from this machine:
 
 ```bash
-curl -fsS http://<pi-ip>:8080/diagnostics | jq '{desktop_connections, worker: .remote_render | {worker_available, worker_compatible}, audio_fresh: .audio.fresh}'
+curl -fsS http://<pi-ip>/diagnostics | jq '{desktop_connections, worker: .remote_render | {worker_available, worker_compatible}, audio_fresh: .audio.fresh}'
 ```
 
 | Field | Expect |
@@ -458,7 +458,7 @@ Without `jq`, read the same fields from the plain JSON. Also ask the human to op
 
 If a tool is still missing, the video scenes' panel in the app names it (for example *ffmpeg not found in PATH*).
 
-**If you are not on the PC** (you run on the Pi, or the PC runs macOS): give the human the install command for their OS from the [README](../README.md#desktop-app), tell them to enter the Pi's IP, port `8080` and the token in the app, and click **Connect**. Then verify `desktop_connections` from the Pi with `curl -s localhost:8080/diagnostics | jq .desktop_connections`.
+**If you are not on the PC** (you run on the Pi, or the PC runs macOS): give the human the install command for their OS from the [README](../README.md#desktop-app), tell them to enter the Pi's IP, port `80` and the token in the app, and click **Connect**. Then verify `desktop_connections` from the Pi with `curl -s localhost/diagnostics | jq .desktop_connections`.
 
 ---
 
@@ -468,29 +468,29 @@ The Pi works out of the box. **Automatic Mode** (the default) picks from curated
 
 ```bash
 # Three ready-made ambiance presets: quiet-evening, rainy-window, deep-space
-for p in quiet-evening rainy-window deep-space; do curl -fsS -X POST "localhost:8080/ambiance_packs?id=$p"; echo; done
-curl -fsS localhost:8080/list_presets | jq 'to_entries[] | {id: .key, name: .value.display_name}'
+for p in quiet-evening rainy-window deep-space; do curl -fsS -X POST "localhost/ambiance_packs?id=$p"; echo; done
+curl -fsS localhost/list_presets | jq 'to_entries[] | {id: .key, name: .value.display_name}'
 ```
 
 **Schedule** (example: Quiet Evening every day 18:00–23:00; use a real preset ID from the list above):
 
 ```bash
-curl -fsS -X POST localhost:8080/schedule -d '{"name":"Evening","preset_id":"<PRESET_ID>",
+curl -fsS -X POST localhost/schedule -d '{"name":"Evening","preset_id":"<PRESET_ID>",
   "start_hour":18,"start_minute":0,"end_hour":23,"end_minute":0,"days_of_week":[0,1,2,3,4,5,6],"enabled":true}'
 # Only after the person has read the scheduling note below:
-curl -fsS -X POST localhost:8080/scheduling_status -d '{"enabled":true}'
+curl -fsS -X POST localhost/scheduling_status -d '{"enabled":true}'
 ```
 
 **Night dimming:**
 
 ```bash
-curl -fsS -X POST localhost:8080/brightness_schedule -d '{"enabled":true,"day_brightness":100,"night_brightness":25,
+curl -fsS -X POST localhost/brightness_schedule -d '{"enabled":true,"day_brightness":100,"night_brightness":25,
   "night_start_hour":22,"night_start_minute":0,"night_end_hour":7,"night_end_minute":0,"fade_minutes":20}'
 ```
 
-**How scheduling behaves (tell the person before enabling it):** while *Auto Scheduling* is on, the schedule in force **overrides Automatic Mode**, and outside every schedule window the display **turns off**. If they only want dimming at night, use the brightness schedule and leave Auto Scheduling off. If they want scheduled presets, make the windows cover every hour they want lit. Check the result with `curl -s localhost:8080/status` (`turned_off`, `current`).
+**How scheduling behaves (tell the person before enabling it):** while *Auto Scheduling* is on, the schedule in force **overrides Automatic Mode**, and outside every schedule window the display **turns off**. If they only want dimming at night, use the brightness schedule and leave Auto Scheduling off. If they want scheduled presets, make the windows cover every hour they want lit. Check the result with `curl -s localhost/status` (`turned_off`, `current`).
 
-Finish by setting the mode the person prefers: `curl -fsS -X POST "localhost:8080/operation_mode?mode=automatic"` (the Director picks scenes) or `mode=manual` (their presets play).
+Finish by setting the mode the person prefers: `curl -fsS -X POST "localhost/operation_mode?mode=automatic"` (the Director picks scenes) or `mode=manual` (their presets play).
 
 ---
 
@@ -503,7 +503,7 @@ LED Matrix is set up.
 
 Display:        128×128 (4 × 64×64 panels, rows=64 cols=64 chain=2 parallel=2)
 Flags:          --led-slowdown-gpio=3 (+ any extras)
-Web UI:         http://<pi-ip>:8080/   (token: set / not set)
+Web UI:         http://<pi-ip>/   (token: set / not set)
 Mode:           Automatic (Director picks scenes)
 Install:        panel image (read-only system) / package on Raspberry Pi OS
 Service:        led-matrix.service, enabled at boot
@@ -553,8 +553,8 @@ Inspect stored answers with `sudo debconf-get-selections | grep led-matrix` (nee
 systemctl status led-matrix                 # service state
 journalctl -u led-matrix -f                 # live logs
 sudo systemctl restart led-matrix
-curl -s localhost:8080/diagnostics | jq     # renderer FPS, per-scene timing, desktop link, audio, Director
-curl -s localhost:8080/diagnostics | jq '{desktop_connections, remote_render, audio_fresh: .audio.fresh}'   # desktop app link
+curl -s localhost/diagnostics | jq     # renderer FPS, per-scene timing, desktop link, audio, Director
+curl -s localhost/diagnostics | jq '{desktop_connections, remote_render, audio_fresh: .audio.fresh}'   # desktop app link
 ls /var/lib/led-matrix/crashes/             # crash reports (ask the human to attach one to an issue)
 cat /var/log/led-matrix-update.log          # updater log
 ```

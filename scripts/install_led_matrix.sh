@@ -68,7 +68,7 @@ print_info "You can check the service status with:"
 echo -e "${BOLD}  sudo systemctl status led-matrix.service${RESET}"
 echo
 print_info "Access the web interface at:"
-echo -e "${BOLD}  http://$(hostname -I | awk '{print $1}'):8080${RESET}"
+echo -e "${BOLD}  http://$(hostname -I | awk '{print $1}')/${RESET}"
 echo
 print_info "To reconfigure hardware or plugin settings, run:"
 echo -e "${BOLD}  sudo dpkg-reconfigure led-matrix${RESET}"

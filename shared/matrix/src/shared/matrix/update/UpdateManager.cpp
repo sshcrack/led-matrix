@@ -148,9 +148,9 @@ namespace Update
 #ifdef __linux__
             // A child in led-matrix.service would be killed when dpkg restarts
             // that service. A transient unit owns the complete update transaction.
-            std::string port = getenv("PORT") ? getenv("PORT") : "8080";
+            std::string port = getenv("PORT") ? getenv("PORT") : "80";
             if (!std::regex_match(port, std::regex("[1-9][0-9]{0,4}")) || std::stoul(port) > 65535)
-                port = "8080";
+                port = "80";
 
             // Preferred: hand the package to the root-owned led-matrix-update.path unit. It needs no privilege
             // escalation, so it works under NoNewPrivileges/ProtectSystem hardening where `sudo` is blocked.

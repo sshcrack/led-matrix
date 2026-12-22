@@ -77,7 +77,7 @@ namespace {
 struct Args {
     std::string host;
     std::string client_id;
-    std::uint16_t port = 8080;
+    std::uint16_t port = 80;
     fs::path plugin_dir;
     fs::path crash_dir;
     fs::path contract_fixture;
@@ -173,7 +173,9 @@ Args parse_args(int argc, char **argv)
         else if (value == "--self-test") args.self_test = true;
         else if (value == "--contract-fixture") args.contract_fixture = next();
         else if (value == "--help") {
-            throw std::runtime_error("usage: led-matrix-scene-worker [--host <matrix>] [--port 8080] [--client-id id] [--plugin-dir path] [--crash-dir path] [--list-scenes] [--self-test [--contract-fixture path]]");
+            throw std::runtime_error(
+                "usage: led-matrix-scene-worker [--host <matrix>] [--port 80] [--client-id id] [--plugin-dir path] [--crash-dir path] "
+                "[--list-scenes] [--self-test [--contract-fixture path]]");
         } else {
             throw std::runtime_error("unknown argument: " + value);
         }
