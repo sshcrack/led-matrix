@@ -1,11 +1,11 @@
 #include "NewYearScene.h"
-#include "shared/matrix/halo/layer.h"
 
 #include <chrono>
 #include <ctime>
 #include <limits>
 
 #include "Backdrop.h"
+#include "shared/matrix/halo/layer.h"
 
 namespace Hobbies {
 namespace {

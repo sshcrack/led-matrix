@@ -1,5 +1,4 @@
 #include "RenderRuntime.h"
-#include "shared/matrix/halo/layer.h"
 
 #include <shared/common/crash_reporter.h>
 #include <shared/common/remote_render_protocol.h>
@@ -13,6 +12,8 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+
+#include "shared/matrix/halo/layer.h"
 
 namespace SceneWorker {
 

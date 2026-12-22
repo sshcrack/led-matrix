@@ -1,7 +1,7 @@
 #include "HarbourScene.h"
-#include "shared/matrix/halo/layer.h"
 
 #include "Backdrop.h"
+#include "shared/matrix/halo/layer.h"
 
 namespace Hobbies {
 namespace {

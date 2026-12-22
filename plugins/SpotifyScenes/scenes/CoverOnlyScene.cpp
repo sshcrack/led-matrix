@@ -1,9 +1,10 @@
 #include "CoverOnlyScene.h"
-#include "shared/matrix/halo/layer.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+
+#include "shared/matrix/halo/layer.h"
 
 using namespace Scenes;
 using namespace Scenes::ArtworkPaint;

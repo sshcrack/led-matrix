@@ -1,5 +1,4 @@
 #include "DesktopHandoff.h"
-#include "shared/matrix/halo/layer.h"
 
 #include <algorithm>
 #include <utility>
@@ -10,6 +9,7 @@
 #include "shared/common/remote_render_protocol.h"
 #include "shared/matrix/Scene.h"
 #include "shared/matrix/diagnostics.h"
+#include "shared/matrix/halo/layer.h"
 
 namespace {
 constexpr tmillis_t MaxTransitionMs = 10000;
