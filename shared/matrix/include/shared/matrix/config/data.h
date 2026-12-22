@@ -80,6 +80,8 @@ inline bool valid_director_mode(std::string_view mode)
     struct BrightnessSchedule
     {
         bool enabled = false;
+        std::string mode = "clock";  // fixed, clock or solar
+        int night_warmth = 50;       // percent, solar mode only
         int day_brightness = 100;   // 1-100 (percent)
         int night_brightness = 25;  // 1-100 (percent)
         int night_start_hour = 22;
@@ -87,6 +89,15 @@ inline bool valid_director_mode(std::string_view mode)
         int night_end_hour = 7;
         int night_end_minute = 0;
         int fade_minutes = 20;      // 0-180
+
+        struct Output {
+            int brightness;
+            int warmth;
+            bool clock_fallback;
+        };
+        [[nodiscard]] Output resolve(int minute, std::optional<double> elevation) const;
+        [[nodiscard]] Output current() const;
+        [[nodiscard]] double night_fraction(int minute) const;
 
         /// Brightness in percent for a wall-clock time given as minutes since midnight (0-1439).
         [[nodiscard]] int brightness_at(int minute_of_day) const;

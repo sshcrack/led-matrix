@@ -322,6 +322,21 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
                 else if (fit < -0.4f)
                     candidate.reasons.push_back("does not fit the time, weather or season outside");
             };
+            // Adjust the energy of untagged looks too. Explicit moods and
+            // music-led choices keep their own pacing.
+            if (!music_casting && (mode_ == Mode::Mixed || mode_ == Mode::Environment)) {
+                const float energy = 0.6f * profile.intensity + 0.4f * profile.motion;
+                if (moment.time == Environment::TimeOfDay::Night) {
+                    candidate.score += 1.2f * (0.5f - energy);
+                    if (has_any_tag(profile.tags, {"dark", "time:night", "minimal"}))
+                        candidate.score += 0.20f;
+                    candidate.reasons.push_back("quieter motion and lower intensity at night");
+                }
+                else if (moment.time == Environment::TimeOfDay::Dusk && mode_ == Mode::Mixed) {
+                    candidate.score += 0.75f * (energy - 0.5f);
+                    candidate.reasons.push_back("livelier motion at dusk");
+                }
+            }
             switch (mode_) {
                 case Mode::Mixed:
                     add_fit(weight::environment_fit_mixed);

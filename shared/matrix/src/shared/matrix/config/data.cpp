@@ -1,15 +1,17 @@
 #ifdef _WIN32
 #include "shared/common/win_compat.h"
 #endif
-#include "shared/matrix/config/data.h"
-#include "shared/matrix/plugin_loader/loader.h"
-#include "nlohmann/json.hpp"
-#include <random>
-#include "spdlog/spdlog.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <ctime>
+#include <random>
+
+#include "nlohmann/json.hpp"
+#include "shared/matrix/config/data.h"
+#include "shared/matrix/environment/environment.h"
+#include "shared/matrix/plugin_loader/loader.h"
+#include "spdlog/spdlog.h"
 
 using namespace spdlog;
 using json = nlohmann::json;
@@ -165,6 +167,8 @@ namespace ConfigData {
     void to_json(json &j, const BrightnessSchedule &p) {
         j = json{
             {"enabled", p.enabled},
+            {"mode", p.mode},
+            {"night_warmth", p.night_warmth},
             {"day_brightness", p.day_brightness},
             {"night_brightness", p.night_brightness},
             {"night_start_hour", p.night_start_hour},
@@ -178,6 +182,8 @@ namespace ConfigData {
     void from_json(const json &j, BrightnessSchedule &p) {
         const BrightnessSchedule defaults;
         p.enabled = j.value("enabled", defaults.enabled);
+        p.mode = j.value("mode", defaults.mode);
+        p.night_warmth = j.value("night_warmth", defaults.night_warmth);
         p.day_brightness = j.value("day_brightness", defaults.day_brightness);
         p.night_brightness = j.value("night_brightness", defaults.night_brightness);
         p.night_start_hour = j.value("night_start_hour", defaults.night_start_hour);
@@ -189,6 +195,9 @@ namespace ConfigData {
     }
 
     void BrightnessSchedule::sanitize() {
+        if (mode != "solar" && mode != "fixed")
+            mode = "clock";
+        night_warmth = std::clamp(night_warmth, 0, 100);
         day_brightness = std::clamp(day_brightness, 1, 100);
         night_brightness = std::clamp(night_brightness, 1, 100);
         night_start_hour = std::clamp(night_start_hour, 0, 23);
@@ -198,27 +207,69 @@ namespace ConfigData {
         fade_minutes = std::clamp(fade_minutes, 0, 180);
     }
 
-    int BrightnessSchedule::brightness_at(int minute_of_day) const {
+    BrightnessSchedule::Output BrightnessSchedule::current() const
+    {
+        const auto now = std::time(nullptr);
+        std::tm local{};
+#ifdef _WIN32
+        localtime_s(&local, &now);
+#else
+        localtime_r(&now, &local);
+#endif
+        std::optional<double> elevation;
+        if (enabled && mode == "solar") {
+            const auto conditions = Environment::current();
+            // Artistic scene overrides never change physical panel brightness.
+            if (conditions.sun_known)
+                elevation = conditions.sun.elevation_deg;
+        }
+        return resolve(local.tm_hour * 60 + local.tm_min, elevation);
+    }
+
+    BrightnessSchedule::Output BrightnessSchedule::resolve(int minute, std::optional<double> elevation) const
+    {
+        if (!enabled)
+            return {-1, 0, false};
+        if (mode == "fixed")
+            return {day_brightness, 0, false};
+        const bool solar = mode == "solar";
+        double night = night_fraction(minute);
+        if (solar && elevation) {
+            // Smoothstep from sunset to the end of civil twilight, reversed at dawn.
+            const double t = std::clamp(-*elevation / 6.0, 0.0, 1.0);
+            night = t * t * (3.0 - 2.0 * t);
+        }
+        return {static_cast<int>(std::lround(std::lerp(double(day_brightness), double(night_brightness), night))),
+                solar ? static_cast<int>(std::lround(night_warmth * night)) : 0, solar && !elevation};
+    }
+
+    int BrightnessSchedule::brightness_at(int minute) const
+    {
+        return static_cast<int>(std::lround(std::lerp(double(day_brightness), double(night_brightness), night_fraction(minute))));
+    }
+
+    double BrightnessSchedule::night_fraction(int minute_of_day) const
+    {
         constexpr int day_minutes = 24 * 60;
         minute_of_day = ((minute_of_day % day_minutes) + day_minutes) % day_minutes;
         const int start = night_start_hour * 60 + night_start_minute;
         const int end = night_end_hour * 60 + night_end_minute;
-        if (start == end) return day_brightness;
+        if (start == end)
+            return 0.0;
 
         const auto since = [&](int boundary) { return (minute_of_day - boundary + day_minutes) % day_minutes; };
         const int night_length = (end - start + day_minutes) % day_minutes;
         const int day_length = day_minutes - night_length;
         const bool is_night = since(start) < night_length;
 
-        const int from = is_night ? day_brightness : night_brightness;
-        const int to = is_night ? night_brightness : day_brightness;
+        const double to = is_night ? 1.0 : 0.0;
         const int elapsed = is_night ? since(start) : since(end);
         const int phase_length = is_night ? night_length : day_length;
         const int fade = std::min(fade_minutes, phase_length);
         if (fade <= 0 || elapsed >= fade) return to;
 
         const double t = static_cast<double>(elapsed) / static_cast<double>(fade);
-        return static_cast<int>(std::lround(from + (to - from) * t));
+        return is_night ? t : 1.0 - t;
     }
 
     void from_json(const json &j, Schedule &p) {

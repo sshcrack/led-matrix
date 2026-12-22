@@ -341,6 +341,7 @@ Daemon::Daemon(int argc, char* argv[])
     // -------------------------------------------------------------------
     // 9c. Rear halo light (Pro Micro over UART); idle unless enabled
     // -------------------------------------------------------------------
+    Halo::Service::instance().set_power_gain(0);
     Halo::Service::instance().start(config_->get_halo());
 
     // -------------------------------------------------------------------

@@ -833,6 +833,20 @@ int main()
             }
         }
         AutomaticDirector modes(11);
+        const auto energy_score = [&](std::string time) {
+            RuntimeInputs::set_available(RuntimeInputIds::Environment, true, {{"real_world", false}, {"time_override", std::move(time)}});
+            return score_of(modes.rank(pool, RuntimeInputs::snapshot()), "rave").value();
+        };
+        const auto day = energy_score("day");
+        if (!(energy_score("night") < day && day < energy_score("dusk"))) {
+            std::cerr << "Mixed mode failed to adjust untagged energy across the day\n";
+            return 95;
+        }
+        modes.set_mode(Mode::Party);
+        if (energy_score("night") != energy_score("dusk"))
+            return 96;
+        modes.set_mode(Mode::Mixed);
+        RuntimeInputs::clear_all();
         if (score_of(modes.rank(pool, RuntimeInputs::snapshot()), "xmas")) {
             std::cerr << "holiday scene played without its holiday\n";
             return 62;

@@ -4,6 +4,7 @@
 #include <shared/matrix/Scene.h>
 #include <shared/matrix/transition_manager.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <iostream>
@@ -127,10 +128,12 @@ public:
     {
         log_->events.push_back("present");
         std::uint8_t r = 0, g = 0, b = 0;
-        if (matrix_->GetPixel(0, 0, &r, &g, &b))
+        if (matrix_->GetPixel(0, 0, &r, &g, &b)) {
             samples.push_back(r);
+            blues.push_back(b);
+        }
     }
-    std::vector<std::uint8_t> samples;
+    std::vector<std::uint8_t> samples, blues;
 
 private:
     rgb_matrix::EmulatorMatrix* matrix_;
@@ -179,6 +182,7 @@ int main()
     transitions.register_transition(std::make_unique<LinearBlend>());
     std::atomic<bool> exit_flag{false};
     std::atomic<bool> interrupt_flag{false};
+    const auto initial_brightness = backing->brightness();
     FrameSink sink(&matrix, &time_source, nullptr, &presenter);
     SceneRenderer renderer(&matrix, &time_source, &sink, &exit_flag, &interrupt_flag);
     TransitionEngine engine(&time_source, &transitions, &sink, &exit_flag, &interrupt_flag);
@@ -234,15 +238,21 @@ int main()
 
     // 3. The brightness schedule applies to frames presented by a transition.
     {
-        std::optional<int> scheduled = 40;
-        sink.set_brightness_provider([&] { return scheduled; });
+        ConfigData::BrightnessSchedule::Output scheduled{40, 100, false};
+        sink.set_brightness_provider([scheduled] { return scheduled; });
         matrix.events.clear();
         auto a = make_scene(50);
         auto b = make_scene(150);
         (void)engine.render_transition_phase(a, b, first, second, composite, 32, 32, 100, "blend", 0, {});
         if (backing->brightness() != 40 || matrix.events.empty() || matrix.events.front() != "brightness=40")
             return fail("transition frames skipped the brightness schedule");
-        sink.set_brightness_provider({});
+        uint8_t r{}, g{}, blue{};
+        backing->GetPixel(0, 0, &r, &g, &blue);
+        if (!(r > g && g > blue))
+            return fail("night warmth did not reach the display");
+        sink.visible()->GetPixel(0, 0, &r, &g, &blue);
+        if (r != g || g != blue)
+            return fail("warmth leaked into transition source");
     }
 
     // 4. Live capture is pull-based: nothing is captured until a viewer asks,
@@ -264,5 +274,32 @@ int main()
             return fail("one viewer request was not served by exactly one captured frame");
         LiveFrame::SnapshotStore::instance().set_publish_callback({});
     }
+    sink.arm_wake();
+    composite->Fill(160, 160, 160);
+    presenter.samples.clear();
+    presenter.blues.clear();
+    auto* before = composite;
+    sink.present(composite, 30);
+    if (sink.visible() != before || composite == before || presenter.samples.size() < 3 || !std::ranges::is_sorted(presenter.samples) ||
+        presenter.samples.back() != 160)
+        return fail("wake must ramp into the first composed frame and preserve swap ownership");
+    presenter.samples.clear();
+    if (presenter.blues.back() != 80 || !std::ranges::is_sorted(presenter.blues))
+        return fail("wake must fade into the warm output");
+    presenter.blues.clear();
+    sink.fade_out();
+    if (presenter.blues.empty() || presenter.blues.front() > 80 || !std::ranges::is_sorted(presenter.blues, std::greater<>()))
+        return fail("standby must fade from the warm image without a blue flash");
+    if (sink.visible() || !std::ranges::is_sorted(presenter.samples, std::greater<>()) || presenter.samples.back() != 0)
+        return fail("shutdown must end at black");
+    presenter.samples.clear();
+    sink.fade_out();
+    if (!presenter.samples.empty())
+        return fail("standby replayed the fade");
+    sink.set_brightness_provider([] { return ConfigData::BrightnessSchedule::Output{-1, 0, false}; });
+    composite->Fill(100, 100, 100);
+    sink.present(composite, 30);
+    if (presenter.samples.back() != 100 || presenter.blues.back() != 100 || backing->brightness() != initial_brightness)
+        return fail("wake after standby");
     return 0;
 }

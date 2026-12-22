@@ -170,6 +170,12 @@ int main()
         worker.available = false;
         expect(handoff.scene_frame(canvas) == Source::Local && handoff.scene_mode() == Mode::Local,
                "worker loss falls back immediately");
+        worker.available = true;
+        expect(handoff.scene_frame(canvas) == Source::Local && handoff.scene_mode() == Mode::DesktopPending,
+               "reconnect keeps the local scene visible while the desktop restarts");
+        worker.frame();
+        expect(handoff.scene_frame(canvas) == Source::Remote && worker.starts.size() == 2,
+               "a fresh frame resumes the same scene without waiting for a scene change");
     }
 
     {  // A worker that advertises it gets the compact snapshot with the same pixels.

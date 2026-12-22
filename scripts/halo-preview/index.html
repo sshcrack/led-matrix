@@ -1,0 +1,110 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Halo · Wall study</title>
+<style>
+*{box-sizing:border-box}body{background:#101518;color:#e6eceb;font:15px/1.5 Arial,sans-serif;max-width:1200px;margin:auto;padding:3vw}
+h1{font-size:clamp(25px,4vw,48px);letter-spacing:-.045em;line-height:1;margin:10px 0 20px}
+small{font:600 12px monospace;letter-spacing:1.6px;color:#90dcca}
+nav,footer{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:15px 0}
+select,button{font:inherit;background:#233135;color:inherit;padding:10px;border:1px solid #49595d;border-radius:7px;cursor:pointer}
+input{accent-color:#74d4bd;vertical-align:middle}main{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+figure{background:#1b2428;margin:0;border-radius:12px;overflow:hidden}canvas{width:100%;display:block}
+figcaption{padding:14px 18px;font-size:16px;font-weight:bold}output{color:#8fddc7}
+p{color:#b4c3c4;max-width:90ch}#time{flex:1;min-width:80px}#transition{margin-left:auto}
+@media(max-width:640px){main{gap:6px}figcaption{padding:8px;font-size:13px}body{font-size:14px}#transition{margin-left:0}}
+</style>
+<small>MATRIX 128 &nbsp; / &nbsp; V0.8</small><h1>Light beyond the frame</h1>
+<nav><select aria-label="Scene"></select><label>Halo <input id="level" type="range" min="0" max="100" value="35"><output></output></label>
+<button id="transition">Fade out &amp; wake</button></nav>
+<main><figure><canvas></canvas><figcaption>Original · RGB average</figcaption></figure>
+<figure><canvas></canvas><figcaption>New · colour weighted</figcaption></figure></main>
+<footer><button id="play">Pause</button><input id="time" type="range" value="0" min="0" max="44" aria-label="Frame"><span id="counter"></span></footer>
+<p id="info"></p><p>Both sides replay the same scene frames through the C++ sampler and smoothing filters. The strips below each panel show the 40 interpolated LED colours. The wall is an estimate using a cosine emitter and common exposure. Diffuser scatter, strip calibration, firmware lag, obstructions and room reflections are unmeasured.</p>
+<script>
+const data=SCENE_DATA, cad=CAD_DATA
+const $=s=>document.querySelector(s), sel=$('select'),time=$('#time'),level=$('#level')
+data.forEach((s,i)=>sel.add(new Option(s.name,i)))
+const size=300, pitch=2, angle=cad.tilt*Math.PI/180
+const leds=[]
+for(let side=0;side<4;side++)for(let i=0;i<10;i++){
+ const offset=(i-4.5)*cad.pitch
+ const nx=[0,1,0,-1][side],ny=[-1,0,1,0][side]
+ leds.push([nx*cad.radius-ny*offset,ny*cad.radius+nx*offset,nx,ny])
+}
+// Cache irradiance at each wall location. Cosine of emission, cosine of
+// incidence and inverse square falloff. Skip points hidden by the frame.
+const weights=[]
+for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+ const X=(x+.5-size/2)*pitch,Y=(y+.5-size/2)*pitch
+ if(Math.max(Math.abs(X),Math.abs(Y))<cad.edge-1)continue
+ const terms=[]
+ leds.forEach(([u,v,nx,ny],i)=>{
+  const dx=X-u,dy=Y-v,h=cad.gap,d2=dx*dx+dy*dy+h*h
+  const proj=h*Math.cos(angle)+(dx*nx+dy*ny)*Math.sin(angle)
+  const k=proj*h/(d2*d2)
+  if(k>0.0000006)terms.push(i*3,k*1250)
+ })
+ weights.push([4*(y*size+x),terms])
+}
+const wall=document.createElement('canvas'), wc=wall.getContext('2d')
+wall.width=wall.height=size
+const img=wc.createImageData(size,size)
+const contexts=Array.from(document.querySelectorAll('canvas'),c=>{c.width=900;c.height=932;return c.getContext('2d')})
+let photo,playing=true,timer=0,fade=-1,gain=1
+function draw(){
+ if(!photo?.naturalWidth)return
+ const i=+time.value,s=data[sel.value]
+ $('output').textContent=level.value+'%'
+ $('#counter').textContent=(i+1)+' / '+s.zones.length/96
+ contexts.forEach((ctx,mode)=>{
+  const anchors=s.zones.slice(i*96+mode*48,i*96+mode*48+48)
+  const rgb=[]
+  for(let n=0;n<40;n++){
+   const pos=n*16/40,a=Math.floor(pos),f=pos-a
+   for(let c=0;c<3;c++)rgb.push((anchors[a*3+c]*(1-f)+anchors[(a+1)%16*3+c]*f)*gain)
+  }
+  const light=level.value/100
+  for(const [j,terms] of weights){
+   let r=0,g=0,b=0
+   for(let k=0;k<terms.length;k+=2){
+    const l=terms[k],w=terms[k+1]
+    r+=rgb[l]*w;g+=rgb[l+1]*w;b+=rgb[l+2]*w
+   }
+   img.data[j]=Math.sqrt(784+r*light*220)
+   img.data[j+1]=Math.sqrt(841+g*light*220)
+   img.data[j+2]=Math.sqrt(900+b*light*220)
+   img.data[j+3]=255
+  }
+  wc.putImageData(img,0,0)
+  ctx.imageSmoothingEnabled=true;ctx.drawImage(wall,0,0,900,900)
+  const edge=cad.edge*1.5
+  ctx.fillStyle='#08090a';ctx.fillRect(450-edge,450-edge,edge*2,edge*2)
+  ctx.strokeStyle='#444';ctx.strokeRect(450-edge,450-edge,edge*2,edge*2)
+  ctx.imageSmoothingEnabled=false;ctx.globalAlpha=gain;ctx.drawImage(photo,i*128,0,128,128,162,162,576,576);ctx.globalAlpha=1
+  for(let n=0;n<40;n++){ctx.fillStyle='rgb('+rgb.slice(3*n,3*n+3).map(Math.round).join(',')+')';ctx.fillRect(n*22.5,900,23,32)}
+ })
+}
+function load(){
+ photo=new Image();photo.onload=draw;photo.src='data:image/png;base64,'+data[sel.value].img
+ time.max=data[sel.value].zones.length/96-1;time.value=0
+}
+function pause(){playing=!playing;$('#play').textContent=playing?'Pause':'Play'}
+sel.onchange=load;level.oninput=draw;time.oninput=()=>{if(playing)pause();draw()}
+$('#play').onclick=pause;$('#transition').onclick=()=>fade=performance.now()
+$('#info').textContent='40 LEDs · '+cad.tilt+'° tilt · '+cad.gap.toFixed(1)+' mm from strip centre to wall · 15 frames/s · 128 × 128 pixels'
+function tick(t){
+ if(fade>=0){
+  const dt=Math.max(0,t-fade),u=Math.max(0,Math.min(1,dt<300?1-dt/300:(dt-550)/450))
+  gain=u*u*(3-2*u);if(dt>=1000)fade=-1;draw()
+ }else if(playing&&t-timer>=1000/15){
+  timer=t-((t-timer)%(1000/15));time.value=(+time.value+1)%(+time.max+1);draw()
+ }
+ requestAnimationFrame(tick)
+}
+// A stable view for comparing screenshots across revisions.
+const options=new URLSearchParams(location.search)
+if(data[Number(options.get('scene'))])sel.value=String(Number(options.get('scene')))
+if(options.has('level'))level.value=options.get('level')
+load()
+if(options.has('frame')){time.value=options.get('frame');pause()}
+requestAnimationFrame(tick)
+</script></html>
