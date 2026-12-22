@@ -9,6 +9,7 @@
 #include <span>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "shared/matrix/halo/protocol.h"
 #include "shared/matrix/halo/sampler.h"
@@ -92,7 +93,7 @@ private:
     std::chrono::steady_clock::time_point next_open_try_{};
     int off_frames_left_ = 0;
     std::atomic<int> power_gain_{255};
-    ZoneSmoother smoother_{0.24f, 0.55f};
+    ZoneSmoother smoother_{0.24f, 0.9f};
 
     int preopened_fd_ = -1;
     std::string preopened_device_;
@@ -101,6 +102,9 @@ private:
     std::atomic<bool> running_open_{false};
     std::mutex status_mutex_;
     std::string last_error_;
+    // What the last frame carried, for GET /halo.
+    std::uint8_t sent_brightness_ = 0;
+    std::vector<Rgb> sent_colors_;
 };
 
 }  // namespace Halo

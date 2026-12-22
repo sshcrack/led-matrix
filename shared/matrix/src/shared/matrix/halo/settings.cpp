@@ -54,6 +54,7 @@ void Settings::sanitize()
     if (!parse_color(color, r, g, b))
         color = defaults.color;
     brightness = std::clamp(brightness, 0, 100);
+    boost = std::clamp(boost, 0, 100);
     led_count = std::clamp(led_count, 1, static_cast<int>(kMaxLeds));
     rotation = std::clamp(rotation, 0, 7);
     first_led = std::clamp(first_led, -1, led_count - 1);
@@ -72,6 +73,8 @@ std::string Settings::validate() const
         return "color must look like #rrggbb";
     if (brightness < 0 || brightness > 100)
         return "brightness must be 0..100";
+    if (boost < 0 || boost > 100)
+        return "boost must be 0..100";
     if (led_count < 1 || led_count > kMaxLeds)
         return "led_count must be 1..200";
     if (rotation < 0 || rotation > 7)
@@ -93,6 +96,7 @@ void to_json(nlohmann::json& j, const Settings& s)
         {"enabled", s.enabled},
         {"mode", s.mode},
         {"brightness", s.brightness},
+        {"boost", s.boost},
         {"color", s.color},
         {"led_count", s.led_count},
         {"device", s.device},
@@ -122,6 +126,7 @@ void from_json(const nlohmann::json& j, Settings& s)
     get("enabled", s.enabled);
     get("mode", s.mode);
     get("brightness", s.brightness);
+    get("boost", s.boost);
     get("color", s.color);
     get("led_count", s.led_count);
     get("device", s.device);

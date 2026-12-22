@@ -1,10 +1,12 @@
 #include "halo_service.h"
 
 #include <fcntl.h>
+#include <fmt/format.h>
 #include <spdlog/spdlog.h>
 #include <termios.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cerrno>
 #include <cstring>
 #include <fstream>
@@ -167,6 +169,9 @@ nlohmann::json Service::status()
     {
         std::lock_guard lock(status_mutex_);
         j["error"] = last_error_.empty() ? nlohmann::json(nullptr) : nlohmann::json(last_error_);
+        auto colors = nlohmann::json::array();
+        for (const auto& c : sent_colors_) colors.push_back(fmt::format("#{:02x}{:02x}{:02x}", c.r, c.g, c.b));
+        j["last_frame"] = {{"brightness", sent_brightness_}, {"colors", std::move(colors)}};
     }
     j["frames_sent"] = frames_sent_.load();
     j["device_open"] = running_open_.load();
@@ -276,6 +281,9 @@ void Service::send(std::uint8_t brightness, int led_count, std::span<const Rgb> 
     const ssize_t written = ::write(fd_, buf, n);
     if (written == static_cast<ssize_t>(n)) {
         ++frames_sent_;
+        std::lock_guard lock(status_mutex_);
+        sent_brightness_ = brightness;
+        sent_colors_.assign(zones.begin(), zones.end());
         return;
     }
     if (written < 0 && (errno == EAGAIN || errno == EWOULDBLOCK))
@@ -338,13 +346,15 @@ void Service::tick()
     ensure_open(s.device);
 
     const auto brightness = static_cast<std::uint8_t>((s.brightness * power_gain_.load(std::memory_order_relaxed) + 50) / 100);
-    Zones zones{};
+    Zones strip{};
     if (s.mode == "fixed") {
         sample_wanted_ = false;
         smoother_.reset();
         Rgb c;
         parse_color(s.color, c.r, c.g, c.b);
-        zones.fill(c);
+        std::array<Light, kEdgeZones> light;
+        light.fill(to_light(c));
+        strip = resample_loop(light, {});
     }
     else {
         Zones latest;
@@ -352,16 +362,15 @@ void Service::tick()
             std::lock_guard lock(zones_mutex_);
             latest = latest_;
         }
+        // Smooth the display's own (perceptual) values, convert afterwards.
         const auto& smoothed = smoother_.step(latest);
-        zones = s.first_led >= 0 ? smoothed : arrange_zones(smoothed, s.rotation, s.reverse);
+        std::array<Light, kEdgeZones> light;
+        std::ranges::transform(smoothed, light.begin(), [&](Rgb c) { return to_light(c, s.boost); });
+        strip = resample_loop(light, s.first_led >= 0 ? layout_from_slot(s.first_led, s.led_count, s.reverse)
+                                                      : layout_from_rotation(s.rotation, s.reverse, s.start_between_zones));
         sample_wanted_.store(true, std::memory_order_relaxed);  // ask for a fresh sample before the next tick
     }
-    if (s.mode == "match" && s.first_led >= 0)
-        send(brightness, s.led_count, align_to_led(zones, s.first_led, s.led_count, s.reverse));
-    else if (s.mode == "match" && s.start_between_zones)
-        send(brightness, s.led_count, start_between_zones(zones));
-    else
-        send(brightness, s.led_count, zones);
+    send(brightness, s.led_count, strip);
 }
 
 void Service::run()

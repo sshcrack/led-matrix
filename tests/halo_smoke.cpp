@@ -166,17 +166,17 @@ void sampling()
         },
         12, 14);
     check(custom_reads == kEdgeZones * 24 && deeper[0] == Rgb{100, 0, 0}, "custom density and depth change the actual samples");
-    check(zones[0] == Rgb{255, 0, 0} && zones[1] == Rgb{255, 0, 0}, "top zones red");
-    check(zones[2] == Rgb{0, 255, 0} && zones[3] == Rgb{0, 255, 0}, "right zones green");
-    check(zones[4] == Rgb{0, 0, 255} && zones[5] == Rgb{0, 0, 255}, "bottom zones blue");
-    check(zones[6] == Rgb{255, 255, 255} && zones[7] == Rgb{255, 255, 255}, "left zones white");
+    const Rgb edges[] = {{255, 0, 0}, {0, 255, 0}, {0, 0, 255}, {255, 255, 255}};
+    // The zones beside a corner also read a few pixels nearer the other edge, so check the inner two per edge.
+    for (int edge = 0; edge < 4; ++edge)
+        for (int part : {1, 2}) check(zones[edge * kZonesPerEdge + part] == edges[edge], "edge colour " + std::to_string(edge));
 
-    // Zone order is clockwise: a bright patch at the top-right only lights zone 1.
+    // Zone order is clockwise: a bright patch on the right half of the top edge lights zones 2 and 3.
     const auto patch = sample_zones(w, h, [&](int x, int y) -> Rgb { return (y < 8 && x >= w / 2) ? Rgb{200, 100, 50} : Rgb{}; });
-    check(patch[1] == Rgb{200, 100, 50} && patch[0] == Rgb{} && patch[2] == Rgb{}, "clockwise zone order");
-    // Bottom-left patch is zone 5 (bottom, clockwise = right to left, second half).
+    check(patch[2] == Rgb{200, 100, 50} && patch[3] == patch[2] && patch[1] == Rgb{} && patch[5] == Rgb{}, "clockwise zone order");
+    // Bottom-left patch is zones 10 and 11 (bottom, clockwise = right to left, second half).
     const auto bl = sample_zones(w, h, [&](int x, int y) -> Rgb { return (y >= h - 8 && x < w / 2) ? Rgb{9, 8, 7} : Rgb{}; });
-    check(bl[5] == Rgb{9, 8, 7} && bl[4] == Rgb{}, "bottom-left is zone 5");
+    check(bl[10] == Rgb{9, 8, 7} && bl[11] == bl[10] && bl[9] == Rgb{} && bl[13] == Rgb{}, "bottom-left zones");
 
     // Odd sizes and tiny panels do not read outside.
     for (auto [sw, sh] : {std::pair{64, 32}, {5, 5}, {200, 7}}) {
@@ -195,22 +195,42 @@ void sampling()
     check(glint.result().b > 220 && glint.result().r < 75, "blue survives white highlights");
     check(sparse.result() == Rgb{16, 0, 0}, "isolated glints stay dim");
     check(neutral.result() == Rgb{60, 60, 60}, "neutral scenes remain neutral");
-    ZoneSmoother adaptive(0.24f, 0.55f);
+    ZoneSmoother adaptive(0.24f, 0.9f);
     Zones cut{};
     adaptive.step(cut);
     cut.fill({255, 255, 255});
     const auto bright = adaptive.step(cut)[0];
-    check(bright.r > 150 && bright.r == bright.g && bright.g == bright.b, "large neutral cuts settle quickly");
+    check(bright.r > 230 && bright.r == bright.g && bright.g == bright.b, "large neutral cuts settle quickly");
     adaptive.reset();
     cut.fill({});
     adaptive.step(cut);
     cut.fill({10, 10, 10});
-    check(adaptive.step(cut)[0].r <= 3, "small fluctuations are damped");
-    Zones id{};
-    for (int i = 0; i < kEdgeZones; ++i) id[i] = {std::uint8_t(i), 0, 0};
-    check(arrange_zones(id, 0, false)[3].r == 3, "identity arrangement");
-    check(arrange_zones(id, 2, false)[0].r == 2 && arrange_zones(id, 2, false)[6].r == 0, "rotation");
-    check(arrange_zones(id, 0, true)[0].r == 7 && arrange_zones(id, 0, true)[7].r == 0, "reverse");
+    check(adaptive.step(cut)[0].r <= 4, "small fluctuations are damped");
+
+    // The panel's CIE1931 curve: half drive is about 19 % light, the ends stay put.
+    const auto near = [](float a, float b, float tolerance = 0.002f) { return std::abs(a - b) < tolerance; };
+    check(near(to_light({255, 255, 255}).g, 1.f) && to_light({}).r == 0 && near(to_light({128, 0, 0}).r, 0.186f), "panel brightness curve");
+    const auto orange = to_light({128, 64, 0}), lifted = to_light({128, 64, 0}, 50);
+    check(lifted.r > 1.5f * orange.r && near(lifted.g / lifted.r, orange.g / orange.r) && lifted.b == 0,
+          "boost lifts dark colours and keeps their hue");
+    check(near(to_light({255, 0, 0}, 100).r, 1.f), "boost never exceeds full drive");
+
+    // LED 0 on the loop: only zone 4 (first of the right edge) is lit.
+    std::array<Light, kEdgeZones> one{};
+    one[4] = {1, 0, 0};
+    const auto zone_centre = [&](int zone, bool reverse) { return resample_loop(one, {(zone + 0.5f) / kEdgeZones, reverse}); };
+    check(zone_centre(4, false)[0].r == 255 && zone_centre(4, false)[1].r == 0 && zone_centre(0, false)[4].r == 255, "clockwise strip");
+    check(zone_centre(6, true)[2].r == 255 && zone_centre(6, true)[1].r == 0, "anticlockwise strip");
+    const auto corner = resample_loop(one, layout_from_slot(10, 40, false));
+    check(corner[0].r == 128 && corner[1].r == 128 && corner[2].r == 0, "a slot on the corner blends both neighbours");
+    check(resample_loop(one, layout_from_slot(39, 40, true))[0].r == 0, "slots next to the seam stay in range");
+
+    // The older settings keep their positions: eighths of the loop, from the middle of the first.
+    check(near(layout_from_rotation(0, false, false).start, 1 / 16.f) && near(layout_from_rotation(6, false, true).start, 14 / 16.f),
+          "rotation layout");
+    check(near(layout_from_rotation(0, true, false).start, 15 / 16.f) && near(layout_from_rotation(0, true, true).start, 14 / 16.f) &&
+              near(layout_from_rotation(2, true, false).start, 19 / 16.f),
+          "reversed rotation layout");
 
     ZoneSmoother sm(0.5f);
     Zones white{};
@@ -229,7 +249,12 @@ void settings()
     Settings d;
     check(!d.enabled && d.mode == "match" && d.led_count == 40 && d.device == "/dev/serial0", "defaults");
     check(d.validate().empty(), "defaults validate");
-    check(d.sample_columns == 8 && d.sample_depth == 6, "old-config sampling defaults");
+    check(d.sample_columns == 8 && d.sample_depth == 6 && d.boost == 50, "old-config sampling defaults");
+    check(Settings(nlohmann::json{{"boost", 130}}).boost == 100, "boost is clamped");
+    check(nlohmann::json(Settings(nlohmann::json{{"boost", 20}}))["boost"] == 20, "boost round trip");
+    Settings bad_boost;
+    bad_boost.boost = -1;
+    check(!bad_boost.validate().empty(), "strict validate rejects boost");
     Settings custom_sampling = nlohmann::json{{"sample_columns", 16}, {"sample_depth", 24}};
     const auto sampling_json = nlohmann::json(custom_sampling);
     check(sampling_json["sample_columns"] == 16 && sampling_json["sample_depth"] == 24, "sampling settings round trip");
@@ -312,7 +337,7 @@ void service_over_pty()
     Settings s;
     s.enabled = true;
     s.mode = "fixed";
-    s.color = "#102030";
+    s.color = "#80ff40";
     s.brightness = 40;
     s.led_count = 36;
     s.device = slave;
@@ -331,7 +356,13 @@ void service_over_pty()
     collect(1000);
     check(frames >= 8 && frames <= 20, "about 15 frames/s in fixed mode (got " + std::to_string(frames) + " in 1 s)");
     check(last.zones == kEdgeZones && last.led_count == 36 && last.brightness == 102, "frame header from settings");
-    check(last.rgb[0] == 0x10 && last.rgb[1] == 0x20 && last.rgb[2] == 0x30 && last.rgb[23] == 0x30, "fixed colour in every zone");
+    const auto fixed = to_light({0x80, 0xff, 0x40});
+    const auto byte = [](float v) { return int(v * 255 + 0.5f); };
+    check(last.rgb[0] == byte(fixed.r) && last.rgb[1] == 255 && last.rgb[2] == byte(fixed.b) && last.rgb[3 * kEdgeZones - 1] == last.rgb[2],
+          "fixed colour in every zone, converted to linear light");
+    const auto sent = svc.status()["last_frame"];
+    check(sent["brightness"] == 102 && sent["colors"].size() == kEdgeZones && sent["colors"][0] == "#2fff0b",
+          "status shows the last frame");
 
     svc.set_power_gain(0);
     collect(220);
@@ -343,36 +374,25 @@ void service_over_pty()
     svc.update_settings(s);
     collect(200);
     Zones red{};
-    red.fill({200, 0, 0});
+    red.fill({255, 0, 0});
     for (int i = 0; i < 30; ++i) {
         svc.submit_zones(red);
         collect(70);
     }
-    check(last.brightness == 255 && last.rgb[0] > 190 && last.rgb[1] == 0, "match mode follows submitted colours");
-    // Start at the left edge midpoint, between the lower and upper left zones.
-    s.rotation = 6;
-    s.start_between_zones = true;
+    check(last.brightness == 255 && last.rgb[0] > 250 && last.rgb[1] == 0, "match mode follows submitted colours");
+    // The strip layout settings take effect: LED 0 at the top-left corner, either way round.
+    Zones top{};
+    for (int i = 0; i < kZonesPerEdge; ++i) top[i] = {255, 0, 0};
+    s.first_led = 0;
     s.led_count = 63;
     svc.update_settings(s);
-    red[6] = {64, 0, 0};
-    red[7] = {192, 0, 0};
-    svc.submit_zones(red);
-    collect(1600);
-    check(last.led_count == 63 && last.zones == kMaxZones && last.rgb[0] == 128 && last.rgb[3] == 192,
-          "midpoint start preserves the original next anchor and configurable LED count");
-
-    // A non-anchor slot takes effect in both directions without moving LED zero.
-    s.first_led = 13;
-    Zones gradient{};
-    for (int i = 0; i < kEdgeZones; ++i) gradient[i].r = static_cast<uint8_t>(i * 30);
-    svc.submit_zones(gradient);
-    svc.update_settings(s);
+    svc.submit_zones(top);
     collect(1500);
-    check(last.zones == kMaxZones && last.rgb[0] == 35 && last.rgb[3] == 50, "selected slot clockwise");
+    check(last.led_count == 63 && last.zones == kMaxZones && last.rgb[3] > 250 && last.rgb[3 * 15] == 0, "selected slot clockwise");
     s.reverse = true;
     svc.update_settings(s);
     collect(300);
-    check(last.rgb[0] == 35 && last.rgb[3] == 20, "reversing the strip preserves the selected slot");
+    check(last.rgb[3] == 0 && last.rgb[3 * 15] > 250, "reversing the strip preserves the selected slot");
     svc.submit_black();
     collect(1500);
     check(last.rgb[0] < 5, "match mode follows the display going dark");

@@ -18,7 +18,7 @@ std::string apply_halo_patch(const json& patch, Halo::Settings& settings)
     for (const auto& [key, value] : patch.items()) {
         if (key != "enabled" && key != "mode" && key != "brightness" && key != "color" && key != "led_count" && key != "device" &&
             key != "rotation" && key != "reverse" && key != "start_between_zones" && key != "sample_columns" && key != "sample_depth" &&
-            key != "first_led")
+            key != "first_led" && key != "boost")
             return "Unknown halo setting: " + key;
         merged[key] = value;
     }
@@ -30,7 +30,7 @@ std::string apply_halo_patch(const json& patch, Halo::Settings& settings)
         !type_ok("device", &json::is_string) || !type_ok("brightness", &json::is_number_integer) ||
         !type_ok("led_count", &json::is_number_integer) || !type_ok("rotation", &json::is_number_integer) ||
         !type_ok("sample_columns", &json::is_number_integer) || !type_ok("sample_depth", &json::is_number_integer) ||
-        !type_ok("first_led", &json::is_number_integer))
+        !type_ok("first_led", &json::is_number_integer) || !type_ok("boost", &json::is_number_integer))
         return "Invalid type for a halo setting";
     Halo::Settings next = merged.get<Halo::Settings>();
     // Sanitizing would silently clamp; validate the raw values instead.
@@ -38,6 +38,7 @@ std::string apply_halo_patch(const json& patch, Halo::Settings& settings)
     raw.enabled = merged["enabled"];
     raw.mode = merged["mode"];
     raw.brightness = merged["brightness"];
+    raw.boost = merged["boost"];
     raw.color = merged["color"];
     raw.led_count = merged["led_count"];
     raw.device = merged["device"];

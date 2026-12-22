@@ -24,16 +24,19 @@ the Pi restores normal output within 20 seconds.
 | `enabled` | `false` | Off sends a short burst of "off" frames, then nothing; the firmware is dark |
 | `mode` | `match` | `fixed` (one colour) or `match` (follow the display's edge colours) |
 | `brightness` | `50` | 0–100 %, independent of the matrix brightness |
-| `color` | `#ffb070` | Colour of `fixed`, `#rrggbb` |
+| `boost` | `50` | 0–100, `match` only: lifts dark display colours without changing their hue. 0 follows the panel's own light, where dark scenes barely light the wall |
+| `color` | `#ffb070` | Colour of `fixed`, `#rrggbb`, shown as the panel would show it |
 | `led_count` | `40` | Strip length, 1–200, sent in every frame (no reflash needed) |
 | `device` | `/dev/serial0` | UART device, 115200 8N1. Only `/dev/serial<N>`, `/dev/ttyAMA<N>`, `/dev/ttyS<N>`, `/dev/ttyUSB<N>`, `/dev/ttyACM<N>` (and `/dev/pts/<N>` for tests) are accepted, and the opened file must be a tty: the daemon opens it as root before the privilege drop |
-| `rotation`, `reverse` | `0`, `false` | Rotate the 8 edge zones / reverse their direction to fit where the strip starts and which way it runs. Zone 0 is the left half of the top edge, going clockwise seen from the front |
-| `start_between_zones` | `false` | Place LED 0 halfway between the first two arranged edge colors. The daemon sends 16 colors in this case, including the original anchors |
-| `first_led` | `-1` | Position of LED 0 among equally spaced slots, numbered clockwise from the top-left corner. `-1` uses the legacy zone alignment. Individual positions shift the Pi's 16 shipped color anchors without a protocol or firmware change |
-| `sample_columns` | `8` | 1–16 samples per row (2–32 pixels per zone) |
+| `rotation`, `reverse` | `0`, `false` | Shift the colours by eighths of the loop / reverse their direction to fit where the strip starts and which way it runs. 0 is the middle of the left half of the top edge, going clockwise seen from the front |
+| `start_between_zones` | `false` | Start another sixteenth of the loop further along the strip |
+| `first_led` | `-1` | Position of LED 0 among equally spaced slots, numbered clockwise from the top-left corner. `-1` uses the legacy zone alignment. Positions shift the 16 colours the Pi sends without a protocol or firmware change |
+| `sample_columns` | `8` | 1–16 samples per row (2–32 pixels per zone, 16 zones) |
 | `sample_depth` | `6` | Inner row depth in display pixels (3–24). The outer row is 2 pixels in. Depths are clamped on small displays |
 
-`GET /halo` returns `{settings, error, device_open, frames_sent}`. The daemon works without any
+`GET /halo` returns `{settings, error, device_open, frames_sent, last_frame}`. `last_frame` holds the brightness
+(0–255) and the 16 colours last written to the UART, starting at LED 0. They are linear strip values, so they
+look darker than the display. If they are colourful while the strip is white, look at the wiring, firmware or strip. The daemon works without any
 UART: on the emulator and dev machines it logs `no UART at …` once and keeps the settings.
 `POST /halo/test` accepts `{"led_count": 1..120}` to run the temporary alignment pattern or
 `{"led_count": 0}` to stop it. Pass a draft `first_led` (0 to count minus one) and
@@ -47,12 +50,17 @@ The sender thread ticks at 15 Hz and, in `match` mode, sets an atomic "sample wa
 render path's single output point, `FrameSink::present()`, calls `Halo::Service::offer()` right after
 `LiveFrame::SnapshotStore::capture_if_requested()`, on the composed canvas that is about to be
 swapped in (post-processing and transitions included). `offer()` is one relaxed atomic load while
-the halo is off or between ticks. When a sample is due it reads 128 pixels (8 zones × 8 positions
-× 2 depths along the edge, middle 75 % of each half edge) with `GetPixel` — at most 15 times a
+the halo is off or between ticks. When a sample is due it reads 256 pixels (16 zones × 8 positions
+× 2 depths along the edge, middle 75 % of each zone) with `GetPixel` — at most 15 times a
 second. Chroma weights favour colourful samples over white highlights. Average peak and
 Rec.709 luma estimate coverage separately, so a lone bright pixel stays dim. Mixed colours
 receive up to 32% chroma expansion. The filter follows small variations slowly (0.24) and
-large cuts faster (up to 0.658 per tick). Fixed colour and alignment markers bypass sampling.
+large cuts faster (up to 0.92 per tick, from a change of 96 out of 255). Fixed colour and alignment markers bypass sampling.
+
+The panel library applies a CIE1931 brightness curve, but a WS2812B is linear. The daemon therefore converts
+the smoothed colours with the same curve (`to_light()`), applies `boost` to the level only, and blends between
+zones in linear light (`resample_loop()`). Without this, a half-value channel gave 50 % light on the strip and
+19 % on the panel, so colours looked washed out. The firmware must not apply a second curve.
 
 The hardware loop arms a 450 ms smoothstep reveal of the first composed image on boot and
 wake. Up to eight black frames can precede it. Standby and orderly termination fade the
@@ -65,7 +73,8 @@ session only after a fresh frame arrives.
 For an offline comparison, run `python scripts/halo-preview/build.py /path/to/assembly-v08.glb /tmp/halo.html`
 with Pillow, a C++23 compiler and the scene preview GIFs present. Append `?scene=1&frame=20&level=35` to pause on a repeatable, zero-based scene and frame. The v0.8 strip centres, frame
 edge and bumper plane come from the CAD export. The preview assumes a 30° outward tilt, 40 LEDs,
-a diffuse wall and equal exposure. It compares sampled colours, not calibrated light output.
+a diffuse wall and equal exposure. It compares the strip colours without and with the brightness curve, not
+calibrated light output.
 
 ## Protocol
 
@@ -75,7 +84,7 @@ One-way, Pi → Pro Micro, 115200 8N1, ≤ 20 frames/s (the daemon sends ~15/s, 
 0xA5 0x5A  LEN  VERSION  BRIGHTNESS  LED_COUNT  ZONES  (R G B)×ZONES  CRC8
 ```
 
-- `LEN` = 4 + 3·ZONES (7…52); `VERSION` = 1; `LED_COUNT` 1…200; `ZONES` 1…16 (the daemon sends 8 or 16).
+- `LEN` = 4 + 3·ZONES (7…52); `VERSION` = 1; `LED_COUNT` 1…200; `ZONES` 1…16 (the daemon sends 16).
 - `CRC8` = CRC-8, polynomial 0x07, init 0, no reflection, over `LEN` and the payload
   (check value for `"123456789"` is `0xF4`).
 - The ZONES colours are key colours spaced evenly around the LED loop; the firmware interpolates
@@ -140,8 +149,9 @@ Other options checked: the `uart1` overlay cannot move RX off GPIO15 (`rxd1_pin=
 GPIO41 belongs to the firmware mailbox, and GPIO33 is the Bluetooth UART's RX), and
 `smp_affinity` cannot keep the interrupt off the refresh core on a Pi 3 (see
 [REFRESH_FLICKER.md](REFRESH_FLICKER.md)). The hardware fix would be to wire the halo to a UART
-whose RX is not a panel line, e.g. a USB serial adapter (`/dev/ttyUSB0`/`ttyACM0`, the Pro Micro's
-own USB port), but with the receiver off there is nothing left to fix.
+whose RX is not a panel line, e.g. a USB serial adapter (`/dev/ttyUSB0`), but with the receiver off
+there is nothing left to fix. The Pro Micro's own USB port does not work for this: the firmware only
+reads `Serial1`. The v0.8 enclosure also leaves no room for a plug in the Pi's USB jacks.
 
 ## Not verified on hardware
 
