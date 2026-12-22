@@ -8,7 +8,7 @@ card's own behaviour on power loss.
 
     tests/powercut_soak.py <host> <results.jsonl> [counts]
 
-<host> is an SSH host with passwordless sudo whose daemon answers on port 8080.
+<host> is an SSH host with passwordless sudo whose daemon answers on port 80.
 counts is "<n>" (n cycles of every state) or "idle=4,update=6,...", states:
     idle      playback only
     settings  POST /brightness_schedule in a loop (fade_minutes counts up)
@@ -217,7 +217,7 @@ def queue_update():
     # Unpack every time: drop the target's folder unless it is what runs now.
     ssh(f'cd /var/lib/led-matrix-app/versions 2>/dev/null && for d in {target}-*; do '
         f'[ -e "$d" ] && [ "versions/$d" != "$(readlink ../current)" ] && sudo -n rm -rf "$d"; done; '
-        f'cd /var/lib/led-matrix/update && printf "%s\\n8080\\n" {DEB_DIR}/led-matrix-{target}_arm64.deb > .request.tmp '
+        f'cd /var/lib/led-matrix/update && printf "%s\\n80\\n" {DEB_DIR}/led-matrix-{target}_arm64.deb > .request.tmp '
         f'&& mv .request.tmp request')
     return current, target
 
@@ -287,7 +287,7 @@ def main():
         print(__doc__)
         return 2
     HOST, path = sys.argv[1], sys.argv[2]
-    API = f'http://{HOST}:8080'
+    API = f'http://{HOST}'
     spec = sys.argv[3] if len(sys.argv) > 3 else '10'
     if '=' in spec:
         counts = {k: int(v) for k, v in (part.split('=') for part in spec.split(','))}

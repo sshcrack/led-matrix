@@ -37,7 +37,7 @@ COUNTER=${COUNTER:-/run/led-matrix/starts}
 MAX_STARTS=${MAX_STARTS:-6}
 RECOVERY_DIR=${RECOVERY_DIR:-/run/led-matrix-recovery}
 DAEMON_USER=${DAEMON_USER:-pi}
-HEALTH_URL=${HEALTH_URL:-http://127.0.0.1:${PORT:-8080}}
+HEALTH_URL=${HEALTH_URL:-http://127.0.0.1:${PORT:-80}}
 
 say() { printf '[launcher] %s\n' "$*" >&2; }
 
@@ -105,11 +105,21 @@ rollback() { # <reason>
 }
 
 api_get() { # <path>; authenticates like the web UI when an API token is set
-    if [[ -n ${LED_MATRIX_API_TOKEN:-} ]]; then
-        curl --noproxy '*' -fsS --max-time 3 -H @<(printf 'X-Api-Token: %s\n' "$LED_MATRIX_API_TOKEN") "$HEALTH_URL$1"
-    else
-        curl --noproxy '*' -fsS --max-time 3 "$HEALTH_URL$1"
-    fi
+    local base bases=("$HEALTH_URL")
+    # The default port changed from 8080 to 80 in 1.25. An update or a rollback
+    # can cross that change, so a version on the other default counts as well.
+    case $HEALTH_URL in
+        *:80) bases+=("${HEALTH_URL%:80}:8080") ;;
+        *:8080) bases+=("${HEALTH_URL%:8080}:80") ;;
+    esac
+    for base in "${bases[@]}"; do
+        if [[ -n ${LED_MATRIX_API_TOKEN:-} ]]; then
+            curl --noproxy '*' -fsS --max-time 3 -H @<(printf 'X-Api-Token: %s\n' "$LED_MATRIX_API_TOKEN") "$base$1" && return 0
+        else
+            curl --noproxy '*' -fsS --max-time 3 "$base$1" && return 0
+        fi
+    done
+    return 1
 }
 
 # Runs next to the service (same cgroup, so it dies with it). Once the API

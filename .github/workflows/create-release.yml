@@ -186,6 +186,8 @@ jobs:
   # fixed name, so releases/latest/download/led-matrix-imager.json always points
   # at the newest image.
   image:
+    # Without always(), a reused (skipped) build would skip the image as well.
+    if: always() && needs.create-release.result == 'success'
     needs: [prepare, create-release]
     uses: ./.github/workflows/pi-image.yml
     with:
@@ -193,6 +195,7 @@ jobs:
       package-run-id: ${{ needs.prepare.outputs.reuse_run_id || github.run_id }}
 
   publish-image:
+    if: always() && needs.image.result == 'success'
     runs-on: ubuntu-latest
     needs: [prepare, image]
     steps:

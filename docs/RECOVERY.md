@@ -24,7 +24,7 @@ only) when the real environment file on the data partition is gone.
 
 ## The recovery page
 
-`http://<ip>:8080/` serves the page. The API needs the same token as normally
+`http://<ip>/` serves the page. The API needs the same token as normally
 (`LED_MATRIX_API_TOKEN`; the page asks for it).
 
 | Button | What happens |

@@ -8,6 +8,7 @@
 #include <nlohmann/json.hpp>
 
 #include "hardware/panel_options.h"
+#include "server_port.h"
 #include "shared/common/utils/durable_file.h"
 #include "shared/matrix/server/server_utils.h"
 
@@ -95,8 +96,7 @@ std::unique_ptr<Server::router_t> Server::add_hardware_routes(std::unique_ptr<ro
         std::error_code ec;
         fs::create_directories(hardware_dir(), ec);
         // The helper checks the restarted daemon on this port.
-        const char* port = std::getenv("PORT");
-        const json request = {{"options", PanelHardware::to_json(*options)}, {"port", port ? port : "8080"}};
+        const json request = {{"options", PanelHardware::to_json(*options)}, {"port", std::to_string(ServerPort::from_env())}};
         if (!DurableFile::replace(hardware_dir() / "request.json", request.dump(2) + "\n", &error))
             return reply_with_error(req, "Could not queue the change: " + error, restinio::status_internal_server_error());
         spdlog::info("Panel hardware change queued: {}", PanelHardware::to_flags(*options));

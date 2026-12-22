@@ -1,6 +1,6 @@
 #!/bin/bash
 # Root side of the panel hardware settings (#233). The unprivileged daemon
-# writes $DIR/request.json ({"options": {...}, "port": "8080"});
+# writes $DIR/request.json ({"options": {...}, "port": "80"});
 # led-matrix-hardware.path starts this script, which
 #   1. validates the options again (same whitelist as src_matrix/hardware/panel_options.cpp),
 #   2. rewrites MATRIX_OPTS in /etc/default/led-matrix: the managed --led-* flags
@@ -46,8 +46,8 @@ request=$(jq -c . <"$REQUEST" 2>/dev/null) || request=
 rm -f "$REQUEST"
 [[ -n $request ]] && jq -e '.options | type == "object"' <<<"$request" >/dev/null || fail "The request is not valid JSON with options"
 
-port=$(jq -r '.port // "8080" | tostring' <<<"$request")
-[[ $port =~ ^[1-9][0-9]{0,4}$ ]] && ((port <= 65535)) || port=8080
+port=$(jq -r '.port // "80" | tostring' <<<"$request")
+[[ $port =~ ^[1-9][0-9]{0,4}$ ]] && ((port <= 65535)) || port=80
 HEALTH_URL=${HEALTH_URL:-http://127.0.0.1:$port}
 
 # --- Validation (keep in sync with panel_options.cpp) -------------------------------

@@ -41,7 +41,7 @@ private:
 #endif
 
     bool is_debugging_ = false;
-    uint16_t port_ = 8080;
+    uint16_t port_ = 0;
 
     std::unique_ptr<rgb_matrix::RGBMatrixBase> matrix_;
     // Declared after matrix_: it reads the matrix, so it is destroyed first.

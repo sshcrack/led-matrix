@@ -49,6 +49,6 @@ producer; the old band-only packet description no longer applies.
 ## Installation
 
 Install the [desktop app](../../README.md#desktop-app), set the matrix hostname
-and API port (default `8080`), then connect and select the system-output capture
+and API port (default `80`), then connect and select the system-output capture
 device in the AudioVisualizer tab. Analysis packets use UDP port `8888`; that is
 separate from the app's API/WebSocket connection port.
