@@ -51,24 +51,26 @@ using json = nlohmann::json;
 using Plugins::PluginManager;
 
 namespace {
-    // rpi-rgb-led-matrix pins its SCHED_FIFO refresh thread to this core.
-    constexpr int refresh_cpu = 3;
+// rpi-rgb-led-matrix pins its SCHED_FIFO refresh thread to this core.
+constexpr int refresh_cpu = 3;
 
-    bool cpu_list_contains(const string &list, int cpu)
-    {
-        stringstream stream(list);
-        string range;
-        while (getline(stream, range, ',')) {
-            try {
-                const auto dash = range.find('-');
-                const int first = stoi(range.substr(0, dash));
-                const int last = dash == string::npos ? first : stoi(range.substr(dash + 1));
-                if (cpu >= first && cpu <= last)
-                    return true;
-            } catch (...) {}
+bool cpu_list_contains(const string& list, int cpu)
+{
+    stringstream stream(list);
+    string range;
+    while (getline(stream, range, ',')) {
+        try {
+            const auto dash = range.find('-');
+            const int first = stoi(range.substr(0, dash));
+            const int last = dash == string::npos ? first : stoi(range.substr(dash + 1));
+            if (cpu >= first && cpu <= last)
+                return true;
         }
-        return false;
+        catch (...) {
+        }
     }
+    return false;
+}
 
     /// Visible flicker on the Pi is almost always the refresh thread losing its
     /// core, not blank frames. The library already pins the refresh thread to
@@ -146,7 +148,7 @@ namespace {
 #endif
         Diagnostics::RuntimeDiagnostics::instance().set_hardware_state(std::move(state));
     }
-}
+    }  // namespace
 
 // ---------------------------------------------------------------------------
 // Emulator-only helpers
