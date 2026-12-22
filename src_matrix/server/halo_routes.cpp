@@ -81,6 +81,17 @@ std::unique_ptr<Server::router_t> Server::add_halo_routes(std::unique_ptr<router
                 return reply_with_error(req, "Test direction must be a boolean");
             alignment.reverse = reverse->get<bool>();
         }
+        if (const auto step = request.find("step"); step != request.end()) {
+            // Unknown names would convert to the first entry.
+            alignment.step = step->get<Halo::TestStep>();
+            if (json(alignment.step) != *step)
+                return reply_with_error(req, "Unknown test step");
+        }
+        if (const auto protocol = request.find("protocol"); protocol != request.end()) {
+            if (*protocol != 1 && *protocol != 2)
+                return reply_with_error(req, "Test protocol must be 1 or 2");
+            alignment.protocol = protocol->get<int>();
+        }
         auto& service = Halo::Service::instance();
         service.test_alignment(alignment);
         return reply_with_json(req, service.status());

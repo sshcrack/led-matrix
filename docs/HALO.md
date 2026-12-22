@@ -7,17 +7,18 @@ the daemon talks to the Pro Micro over a one-way UART from the Pi (GPIO14 TX). W
 ## Settings
 
 `config.json` → `halo`, `GET/POST /halo` (partial update, same cross-origin and token rules as
-every route), and a card on the web UI Integrations page. Open **Set up halo strip** to enter the count
-(1–200; firmware version 1 stops at 120), select LED 0 on the clickable perimeter, and set the
-direction as seen from the front. The diagram spaces one dot per configured LED around
-the frame. **Display sampling** adjusts the density and depth on the next sampled frame.
+every route), and a card on the web UI Integrations page. **Set up halo strip** opens a guide.
+Each step shows one thing on the strip, as seen from the front:
 
-Opening setup starts alignment automatically. Red marks the strip's physical LED 0,
-green shows the wiring direction, and blue shows where the current selection places the
-top-left corner. Click a dot to move the blue light toward that physical corner. LED
-count and direction also preview immediately. Save to keep the layout. The browser
-renews the test while setup is open and stops it on close. If the browser disconnects,
-the Pi restores normal output within 20 seconds.
+1. **LED count** (1–200; firmware version 1 stops at 120): every LED glows, the last one is orange.
+2. **First LED**: only LED 0 is lit. Select the dot where it sits.
+3. **Direction**: a light runs along the strip from LED 0.
+4. **Check**: top red, right green, bottom blue, left yellow. The colours must change at the corners.
+
+With protocol 2 (strips up to 60 LEDs) the patterns address exact LEDs. Protocol 1 and longer strips
+blend neighbouring LEDs. **Advanced** holds the firmware version and the display sampling. Save to keep
+the layout. The browser renews the test while the guide is open and stops it on close. If the browser
+disconnects, the Pi restores normal output within 20 seconds.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -39,11 +40,13 @@ the Pi restores normal output within 20 seconds.
 (0–255) and the colours last written to the UART, starting at LED 0. They are linear strip values, so they
 look darker than the display. If they are colourful while the strip is white, look at the wiring, firmware or strip. The daemon works without any
 UART: on the emulator and dev machines it logs `no UART at …` once and keeps the settings.
-`POST /halo/test` accepts `{"led_count": 1..200}` to run the temporary alignment pattern or
-`{"led_count": 0}` to stop it. Pass a draft `first_led` (0 to count minus one) and
-`reverse` (boolean) to include the moving blue corner reference. With just a count,
-the original white and green test remains available. `GET /halo` includes `test_active`
-and `test_first_led` (-1 when no position is under test). The test never writes the configuration.
+`POST /halo/test` accepts `{"led_count": 1..200}` to run a temporary setup pattern or
+`{"led_count": 0}` to stop it. `step` picks the pattern (`count`, `start`, `direction` or `sides`), and
+the drafts `first_led` (0 to count minus one), `reverse` (boolean) and `protocol` (1 or 2, default the
+saved one) apply to it. Without `step`, the older combined markers are shown: LED 0, direction in green
+and, with `first_led`, the top-left corner in blue. `GET /halo` includes `test_active`, `test_step`
+(null when idle) and `test_first_led` (-1 when no position is under test). The test never writes the
+configuration.
 
 ## How `match` works (and what it costs)
 

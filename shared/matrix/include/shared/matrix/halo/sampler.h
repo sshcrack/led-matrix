@@ -193,6 +193,50 @@ inline Zones resample_loop(const std::array<Light, kEdgeZones>& zones, StripLayo
     return out;
 }
 
+/// Patterns of the setup guide. Each step shows one thing, so markers never mix.
+enum class TestStep : std::uint8_t {
+    markers,    ///< LED 0, direction and corner together (requests without a step)
+    count,      ///< every LED glows, the last one is orange
+    start,      ///< only LED 0
+    direction,  ///< a light runs along the strip from LED 0
+    sides,      ///< one colour per side of the frame
+};
+
+/// Side colours of TestStep::sides, clockwise from the top. The web UI draws the same ones.
+inline constexpr std::array<Rgb, 4> kSideColors{{{255, 0, 0}, {0, 255, 0}, {0, 0, 255}, {255, 140, 0}}};
+
+/// Colour `index` of `count` evenly spaced ones along a strip of `led_count` LEDs. `first_led`
+/// is the slot of LED 0, clockwise from the top-left corner; `tick` moves the running light.
+inline Rgb test_color(TestStep step, int index, int count, int led_count, int first_led, bool reverse, unsigned tick)
+{
+    switch (step) {
+        case TestStep::count:
+            return index == count - 1 ? Rgb{255, 90, 0} : Rgb{50, 50, 50};
+        case TestStep::start:
+            return index == 0 ? Rgb{255, 255, 255} : Rgb{};
+        case TestStep::direction: {
+            constexpr int kLapTicks = 60;  // 4 s
+            const float head = float(tick % kLapTicks) * float(count) / kLapTicks;
+            float behind = head - float(index);
+            if (behind < 0)
+                behind += float(count);
+            const float glow = std::max(0.f, 1.f - behind / std::max(1.f, float(count) / 6.f));
+            const auto v = static_cast<std::uint8_t>(255.f * glow * glow);
+            return {v, v, v};
+        }
+        case TestStep::sides: {
+            // Whole numbers, so a colour changes exactly at the corner.
+            const int loop = led_count * count;
+            const int along = index * led_count;
+            const int pos = ((first_led * count + (reverse ? -along : along)) % loop + loop) % loop;
+            return kSideColors[4 * pos / loop];
+        }
+        case TestStep::markers:
+            break;
+    }
+    return {};
+}
+
 /// Exponential smoothing towards the latest sample (called once per send tick).
 class ZoneSmoother {
 public:

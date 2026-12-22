@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { HaloSettings } from './HaloCard'
 
+/** What the strip shows: one thing per step of the setup guide. */
+export type HaloTestStep = 'count' | 'start' | 'direction' | 'sides'
+
 export interface HaloAlignmentLayout {
   led_count: number
   first_led?: number
   reverse?: boolean
+  step?: HaloTestStep
+  protocol?: number
 }
 
 export const wrap = (position: number, count: number) => (position % count + count) % count
@@ -17,7 +22,10 @@ export function initialHaloAlignment(settings: HaloSettings) {
   const initialSlot = settings.first_led !== undefined && settings.first_led >= 0
     ? Math.round(settings.first_led * initialCount / settings.led_count)
     : Math.round((legacyAnchor + legacyMidpoint + 1) * initialCount / 16)
-  return { led_count: initialCount, first_led: wrap(initialSlot, initialCount), reverse: settings.reverse }
+  return {
+    led_count: initialCount, first_led: wrap(initialSlot, initialCount), reverse: settings.reverse,
+    step: 'count' as HaloTestStep,
+  }
 }
 
 // The daemon lease expires after 20 seconds even if a browser loses its connection.

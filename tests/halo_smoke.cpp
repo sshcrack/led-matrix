@@ -489,6 +489,33 @@ void settings()
     check(!old.get<ConfigData::Root>().halo.enabled, "old config without halo keeps it off");
 }
 
+void test_steps()
+{
+    // Every side gets its own colour, exactly up to the corner, whichever way the strip runs.
+    for (const int leds : {16, 40, 63, 200})
+        for (const bool reverse : {false, true})
+            for (const int first : {0, 1, leds / 4, leds - 1})
+                for (int i = 0; i < leds; ++i) {
+                    const int slot = ((first + (reverse ? -i : i)) % leds + leds) % leds;
+                    const Rgb c = test_color(TestStep::sides, i, leds, leds, first, reverse, 0);
+                    const Rgb want = kSideColors[4 * slot / leds];
+                    if (c.r != want.r || c.g != want.g || c.b != want.b) {
+                        check(false, "side colour of LED " + std::to_string(i) + "/" + std::to_string(leds));
+                        return;
+                    }
+                }
+    // The running light starts at LED 0 and moves towards higher LEDs.
+    const auto brightest = [](unsigned tick) {
+        int best = 0;
+        for (int i = 1; i < 40; ++i)
+            if (test_color(TestStep::direction, i, 40, 40, 0, false, tick).r >
+                test_color(TestStep::direction, best, 40, 40, 0, false, tick).r)
+                best = i;
+        return best;
+    };
+    check(brightest(0) == 0 && brightest(15) == 10 && brightest(45) == 30 && brightest(60) == 0, "the running light laps the strip");
+}
+
 std::vector<std::uint8_t> read_available(int fd, int wait_ms)
 {
     std::vector<std::uint8_t> out;
@@ -635,6 +662,24 @@ void service_over_pty()
     svc.test_alignment({.led_count = 60, .first_led = 15, .reverse = true});
     collect(250);
     check(last.rgb[3 * 8 + 2] == 0 && last.rgb[3 * 4 + 2] == 255, "reverse follows the draft direction");
+    // The setup guide shows one thing per step, on exact LEDs with protocol 2.
+    const auto lit = [&](int i) { return std::array<int, 3>{last.rgb[3 * i], last.rgb[3 * i + 1], last.rgb[3 * i + 2]}; };
+    const auto dark = [&](int i) { return lit(i) == std::array<int, 3>{}; };
+    svc.test_alignment({.led_count = 40, .step = TestStep::count, .protocol = 2});
+    collect(250);
+    check(last.version == kVersion2 && last.zones == 40 && lit(39)[0] == 255 && lit(39)[2] == 0 && lit(38)[0] == lit(38)[2] && !dark(0),
+          "count step: all LEDs glow and the last one is orange");
+    svc.test_alignment({.led_count = 40, .step = TestStep::start, .protocol = 2});
+    collect(250);
+    check(lit(0) == std::array<int, 3>{255, 255, 255} && dark(1) && dark(39) && dark(20), "start step: only LED 0");
+    svc.test_alignment({.led_count = 40, .first_led = 0, .reverse = true, .step = TestStep::sides, .protocol = 2});
+    collect(250);
+    check(lit(0)[0] == 255 && lit(0)[2] == 0 && lit(1)[1] > 0 && lit(10)[0] == 255 && lit(11)[2] == 255 && lit(39)[1] == 0,
+          "sides step: no blend at LED 0 when it sits in the corner");
+    check(svc.status()["test_step"] == "sides", "status names the step");
+    svc.test_alignment({.led_count = 40, .step = TestStep::start, .protocol = 1});
+    collect(250);
+    check(last.version != kVersion2 && last.zones == kMaxZones && lit(0)[0] == 255 && dark(1), "steps also work with protocol 1");
     svc.test_alignment({});
     collect(250);
     check(svc.status()["test_active"] == false && last.led_count == 63 && last.brightness == 0,
@@ -717,6 +762,7 @@ void mini_uart()
 
 int main()
 {
+    test_steps();
     protocol();
     protocol_v2();
     firmware();
