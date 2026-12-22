@@ -12,7 +12,7 @@
 
 int main()
 {
-    constexpr int Size = 360, Leds = 40, Panel = 192;            // px; the panel is 384 mm wide
+    constexpr int Size = 360, Leds = 40, Panel = 192;              // px; the panel is 384 mm wide
     constexpr float Mm = 384.f / Panel, Edge = 200, Radius = 193;  // half frame width, strip distance (mm)
     constexpr float Gap = 24, Pitch = 1000.f / 30, Tilt = 30 * 3.14159265f / 180;
     constexpr float Level = 0.5f, Exposure = 1250 * 220;
@@ -23,9 +23,11 @@ int main()
                 constexpr int Nx[4] = {0, 1, 0, -1}, Ny[4] = {-1, 0, 1, 0};
                 const int nx = Nx[i / 10], ny = Ny[i / 10];
                 const float along = (static_cast<float>(i % 10) - 4.5f) * Pitch;
-                const float dx = (x + 0.5f - Size / 2) * Mm - (nx * Radius - ny * along), dy = (y + 0.5f - Size / 2) * Mm - (ny * Radius + nx * along);
+                const float dx = (x + 0.5f - Size / 2) * Mm - (nx * Radius - ny * along),
+                            dy = (y + 0.5f - Size / 2) * Mm - (ny * Radius + nx * along);
                 const float d2 = dx * dx + dy * dy + Gap * Gap;
-                weights[y * Size + x][i] = std::max(0.f, Gap * std::cos(Tilt) + (dx * nx + dy * ny) * std::sin(Tilt)) * Gap / (d2 * d2) * Exposure;
+                weights[y * Size + x][i] =
+                    std::max(0.f, Gap * std::cos(Tilt) + (dx * nx + dy * ny) * std::sin(Tilt)) * Gap / (d2 * d2) * Exposure;
             }
     std::vector<std::uint8_t> picture(128 * 128 * 3), out(2 * Size * Size * 3);
     std::array<std::uint8_t, 2 * Leds * 3> led{};

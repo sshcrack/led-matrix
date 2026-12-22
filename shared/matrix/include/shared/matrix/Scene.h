@@ -1,24 +1,25 @@
 #pragma once
 
-#include "shared/matrix/execution_mode.h"
-
-#include "nlohmann/json.hpp"
-#include "fmt/format.h"
-#include "led-matrix.h"
-#include <spdlog/spdlog.h>
-#include <vector>
-#include <shared/matrix/plugin/property.h>
 #include <shared/common/utils/utils.h>
+#include <shared/matrix/halo/layer.h>
+#include <shared/matrix/input_ids.h>
 #include <shared/matrix/plugin/PropertyMacros.h>
 #include <shared/matrix/plugin/TransitionNameProperty.h>
-#include <shared/matrix/scene_runtime.h>
-#include <shared/matrix/scene_descriptor.h>
-#include <shared/matrix/input_ids.h>
+#include <shared/matrix/plugin/property.h>
 #include <shared/matrix/preview.h>
-#include <shared/matrix/halo/layer.h>
+#include <shared/matrix/scene_descriptor.h>
+#include <shared/matrix/scene_runtime.h>
+#include <spdlog/spdlog.h>
+
 #include <chrono>
 #include <optional>
 #include <unordered_map>
+#include <vector>
+
+#include "fmt/format.h"
+#include "led-matrix.h"
+#include "nlohmann/json.hpp"
+#include "shared/matrix/execution_mode.h"
 
 using rgb_matrix::FrameCanvas;
 using rgb_matrix::RGBMatrix;

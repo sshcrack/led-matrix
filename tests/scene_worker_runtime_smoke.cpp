@@ -148,8 +148,8 @@ int main()
         runtime.apply_state({{"halo_layer", true}});
         runtime.sequence = 7;
         const auto light = runtime.halo_light(t0);
-        check(light && light->session == 1 && light->sequence == 7 && light->rgb.size() == Halo::kLayerSamples * 3 && light->rgb[0] == 128 &&
-                  light->rgb[1] == 0,
+        check(light && light->session == 1 && light->sequence == 7 && light->rgb.size() == Halo::kLayerSamples * 3 &&
+                  light->rgb[0] == 128 && light->rgb[1] == 0,
               "the halo layer follows the scene");
         check(!runtime.halo_light(t0 + 20ms) && runtime.halo_light(t0 + 70ms), "halo layers are rate limited");
         runtime.apply_state({{"target_fps", 30}});

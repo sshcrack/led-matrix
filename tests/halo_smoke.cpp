@@ -754,7 +754,8 @@ void layers()
           "layer: a light wraps around the corner");
     Layer burst;
     burst.light_near({0.2f, 0.1f}, 0.5f, {0, 0, 255}, 0.5f);
-    check(burst.at(0.05f).b > 0.4f && burst.at(0.375f).b == 0 && burst.at(0.625f).b == 0, "layer: only the frame nearby catches a point light");
+    check(burst.at(0.05f).b > 0.4f && burst.at(0.375f).b == 0 && burst.at(0.625f).b == 0,
+          "layer: only the frame nearby catches a point light");
 
     // The strip layout only changes which LED shows a position.
     Zones edge{};

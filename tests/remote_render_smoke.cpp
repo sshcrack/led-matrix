@@ -1,20 +1,20 @@
-#include <shared/matrix/frame_stream.h>
-#include <shared/matrix/halo/layer.h>
-#include <thread>
-#include <cmath>
 #include <emulator.h>
 #include <led-matrix.h>
 #include <shared/common/remote_render_protocol.h>
 #include <shared/matrix/Scene.h>
 #include <shared/matrix/diagnostics.h>
+#include <shared/matrix/frame_stream.h>
+#include <shared/matrix/halo/layer.h>
 #include <shared/matrix/media_artwork_state.h>
 #include <shared/matrix/remote_render.h>
 
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <iostream>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../plugins/RenderOffload/matrix/RenderOffloadPlugin.h"
@@ -363,7 +363,8 @@ int main(int argc, char **argv)
                 return false;
             return transport.on_udp_packet(RemoteRenderProtocol::PluginId, payload.data(), payload.size());
         };
-        if (RemoteRender::copy_halo_layer(*wanted, layer) || !deliver_halo(*wanted, 5, 128) || !RemoteRender::copy_halo_layer(*wanted, layer))
+        if (RemoteRender::copy_halo_layer(*wanted, layer) || !deliver_halo(*wanted, 5, 128) ||
+            !RemoteRender::copy_halo_layer(*wanted, layer))
             return 39;
         if (std::abs(layer.at(0.25f).r - 0.252f) > 0.01f || layer.at(0.75f).r != 0 || layer.at(0.25f).g != 0) {
             std::cerr << "halo layer did not survive the transport\n";

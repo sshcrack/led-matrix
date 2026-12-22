@@ -13,7 +13,9 @@
 
 namespace rgb_matrix { class FrameCanvas; }
 namespace Scenes { class Scene; }
-namespace Halo { class Layer; }
+namespace Halo {
+class Layer;
+}
 
 namespace RemoteRender {
 

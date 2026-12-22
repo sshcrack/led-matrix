@@ -244,7 +244,8 @@ int main()
     offloaded->force_render_quality_scale(0.5f);
     worker.available = worker.sends_halo = true;
     play(offloaded, 900);
-    check(led()[0] == 0 && led()[1] > 110 && offloaded->painted == 0, "a desktop-rendered scene uses the worker's layer, painted " + std::to_string(offloaded->painted));
+    check(led()[0] == 0 && led()[1] > 110 && offloaded->painted == 0,
+          "a desktop-rendered scene uses the worker's layer, painted " + std::to_string(offloaded->painted));
     const int blue_painted = blue->painted;
     (void)engine.render_transition_phase(offloaded, blue, first, second, canvas, 32, 32, 600, "blend", 0, {});
     check(blue->painted == blue_painted && led()[1] > 110 && led()[2] == 0, "a desktop transition keeps showing the worker's layers");
@@ -252,7 +253,8 @@ int main()
     // An older worker sends no layer: plain edge colours, not the frozen local state.
     worker.sends_halo = false;
     play(offloaded, 900);
-    check(led() == std::array<int, 3>{} && offloaded->painted == 0, "an older worker falls back to the edge colours, painted " + std::to_string(offloaded->painted));
+    check(led() == std::array<int, 3>{} && offloaded->painted == 0,
+          "an older worker falls back to the edge colours, painted " + std::to_string(offloaded->painted));
 
     // Fixed colour and the setup test win over a layer.
     worker.available = false;

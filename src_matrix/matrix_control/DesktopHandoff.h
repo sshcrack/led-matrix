@@ -13,7 +13,9 @@
 
 namespace rgb_matrix { class FrameCanvas; }
 namespace Scenes { class Scene; }
-namespace Halo { class Layer; }
+namespace Halo {
+class Layer;
+}
 
 /// Port to the desktop scene worker. Production: `DesktopLink::remote_render()`
 /// (the RemoteRender transport); tests supply an in-memory worker.
