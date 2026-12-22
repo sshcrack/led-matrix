@@ -10,17 +10,19 @@ import { useApiUrl } from '~/components/apiUrl/apiUrlContext'
  */
 const REQUEST_TIMEOUT_MS = 8000
 
-export function useResource<T>(path: string | null, opts: { pollMs?: number } = {}) {
+export function useResource<T>(path: string | null, opts: { pollMs?: number; retryMs?: number } = {}) {
   const apiUrl = useApiUrl()
   const [data, setData] = useState<T | null>(null)
   const [error, setError] = useState<Error | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [lastOk, setLastOk] = useState<number | null>(null)
   const seq = useRef(0)
+  const pending = useRef(false)
 
   const load = useCallback(async (signal?: AbortSignal) => {
     if (!apiUrl || !path) return
     const mine = ++seq.current
+    pending.current = true
     // A matrix that dropped off the network can leave a request hanging; give up so the UI can say so.
     const timeout = new AbortController()
     const timer = window.setTimeout(() => timeout.abort(), REQUEST_TIMEOUT_MS)
@@ -38,7 +40,7 @@ export function useResource<T>(path: string | null, opts: { pollMs?: number } = 
     } finally {
       window.clearTimeout(timer)
       signal?.removeEventListener('abort', onAbort)
-      if (mine === seq.current) setLoaded(true)
+      if (mine === seq.current) { pending.current = false; setLoaded(true) }
     }
   }, [apiUrl, path])
 
@@ -49,19 +51,27 @@ export function useResource<T>(path: string | null, opts: { pollMs?: number } = 
     return () => controller.abort()
   }, [load])
 
-  const pollMs = opts.pollMs
+  // Only retry one-shot catalogue reads after a failure. Never replay a mutation.
+  const pollMs = opts.pollMs ?? (error ? opts.retryMs : undefined)
   useEffect(() => {
     if (!pollMs) return
-    const id = window.setInterval(() => { if (document.visibilityState === 'visible') void load() }, pollMs)
+    // A six-second poll must not supersede every eight-second timeout.
+    const id = window.setInterval(() => {
+      if (!pending.current && document.visibilityState === 'visible') void load()
+    }, pollMs)
     return () => window.clearInterval(id)
   }, [pollMs, load])
 
   // Coming back online (or to the tab) should not wait for the next poll tick.
   useEffect(() => {
     if (!pollMs) return
-    const retry = () => { void load() }
+    const retry = () => { if (document.visibilityState === 'visible') void load() }
     window.addEventListener('online', retry)
-    return () => window.removeEventListener('online', retry)
+    document.addEventListener('visibilitychange', retry)
+    return () => {
+      window.removeEventListener('online', retry)
+      document.removeEventListener('visibilitychange', retry)
+    }
   }, [pollMs, load])
 
   const refresh = useCallback(() => load(), [load])

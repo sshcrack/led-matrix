@@ -59,6 +59,8 @@ public:
     }
     /// The display is blanked (matrix turned off): match mode follows to black.
     void submit_black();
+    // Display lifecycle only. Alignment tests deliberately bypass the envelope.
+    void set_power_gain(int gain) { power_gain_.store(std::clamp(gain, 0, 255), std::memory_order_relaxed); }
     /// Latest edge colours; also what offer() stores. Public for tests.
     void submit_zones(const Zones& zones);
 
@@ -89,7 +91,8 @@ private:
     std::string fd_device_;
     std::chrono::steady_clock::time_point next_open_try_{};
     int off_frames_left_ = 0;
-    ZoneSmoother smoother_{0.35f};
+    std::atomic<int> power_gain_{255};
+    ZoneSmoother smoother_{0.24f, 0.55f};
 
     int preopened_fd_ = -1;
     std::string preopened_device_;

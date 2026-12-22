@@ -138,6 +138,7 @@ void DesktopHandoff::begin_scene(const Scenes::Scene& scene, int width, int heig
     height_ = height;
     budget_ms_ = frame_budget_ms(scene);
     placement_ = RenderPlacement{};
+    reconnect_scene_ = false;
     transition_.reset();
     incoming_.reset();
 
@@ -179,7 +180,17 @@ DesktopHandoff::FrameSource DesktopHandoff::scene_frame(rgb_matrix::FrameCanvas*
 {
     if (placement_.has_session() && !link_.worker_available(scene_->get_name())) {
         placement_.worker_lost();
+        stop();  // A reconnected worker needs a fresh session, even for the same scene.
+        reconnect_scene_ = true;
         report("desktop scene worker became unavailable; immediate local fallback");
+    }
+    else if (reconnect_scene_ && offloadable(*scene_, link_)) {
+        request_scene_desktop();
+        if (placement_.has_session()) {
+            reconnect_scene_ = false;
+            reason_ = "desktop reconnected; keep rendering locally until the first fresh frame";
+            report(reason_);
+        }
     }
     if (const auto session = placement_.session()) {
         link_.publish_runtime_state(*session);

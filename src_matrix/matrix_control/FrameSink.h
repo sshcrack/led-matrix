@@ -20,13 +20,21 @@ using rgb_matrix::RGBMatrixBase;
 /// applies the scheduled brightness, swaps the canvas onto the matrix, calls
 /// the presenter hook and records presentation diagnostics. SceneRenderer and
 /// TransitionEngine both present through it, so they cannot drift apart, and
-/// the frame on the panel (`visible()`) is tracked in the same place it changes.
+/// the composition used for transitions (`visible()`) is tracked in the same place it changes.
 ///
-/// Render thread only. Live capture stays pull-based: without an outstanding
-/// viewer request the snapshot store reads no pixels and takes no lock.
+/// Render thread only. Live capture stays pull-based: ordinary frames incur no extra
+/// read for power transitions. Wake and sleep snapshot the source once.
 class FrameSink {
 public:
     FrameSink(RGBMatrixBase* matrix, TimeSource* time_source, PostProcessor* post_processor, MatrixPresenter* presenter);
+
+    // Only the hardware loop arms this. Preset changes use normal transitions.
+    void arm_wake()
+    {
+        wake_attempts_ = 8;
+        next_brightness_check_ms_ = 0;
+    }
+    void fade_out();
 
     /// Supplies the desired panel brightness in percent, or -1 to leave it untouched.
     /// Polled at most once per second from the render thread.
@@ -53,6 +61,10 @@ private:
     int warmth_ = 0;
     FrameCanvas* spare_ = nullptr;
     std::vector<uint8_t> rgb_;
+    FrameCanvas* shown_ = nullptr;  // Actual panel image, including night warmth.
+    FrameCanvas* scratch_ = nullptr;
+    int wake_attempts_ = 0;
+    bool fade(FrameCanvas* source, bool rising);
     tmillis_t next_brightness_check_ms_ = 0;
     /// Present while a brightness schedule controls the panel. `restore_to`
     /// is the brightness from before the takeover, restored when it ends.
@@ -62,5 +74,5 @@ private:
     };
     std::optional<BrightnessTakeover> brightness_takeover_;
 
-    void apply_scheduled_brightness();
+    void apply_scheduled_brightness(FrameCanvas* canvas);
 };

@@ -20,8 +20,8 @@ export interface Pack { id: string; name: string; description: string; colors: s
 export function useMatrixState() {
   const apiUrl = useApiUrl()
   const statusR = useResource<Status>('/status', { pollMs: 6000 })
-  const presetsR = useResource<ListPresets>('/list_presets')
-  const scenesR = useResource<ListScenes[]>('/list_scenes')
+  const presetsR = useResource<ListPresets>('/list_presets', { retryMs: 6000 })
+  const scenesR = useResource<ListScenes[]>('/list_scenes', { retryMs: 6000 })
   const { setData: setStatus, refresh: refreshStatus } = statusR
   const { setData: setPresets, refresh: refreshPresets } = presetsR
   /** Every preset read/write in this browser goes through here (see presetPersistence.ts). */
