@@ -37,7 +37,8 @@ export interface HaloStatus {
   device_open: boolean
   frames_sent: number
   test_active?: boolean
-  test_first_led?: number
+  /** Null while no test runs. Missing on daemons without the step patterns. */
+  test_step?: string | null
 }
 
 type Patch = Partial<Pick<HaloSettings, 'enabled' | 'mode' | 'brightness' | 'boost' | 'color'> & HaloSetupSettings>
@@ -48,8 +49,7 @@ function HaloForm({ status, onSaved }: { status: HaloStatus, onSaved: (next: Hal
   const [saving, setSaving] = useState(false)
   const [setupOpen, setSetupOpen] = useState(false)
   const [testLayout, setTestLayout] = useState<HaloAlignmentLayout>(() => initialHaloAlignment(s))
-  const canTest = status.test_active !== undefined
-  const livePosition = status.test_first_led !== undefined
+  const canTest = status.test_step !== undefined
   const testStatus = useHaloAlignment(setupOpen && canTest ? apiUrl : null, testLayout)
   // Sliders and the colour picker fire continuously: show the local value and send it once it settles.
   const [draftBrightness, setDraftBrightness] = useState<number | null>(null)
@@ -148,9 +148,9 @@ function HaloForm({ status, onSaved }: { status: HaloStatus, onSaved: (next: Hal
       <Button type="button" variant="outline" className="min-h-10" disabled={saving}
         onClick={() => { setTestLayout(initialHaloAlignment(s)); setSetupOpen(true) }}>Set up halo strip</Button>
       <Sheet open={setupOpen} onOpenChange={setSetupOpen} title="Set up halo strip"
-        description="Set the strip layout and how the halo samples the display.">
+        description="Compare the wall with each step, seen from the front.">
         {setupOpen && <HaloSetup settings={s} saving={saving}
-          testStatus={canTest ? testStatus : null} livePosition={livePosition} onAlignmentChange={setTestLayout}
+          testStatus={canTest ? testStatus : null} onAlignmentChange={setTestLayout}
           onSave={async layout => { if (await save(layout)) setSetupOpen(false) }} />}
       </Sheet>
     </CardContent>

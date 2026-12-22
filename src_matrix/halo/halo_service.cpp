@@ -165,6 +165,7 @@ nlohmann::json Service::status()
         const bool active = std::chrono::steady_clock::now() < test_until_;
         j["test_active"] = active;
         j["test_first_led"] = active ? alignment_.first_led : -1;
+        j["test_step"] = active ? nlohmann::json(alignment_.step) : nlohmann::json(nullptr);
     }
     {
         std::lock_guard lock(status_mutex_);
@@ -283,14 +284,13 @@ void Service::send(std::uint8_t brightness, int led_count, std::span<const Rgb> 
     sent_colors_.assign(zones.begin(), zones.end());
 }
 
-void Service::send_lights(std::uint8_t brightness, int led_count, const std::array<Light, kEdgeZones>& zones, StripLayout layout)
+void Service::send_lights(std::uint8_t brightness, int led_count, std::span<const Light> lights)
 {
-    // One colour per LED, or evenly spaced ones on a strip longer than a frame can carry.
-    const int count = std::min<int>(led_count, kMaxColors);
+    const int count = static_cast<int>(lights.size());
     std::vector<Rgb> linear;
     std::uint8_t rgb[3 * kMaxColors];
     for (int i = 0; i < count; ++i) {
-        const Light light = loop_light(zones, layout, i, count);
+        const Light light = lights[i];
         const Rgb c = to_bytes(light, true);
         rgb[3 * i] = c.r;
         rgb[3 * i + 1] = c.g;
@@ -309,6 +309,24 @@ void Service::send_lights(std::uint8_t brightness, int led_count, const std::arr
     std::lock_guard lock(status_mutex_);
     sent_brightness_ = brightness;
     sent_colors_ = std::move(linear);
+}
+
+void Service::send_test(const Alignment& alignment, int protocol)
+{
+    constexpr std::uint8_t kTestBrightness = 80;
+    const int count = protocol < 2 ? kMaxZones : std::min<int>(alignment.led_count, kMaxColors);
+    std::vector<Rgb> colors;
+    for (int i = 0; i < count; ++i)
+        colors.push_back(
+            test_color(alignment.step, i, count, alignment.led_count, std::max(0, alignment.first_led), alignment.reverse, test_tick_));
+    ++test_tick_;
+    if (protocol < 2) {
+        send(kTestBrightness, alignment.led_count, colors);
+        return;
+    }
+    std::vector<Light> lights;
+    for (const Rgb c : colors) lights.push_back({c.r / 255.f, c.g / 255.f, c.b / 255.f});
+    send_lights(kTestBrightness, alignment.led_count, lights);
 }
 
 bool Service::write_frame(const std::uint8_t* data, size_t size)
@@ -349,6 +367,11 @@ void Service::tick()
     if (alignment.led_count > 0) {
         sample_wanted_ = false;
         off_frames_left_ = kOffFrames;
+        if (alignment.step != TestStep::markers) {
+            ensure_open(s.device);
+            send_test(alignment, alignment.protocol ? alignment.protocol : s.protocol);
+            return;
+        }
         std::array<Rgb, kMaxZones> markers{};
         markers.front() = {255, 255, 255};
         if (alignment.led_count > 1) {
@@ -421,7 +444,10 @@ void Service::tick()
         std::uint8_t request[kMaxFrameBytes2];
         write_frame(request, encode_status(request));  // before the colours, never in their quiet time
     }
-    send_lights(brightness, s.led_count, light, layout);
+    // One colour per LED, or evenly spaced ones on a strip longer than a frame can carry.
+    std::vector<Light> strip(std::min<int>(s.led_count, kMaxColors));
+    for (int i = 0; i < static_cast<int>(strip.size()); ++i) strip[i] = loop_light(light, layout, i, static_cast<int>(strip.size()));
+    send_lights(brightness, s.led_count, strip);
 }
 
 void Service::run()

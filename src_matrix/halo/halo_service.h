@@ -20,6 +20,11 @@ class FrameCanvas;
 }
 
 namespace Halo {
+NLOHMANN_JSON_SERIALIZE_ENUM(TestStep, {{TestStep::markers, "markers"},
+                                        {TestStep::count, "count"},
+                                        {TestStep::start, "start"},
+                                        {TestStep::direction, "direction"},
+                                        {TestStep::sides, "sides"}})
 
 /// Drives the rear halo light: sends checksummed colour frames to the Pro
 /// Micro over a UART at ~15 Hz (also the firmware's heartbeat).
@@ -47,8 +52,10 @@ public:
         int led_count = 0;
         int first_led = -1;
         bool reverse = false;
+        TestStep step = TestStep::markers;
+        int protocol = 0;  ///< 0 uses the saved one
     };
-    /// Temporarily show the first LED, direction and display corner. Zero ends the test.
+    /// Temporarily show a setup pattern. A count of zero ends the test.
     void test_alignment(Alignment alignment);
     /// Asks the firmware to show its status on the strip. Returns a reason when it cannot.
     std::string show_firmware_status();
@@ -75,7 +82,9 @@ private:
     void ensure_open(const std::string& device);
     void close_fd();
     void send(std::uint8_t brightness, int led_count, std::span<const Rgb> zones);
-    void send_lights(std::uint8_t brightness, int led_count, const std::array<Light, kEdgeZones>& zones, StripLayout layout);
+    /// Version 2 frame with evenly spaced colours along the strip, at most kMaxColors.
+    void send_lights(std::uint8_t brightness, int led_count, std::span<const Light> lights);
+    void send_test(const Alignment& alignment, int protocol);
     /// Writes one frame. False when it was not sent.
     bool write_frame(const std::uint8_t* data, size_t size);
     void note_error(const std::string& message, bool warn);
@@ -97,6 +106,7 @@ private:
     std::string fd_device_;
     std::chrono::steady_clock::time_point next_open_try_{};
     int off_frames_left_ = 0;
+    unsigned test_tick_ = 0;
     std::atomic<int> status_requests_{0};
     std::atomic<int> power_gain_{255};
     ZoneSmoother smoother_{0.24f, 0.9f};
