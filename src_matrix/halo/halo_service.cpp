@@ -276,20 +276,64 @@ void Service::send(std::uint8_t brightness, int led_count, std::span<const Rgb> 
     }
     std::uint8_t buf[kMaxFrameBytes];
     const size_t n = encode(buf, brightness, static_cast<std::uint8_t>(led_count), static_cast<std::uint8_t>(zones.size()), rgb);
-    if (n == 0)
+    if (n == 0 || !write_frame(buf, n))
         return;
-    const ssize_t written = ::write(fd_, buf, n);
-    if (written == static_cast<ssize_t>(n)) {
+    std::lock_guard lock(status_mutex_);
+    sent_brightness_ = brightness;
+    sent_colors_.assign(zones.begin(), zones.end());
+}
+
+void Service::send_lights(std::uint8_t brightness, int led_count, const std::array<Light, kEdgeZones>& zones, StripLayout layout)
+{
+    // One colour per LED, or evenly spaced ones on a strip longer than a frame can carry.
+    const int count = std::min<int>(led_count, kMaxColors);
+    std::vector<Rgb> linear;
+    std::uint8_t rgb[3 * kMaxColors];
+    for (int i = 0; i < count; ++i) {
+        const Light light = loop_light(zones, layout, i, count);
+        const Rgb c = to_bytes(light, true);
+        rgb[3 * i] = c.r;
+        rgb[3 * i + 1] = c.g;
+        rgb[3 * i + 2] = c.b;
+        linear.push_back(to_bytes(light, false));
+    }
+    // The firmware may update the strip until 10 ms before the next frame (margin for a
+    // sender that wakes up early). The fade spans that time, so the strip moves evenly.
+    const int wire_ms = (kMaxFrameBytes2 - 3 * (kMaxColors - count)) * 10 * 1000 / static_cast<int>(kBaud) + 1;
+    const auto quiet = static_cast<std::uint8_t>(kTick.count() - wire_ms - 10);
+    std::uint8_t buf[kMaxFrameBytes2];
+    const size_t n = encode_colors(buf, brightness, static_cast<std::uint8_t>(led_count), static_cast<std::uint8_t>(count), kSquareRoot,
+                                   static_cast<std::uint8_t>(quiet / 10), quiet, rgb);
+    if (n == 0 || !write_frame(buf, n))
+        return;
+    std::lock_guard lock(status_mutex_);
+    sent_brightness_ = brightness;
+    sent_colors_ = std::move(linear);
+}
+
+bool Service::write_frame(const std::uint8_t* data, size_t size)
+{
+    if (fd_ < 0)
+        return false;
+    const ssize_t written = ::write(fd_, data, size);
+    if (written == static_cast<ssize_t>(size)) {
         ++frames_sent_;
-        std::lock_guard lock(status_mutex_);
-        sent_brightness_ = brightness;
-        sent_colors_.assign(zones.begin(), zones.end());
-        return;
+        return true;
     }
     if (written < 0 && (errno == EAGAIN || errno == EWOULDBLOCK))
-        return;  // the UART queue is full: drop this frame, the next one follows
+        return false;  // the UART queue is full: drop this frame, the next one follows
     note_error(std::string("UART write failed: ") + (written < 0 ? std::strerror(errno) : "short write"), true);
     close_fd();
+    return false;
+}
+
+std::string Service::show_firmware_status()
+{
+    std::lock_guard lock(mutex_);
+    if (!settings_.enabled || settings_.protocol < 2)
+        return "The halo must be on and set to protocol 2";
+    status_requests_ = 3;  // repeated in case one is lost
+    return {};
 }
 
 void Service::tick()
@@ -346,15 +390,14 @@ void Service::tick()
     ensure_open(s.device);
 
     const auto brightness = static_cast<std::uint8_t>((s.brightness * power_gain_.load(std::memory_order_relaxed) + 50) / 100);
-    Zones strip{};
+    std::array<Light, kEdgeZones> light;
+    StripLayout layout;
     if (s.mode == "fixed") {
         sample_wanted_ = false;
         smoother_.reset();
         Rgb c;
         parse_color(s.color, c.r, c.g, c.b);
-        std::array<Light, kEdgeZones> light;
         light.fill(to_light(c));
-        strip = resample_loop(light, {});
     }
     else {
         Zones latest;
@@ -364,13 +407,21 @@ void Service::tick()
         }
         // Smooth the display's own (perceptual) values, convert afterwards.
         const auto& smoothed = smoother_.step(latest);
-        std::array<Light, kEdgeZones> light;
         std::ranges::transform(smoothed, light.begin(), [&](Rgb c) { return to_light(c, s.boost); });
-        strip = resample_loop(light, s.first_led >= 0 ? layout_from_slot(s.first_led, s.led_count, s.reverse)
-                                                      : layout_from_rotation(s.rotation, s.reverse, s.start_between_zones));
+        layout = s.first_led >= 0 ? layout_from_slot(s.first_led, s.led_count, s.reverse)
+                                  : layout_from_rotation(s.rotation, s.reverse, s.start_between_zones);
         sample_wanted_.store(true, std::memory_order_relaxed);  // ask for a fresh sample before the next tick
     }
-    send(brightness, s.led_count, strip);
+    if (s.protocol < 2) {
+        send(brightness, s.led_count, resample_loop(light, layout));
+        return;
+    }
+    if (status_requests_ > 0) {
+        --status_requests_;
+        std::uint8_t request[kMaxFrameBytes2];
+        write_frame(request, encode_status(request));  // before the colours, never in their quiet time
+    }
+    send_lights(brightness, s.led_count, light, layout);
 }
 
 void Service::run()

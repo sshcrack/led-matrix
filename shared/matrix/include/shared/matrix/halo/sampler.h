@@ -160,23 +160,36 @@ inline StripLayout layout_from_rotation(int rotation, bool reverse, bool start_b
     return {(eighths + (start_between_zones ? (reverse ? -0.5f : 0.5f) : 0.f)) / 8.f, reverse};
 }
 
-/// Resamples the zones to evenly spaced strip colours, starting at LED 0. Blends
-/// in linear light and returns the bytes the strip gets.
+/// Colour of the loop at position `index` of `count` evenly spaced ones, counted
+/// from LED 0 along the strip. Blends neighbouring zones in linear light.
+inline Light loop_light(const std::array<Light, kEdgeZones>& zones, StripLayout layout, int index, int count)
+{
+    const float along = float(index) / float(count);
+    // Zone centres sit half a zone after the corner.
+    float pos = (layout.start + (layout.reverse ? -along : along)) * kEdgeZones - 0.5f;
+    pos -= std::floor(pos / kEdgeZones) * kEdgeZones;
+    const int zone = int(pos) % kEdgeZones;
+    const float f = pos - std::floor(pos);
+    const Light &a = zones[zone], &b = zones[(zone + 1) % kEdgeZones];
+    const auto blend = [f](float x, float y) { return x + (y - x) * f; };
+    return {blend(a.r, b.r), blend(a.g, b.g), blend(a.b, b.b)};
+}
+
+/// Strip bytes for a light level: linear, or its square root (protocol format 1).
+inline Rgb to_bytes(Light light, bool square_root)
+{
+    const auto byte = [=](float v) {
+        v = std::clamp(v, 0.f, 1.f);
+        return static_cast<std::uint8_t>((square_root ? std::sqrt(v) : v) * 255.f + 0.5f);
+    };
+    return {byte(light.r), byte(light.g), byte(light.b)};
+}
+
+/// The 16 linear strip colours of a version 1 frame.
 inline Zones resample_loop(const std::array<Light, kEdgeZones>& zones, StripLayout layout)
 {
     Zones out{};
-    for (int i = 0; i < kEdgeZones; ++i) {
-        // Zone centres sit half a zone after the corner.
-        float pos = layout.start * kEdgeZones - 0.5f + float(layout.reverse ? -i : i);
-        pos -= std::floor(pos / kEdgeZones) * kEdgeZones;
-        const int zone = int(pos) % kEdgeZones;
-        const float f = pos - std::floor(pos);
-        const Light &a = zones[zone], &b = zones[(zone + 1) % kEdgeZones];
-        const auto blend = [f](float x, float y) {
-            return static_cast<std::uint8_t>(std::clamp((x + (y - x) * f) * 255.f + 0.5f, 0.f, 255.f));
-        };
-        out[i] = {blend(a.r, b.r), blend(a.g, b.g), blend(a.b, b.b)};
-    }
+    for (int i = 0; i < kEdgeZones; ++i) out[i] = to_bytes(loop_light(zones, layout, i, kEdgeZones), false);
     return out;
 }
 

@@ -19,6 +19,7 @@ export interface HaloSettings {
   mode: 'fixed' | 'match'
   brightness: number
   boost?: number
+  protocol?: number
   color: string
   led_count: number
   device: string

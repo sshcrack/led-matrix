@@ -17,6 +17,7 @@
 #include <thread>
 #include <vector>
 
+#include "../firmware/halo-pro-micro/src/engine.h"
 #include "halo/halo_service.h"
 #include "halo/mini_uart.h"
 #include "shared/matrix/config/data.h"
@@ -131,6 +132,187 @@ void protocol()
     Parser bp;
     std::vector<std::uint8_t> v(buf, buf + m);
     check(feed_all(bp, v) && bp.frame.zones == kMaxZones && std::memcmp(bp.frame.rgb, big, sizeof(big)) == 0, "max frame round trip");
+}
+
+void protocol_v2()
+{
+    const std::uint8_t check_str[] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
+    check(crc16(check_str, 9) == 0x29B1, "CRC-16 check value");
+
+    std::uint8_t rgb[3 * kMaxColors], buf[kMaxFrameBytes2];
+    for (size_t i = 0; i < sizeof(rgb); ++i) rgb[i] = std::uint8_t(i * 7);
+    const size_t n = encode_colors(buf, 200, 120, kMaxColors, kSquareRoot, 7, 40, rgb);
+    check(n == kMaxFrameBytes2, "largest colour frame");
+    const std::vector<std::uint8_t> frame(buf, buf + n);
+    Parser p;
+    check(feed_all(p, frame) && p.frame.version == 2 && p.frame.brightness == 200 && p.frame.led_count == 120 &&
+              p.frame.zones == kMaxColors && p.frame.format == kSquareRoot && p.frame.fade == 7 && p.frame.quiet == 40 &&
+              std::memcmp(p.frame.rgb, rgb, sizeof(rgb)) == 0 && p.pending() == 0,
+          "colour frame round trip");
+
+    int accepted = 0;
+    for (size_t i = 0; i < frame.size(); ++i)
+        for (int bit = 0; bit < 8; ++bit) {
+            auto bad = frame;
+            bad[i] ^= std::uint8_t(1 << bit);
+            Parser q;
+            feed_all(q, bad, &accepted);
+        }
+    check(accepted == 0, "corrupted version 2 frames are dropped");
+
+    // Both versions back to back, after a frame that lost a byte.
+    auto stream = frame;
+    stream.erase(stream.begin() + 50);
+    stream.insert(stream.end(), frame.begin(), frame.end());
+    const size_t v1 = encode(buf, 1, 40, 2, rgb);
+    stream.insert(stream.end(), buf, buf + v1);
+    stream.insert(stream.end(), frame.begin(), frame.end());
+    Parser mixed;
+    int valid = 0;
+    feed_all(mixed, stream, &valid);
+    check(valid == 3 && mixed.errors() >= 1, "resync and mixed versions (" + std::to_string(valid) + ")");
+
+    const size_t c = encode_config(buf, 50, 12, 1);
+    check(
+        feed_all(p, {buf, buf + c}) && p.frame.type == kConfig && p.frame.failsafe == 50 && p.frame.max_current == 12 && p.frame.order == 1,
+        "config round trip");
+    const size_t st = encode_status(buf);
+    check(feed_all(p, {buf, buf + st}) && p.frame.type == kStatus, "status request");
+
+    // Later senders may append fields and add types.
+    std::uint8_t longer[] = {0, 0, 0, kVersion2, kConfig, 50, 12, 1, 99, 98, 0, 0};
+    const size_t l = finish_v2(longer, 7);
+    check(feed_all(p, {longer, longer + l}) && p.frame.max_current == 12, "extra bytes are ignored");
+    std::uint8_t unknown[] = {0, 0, 0, kVersion2, 77, 1, 0, 0};
+    const size_t u = finish_v2(unknown, 3);
+    check(feed_all(p, {unknown, unknown + u}) && p.frame.type == 77, "unknown types parse");
+    Engine e(40, 120, 2500);
+    check(e.accept(p.frame, 5) == 0 && !e.have_frame(), "unknown types change nothing");
+}
+
+// The firmware's own logic, compiled for the PC.
+void firmware()
+{
+    std::vector<Rgb> leds(120);
+    const auto set = [&](std::uint8_t i, std::uint8_t r, std::uint8_t g, std::uint8_t b) { leds[i] = {r, g, b}; };
+    Parser p;
+    std::uint8_t buf[kMaxFrameBytes2];
+    const auto colours = [&](Engine& e, std::uint32_t now, std::uint8_t brightness, std::uint8_t count,
+                             const std::vector<std::uint8_t>& rgb, std::uint8_t fade, ColorFormat format = kLinear) {
+        const size_t n = encode_colors(buf, brightness, 40, count, format, fade, 38, rgb.data());
+        check(feed_all(p, {buf, buf + n}), "test frame parses");
+        return e.accept(p.frame, now);
+    };
+    const auto average = [&](int count) {
+        double sum = 0;
+        for (int i = 0; i < count; ++i) sum += leds[i].r;
+        return sum / count;
+    };
+
+    Engine e(40, 120, 2500);
+    e.render(set);
+    check(leds[0] == Rgb{} && leds[39] == Rgb{}, "dark before the first frame");
+    check(colours(e, 1000, 255, 1, {255, 128, 0}, 0) == 38, "quiet time comes from the frame");
+    check(e.tick(1008), "a new colour updates the strip");
+    e.render(set);
+    check(leds[0] == Rgb{255, 128, 0} && leds[39] == Rgb{255, 128, 0}, "one colour fills the strip");
+    check(!e.tick(1016), "a finished picture needs no update");
+
+    // A 100 ms fade is even, monotonic and exact at its end.
+    colours(e, 2000, 255, 1, {0, 128, 0}, 10);
+    e.tick(2000);
+    int previous = 256;
+    bool steady = true;
+    for (std::uint32_t t = 2008; t <= 2104; t += 8) {
+        e.tick(t);
+        e.render(set);
+        steady &= leds[5].r <= previous;
+        previous = leds[5].r;
+        if (t == 2048)
+            check(leds[5].r > 115 && leds[5].r < 150, "half way through the fade (" + std::to_string(leds[5].r) + ")");
+    }
+    check(steady && leds[5] == Rgb{0, 128, 0}, "fade ends at the target");
+
+    // The last update before the next frame completes a short rest, but not a long fade.
+    colours(e, 2200, 255, 1, {100, 0, 0}, 4);
+    e.tick(2220, true);
+    e.render(set);
+    check(leds[5].r == 100, "a frame's fade ends before the next frame");
+    colours(e, 2300, 255, 1, {0, 0, 0}, 100);
+    e.tick(2320, true);
+    e.render(set);
+    check(leds[5].r > 90, "long fades keep their speed");
+
+    // Every LED its own colour, and more or fewer colours than before.
+    std::vector<std::uint8_t> each(3 * 40);
+    for (int i = 0; i < 40; ++i) each[3 * i] = std::uint8_t(i * 6);
+    colours(e, 3000, 255, 40, each, 0);
+    e.tick(3000);
+    e.render(set);
+    bool exact = true;
+    for (int i = 0; i < 40; ++i) exact &= std::abs(leds[i].r - i * 6) <= 1;
+    check(exact, "one colour per LED");
+    colours(e, 3100, 255, 2, {200, 0, 0, 0, 0, 0}, 0);
+    e.tick(3100);
+    e.render(set);
+    check(leds[0].r == 200 && std::abs(leds[10].r - 100) <= 1 && leds[20].r == 0 && std::abs(leds[30].r - 100) <= 1,
+          "blends between colours and across the seam");
+
+    // Levels below one step keep their average, and black stays black.
+    colours(e, 3200, 255, 1, {10, 0, 0}, 0, kSquareRoot);
+    e.tick(3200);
+    e.render(set);
+    check(std::abs(average(40) - 255.0 * 120 / 65535) < 0.05 && leds[7].g == 0,
+          "dim colours keep their average (" + std::to_string(average(40)) + ")");
+    colours(e, 3300, 0, 1, {255, 255, 255}, 0);
+    e.tick(3300);
+    e.render(set);
+    check(average(40) == 0, "brightness 0 is dark");
+
+    // Version 1 still works.
+    const std::uint8_t two[] = {255, 0, 0, 255, 0, 0};
+    const size_t v1 = encode(buf, 255, 30, 2, two);
+    check(feed_all(p, {buf, buf + v1}) && e.accept(p.frame, 4000) > 0, "version 1 frame accepted");
+    e.tick(4000);
+    e.tick(4200);
+    e.render(set);
+    check(e.led_count == 30 && leds[29] == Rgb{255, 0, 0}, "version 1 colours");
+
+    // Failsafe: frames stop, the strip fades out. Also across the 49-day millis() overflow.
+    for (const std::uint32_t start : {5000u, 0xFFFFFC00u}) {
+        Engine f(40, 120, 2500);
+        colours(f, start, 255, 1, {255, 255, 255}, 0);
+        f.tick(start);
+        f.tick(start + 2900);
+        f.render(set);
+        check(leds[0].r == 255, "holds the picture for a while");
+        for (std::uint32_t t = 3000; t < 3700; t += 8) f.tick(start + t);
+        f.render(set);
+        check(leds[0].r == 0, "failsafe fades to dark");
+    }
+
+    // Config: the current limit can only go down.
+    const size_t low = encode_config(buf, 1, 10, 1);
+    feed_all(p, {buf, buf + low});
+    e.accept(p.frame, 6000);
+    check(e.max_ma() == 1000 && e.order() == 1, "config lowers the limit");
+    const size_t high = encode_config(buf, 30, 255, 0);
+    feed_all(p, {buf, buf + high});
+    e.accept(p.frame, 6000);
+    check(e.max_ma() == 2500, "config cannot raise the limit");
+    std::vector<std::uint8_t> white(3 * 120, 255);
+    apply_current_cap(white.data(), 360, 2500, 60);
+    check(white[0] * 360 * 60 / 765 <= 2500 && white[0] > 80, "current cap");
+
+    // Status picture, for 10 s.
+    const size_t st = encode_status(buf);
+    feed_all(p, {buf, buf + st});
+    e.accept(p.frame, 7000);
+    check(e.status_active(7500) && !e.status_active(17000), "status ends by itself");
+    e.render_status(0, set);
+    check(leds[0].g > 0 && leds[1].g > 0 && leds[2] == Rgb{} && leds[3].b > 0 && leds[4] == Rgb{}, "status: version and good link");
+    e.render_status(5, set);
+    check(leds[3].r > 0 && leds[5].r > 0 && leds[6] == Rgb{} && leds[3].b == 0, "status: link errors");
 }
 
 void sampling()
@@ -249,6 +431,7 @@ void settings()
     Settings d;
     check(!d.enabled && d.mode == "match" && d.led_count == 40 && d.device == "/dev/serial0", "defaults");
     check(d.validate().empty(), "defaults validate");
+    check(d.protocol == 1 && Settings(nlohmann::json{{"protocol", 2}}).protocol == 2, "older firmware is the default");
     check(d.sample_columns == 8 && d.sample_depth == 6 && d.boost == 50, "old-config sampling defaults");
     check(Settings(nlohmann::json{{"boost", 130}}).boost == 100, "boost is clamped");
     check(nlohmann::json(Settings(nlohmann::json{{"boost", 20}}))["boost"] == 20, "boost round trip");
@@ -344,13 +527,20 @@ void service_over_pty()
     svc.start(s);
 
     Parser parser;
-    int frames = 0;
+    int frames = 0, status_frames = 0;
     Frame last;
+    std::vector<std::uint8_t> last_rgb;  // the parser reuses its buffer
     auto collect = [&](int ms) {
         for (auto b : read_available(master, ms))
             if (parser.feed(b)) {
                 ++frames;
                 last = parser.frame;
+                if (last.rgb) {
+                    last_rgb.assign(last.rgb, last.rgb + 3 * last.zones);
+                    last.rgb = last_rgb.data();
+                }
+                else
+                    ++status_frames;
             }
     };
     collect(1000);
@@ -393,6 +583,28 @@ void service_over_pty()
     svc.update_settings(s);
     collect(300);
     check(last.rgb[3] == 0 && last.rgb[3 * 15] > 250, "reversing the strip preserves the selected slot");
+    // Protocol 2 sends one colour per LED with fine dark steps.
+    check(!svc.show_firmware_status().empty(), "firmware status needs protocol 2");
+    s.protocol = 2;
+    s.first_led = 0;
+    s.led_count = 40;
+    s.reverse = false;
+    svc.update_settings(s);
+    collect(1000);
+    check(last.version == kVersion2 && last.zones == 40 && last.led_count == 40 && last.format == kSquareRoot && last.quiet > 0 &&
+              last.rgb[3 * 5] > 250 && last.rgb[3 * 25] == 0,
+          "protocol 2 sends every LED");
+    check(svc.status()["last_frame"]["colors"].size() == 40, "status lists every LED");
+    check(svc.show_firmware_status().empty(), "firmware status accepted");
+    collect(500);
+    check(status_frames == 3, "the status request is sent three times");
+    s.led_count = 100;
+    svc.update_settings(s);
+    collect(300);
+    check(last.zones == kMaxColors && last.led_count == 100, "long strips get evenly spaced colours");
+    s.protocol = 1;
+    s.led_count = 63;
+    svc.update_settings(s);
     svc.submit_black();
     collect(1500);
     check(last.rgb[0] < 5, "match mode follows the display going dark");
@@ -506,6 +718,8 @@ void mini_uart()
 int main()
 {
     protocol();
+    protocol_v2();
+    firmware();
     sampling();
     settings();
     mini_uart();

@@ -56,6 +56,7 @@ void Settings::sanitize()
     brightness = std::clamp(brightness, 0, 100);
     boost = std::clamp(boost, 0, 100);
     led_count = std::clamp(led_count, 1, static_cast<int>(kMaxLeds));
+    protocol = std::clamp(protocol, 1, 2);
     rotation = std::clamp(rotation, 0, 7);
     first_led = std::clamp(first_led, -1, led_count - 1);
     sample_columns = std::clamp(sample_columns, 1, kMaxSampleColumns);
@@ -77,6 +78,8 @@ std::string Settings::validate() const
         return "boost must be 0..100";
     if (led_count < 1 || led_count > kMaxLeds)
         return "led_count must be 1..200";
+    if (protocol != 1 && protocol != 2)
+        return "protocol must be 1 or 2";
     if (rotation < 0 || rotation > 7)
         return "rotation must be 0..7";
     if (first_led < -1 || first_led >= led_count)
@@ -99,6 +102,7 @@ void to_json(nlohmann::json& j, const Settings& s)
         {"boost", s.boost},
         {"color", s.color},
         {"led_count", s.led_count},
+        {"protocol", s.protocol},
         {"device", s.device},
         {"rotation", s.rotation},
         {"reverse", s.reverse},
@@ -129,6 +133,7 @@ void from_json(const nlohmann::json& j, Settings& s)
     get("boost", s.boost);
     get("color", s.color);
     get("led_count", s.led_count);
+    get("protocol", s.protocol);
     get("device", s.device);
     get("rotation", s.rotation);
     get("reverse", s.reverse);

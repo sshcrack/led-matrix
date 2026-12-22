@@ -7,7 +7,7 @@ import { initialHaloAlignment, maxLeds, wrap, type HaloAlignmentLayout } from '.
 import type { HaloSettings } from './HaloCard'
 
 export type HaloSetupSettings = Pick<HaloSettings,
-  'led_count' | 'reverse' | 'first_led' | 'sample_columns' | 'sample_depth'>
+  'led_count' | 'reverse' | 'first_led' | 'sample_columns' | 'sample_depth' | 'protocol'>
 
 const isIntegerIn = (value: number, min: number, max: number) => Number.isInteger(value) && value >= min && value <= max
 
@@ -38,6 +38,7 @@ export function HaloSetup({ settings, saving, testStatus, livePosition, onAlignm
   const [columns, setColumns] = useState(String(settings.sample_columns ?? 8))
   const [depth, setDepth] = useState(String(settings.sample_depth ?? 6))
   const [count, setCount] = useState(String(settings.led_count))
+  const [protocol, setProtocol] = useState(String(settings.protocol ?? 1))
   const [reverse, setReverse] = useState(settings.reverse)
   const ledCount = Number(count)
   const sampleColumns = Number(columns)
@@ -71,6 +72,7 @@ export function HaloSetup({ settings, saving, testStatus, livePosition, onAlignm
         led_count: ledCount,
         reverse,
         ...(supportsSlots && selectedSlot ? { first_led: position } : {}),
+        ...(settings.protocol !== undefined ? { protocol: Number(protocol) } : {}),
         ...(supportsSampling ? { sample_columns: sampleColumns, sample_depth: sampleDepth } : {}),
       })
     }}>
@@ -123,7 +125,7 @@ export function HaloSetup({ settings, saving, testStatus, livePosition, onAlignm
             <Label htmlFor="halo-led-count">LED count</Label>
             <Input id="halo-led-count" type="number" inputMode="numeric" required min={1} max={maxLeds} step={1}
               value={count} onChange={e => updateCount(e.target.value)} className="h-10 text-base sm:text-sm" />
-            <p className="text-xs text-muted-foreground">Count every LED connected to the strip input. Up to 120.</p>
+            <p className="text-xs text-muted-foreground">Count every LED connected to the strip input. Up to 200, or 120 with firmware version 1.</p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="halo-direction">Strip direction, viewed from the front</Label>
@@ -150,6 +152,19 @@ export function HaloSetup({ settings, saving, testStatus, livePosition, onAlignm
             : testStatus === 'unavailable' ? 'Alignment test unavailable. Reconnecting…'
               : 'Starting the alignment test…'}
         </p>
+      )}
+      {settings.protocol !== undefined && (
+        <div className="space-y-1.5">
+          <Label htmlFor="halo-protocol">Halo firmware</Label>
+          <Select value={protocol} onValueChange={setProtocol}>
+            <SelectTrigger id="halo-protocol" className="h-10 text-base sm:text-sm"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="1">Version 1 (16 colours)</SelectItem>
+              <SelectItem value="2">Version 2 (one colour per LED)</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">Choose version 2 only after flashing it. Older firmware stays dark with it.</p>
+        </div>
       )}
       {supportsSampling && (
         <fieldset className="space-y-3 border-t border-border pt-3">

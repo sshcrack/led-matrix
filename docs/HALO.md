@@ -8,7 +8,7 @@ the daemon talks to the Pro Micro over a one-way UART from the Pi (GPIO14 TX). W
 
 `config.json` → `halo`, `GET/POST /halo` (partial update, same cross-origin and token rules as
 every route), and a card on the web UI Integrations page. Open **Set up halo strip** to enter the count
-(1–120 with the stock Pro Micro), select LED 0 on the clickable perimeter, and set the
+(1–200; firmware version 1 stops at 120), select LED 0 on the clickable perimeter, and set the
 direction as seen from the front. The diagram spaces one dot per configured LED around
 the frame. **Display sampling** adjusts the density and depth on the next sampled frame.
 
@@ -27,6 +27,7 @@ the Pi restores normal output within 20 seconds.
 | `boost` | `50` | 0–100, `match` only: lifts dark display colours without changing their hue. 0 follows the panel's own light, where dark scenes barely light the wall |
 | `color` | `#ffb070` | Colour of `fixed`, `#rrggbb`, shown as the panel would show it |
 | `led_count` | `40` | Strip length, 1–200, sent in every frame (no reflash needed) |
+| `protocol` | `1` | Protocol the Pro Micro understands (**Halo firmware** in the setup). Set 2 only after flashing firmware 2: older firmware ignores version 2 frames and stays dark |
 | `device` | `/dev/serial0` | UART device, 115200 8N1. Only `/dev/serial<N>`, `/dev/ttyAMA<N>`, `/dev/ttyS<N>`, `/dev/ttyUSB<N>`, `/dev/ttyACM<N>` (and `/dev/pts/<N>` for tests) are accepted, and the opened file must be a tty: the daemon opens it as root before the privilege drop |
 | `rotation`, `reverse` | `0`, `false` | Shift the colours by eighths of the loop / reverse their direction to fit where the strip starts and which way it runs. 0 is the middle of the left half of the top edge, going clockwise seen from the front |
 | `start_between_zones` | `false` | Start another sixteenth of the loop further along the strip |
@@ -35,10 +36,10 @@ the Pi restores normal output within 20 seconds.
 | `sample_depth` | `6` | Inner row depth in display pixels (3–24). The outer row is 2 pixels in. Depths are clamped on small displays |
 
 `GET /halo` returns `{settings, error, device_open, frames_sent, last_frame}`. `last_frame` holds the brightness
-(0–255) and the 16 colours last written to the UART, starting at LED 0. They are linear strip values, so they
+(0–255) and the colours last written to the UART, starting at LED 0. They are linear strip values, so they
 look darker than the display. If they are colourful while the strip is white, look at the wiring, firmware or strip. The daemon works without any
 UART: on the emulator and dev machines it logs `no UART at …` once and keeps the settings.
-`POST /halo/test` accepts `{"led_count": 1..120}` to run the temporary alignment pattern or
+`POST /halo/test` accepts `{"led_count": 1..200}` to run the temporary alignment pattern or
 `{"led_count": 0}` to stop it. Pass a draft `first_led` (0 to count minus one) and
 `reverse` (boolean) to include the moving blue corner reference. With just a count,
 the original white and green test remains available. `GET /halo` includes `test_active`
@@ -78,19 +79,28 @@ calibrated light output.
 
 ## Protocol
 
-One-way, Pi → Pro Micro, 115200 8N1, ≤ 20 frames/s (the daemon sends ~15/s, also as heartbeat).
+One-way, Pi → Pro Micro, 115200 8N1, ~15 frames/s, also as heartbeat. `protocol.h` has the exact layout.
 
-```
-0xA5 0x5A  LEN  VERSION  BRIGHTNESS  LED_COUNT  ZONES  (R G B)×ZONES  CRC8
-```
-
-- `LEN` = 4 + 3·ZONES (7…52); `VERSION` = 1; `LED_COUNT` 1…200; `ZONES` 1…16 (the daemon sends 16).
-- `CRC8` = CRC-8, polynomial 0x07, init 0, no reflection, over `LEN` and the payload
+**Version 1** (all firmware): `0xA5 0x5A LEN 1 BRIGHTNESS LED_COUNT ZONES (R G B)×ZONES CRC8`, up to 16
+linear colours.
+- `LEN` = 4 + 3·ZONES (7…52). `CRC8`: polynomial 0x07, init 0, over `LEN` and the payload
   (check value for `"123456789"` is `0xF4`).
-- The ZONES colours are key colours spaced evenly around the LED loop; the firmware interpolates
-  linearly between neighbours, the last blends into the first.
-- Fixture used by the tests on both sides: brightness 128, 40 LEDs, zones red and `#00FF10` →
-  `A5 5A 0A 01 80 28 02 FF 00 00 00 FF 10 DD`.
+- Fixture: brightness 128, 40 LEDs, zones red and `#00FF10` → `A5 5A 0A 01 80 28 02 FF 00 00 00 FF 10 DD`.
+
+**Version 2** (firmware 2): `0xA5 0x5A LEN 2 TYPE BODY CRC16`, CRC-16/CCITT-FALSE (check value `0x29B1`).
+
+| Type | Body | Meaning |
+|---|---|---|
+| 1 colours | brightness, LED count, colour count 1–60, format, fade (10 ms), quiet (ms), colours | One colour per LED up to 60 LEDs. Format 1 sends square roots, for fine steps in dark colours |
+| 2 config | failsafe (100 ms), current limit (100 mA), colour order | Lost at power-off; can only lower the built-in 2.5 A limit. The daemon does not send it yet |
+| 3 status | – | Shows firmware version and link errors on the strip: `POST /halo/firmware_status` |
+
+Receivers ignore unknown types and extra bytes at the end of a body, so both can be extended without
+reflashing. A 40-LED frame is 133 bytes: 11.5 ms on the wire, 2 kB/s. The daemon still samples 16 zones and
+blends them per LED.
+
+- Colours are spaced evenly around the LED loop from LED 0; the firmware interpolates between neighbours,
+  the last blends into the first.
 - The parser (`shared/matrix/include/shared/matrix/halo/protocol.h`) is the single definition the
   firmware and the daemon compile; it resynchronises inside failed frames, so garbage, partial
   frames and console boot messages on GPIO14 never light the strip.

@@ -21,6 +21,9 @@ struct Settings {
     std::string color = "#ffb070";
     /// LEDs on the strip (sent to the firmware, 1..200).
     int led_count = 40;
+    /// Protocol version the Pro Micro understands. 2 needs firmware 2; older firmware
+    /// ignores such frames and stays dark, so 1 is the default.
+    int protocol = 1;
     /// Serial device wired to the Pro Micro (is_allowed_device()).
     std::string device = "/dev/serial0";
     /// Shift the colours clockwise by this many eighths of the loop (0..7), and/or
