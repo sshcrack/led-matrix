@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <iostream>
 #include <memory>
@@ -158,6 +160,44 @@ int fail(const std::string& message)
     return 1;
 }
 
+std::string check_animations()
+{
+    using Kind = PowerAnimation::Kind;
+    constexpr int kSize = 64;
+    const std::vector<std::uint8_t> picture(kSize * kSize * 3, 90);
+    const std::vector<std::uint8_t> black(picture.size(), 0);
+    std::vector<std::uint8_t> frame;
+    for (const auto kind : {Kind::Boot, Kind::On, Kind::Off}) {
+        const PowerAnimation animation(kind, kSize, kSize, picture);
+        const float length = PowerAnimation::duration(kind);
+        animation.render(length, frame);
+        if (frame != (kind == Kind::Off ? black : picture))
+            return "an animation ends on the wrong picture";
+        animation.render(length - 0.001f, frame);
+        for (std::size_t i = 0; i < frame.size(); ++i)
+            if (std::abs(frame[i] - (kind == Kind::Off ? 0 : 90)) > 3)
+                return "an animation jumps at its end";
+        animation.render(0, frame);
+        if (kind == Kind::Off ? std::ranges::min(frame) < 80 : std::ranges::max(frame) > 0)
+            return "an animation jumps at its start";
+        const float before = kind == Kind::Off ? 1 : 0, after = 1 - before;
+        const auto differs = [](float gain, float expected) { return std::abs(gain - expected) > 0.001f; };
+        if (differs(animation.halo_gain(0), before) || differs(animation.halo_gain(length), after) ||
+            differs(animation.matched_halo_gain(length), after))
+            return "the halo does not follow an animation";
+    }
+    // Something is always moving during the long opening, until the picture settles.
+    const PowerAnimation boot(Kind::Boot, kSize, kSize, picture);
+    std::vector<std::uint8_t> last;
+    for (float t = 0.2f; t < PowerAnimation::duration(Kind::Boot) - 0.1f; t += 1.f / 30) {
+        boot.render(t, frame);
+        if (std::ranges::max(frame) < 60 || frame == last)
+            return "the startup animation stands still at " + std::to_string(t) + " s";
+        last = frame;
+    }
+    return {};
+}
+
 int main()
 {
     rgb_matrix::RGBMatrix::Options led;
@@ -274,28 +314,69 @@ int main()
             return fail("one viewer request was not served by exactly one captured frame");
         LiveFrame::SnapshotStore::instance().set_publish_callback({});
     }
-    sink.arm_wake();
+    // 5. Power animations start dark and end on the exact picture (turning on) or on black (turning off).
+    if (const auto problem = check_animations(); !problem.empty())
+        return fail(problem);
+
+    // 6. Waking plays into the first composed frame, in the night warmth.
+    sink.arm_wake(PowerAnimation::Kind::On);
     composite->Fill(160, 160, 160);
     presenter.samples.clear();
     presenter.blues.clear();
     auto* before = composite;
     sink.present(composite, 30);
-    if (sink.visible() != before || composite == before || presenter.samples.size() < 3 || !std::ranges::is_sorted(presenter.samples) ||
-        presenter.samples.back() != 160)
-        return fail("wake must ramp into the first composed frame and preserve swap ownership");
+    if (sink.visible() != before || composite == before || presenter.samples.size() < 10 || presenter.samples.front() != 0 ||
+        presenter.samples.back() != 160 || presenter.blues.back() != 80)
+        return fail("wake must start dark, end on the first composed frame and preserve swap ownership");
+    for (std::size_t i = 0; i < presenter.samples.size(); ++i)
+        if (presenter.blues[i] > presenter.samples[i])
+            return fail("the animation ignores the night warmth");
     presenter.samples.clear();
-    if (presenter.blues.back() != 80 || !std::ranges::is_sorted(presenter.blues))
-        return fail("wake must fade into the warm output");
-    presenter.blues.clear();
     sink.fade_out();
-    if (presenter.blues.empty() || presenter.blues.front() > 80 || !std::ranges::is_sorted(presenter.blues, std::greater<>()))
-        return fail("standby must fade from the warm image without a blue flash");
-    if (sink.visible() || !std::ranges::is_sorted(presenter.samples, std::greater<>()) || presenter.samples.back() != 0)
+    if (sink.visible() || presenter.samples.size() < 10 || presenter.samples.back() != 0)
         return fail("shutdown must end at black");
     presenter.samples.clear();
     sink.fade_out();
     if (!presenter.samples.empty())
-        return fail("standby replayed the fade");
+        return fail("standby replayed the animation");
+
+    // 7. Switched off while waking: it stops at once, without a flash of the full picture.
+    {
+        bool interrupted = false;
+        sink.set_interrupt_check([&] {
+            interrupted = interrupted || presenter.samples.size() == 4;
+            return interrupted ? FrameSink::Interrupt::Stop : FrameSink::Interrupt::None;
+        });
+        composite->Fill(160, 160, 160);
+        sink.present(composite, 30);
+        if (presenter.samples.size() != 5 || std::ranges::max(presenter.samples) != 0)
+            return fail("an interrupted wake must stop at the frame it reached");
+        sink.fade_out();
+    }
+
+    // 8. A restart while starting up (the desktop app connects) does not cut the opening short, and
+    // the next scene goes on from there instead of starting over.
+    {
+        const auto timed_present = [&] {
+            presenter.samples.clear();
+            composite->Fill(160, 160, 160);
+            const auto start = std::chrono::steady_clock::now();
+            sink.present(composite, 30);
+            return std::chrono::duration<float>(std::chrono::steady_clock::now() - start).count();
+        };
+        sink.arm_wake(PowerAnimation::Kind::Boot);
+        sink.set_interrupt_check([] { return FrameSink::Interrupt::Restart; });
+        const float opening = timed_present();
+        if (opening < PowerAnimation::opening() - 0.05f || opening > PowerAnimation::opening() + 0.3f || presenter.samples.back() == 160)
+            return fail("a restart must let the startup animation finish its opening");
+        sink.set_interrupt_check({});
+        const float rest = timed_present();
+        const float expected = PowerAnimation::duration(PowerAnimation::Kind::Boot) - PowerAnimation::opening();
+        if (rest < expected - 0.05f || rest > expected + 0.3f || presenter.samples.back() != 160)
+            return fail("the startup animation must go on with the next scene");
+        sink.fade_out();
+        presenter.samples.clear();
+    }
     sink.set_brightness_provider([] { return ConfigData::BrightnessSchedule::Output{-1, 0, false}; });
     composite->Fill(100, 100, 100);
     sink.present(composite, 30);

@@ -49,7 +49,7 @@ void hardware_mainloop(rgb_matrix::RGBMatrixBase* matrix, PostProcessor* post_pr
     CanvasCoordinator coordinator(matrix, &wall_clock, post_processor, transition_manager, presenter.get(), cfg,
                                   &PlaybackControl::restart_flag(), &Shutdown::flag(), RuntimeInputs::snapshot, set_curr_scene, broadcast);
 
-    coordinator.arm_wake();
+    coordinator.arm_startup();
     string last_scheduled_preset = "";
 
     while (!Shutdown::requested()) {

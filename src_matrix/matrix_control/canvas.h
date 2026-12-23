@@ -38,7 +38,8 @@ public:
                       std::function<void(const std::string &)> broadcast);
     ~CanvasCoordinator();
 
-    void arm_wake() { frame_sink_.arm_wake(); }
+    /// The next scene appears with the startup animation.
+    void arm_startup() { frame_sink_.arm_wake(PowerAnimation::Kind::Boot); }
     void fade_out() { frame_sink_.fade_out(); }
     void run(std::shared_ptr<Scenes::Scene> pinned_scene = nullptr);
 
