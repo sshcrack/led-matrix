@@ -30,12 +30,6 @@ ShadertoyPlugin *get_shadertoy_plugin() {
     }
     return nullptr;
 }
-
-void render_plugin_pixels(ShadertoyPlugin *plugin, rgb_matrix::FrameCanvas *canvas) {
-    // The receiver stores frames top-down (legacy bottom-up datagrams are flipped on receipt).
-    if (!plugin->frames().copy_latest(canvas, canvas->width(), canvas->height()))
-        canvas->Fill(0, 0, 255);
-}
 }
 
 std::unique_ptr<Scenes::Scene> ShadertoySceneWrapper::create()
@@ -182,12 +176,12 @@ bool ShadertoyScene::render(rgb_matrix::FrameCanvas *canvas)
     {
         spdlog::info("ShadertoyScene: Sending new URL to plugin: {}", url_to_send);
         auto msg = "url:" + url_to_send;
-        plugin->send_msg_to_desktop(msg);
-        plugin->set_last_sent_message(msg);
+        plugin->request_shader(msg);
         lastUrlSent = url_to_send;
     }
 
-    render_plugin_pixels(plugin, canvas);
+    if (!plugin->frames().copy_latest(canvas, canvas->width(), canvas->height()))
+        hold_current_frame();
 
     return true;
 }
@@ -303,12 +297,12 @@ bool CustomShadertoyScene::render(rgb_matrix::FrameCanvas *canvas)
             {"code", buffer.str()}
         };
         auto msg = "custom_shader:" + payload.dump();
-        plugin->send_msg_to_desktop(msg);
-        plugin->set_last_sent_message(msg);
+        plugin->request_shader(msg);
         last_shader_sent_ = current_state;
     }
 
-    render_plugin_pixels(plugin, canvas);
+    if (!plugin->frames().copy_latest(canvas, canvas->width(), canvas->height()))
+        hold_current_frame();
     return true;
 }
 

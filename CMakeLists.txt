@@ -1439,6 +1439,12 @@ if(ENABLE_EMULATOR)
     add_test(NAME frame_stream_smoke COMMAND $<TARGET_FILE:frame_stream_smoke>)
     set_tests_properties(frame_stream_smoke PROPERTIES ENVIRONMENT "${PREVIEW_TEST_ENV}")
 
+    if(TARGET Shadertoy)
+        add_dependencies(frame_stream_smoke Shadertoy)
+        add_test(NAME shader_frame_start_smoke COMMAND $<TARGET_FILE:frame_stream_smoke> --shader)
+        set_tests_properties(shader_frame_start_smoke PROPERTIES ENVIRONMENT "${PREVIEW_TEST_ENV}")
+    endif()
+
     add_executable(remote_scene_contract_smoke tests/remote_scene_contract_smoke.cpp)
     target_compile_features(remote_scene_contract_smoke PRIVATE cxx_std_23)
     target_link_libraries(remote_scene_contract_smoke PRIVATE

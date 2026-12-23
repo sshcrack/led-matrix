@@ -41,6 +41,15 @@ public:
     /// Shader frames from the desktop (top-down RGB888).
     [[nodiscard]] const FrameStream::Receiver& frames() const { return frames_; }
 
+    void request_shader(const std::string& message)
+    {
+        // Discard the previous shader's published frame before requesting
+        // new pixels. The UDP thread still owns the in-progress assembly.
+        frames_.clear();
+        send_msg_to_desktop(message);
+        set_last_sent_message(message);
+    }
+
     void set_last_sent_message(const std::string& message) {
         std::lock_guard<std::mutex> lock(lastMsgMutex);
         last_sent_message = message;
