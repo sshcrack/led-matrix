@@ -1,10 +1,13 @@
 #pragma once
 
+#include <filesystem>
+#include <optional>
+
+#include "ShaderMetadata.h"
 #include "matrix/ShadertoyPlugin.h"
 #include "shared/matrix/Scene.h"
 #include "shared/matrix/config/shader_providers/general.h"
 #include "shared/matrix/wrappers.h"
-#include <filesystem>
 
 namespace Scenes {
     extern bool switchToNextRandomShader;
@@ -72,6 +75,10 @@ namespace Scenes {
         std::string scene_name_;
         std::string scene_prefix_;
         std::string last_shader_sent_;
+        // Installed shaders live in the running release. User shaders can
+        // change in place and must still pick up edits during playback.
+        std::optional<CustomShaderMetadata> builtin_metadata_;
+        [[nodiscard]] bool audio_reactive() const;
 
     public:
         explicit CustomShadertoyScene(std::filesystem::path shader_path, std::string scene_prefix = "custom_shader:");

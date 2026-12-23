@@ -143,6 +143,15 @@ std::optional<Options> from_json(const nlohmann::json& j, std::string& error)
     return o;
 }
 
+bool prefer_cpu_pacing(const Options& options)
+{
+    Options tested;
+    tested.chain = 2;
+    tested.parallel = 2;
+    tested.slowdown = 3;
+    return options == tested;
+}
+
 void set_running(const Options& options)
 {
     std::lock_guard lock(running_mutex);

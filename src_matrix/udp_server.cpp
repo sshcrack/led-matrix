@@ -1,19 +1,19 @@
 #include "udp_server.h"
-#include <sys/socket.h>
-#include <unistd.h>
-#include <fcntl.h>
-#include <vector>
-#include <spdlog/spdlog.h>
-#include <shared/matrix/plugin_loader/loader.h>
+
 #include <shared/matrix/diagnostics.h>
+#include <shared/matrix/plugin_loader/loader.h>
+#include <spdlog/spdlog.h>
+#include <sys/socket.h>
+#include <sys/time.h>
+#include <unistd.h>
+
+#include <vector>
 
 void UdpServer::server_loop()
 {
     constexpr size_t buffer_size = 64 * 1024;
     constexpr size_t packet_header_size = 7;
     std::vector<uint8_t> receive_buffer(buffer_size);
-    struct sockaddr_in client_addr{};
-    socklen_t client_addr_len = sizeof(client_addr);
 
     spdlog::info("Getting plugins...");
     auto plugins = Plugins::PluginManager::instance()->get_plugins();
@@ -21,19 +21,11 @@ void UdpServer::server_loop()
 
     while (server_running)
     {
-        const ssize_t n = recvfrom(udp_socket, receive_buffer.data(), receive_buffer.size(), 0,
-                                   reinterpret_cast<struct sockaddr *>(&client_addr), &client_addr_len);
-
-        if (n < 0)
-        {
-            if (errno == EAGAIN || errno == EWOULDBLOCK)
-            {
-                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        const ssize_t n = recv(udp_socket, receive_buffer.data(), receive_buffer.size(), 0);
+        if (n < 0) {
+            if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)
                 continue;
-            }
-            if (errno == EINTR)
-                continue;
-            spdlog::error("UDP recvfrom error: {}", strerror(errno));
+            spdlog::error("UDP recv error: {}", strerror(errno));
             break;
         }
 
@@ -128,17 +120,11 @@ UdpServer::UdpServer(int port) : udp_socket(-1), server_running(false)
         spdlog::warn("Failed to set SO_RCVBUF: {}", strerror(errno));
     }
 
-    int flags = fcntl(udp_socket, F_GETFL, 0);
-    if (flags < 0)
-    {
-        spdlog::error("Failed to get socket flags: {}", strerror(errno));
-        close(udp_socket);
-        udp_socket = -1;
-        return;
-    }
-    if (fcntl(udp_socket, F_SETFL, flags | O_NONBLOCK) < 0)
-    {
-        spdlog::error("Failed to set socket to non-blocking: {}", strerror(errno));
+    // Wake on packet arrival instead of sleeping for 1 ms after an empty
+    // read. Bound the join in the destructor even when the stream is idle.
+    const timeval timeout{0, 100000};
+    if (setsockopt(udp_socket, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) < 0) {
+        spdlog::error("Failed to set UDP receive timeout: {}", strerror(errno));
         close(udp_socket);
         udp_socket = -1;
         return;

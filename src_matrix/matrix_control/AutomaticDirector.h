@@ -71,6 +71,10 @@ public:
 
     explicit AutomaticDirector(std::uint64_t seed = std::random_device{}(), OffloadRule offloadable = {});
 
+    /// Register immutable catalog metadata after applying the variant. Ad hoc
+    /// and editable scenes continue to supply their descriptor at ranking time.
+    void prepare_look(const std::shared_ptr<Scenes::Scene>& scene, const Scenes::SceneDescriptor& descriptor);
+
     [[nodiscard]] std::vector<Candidate> rank(
         const std::vector<std::shared_ptr<Scenes::Scene>>& scenes,
         const RuntimeInputs::Snapshot& runtime_inputs,
@@ -161,6 +165,18 @@ public:
     };
 
 private:
+    struct Look {
+        std::string variant;
+        std::string family;
+        bool eligible;
+        bool enabled_by_default;
+        Scenes::EffectiveSceneProfile profile;
+        Scenes::EffectiveSceneProfile music_profile;
+
+        Look(const Scenes::Scene& scene, const Scenes::SceneDescriptor& descriptor);
+    };
+    std::unordered_map<std::shared_ptr<Scenes::Scene>, Look> catalog_;
+
     struct HistoryEntry {
         std::string scene;
         std::string family;

@@ -196,6 +196,8 @@ CustomShadertoyScene::CustomShadertoyScene(std::filesystem::path shader_path, st
     : plugin(get_shadertoy_plugin()), shader_path_(std::move(shader_path)), scene_prefix_(std::move(scene_prefix))
 {
     scene_name_ = scene_prefix_ + shader_path_.stem().string();
+    if (scene_prefix_ == "shader:")
+        builtin_metadata_ = read_custom_shader_metadata(shader_path_);
 
     if (!plugin) {
         spdlog::error("CustomShadertoyScene: Failed to find Shadertoy plugin");
@@ -209,7 +211,7 @@ string CustomShadertoyScene::get_name() const
 
 Scenes::SceneDescriptor CustomShadertoyScene::get_descriptor() const
 {
-    const auto metadata = read_custom_shader_metadata(shader_path_);
+    const auto metadata = builtin_metadata_ ? *builtin_metadata_ : read_custom_shader_metadata(shader_path_);
     auto descriptor = Scene::get_descriptor();
     descriptor.family = metadata.family;
     descriptor.tags = metadata.tags;
@@ -225,11 +227,15 @@ Scenes::SceneDescriptor CustomShadertoyScene::get_descriptor() const
     return descriptor;
 }
 
+bool CustomShadertoyScene::audio_reactive() const
+{
+    return builtin_metadata_ ? builtin_metadata_->audio_reactive : read_custom_shader_metadata(shader_path_).audio_reactive;
+}
+
 Previews::SceneSpec CustomShadertoyScene::get_preview_spec() const
 {
 #ifdef SHADERTOY_PREVIEW_RENDERER
-    const auto metadata = read_custom_shader_metadata(shader_path_);
-    if (metadata.audio_reactive)
+    if (audio_reactive())
         return Previews::SceneSpec::with_inputs({ShadertoyPreview::InputId, Previews::Inputs::Audio});
     return Previews::SceneSpec::with_inputs({ShadertoyPreview::InputId});
 #else
@@ -239,9 +245,8 @@ Previews::SceneSpec CustomShadertoyScene::get_preview_spec() const
 
 Scenes::SceneCapabilities CustomShadertoyScene::get_capabilities() const
 {
-    const auto metadata = read_custom_shader_metadata(shader_path_);
     auto caps = Scene::get_capabilities();
-    caps.supports_audio = metadata.audio_reactive;
+    caps.supports_audio = audio_reactive();
     caps.supports_remote_rendering = false;
     return caps;
 }

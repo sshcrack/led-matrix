@@ -40,6 +40,7 @@ public:
     std::string get_name() const override { return name_; }
     Scenes::SceneDescriptor get_descriptor() const override
     {
+        ++descriptor_reads;
         auto d = Scene::get_descriptor();
         d.automatic_eligible = automatic_eligible_;
         d.family = family_;
@@ -49,6 +50,7 @@ public:
         d.performance_cost = cost_;
         d.tags = tags_;
         d.automatic_default = automatic_default;
+        d.variants = variants;
         return d;
     }
     Scenes::SceneInputSpec get_runtime_input_spec() const override
@@ -68,6 +70,8 @@ public:
         caps.supports_remote_rendering = remote_eligible;
         return caps;
     }
+    std::vector<Scenes::SceneVariant> variants;
+    mutable int descriptor_reads = 0;
     bool remote_eligible = true;
     bool automatic_default = true;
 
@@ -105,6 +109,7 @@ int main()
                                     std::vector<std::string>{}, 1000, false),
     };
     AutomaticDirector director(7);
+    for (const auto& scene : scenes) director.prepare_look(scene, scene->get_descriptor());
     auto ranked = director.rank(scenes, RuntimeInputs::snapshot());
     if (ranked.size() != 2) {
         std::cerr << "audio-required scene was not filtered\n";
@@ -128,6 +133,50 @@ int main()
     if (ranked.size() != 3 || ranked.front().scene->get_name() != "music") {
         std::cerr << "live music did not prioritize the strongest directly selectable reactive scene\n";
         return 2;
+    }
+
+    const auto uncached = AutomaticDirector(7).rank(scenes, RuntimeInputs::snapshot());
+    if (ranked.size() != uncached.size() || !std::equal(ranked.begin(), ranked.end(), uncached.begin(), [](const auto& a, const auto& b) {
+            return a.scene == b.scene && a.score == b.score && a.reasons == b.reasons;
+        })) {
+        std::cerr << "prepared catalog changed ranking or explanations\n";
+        return 1;
+    }
+    for (const auto& scene : scenes) {
+        if (std::static_pointer_cast<TestScene>(scene)->descriptor_reads != 2) {
+            std::cerr << "ranking rebuilt a prepared descriptor\n";
+            return 1;
+        }
+    }
+
+    {
+        auto scene = std::make_shared<TestScene>("variant", .3f, .1f, .2f, false, "ambient");
+        auto& variant = scene->variants.emplace_back();
+        variant.id = "optional";
+        variant.automatic_default = false;
+        variant.intensity = .9f;
+        scene->apply_variant(variant.id);
+        AutomaticDirector prepared(7);
+        prepared.prepare_look(scene, scene->get_descriptor());
+        if (!prepared.rank({scene}, {}).empty()) {
+            std::cerr << "prepared variant ignored its default eligibility\n";
+            return 1;
+        }
+        prepared.set_preferences({{"variant/optional", "on"}});
+        AutomaticDirector reference(7);
+        reference.set_preferences({{"variant/optional", "on"}});
+        const auto opted_in = prepared.rank({scene}, {});
+        const auto expected = reference.rank({scene}, {});
+        if (opted_in.size() != 1 || expected.size() != 1 || opted_in.front().score != expected.front().score) {
+            std::cerr << "prepared variant lost its profile overrides\n";
+            return 1;
+        }
+        scene->apply_variant("");
+        const auto base = prepared.rank({scene}, {});
+        if (base.size() != 1 || base.front().score == opted_in.front().score) {
+            std::cerr << "changed variant reused a stale profile\n";
+            return 1;
+        }
     }
 
     // Repo-owned Shadertoy scenes are visually curated against actual matrix
@@ -693,6 +742,7 @@ int main()
     off_by_default->automatic_default = false;
     std::vector<std::shared_ptr<Scenes::Scene>> curated{twins[0], twins[1], off_by_default};
     AutomaticDirector curation_director(101);
+    curation_director.prepare_look(off_by_default, off_by_default->get_descriptor());
     ranked = curation_director.rank(curated, {});
     if (ranked.size() != 2 || std::any_of(ranked.begin(), ranked.end(),
             [](const auto& c) { return c.scene->get_name() == "twin_c"; })) {
@@ -937,6 +987,7 @@ int main()
             return 71;
         }
         AutomaticDirector on(5);
+        on.prepare_look(pool.front(), pool.front()->get_descriptor());
         const auto ranked_on = on.rank(pool, RuntimeInputs::snapshot());
         if (penalised(ranked_on, "layered") || !penalised(ranked_on, "plain") ||
             score_of(ranked_on, "layered") <= score_of(ranked_on, "plain")) {
@@ -953,8 +1004,7 @@ int main()
             std::cerr << "music layer live although switched off globally\n";
             return 74;
         }
-        AutomaticDirector off(5);
-        const auto ranked_off = off.rank(pool, RuntimeInputs::snapshot());
+        const auto ranked_off = on.rank(pool, RuntimeInputs::snapshot());
         if (!penalised(ranked_off, "layered") || std::abs(score_of(ranked_off, "layered") - score_of(ranked_off, "plain")) > 1e-4f) {
             std::cerr << "globally disabled music layer still changes the ranking\n";
             return 75;

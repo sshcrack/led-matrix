@@ -84,3 +84,99 @@ the same mode:
 Steady brightness removes the dimming during uploads. It does not remove the single long
 refreshes during SSH logins (max ~20 ms either way). Those exceed any useful period, so they need
 their cause found on the login path, not pacing.
+
+## Automatic Mode stalls during music playback (ledmat, 2026-12-23, #344)
+
+Presentation and GPIO refresh have separate deadlines. During desktop music playback on
+the Pi 3B, some scenes missed about four presentation deadlines per second. The render
+thread checks for early handoffs every 250 ms. A prepared video or a sustained energy
+mismatch can trigger a full ranking on successive checks, even when the current scene
+keeps playing. The old ranking rebuilt descriptors including sibling variants and their
+JSON properties. The Shadertoy plugin also opened and parsed bundled shader files for
+descriptor and capability queries.
+
+Automatic Mode now prepares the selected variant's ordinary and music-layer profiles
+when building the catalog. Input availability, music, environment, preferences, playback
+history and desktop availability still affect each ranking. Release shaders keep their
+parsed metadata per instance. Editable user shaders still read their files.
+
+A temporary GPIO-free benchmark ran beside the service on the Pi. It loaded the installed
+plugins, built the automatic catalog (261 looks, 86 eligible), seeded the director with 7
+and called `consider_switch` 64 times at 250 ms intervals with `audio_campfire` current.
+The fixed input snapshot had desktop, active audio (loudness 0.9), a playing Spotify
+track at 30 of 120 s and a prepared video for that track. Keeping the current scene
+instead of accepting the suggested cover forced a ranking on every call. Elapsed and
+planned scene time were fixed at 12 and 60 s. All runs returned the same sequence of
+alternative scores and switch reasons.
+
+| Build | Median check | p95 check |
+|---|---:|---:|
+| Original | 23.66 ms | 27.56 ms |
+| Bundled shader metadata cached | 18.59 ms | 20.41 ms |
+| Shader metadata and catalog profiles cached | 3.83 ms | 4.20 ms |
+
+The 60 fps budget is 16.67 ms, including rendering and presentation. In separate live
+Automatic Mode samples of roughly three minutes each, the original recorded 384 late
+presentations in 9,455 frames and the candidate recorded 67 in 9,053. The music, scenes
+and network traffic varied, and part of the candidate run overlapped the benchmark.
+These counts illustrate playback under load, not a controlled estimate of the improvement.
+The candidate still recorded 38 late GPIO refreshes in its final 60 s. The test did
+not establish a reduction in hardware flicker. Both runs used 128×128, 11 PWM bits,
+GPIO slowdown 3, 130 ns LSB, no dithering and steady brightness off. The test used
+temporary service mounts and the original 1.24.1 installation was restored afterward.
+
+## Pixel clock under memory load (ledmat, 2026-12-23, #346)
+
+The Pi 3B uses the BCM GPIO backend. At slowdown 3 the library writes to GPIO
+nine times per shifted pixel. Clearing the previous clock and setting the
+colors takes two writes, raising the clock takes one, and six writes of zero
+pad the two edges. At 128 columns × 32 row addresses × 11 planes, the delay
+alone adds **270,336 bus writes per refresh**.
+
+A temporary arm64 library build timestamped the shift, previous pulse wait,
+and address/latch/pulse setup for each plane with the architectural counter.
+It wrote per-scan totals into a preallocated memory mapping. Of 7,271 scans,
+the median scan took 11.21 ms, with 4.83 ms shifting and 6.25 ms waiting for
+PWM. The longest took 24.35 ms, with 20.79 ms shifting and 3.01 ms waiting.
+The longest individual shift in that scan took 138 µs. The delay accumulated
+across the scan. As shifting slowed down, more of the previous pulse had
+already elapsed by the time the thread checked it. Tuning nanosleep would
+address a small part of this particular problem.
+
+The experiment replaced only the six dummy writes with a 24-iteration
+register countdown per half-clock on a stock 1.2 GHz Cortex-A53. The final
+clock clear, row address, latch, hardware PWM, brightness and color depth
+stayed the same. A fixed 16.5 ms threshold allowed comparisons across runs.
+The daemon's normal late counter uses 1.5 × the window median instead.
+
+| Timing during ordinary playback, in test order | Scans | Median | p99 | Maximum | Over 16.5 ms |
+|---|---:|---:|---:|---:|---:|
+| CPU delay, 15 s | 1,397 | 10.73 ms | 10.91 ms | 11.14 ms | 0 |
+| GPIO delay, 15 s | 1,336 | 11.15 ms | 15.90 ms | 18.88 ms | 10 |
+| GPIO delay, 15 s | 1,318 | 11.17 ms | 17.67 ms | 21.78 ms | 24 |
+| CPU delay, 15 s | 1,388 | 10.75 ms | 11.93 ms | 12.90 ms | 0 |
+| CPU delay, 70 s | 6,498 | 10.74 ms | 11.24 ms | 12.73 ms | 0 |
+
+A repeatable burst of memory writes (8 MiB every 250 ms on CPU 1) produced
+p99 scans of 17.01 and 16.70 ms in two 6 s control runs. With the CPU delay
+p99 was 14.62 ms in a 6 s run. Memory pressure still affects the panel.
+
+With the **uninstrumented** library and the original 1.24.1 daemon, a 60 s
+playback window recorded 5,644 scans, 94.0 Hz, median 10.62 ms, p99 10.92 ms,
+maximum 12.55 ms and zero late scans. Scenes varied. These are software
+timings on one device, not measurements of light output or electrical edge
+spacing. The temporary service override and rollback timer were removed and
+the original library and daemon checksums verified.
+
+### Selection and fallback
+
+The daemon requests CPU pacing for the measured setup (64×64, chain 2,
+parallel 2, regular wiring, slowdown 3, otherwise default panel options).
+[Matrix library v0.2.5](https://github.com/sshcrack/rpi-rgb-led-matrix/releases/tag/v0.2.5)
+checks for a 64-bit Pi 3 Model B with a 1.2 GHz maximum CPU frequency. The
+startup log prints `Using Pi 3B CPU-paced pixel clock.` when selected. Keep
+the CPU governor on performance. If the panel shows stray pixels or color
+errors, set `RGB_MATRIX_PI3_CPU_PACING=0` in `/etc/default/led-matrix` and
+restart the service to restore the conventional clock. An explicit value
+of 1 requests the library mode even on other panel geometries, subject to
+the same library checks and slowdown 3.

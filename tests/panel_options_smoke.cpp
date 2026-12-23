@@ -39,6 +39,17 @@ static Options parse_flags(const std::string& flags)
 
 int main()
 {
+    Options measured;
+    measured.chain = measured.parallel = 2;
+    measured.slowdown = 3;
+    CHECK(prefer_cpu_pacing(parse_flags(to_flags(measured))));
+    measured.slowdown = 2;
+    CHECK(!prefer_cpu_pacing(measured));
+    measured.slowdown = 3;
+    measured.gpio_mapping = "adafruit-hat-pwm";
+    CHECK(!prefer_cpu_pacing(measured));
+    CHECK(!prefer_cpu_pacing(Options{}));
+
     Options ledmat;
     ledmat.rows = 32;
     ledmat.cols = 64;

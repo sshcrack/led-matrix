@@ -111,12 +111,27 @@ float AutomaticDirector::history_multiplier(
     return multiplier;
 }
 
+AutomaticDirector::Look::Look(const Scenes::Scene& scene, const Scenes::SceneDescriptor& descriptor)
+    : variant(scene.get_variant_id()), family(descriptor.family), eligible(descriptor.automatic_eligible)
+{
+    const auto* selected = Scenes::find_variant(descriptor, variant);
+    enabled_by_default = Scenes::automatic_default(descriptor, selected);
+    profile = Scenes::effective_profile(descriptor, selected);
+    music_profile = with_music_layer(profile, true);
+}
+
+void AutomaticDirector::prepare_look(const std::shared_ptr<Scenes::Scene>& scene, const Scenes::SceneDescriptor& descriptor)
+{
+    catalog_.insert_or_assign(scene, Look(*scene, descriptor));
+}
+
 std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
     const std::vector<std::shared_ptr<Scenes::Scene>>& scenes,
     const RuntimeInputs::Snapshot& runtime_inputs,
     const std::string& exclude_name) const
 {
     std::vector<Candidate> ranked;
+    ranked.reserve(scenes.size());
     const auto context = music_context(runtime_inputs);
     const bool music_casting = music_led(context);
     const auto moment = Environment::moment_of(
@@ -136,19 +151,24 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
                 skipped_cooling = true;
                 continue;
             }
-            const auto descriptor = scene->get_descriptor();
-            if (!descriptor.automatic_eligible)
+            // Rebuilding a descriptor can allocate every sibling variant and
+            // its JSON properties. Only the selected profiles are needed here.
+            const auto cached = catalog_.find(scene);
+            std::optional<Look> live;
+            const auto& look = cached != catalog_.end() && cached->second.variant == scene->get_variant_id()
+                                   ? cached->second
+                                   : live.emplace(*scene, scene->get_descriptor());
+            if (!look.eligible)
                 continue;
             if (!RuntimeInputs::satisfies(scene->get_effective_runtime_inputs(), runtime_inputs))
                 continue;
 
-            const auto* variant = Scenes::find_variant(descriptor, scene->get_variant_id());
             const auto preference = preferences_.find(look_key(*scene));
             static const std::string no_preference;
             const std::string& preferred = preference != preferences_.end() ? preference->second : no_preference;
-            if (preferred == "hidden" || (preferred.empty() && !Scenes::automatic_default(descriptor, variant)))
+            if (preferred == "hidden" || (preferred.empty() && !look.enabled_by_default))
                 continue;
-            const auto profile = with_music_layer(Scenes::effective_profile(descriptor, variant), context.music_layer);
+            const auto& profile = context.music_layer ? look.music_profile : look.profile;
             const auto role = presentation_role(profile);
 
             // Holiday scenes (tag "occasion:<id>") only play while their
@@ -178,7 +198,7 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
             candidate.score = 1.0f;
             const auto journey = journey_.frame();
             candidate.reasons.push_back("journey phase: " + std::string(journey.phase));
-            if (has_tag(profile.tags, journey.motif) || descriptor.family == journey.motif) {
+            if (has_tag(profile.tags, journey.motif) || look.family == journey.motif) {
                 const float motif_strength = 4.0f * journey.progress * (1.0f - journey.progress);
                 candidate.score += (context.audio_active ? weight::journey_motif_music : weight::journey_motif_ambient) * motif_strength;
                 candidate.reasons.push_back("continues the " + std::string(journey.motif) + " journey motif");
@@ -479,7 +499,7 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
                 }
             }
 
-            const float history = history_multiplier(scene->get_name(), descriptor.family, role);
+            const float history = history_multiplier(scene->get_name(), look.family, role);
             candidate.score *= history;
             if (history < 0.9f)
                 candidate.reasons.push_back("recent style/scene repetition penalty");
