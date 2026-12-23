@@ -238,17 +238,22 @@ void Receiver::clear()
 bool Receiver::copy_latest(rgb_matrix::FrameCanvas* canvas, int width, int height) const
 {
     const auto frame = latest();
-    if (!canvas || !frame || frame->rgb.empty())
+    return frame && frame->copy_to(canvas, width, height);
+}
+
+bool Frame::copy_to(rgb_matrix::FrameCanvas* canvas, int canvas_width, int canvas_height) const
+{
+    if (!canvas || rgb.empty())
         return false;
-    const int w = std::min(width, frame->width);
-    const int h = std::min(height, frame->height);
+    const int w = std::min(canvas_width, width);
+    const int h = std::min(canvas_height, height);
     if (w <= 0 || h <= 0)
         return false;
-    if (w == frame->width) {
-        canvas->SetRGB(0, 0, w, h, frame->rgb.data());
+    if (w == width) {
+        canvas->SetRGB(0, 0, w, h, rgb.data());
     }
     else {
-        for (int y = 0; y < h; ++y) canvas->SetRGB(0, y, w, 1, frame->rgb.data() + static_cast<std::size_t>(y) * frame->width * 3U);
+        for (int y = 0; y < h; ++y) canvas->SetRGB(0, y, w, 1, rgb.data() + static_cast<std::size_t>(y) * width * 3U);
     }
     return true;
 }

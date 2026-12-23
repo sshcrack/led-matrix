@@ -15,7 +15,7 @@
 #include "matrix/preview/ShaderPreviewRenderer.h"
 #endif
 
-bool Scenes::switchToNextRandomShader = true;
+std::atomic_bool Scenes::switchToNextRandomShader{true};
 
 using namespace Scenes;
 std::string Scenes::ShadertoyScene::lastUrlSent = "";
@@ -30,12 +30,6 @@ ShadertoyPlugin *get_shadertoy_plugin() {
     }
     return nullptr;
 }
-
-void render_plugin_pixels(ShadertoyPlugin *plugin, rgb_matrix::FrameCanvas *canvas) {
-    // The receiver stores frames top-down (legacy bottom-up datagrams are flipped on receipt).
-    if (!plugin->frames().copy_latest(canvas, canvas->width(), canvas->height()))
-        canvas->Fill(0, 0, 255);
-}
 }
 
 std::unique_ptr<Scenes::Scene> ShadertoySceneWrapper::create()
@@ -43,14 +37,36 @@ std::unique_ptr<Scenes::Scene> ShadertoySceneWrapper::create()
     return std::make_unique<ShadertoyScene>();
 }
 
-ShadertoyScene::ShadertoyScene() : plugin(nullptr)
-{
-    plugin = get_shadertoy_plugin();
+StreamedShaderScene::StreamedShaderScene() : plugin(get_shadertoy_plugin()) {}
 
-    if (!plugin)
-    {
-        spdlog::error("ShadertoyScene: Failed to find AudioVisualizer plugin");
+void StreamedShaderScene::request_shader(const std::string& message)
+{
+    request_id_ = plugin->request_shader(message);
+}
+
+void StreamedShaderScene::after_render_stop()
+{
+    if (plugin)
+        plugin->stop_shader(request_id_);
+    request_id_ = 0;
+    waiting_seconds_ = 0;
+    last_frame_.reset();
+}
+
+bool StreamedShaderScene::show_shader(rgb_matrix::FrameCanvas* canvas)
+{
+    const auto frame = plugin->frames().latest();
+    if (frame && frame != last_frame_.lock() && frame->copy_to(canvas, canvas->width(), canvas->height())) {
+        last_frame_ = frame;
+        waiting_seconds_ = 0;
+        return true;
     }
+
+    // Do not swap an untouched back buffer or repeatedly convert stalled
+    // pixels. Leave time to compile, then let playback select another scene.
+    hold_current_frame();
+    waiting_seconds_ += frame_context().delta_seconds;
+    return waiting_seconds_ < 2.5;
 }
 
 string ShadertoyScene::get_name() const
@@ -89,11 +105,7 @@ void Scenes::ShadertoyScene::after_render_stop()
     failed_provider_count = 0;
     showing_loading_animation = false;
     lastUrlSent.clear();
-    if (plugin) {
-        const std::string msg = "shadertoy_inactive";
-        plugin->send_msg_to_desktop(msg);
-        plugin->set_last_sent_message(msg);
-    }
+    StreamedShaderScene::after_render_stop();
 }
 
 void Scenes::ShadertoyScene::render_loading_animation(rgb_matrix::FrameCanvas *canvas)
@@ -113,7 +125,7 @@ bool ShadertoyScene::render(rgb_matrix::FrameCanvas *canvas)
     if (providers.empty())
     {
         spdlog::error("ShadertoyScene: No providers configured");
-        canvas->Fill(255, 0, 0); // Red for error
+        hold_current_frame();
         return false;
     }
 
@@ -182,20 +194,19 @@ bool ShadertoyScene::render(rgb_matrix::FrameCanvas *canvas)
     {
         spdlog::info("ShadertoyScene: Sending new URL to plugin: {}", url_to_send);
         auto msg = "url:" + url_to_send;
-        plugin->send_msg_to_desktop(msg);
-        plugin->set_last_sent_message(msg);
+        request_shader(msg);
         lastUrlSent = url_to_send;
     }
 
-    render_plugin_pixels(plugin, canvas);
-
-    return true;
+    return show_shader(canvas);
 }
 
 CustomShadertoyScene::CustomShadertoyScene(std::filesystem::path shader_path, std::string scene_prefix)
-    : plugin(get_shadertoy_plugin()), shader_path_(std::move(shader_path)), scene_prefix_(std::move(scene_prefix))
+    : shader_path_(std::move(shader_path)), scene_prefix_(std::move(scene_prefix))
 {
     scene_name_ = scene_prefix_ + shader_path_.stem().string();
+    if (scene_prefix_ == "shader:")
+        builtin_metadata_ = read_custom_shader_metadata(shader_path_);
 
     if (!plugin) {
         spdlog::error("CustomShadertoyScene: Failed to find Shadertoy plugin");
@@ -209,7 +220,7 @@ string CustomShadertoyScene::get_name() const
 
 Scenes::SceneDescriptor CustomShadertoyScene::get_descriptor() const
 {
-    const auto metadata = read_custom_shader_metadata(shader_path_);
+    const auto metadata = builtin_metadata_ ? *builtin_metadata_ : read_custom_shader_metadata(shader_path_);
     auto descriptor = Scene::get_descriptor();
     descriptor.family = metadata.family;
     descriptor.tags = metadata.tags;
@@ -225,11 +236,15 @@ Scenes::SceneDescriptor CustomShadertoyScene::get_descriptor() const
     return descriptor;
 }
 
+bool CustomShadertoyScene::audio_reactive() const
+{
+    return builtin_metadata_ ? builtin_metadata_->audio_reactive : read_custom_shader_metadata(shader_path_).audio_reactive;
+}
+
 Previews::SceneSpec CustomShadertoyScene::get_preview_spec() const
 {
 #ifdef SHADERTOY_PREVIEW_RENDERER
-    const auto metadata = read_custom_shader_metadata(shader_path_);
-    if (metadata.audio_reactive)
+    if (audio_reactive())
         return Previews::SceneSpec::with_inputs({ShadertoyPreview::InputId, Previews::Inputs::Audio});
     return Previews::SceneSpec::with_inputs({ShadertoyPreview::InputId});
 #else
@@ -239,9 +254,8 @@ Previews::SceneSpec CustomShadertoyScene::get_preview_spec() const
 
 Scenes::SceneCapabilities CustomShadertoyScene::get_capabilities() const
 {
-    const auto metadata = read_custom_shader_metadata(shader_path_);
     auto caps = Scene::get_capabilities();
-    caps.supports_audio = metadata.audio_reactive;
+    caps.supports_audio = audio_reactive();
     caps.supports_remote_rendering = false;
     return caps;
 }
@@ -249,11 +263,7 @@ Scenes::SceneCapabilities CustomShadertoyScene::get_capabilities() const
 void CustomShadertoyScene::after_render_stop()
 {
     last_shader_sent_.clear();
-    if (plugin) {
-        const std::string msg = "shadertoy_inactive";
-        plugin->send_msg_to_desktop(msg);
-        plugin->set_last_sent_message(msg);
-    }
+    StreamedShaderScene::after_render_stop();
 }
 
 bool CustomShadertoyScene::render(rgb_matrix::FrameCanvas *canvas)
@@ -298,13 +308,11 @@ bool CustomShadertoyScene::render(rgb_matrix::FrameCanvas *canvas)
             {"code", buffer.str()}
         };
         auto msg = "custom_shader:" + payload.dump();
-        plugin->send_msg_to_desktop(msg);
-        plugin->set_last_sent_message(msg);
+        request_shader(msg);
         last_shader_sent_ = current_state;
     }
 
-    render_plugin_pixels(plugin, canvas);
-    return true;
+    return show_shader(canvas);
 }
 
 CustomShadertoySceneWrapper::CustomShadertoySceneWrapper(std::filesystem::path shader_path, std::string scene_prefix)

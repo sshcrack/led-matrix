@@ -5,6 +5,7 @@
 #include <shared/common/frame_stream.h>
 #include <shared/matrix/diagnostics.h>
 #include <shared/matrix/frame_stream.h>
+#include <shared/matrix/plugin_loader/loader.h>
 
 #include <iostream>
 #include <memory>
@@ -46,10 +47,86 @@ void feed(FrameStream::Receiver& receiver, const std::vector<std::vector<std::ui
 {
     for (const auto& p : packets) receiver.on_packet(p.data(), p.size(), 32, 32);
 }
+
+void check_shader_start()
+{
+    auto* manager = Plugins::PluginManager::instance();
+    manager->initialize();
+    manager->attach_matrix_size(32, 32);
+    rgb_matrix::RGBMatrix::Options led;
+    led.rows = led.cols = 32;
+    rgb_matrix::EmulatorOptions emulator;
+    emulator.headless = true;
+    std::unique_ptr<rgb_matrix::EmulatorMatrix> matrix(rgb_matrix::EmulatorMatrix::Create(led, emulator));
+    bool tested = false;
+    for (auto* plugin : manager->get_plugins()) {
+        if (plugin->get_plugin_name() != "Shadertoy" || !matrix)
+            continue;
+        auto* canvas = matrix->CreateFrameCanvas();
+        FrameStream::Sender sender(0x02);
+        sender.on_message(FrameStream::CapabilityMessage);
+        for (const auto& wrapper : plugin->get_scenes()) {
+            if (!wrapper->get_name().starts_with("shader:"))
+                continue;
+            auto scene = wrapper->create();
+            scene->update_default_properties();
+            scene->register_properties();
+            scene->load_properties(nlohmann::json::object());
+            scene->initialize(32, 32);
+            const auto render = [&] { return scene->render_frame(canvas, 1.0 / 60, true) && scene->frame_was_updated(); };
+            // First activation has no frame. The second has a cached frame from the first.
+            for (const auto color : {50, 90}) {
+                canvas->Fill(17, 18, 19);
+                expect(!render(), "shader waits for a new frame on activation");
+                const auto packets = payloads(sender, frame_of(color));
+                for (const auto& packet : packets) {
+                    expect(plugin->on_udp_packet(0x02, packet.data(), packet.size()), "shader accepts chunk");
+                    if (&packet != &packets.back())
+                        expect(!render(), "partial frame does not replace the displayed image");
+                }
+                std::uint8_t r, g, b;
+                canvas->GetPixel(0, 0, &r, &g, &b);
+                expect(r == 17 && g == 18 && b == 19, "waiting leaves the canvas untouched");
+                expect(render(), "completed shader frame resumes presentation");
+                canvas->GetPixel(0, 0, &r, &g, &b);
+                expect(r == color + 1 && g == color && b == color, "correct shader pixels");
+                expect(scene->render_frame(canvas, 0.25, true) && !scene->frame_was_updated(), "brief stream gap holds the image");
+                for (int i = 0; i < 8; ++i)
+                    expect(scene->render_frame(canvas, 0.25, true) && !scene->frame_was_updated(), "no swap during shader stall");
+                expect(!scene->render_frame(canvas, 0.25, true) && !scene->frame_was_updated(), "stalled shader yields to playback");
+                scene->after_render_stop();
+            }
+            auto incoming = wrapper->create();
+            incoming->update_default_properties();
+            incoming->register_properties();
+            incoming->load_properties(nlohmann::json::object());
+            incoming->initialize(32, 32);
+            expect(!render(), "outgoing shader starts waiting");
+            expect(incoming->render_frame(canvas, 0.25, true) && !incoming->frame_was_updated(), "incoming shader starts waiting");
+            scene->after_render_stop();
+            const auto reconnect = plugin->on_websocket_open();
+            expect(reconnect && !reconnect->empty() && reconnect->back().starts_with("custom_shader:"),
+                   "outgoing scene cannot stop the incoming shader");
+            for (int i = 0; i < 8; ++i)
+                expect(incoming->render_frame(canvas, 0.25, true) && !incoming->frame_was_updated(), "shader compilation grace");
+            expect(!incoming->render_frame(canvas, 0.25, true) && !incoming->frame_was_updated(), "missing first frame times out");
+            incoming->after_render_stop();
+            tested = true;
+            break;
+        }
+    }
+    expect(tested, "loaded a built-in shader");
+    manager->delete_references();
+    manager->destroy_plugins();
+}
 }  // namespace
 
-int main()
+int main(int argc, char** argv)
 {
+    if (argc == 2 && std::string_view(argv[1]) == "--shader") {
+        check_shader_start();
+        return failures == 0 ? 0 : 1;
+    }
     auto& diagnostics = Diagnostics::RuntimeDiagnostics::instance();
 
     {  // Until the matrix announces chunks, the desktop sends the legacy whole frame.

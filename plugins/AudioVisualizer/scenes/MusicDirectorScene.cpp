@@ -614,8 +614,13 @@ bool MusicDirectorScene::render(rgb_matrix::FrameCanvas* canvas)
 
     try {
         const bool keep = child_->render_frame(canvas, frame_context().delta_seconds, true);
-        blend_child_transition(canvas);
-        capture_frame(canvas, last_frame_);
+        if (child_->frame_was_updated()) {
+            blend_child_transition(canvas);
+            capture_frame(canvas, last_frame_);
+        }
+        else {
+            hold_current_frame();
+        }
         if (!keep) {
             pending_switch_ = true;
             pending_state_ = state;

@@ -33,6 +33,10 @@ struct Options {
     bool operator==(const Options&) const = default;
 };
 
+/// Only opt in for the wiring and panel timing measured on ledmat. The
+/// library separately verifies the board, architecture and CPU frequency.
+bool prefer_cpu_pacing(const Options& options);
+
 /// Empty when valid, else what is wrong. Checks our whitelist (also enforced by
 /// apply_hardware.sh) and the library's own Options::Validate().
 std::string validate(const Options& options);

@@ -3,10 +3,9 @@ vcpkg_check_linkage(ONLY_DYNAMIC_LIBRARY)
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO sshcrack/rpi-rgb-led-matrix
-    # v0.2.3: bulk FrameCanvas::GetRGB() readback (led-matrix#148), on top of the
-    # portable emulator core (v0.2.x) and emulator-independent headers (v0.1.17).
-    REF v0.2.3
-    SHA512 7449de8d41c94441aa16ec141bae0d5d9ca2e638a85b970cae1a6919711b5b896e95a97d1bd86e39194c8314c2be4557f8c5ffcb4c1cdaf6bf91eed8d5f628ac
+    # v0.2.5 supports CPU-paced pixel clocking on the Pi 3B.
+    REF v0.2.5
+    SHA512 267f32b5a7f6c45fd1e0768d620a70c22188a7bdda1805a6738ecc7d4bb0935f97373a1cfbb4244b709445d967db92460e1965ffbd8240e55aa91edd98446dd0
     HEAD_REF master
 )
 

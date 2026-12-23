@@ -94,6 +94,9 @@ struct Frame {
     int height = 0;
     std::chrono::steady_clock::time_point received_at{};
     std::vector<std::uint8_t> rgb;
+
+    /// Copy exactly this snapshot, even if a newer one arrives concurrently.
+    bool copy_to(rgb_matrix::FrameCanvas* canvas, int width, int height) const;
 };
 
 /// One desktop stream (shader, video, music video): chunked frames from current

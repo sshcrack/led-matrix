@@ -62,7 +62,10 @@ void CanvasCoordinator::ensure_automatic_catalog()
             instance->register_properties();
             if (!variant_id.empty()) instance->apply_variant(variant_id);
             else instance->load_properties(nlohmann::json::object());
-            automatic_scenes_.push_back(std::shared_ptr<Scenes::Scene>(std::move(instance)));
+            auto& scene = automatic_scenes_.emplace_back(std::move(instance));
+            // User shader headers are editable while the daemon is running.
+            if (!scene->get_name().starts_with("custom_shader:"))
+                automatic_director_.prepare_look(scene, descriptor);
         };
 
         const bool follows_real_world = std::ranges::find(descriptor.tags, "environment-adaptive") != descriptor.tags.end();

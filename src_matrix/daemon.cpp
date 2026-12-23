@@ -270,7 +270,11 @@ Daemon::Daemon(int argc, char* argv[])
         throw runtime_error("Failed to parse matrix options");
     }
 
-    PanelHardware::set_running(PanelHardware::from_library(options.led_options, options.runtime_options));
+    const auto panel = PanelHardware::from_library(options.led_options, options.runtime_options);
+    PanelHardware::set_running(panel);
+    // Respect an explicit operator override, including 0 for conventional GPIO timing.
+    if (!options.use_emulator && PanelHardware::prefer_cpu_pacing(panel))
+        setenv("RGB_MATRIX_PI3_CPU_PACING", "1", 0);
 
     // The halo UART must be opened while we are still root: CreateMatrix drops
     // privileges and the process then lacks the dialout group.

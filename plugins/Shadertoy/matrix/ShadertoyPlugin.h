@@ -41,12 +41,32 @@ public:
     /// Shader frames from the desktop (top-down RGB888).
     [[nodiscard]] const FrameStream::Receiver& frames() const { return frames_; }
 
+    std::uint64_t request_shader(const std::string& message)
+    {
+        // Discard the previous shader's published frame before requesting
+        // new pixels. The UDP thread still owns the in-progress assembly.
+        frames_.clear();
+        set_last_sent_message(message);
+        send_msg_to_desktop(message);
+        return ++request_id_;
+    }
+
+    void stop_shader(std::uint64_t request)
+    {
+        // The incoming shader may already be streaming during a transition.
+        if (!request || request != request_id_)
+            return;
+        set_last_sent_message("shadertoy_inactive");
+        send_msg_to_desktop("shadertoy_inactive");
+    }
+
     void set_last_sent_message(const std::string& message) {
         std::lock_guard<std::mutex> lock(lastMsgMutex);
         last_sent_message = message;
     }
 
 private:
+    std::uint64_t request_id_ = 0;  // Render thread only
     std::mutex lastMsgMutex;
     std::string last_sent_message;
     // Older desktops send bottom-up OpenGL readbacks in one datagram.

@@ -111,12 +111,49 @@ float AutomaticDirector::history_multiplier(
     return multiplier;
 }
 
+AutomaticDirector::Look::Look(const Scenes::Scene& scene, const Scenes::SceneDescriptor& descriptor)
+    : variant(scene.get_variant_id()), family(descriptor.family), eligible(descriptor.automatic_eligible)
+{
+    const auto* selected = Scenes::find_variant(descriptor, variant);
+    enabled_by_default = Scenes::automatic_default(descriptor, selected);
+    profile = Scenes::effective_profile(descriptor, selected);
+    music_profile = with_music_layer(profile, true);
+}
+
+void AutomaticDirector::prepare_look(const std::shared_ptr<Scenes::Scene>& scene, const Scenes::SceneDescriptor& descriptor)
+{
+    catalog_.insert_or_assign(scene, Look(*scene, descriptor));
+}
+
+const AutomaticDirector::Look* AutomaticDirector::prepared_look(const std::shared_ptr<Scenes::Scene>& scene) const
+{
+    const auto it = catalog_.find(scene);
+    return it != catalog_.end() && it->second.variant == scene->get_variant_id() ? &it->second : nullptr;
+}
+
+Scenes::EffectiveSceneProfile AutomaticDirector::profile_of(const std::shared_ptr<Scenes::Scene>& scene, bool music_layer) const
+{
+    if (const auto* look = prepared_look(scene))
+        return music_layer ? look->music_profile : look->profile;
+    const auto descriptor = scene->get_descriptor();
+    return with_music_layer(Scenes::effective_profile(descriptor, Scenes::find_variant(descriptor, scene->get_variant_id())), music_layer);
+}
+
 std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
     const std::vector<std::shared_ptr<Scenes::Scene>>& scenes,
     const RuntimeInputs::Snapshot& runtime_inputs,
     const std::string& exclude_name) const
 {
+    return rank_impl(scenes, runtime_inputs, exclude_name, true);
+}
+
+std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank_impl(const std::vector<std::shared_ptr<Scenes::Scene>>& scenes,
+                                                                       const RuntimeInputs::Snapshot& runtime_inputs,
+                                                                       const std::string& exclude_name, bool explain) const
+{
     std::vector<Candidate> ranked;
+    ranked.reserve(scenes.size());
+    const auto journey = journey_.frame();
     const auto context = music_context(runtime_inputs);
     const bool music_casting = music_led(context);
     const auto moment = Environment::moment_of(
@@ -136,19 +173,22 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
                 skipped_cooling = true;
                 continue;
             }
-            const auto descriptor = scene->get_descriptor();
-            if (!descriptor.automatic_eligible)
+            // Rebuilding a descriptor can allocate every sibling variant and
+            // its JSON properties. Only the selected profiles are needed here.
+            const auto* cached = prepared_look(scene);
+            std::optional<Look> live;
+            const auto& look = cached ? *cached : live.emplace(*scene, scene->get_descriptor());
+            if (!look.eligible)
                 continue;
             if (!RuntimeInputs::satisfies(scene->get_effective_runtime_inputs(), runtime_inputs))
                 continue;
 
-            const auto* variant = Scenes::find_variant(descriptor, scene->get_variant_id());
             const auto preference = preferences_.find(look_key(*scene));
             static const std::string no_preference;
             const std::string& preferred = preference != preferences_.end() ? preference->second : no_preference;
-            if (preferred == "hidden" || (preferred.empty() && !Scenes::automatic_default(descriptor, variant)))
+            if (preferred == "hidden" || (preferred.empty() && !look.enabled_by_default))
                 continue;
-            const auto profile = with_music_layer(Scenes::effective_profile(descriptor, variant), context.music_layer);
+            const auto& profile = context.music_layer ? look.music_profile : look.profile;
             const auto role = presentation_role(profile);
 
             // Holiday scenes (tag "occasion:<id>") only play while their
@@ -176,20 +216,26 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
             Candidate candidate;
             candidate.scene = scene;
             candidate.score = 1.0f;
-            const auto journey = journey_.frame();
-            candidate.reasons.push_back("journey phase: " + std::string(journey.phase));
-            if (has_tag(profile.tags, journey.motif) || descriptor.family == journey.motif) {
+            // Mid-scene probes only consume scores and scene identities.
+            const auto reason = [&](std::string_view text) {
+                if (explain)
+                    candidate.reasons.emplace_back(text);
+            };
+            if (explain)
+                candidate.reasons.push_back("journey phase: " + std::string(journey.phase));
+            if (has_tag(profile.tags, journey.motif) || look.family == journey.motif) {
                 const float motif_strength = 4.0f * journey.progress * (1.0f - journey.progress);
                 candidate.score += (context.audio_active ? weight::journey_motif_music : weight::journey_motif_ambient) * motif_strength;
-                candidate.reasons.push_back("continues the " + std::string(journey.motif) + " journey motif");
+                if (explain)
+                    candidate.reasons.push_back("continues the " + std::string(journey.motif) + " journey motif");
             }
 
             const float intensity_fit = 1.0f - std::abs(profile.intensity - context.target_intensity);
             const float motion_fit = 1.0f - std::abs(profile.motion - context.target_motion);
             candidate.score += intensity_fit * weight::intensity_fit + motion_fit * weight::motion_fit;
-            candidate.reasons.push_back(intensity_fit > 0.82f ? "energy closely fits context" : "energy fits context");
+            reason(intensity_fit > 0.82f ? "energy closely fits context" : "energy fits context");
             if (motion_fit > 0.82f)
-                candidate.reasons.push_back("motion fits current pace");
+                reason("motion fits current pace");
 
             // Curated repo shaders are authored and visually reviewed specifically
             // for the physical matrix. When the desktop renderer is available they
@@ -198,7 +244,7 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
             // shaders can opt into the same quality tier without hard-coded names.
             if (has_tag(profile.tags, "showcase")) {
                 candidate.score += weight::showcase;
-                candidate.reasons.push_back("visually curated showcase scene");
+                reason("visually curated showcase scene");
             }
 
             if (music_casting) {
@@ -207,41 +253,40 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
                 // breather during calm passages after a run of music looks.
                 if (has_tag(profile.tags, "music-showcase")) {
                     candidate.score += weight::music_showcase;
-                    candidate.reasons.push_back("featured music visualizer");
+                    reason("featured music visualizer");
                 }
                 if (context.style.confidence > 0.0f) {
                     const float fit = MusicStyle::style_fit(context.style, profile.tags);
                     candidate.score += weight::style_fit * context.style.confidence * (fit - 0.35f);
-                    if (fit >= 0.45f)
+                    if (explain && fit >= 0.45f)
                         candidate.reasons.push_back("suits " + std::string(MusicStyle::name(context.style.dominant))
                             + " music (" + context.style.source + ")");
                 }
                 if (!is_music_look(profile) && role != "media" && role != "director") {
                     const bool breather = context.target_intensity < 0.36f && music_streak() >= 3;
                     candidate.score -= breather ? weight::breather_penalty : weight::non_music_in_session;
-                    candidate.reasons.push_back(breather ? "calm passage allows an ambient breather"
-                                                         : "not music-reactive while music plays");
+                    reason(breather ? "calm passage allows an ambient breather" : "not music-reactive while music plays");
                 }
                 candidate.score += profile.music_affinity * weight::music_affinity_live;
                 if (profile.music_affinity > 0.72f)
-                    candidate.reasons.push_back("strong live-music affinity");
+                    reason("strong live-music affinity");
                 if (has_tag(profile.tags, "audio-reactive"))
                     candidate.score += weight::audio_reactive_live;
                 if (has_tag(profile.tags, "shader") && has_tag(profile.tags, "audio-reactive")) {
                     candidate.score += weight::audio_reactive_shader_live;
-                    candidate.reasons.push_back("GPU shader uses live music analysis");
+                    reason("GPU shader uses live music analysis");
                 }
                 if (has_any_tag(profile.tags, {"depth", "tunnel"}) && context.bass > 0.28f) {
                     candidate.score += context.bass * 0.30f + context.beat_strength * 0.12f;
-                    candidate.reasons.push_back("bass supports depth motion");
+                    reason("bass supports depth motion");
                 }
                 if (has_tag(profile.tags, "particles") && context.rhythmicity > 0.24f) {
                     candidate.score += context.rhythmicity * 0.34f;
-                    candidate.reasons.push_back("percussion suits particle motion");
+                    reason("percussion suits particle motion");
                 }
                 if (has_any_tag(profile.tags, {"geometric", "symmetry"}) && context.tempo_trust > 0.34f) {
                     candidate.score += context.tempo_trust * 0.24f + context.brightness * 0.08f;
-                    candidate.reasons.push_back("stable tempo suits geometry");
+                    reason("stable tempo suits geometry");
                 }
                 if (has_any_tag(profile.tags, {"flow", "ribbons", "organic"}) && context.rhythmicity < 0.48f)
                     candidate.score += (0.48f - context.rhythmicity) * 0.34f;
@@ -255,13 +300,13 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
             else if (context.spotify) {
                 candidate.score += profile.music_affinity * weight::music_affinity_spotify_only;
                 if (profile.music_affinity > 0.70f)
-                    candidate.reasons.push_back("fits Spotify playback without audio capture");
+                    reason("fits Spotify playback without audio capture");
             }
             else {
                 candidate.score += (1.0f - profile.music_affinity) * weight::ambient_affinity_quiet;
                 if (has_tag(profile.tags, "shader") && has_any_tag(profile.tags, {"ambient", "scenic", "calm"})) {
                     candidate.score += weight::scenic_shader_quiet;
-                    candidate.reasons.push_back("curated shader fits ambient playback");
+                    reason("curated shader fits ambient playback");
                 }
                 if (context.audio_available && context.target_intensity < 0.30f && profile.intensity > 0.70f)
                     candidate.score -= 0.55f;
@@ -277,35 +322,35 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
                         candidate.score -= weight::album_art_repeat_penalty;
                     if (context.spotify_progress < 0.12f) {
                         candidate.score += weight::album_art_track_intro;
-                        candidate.reasons.push_back("album art suits the start of this track");
+                        reason("album art suits the start of this track");
                     }
                     else if (context.spotify_progress > 0.84f) {
                         candidate.score += weight::album_art_track_outro;
-                        candidate.reasons.push_back("album art is a clean end-of-track choice");
+                        reason("album art is a clean end-of-track choice");
                     }
                     else {
                         candidate.score += 0.10f;
-                        candidate.reasons.push_back("Spotify playback is available");
+                        reason("Spotify playback is available");
                     }
                 }
                 if (spotify_video) {
                     candidate.score += weight::spotify_video_base;
                     if (context.spotify_progress >= 0.10f && context.spotify_progress <= 0.78f) {
                         candidate.score += weight::spotify_video_mid_track;
-                        candidate.reasons.push_back("music video fits the middle of the track");
+                        reason("music video fits the middle of the track");
                     }
                     else if (context.spotify_progress < 0.10f) {
                         candidate.score -= weight::spotify_video_intro_penalty;
-                        candidate.reasons.push_back("video startup deferred behind track intro");
+                        reason("video startup deferred behind track intro");
                     }
                     else {
                         candidate.score -= weight::spotify_video_late_penalty;
-                        candidate.reasons.push_back("too late in track to start a music video");
+                        reason("too late in track to start a music video");
                     }
                     if (context.spotify_remaining_seconds > 0.0f && context.spotify_remaining_seconds < 35.0f)
                         candidate.score -= weight::spotify_video_ending_penalty;
                     if (context.spotify_mv_ready)
-                        candidate.reasons.push_back("prepared SpotifyMV frame matches this track");
+                        reason("prepared SpotifyMV frame matches this track");
                 }
             }
 
@@ -318,9 +363,9 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
             auto add_fit = [&](float weight) {
                 candidate.score += weight * fit;
                 if (fit > 0.4f)
-                    candidate.reasons.push_back("fits the time, weather or season outside");
+                    reason("fits the time, weather or season outside");
                 else if (fit < -0.4f)
-                    candidate.reasons.push_back("does not fit the time, weather or season outside");
+                    reason("does not fit the time, weather or season outside");
             };
             // Adjust the energy of untagged looks too. Explicit moods and
             // music-led choices keep their own pacing.
@@ -330,11 +375,11 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
                     candidate.score += 1.2f * (0.5f - energy);
                     if (has_any_tag(profile.tags, {"dark", "time:night", "minimal"}))
                         candidate.score += 0.20f;
-                    candidate.reasons.push_back("quieter motion and lower intensity at night");
+                    reason("quieter motion and lower intensity at night");
                 }
                 else if (moment.time == Environment::TimeOfDay::Dusk && mode_ == Mode::Mixed) {
                     candidate.score += 0.75f * (energy - 0.5f);
-                    candidate.reasons.push_back("livelier motion at dusk");
+                    reason("livelier motion at dusk");
                 }
             }
             switch (mode_) {
@@ -342,35 +387,35 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
                     add_fit(weight::environment_fit_mixed);
                     if (occasion_on) {
                         candidate.score += weight::occasion_mixed;
-                        candidate.reasons.push_back("holiday scene while the holiday is on");
+                        reason("holiday scene while the holiday is on");
                     }
                     break;
                 case Mode::Environment:
                     add_fit(weight::environment_fit_strong);
                     if (adaptive) {
                         candidate.score += weight::environment_adaptive;
-                        candidate.reasons.push_back("shows the real time, weather and season");
+                        reason("shows the real time, weather and season");
                     }
                     if (occasion_on) {
                         candidate.score += weight::occasion_strong;
-                        candidate.reasons.push_back("holiday scene while the holiday is on");
+                        reason("holiday scene while the holiday is on");
                     }
                     if (!scenery) {
                         candidate.score -= weight::off_mode;
-                        candidate.reasons.push_back("not scenery (environment mode)");
+                        reason("not scenery (environment mode)");
                     }
                     break;
                 case Mode::Party:
                     add_fit(0.10f);
                     if (is_music_look(profile) || has_tag(profile.tags, "music-showcase")) {
                         candidate.score += weight::party_music;
-                        candidate.reasons.push_back("music look (party mode)");
+                        reason("music look (party mode)");
                     }
                     if (has_any_tag(profile.tags, {"energetic", "vivid", "dense", "party", "style:party", "style:edm"}))
                         candidate.score += 0.30f;
                     if (role == "ambient" && profile.intensity < 0.40f) {
                         candidate.score -= weight::off_mode * 0.65f;
-                        candidate.reasons.push_back("too calm for party mode");
+                        reason("too calm for party mode");
                     }
                     if (occasion_on)
                         candidate.score += 0.30f;
@@ -379,25 +424,25 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
                     add_fit(0.35f);
                     if (scenery || has_any_tag(profile.tags, {"space", "depth", "cinematic"})) {
                         candidate.score += 0.85f;
-                        candidate.reasons.push_back("wide scenery for Cinema");
+                        reason("wide scenery for Cinema");
                     }
                     break;
                 case Mode::Focus:
                     candidate.score -= profile.motion * 1.4f;
                     if (has_any_tag(profile.tags, {"minimal", "soft", "geometric", "organic"}))
                         candidate.score += 0.55f;
-                    candidate.reasons.push_back("steady motion preferred for Focus");
+                    reason("steady motion preferred for Focus");
                     break;
                 case Mode::Sleep:
                     candidate.score -= 1.8f * (profile.intensity + profile.motion);
                     if (has_any_tag(profile.tags, {"dark", "night", "time:night", "soft"}))
                         candidate.score += 0.6f;
-                    candidate.reasons.push_back("low activity preferred for Sleep");
+                    reason("low activity preferred for Sleep");
                     break;
                 case Mode::Cozy:
                     if (palette(profile.tags) == "warm" || has_tag(profile.tags, "home")) {
                         candidate.score += 0.85f;
-                        candidate.reasons.push_back("warm scenery for Cozy");
+                        reason("warm scenery for Cozy");
                     }
                     [[fallthrough]];
                 case Mode::Chill:
@@ -406,7 +451,7 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
                         candidate.score += 0.30f;
                     if (profile.intensity > 0.55f) {
                         candidate.score -= (profile.intensity - 0.55f) * 3.0f;
-                        candidate.reasons.push_back("too intense for chill mode");
+                        reason("too intense for chill mode");
                     }
                     if (occasion_on)
                         candidate.score += 0.50f;
@@ -419,8 +464,8 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
             const float cost = effective_cost(scene, profile, measured_load, offloadable_);
             if (cost > performance_budget) {
                 candidate.score -= (cost - performance_budget) * weight::over_budget;
-                candidate.reasons.push_back(measured_load.has_value() && cost != profile.performance_cost
-                    ? "measured Pi render load is too high" : "deprioritized for Pi render cost");
+                reason(measured_load.has_value() && cost != profile.performance_cost ? "measured Pi render load is too high"
+                                                                                     : "deprioritized for Pi render cost");
             }
             else {
                 candidate.score += weight::under_budget * (performance_budget - cost);
@@ -434,10 +479,10 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
                 : std::min(1.0f, static_cast<float>(unseen_ms - freshness_delay_ms) / static_cast<float>(freshness_ramp_ms));
             candidate.score += weight::freshness * freshness;
             if (shown_before && freshness >= 0.5f)
-                candidate.reasons.push_back("not shown for a while");
+                reason("not shown for a while");
             if (preferred == "favorite") {
                 candidate.score += weight::favorite;
-                candidate.reasons.push_back("marked as a favorite");
+                reason("marked as a favorite");
             }
 
             if (!history_.empty()) {
@@ -446,11 +491,11 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
                     const auto tone = palette(profile.tags);
                     if (!tone.empty() && tone == palette(previous.tags)) {
                         candidate.score += 0.18f;
-                        candidate.reasons.push_back("continues the previous palette");
+                        reason("continues the previous palette");
                     }
                     if (similar_subject(profile.tags, previous.tags)) {
                         candidate.score -= 0.32f;
-                        candidate.reasons.push_back("similar subject to the last scene");
+                        reason("similar subject to the last scene");
                     }
                 }
                 const float intensity_delta = std::abs(profile.intensity - previous.intensity);
@@ -458,7 +503,7 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
                 const float continuity = 1.0f - std::clamp(0.62f * intensity_delta + 0.38f * motion_delta, 0.0f, 1.0f);
                 candidate.score += continuity * weight::continuity;
                 if (continuity > 0.78f)
-                    candidate.reasons.push_back("continues the visual trajectory");
+                    reason("continues the visual trajectory");
 
                 // Ordinary handoffs should form an arc instead of channel surfing.
                 // A detected drop is the deliberate exception: it may justify a
@@ -475,14 +520,14 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
                 const float remaining = 1.f - static_cast<float>(clock_ms_ - skip->second) / 900000.f;
                 if (remaining > 0) {
                     candidate.score -= 1.2f * remaining;
-                    candidate.reasons.push_back("recently skipped by viewer");
+                    reason("recently skipped by viewer");
                 }
             }
 
-            const float history = history_multiplier(scene->get_name(), descriptor.family, role);
+            const float history = history_multiplier(scene->get_name(), look.family, role);
             candidate.score *= history;
             if (history < 0.9f)
-                candidate.reasons.push_back("recent style/scene repetition penalty");
+                reason("recent style/scene repetition penalty");
 
             ranked.push_back(std::move(candidate));
         }

@@ -28,7 +28,6 @@ DirectorContext context_for(const RuntimeInputs::Snapshot& runtime_inputs, const
 /// music-look threshold, a little more energy) but stays below dedicated
 /// visualizers. Unchanged otherwise.
 Scenes::EffectiveSceneProfile with_music_layer(Scenes::EffectiveSceneProfile profile, bool music_layer);
-Scenes::EffectiveSceneProfile profile_of(const std::shared_ptr<Scenes::Scene>& scene, bool music_layer = false);
 float effective_cost(const std::shared_ptr<Scenes::Scene>& scene, const Scenes::EffectiveSceneProfile& profile,
                      const std::optional<float>& measured_load, const AutomaticDirector::OffloadRule& offloadable);
 

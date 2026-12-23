@@ -7,7 +7,6 @@
 #include <mutex>
 #include <nlohmann/json.hpp>
 #include <shadertoy/ShaderToy.hpp>
-#include <shared_mutex>
 #include <thread>
 
 #include "ShaderCache.h"
@@ -61,7 +60,8 @@ private:
     bool enablePreview = false;
     std::atomic<bool> shaderRequested{false};
 
-    std::shared_mutex currDataMutex;
+    // Published under shaderStateMutex_ and consumed once by the UDP sender.
+    bool loadFailed_ = false;
     std::vector<uint8_t> currData;
     FrameStream::Sender frames_{0x02};
 
@@ -77,7 +77,6 @@ private:
     static void renderCanvasCallback(const ImDrawList* draw_list, const ImDrawCmd* command);
 
     void renderCacheEditorUI();
-    void loadCacheFromUrl(const std::string& shaderUrl, std::uint64_t generation);
-    void loadLocalShaderFromCode(const std::string& name, const std::string& code, std::uint64_t generation);
-    void markShaderLoaded(std::uint64_t generation);
+    bool loadCacheFromUrl(const std::string& shaderUrl);
+    bool loadLocalShaderFromCode(const std::string& name, const std::string& code);
 };
