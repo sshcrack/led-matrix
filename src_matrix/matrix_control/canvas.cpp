@@ -35,6 +35,12 @@ CanvasCoordinator::CanvasCoordinator(RGBMatrixBase* matrix, TimeSource* time_sou
       transition_engine_(time_source, transition_manager, &frame_sink_, exit_flag, interrupt_flag, &desktop_handoff_)
 {
     frame_sink_.set_brightness_provider([cfg] { return cfg->get_brightness_schedule().current(); });
+    // `exit_flag` is the playback restart request, `interrupt_flag` the shutdown.
+    frame_sink_.set_interrupt_check([cfg, exit_flag, interrupt_flag] {
+        if ((interrupt_flag && *interrupt_flag) || cfg->is_turned_off())
+            return FrameSink::Interrupt::Stop;
+        return *exit_flag ? FrameSink::Interrupt::Restart : FrameSink::Interrupt::None;
+    });
     first_offscreen_canvas_ = matrix->CreateFrameCanvas();
     second_offscreen_canvas_ = matrix->CreateFrameCanvas();
     composite_offscreen_canvas_ = matrix->CreateFrameCanvas();

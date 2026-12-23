@@ -67,11 +67,22 @@ the smoothed colours with the same curve (`to_light()`), applies `boost` to the 
 zones in linear light (`resample_loop()`). Without this, a half-value channel gave 50 % light on the strip and
 19 % on the panel, so colours looked washed out. The firmware must not apply a second curve.
 
-The hardware loop arms a 450 ms smoothstep reveal of the first composed image on boot and
-wake. Up to eight black frames can precede it. Standby and orderly termination fade the
-last image over 300 ms. The same envelope scales the halo brightness, including fixed mode,
-without persisting a brightness change. Alignment tests still work in standby. Live capture
-stays pull-only. A power cut cannot run the fade. Boot uses the existing config recovery path.
+The daemon start, turning on and turning off are animated (`src_matrix/matrix_control/PowerAnimation.h`,
+played by `FrameSink::play()` over one still copy of the picture, 30 frames a second):
+
+| Moment | Length | Panel and wall |
+|---|---|---|
+| Daemon start | 2.7 s | Two lights race up both edges and meet at the top; a spark falls in and ignites the picture in a rainbow shockwave |
+| Turning on (web UI, desktop app, schedule) | 0.5 s | The shockwave alone, from the middle |
+| Turning off, orderly termination | 0.5 s | The picture is drawn into the spark, which flicks away over the top edge |
+
+Up to eight black frames can precede the first two. Switching off meanwhile stops them at
+the frame they reached. Anything else that restarts playback (the desktop app connects about half a second
+after the daemon starts) lets the two lights finish their race; the spark falls when the new scene is ready. In `match` mode with scene lights the wall shows the animation's
+own light; otherwise the halo's brightness follows it, including fixed mode, without persisting a
+brightness change. Night warmth and the brightness schedule apply. Alignment tests still work in
+standby. Live capture stays pull-only. A power cut cannot run an animation. Boot uses the existing
+config recovery path.
 If a desktop worker disconnects during a scene, the Pi renders locally and resumes the remote
 session only after a fresh frame arrives.
 

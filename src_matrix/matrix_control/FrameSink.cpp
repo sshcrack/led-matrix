@@ -42,10 +42,19 @@ void FrameSink::present(FrameCanvas*& canvas, const int target_fps, const Halo::
     // Some scenes prime with black. Bound retries so a deliberately dark
     // scene cannot trigger full-frame reads indefinitely or mute fixed mode.
     if (wake_attempts_ > 0) {
-        if (fade(canvas, true, halo))
-            wake_attempts_ = 0;
-        else if (--wake_attempts_ == 0)
-            Halo::Service::instance().set_power_gain(255);
+        switch (play(wake_kind_, canvas, wake_from_)) {
+            case Played::Finished:
+                wake_attempts_ = 0;
+                break;
+            case Played::Interrupted:
+                // Stay armed for the next scene, but do not start over from the long opening.
+                if (wake_from_ <= 0)
+                    wake_kind_ = PowerAnimation::Kind::On;
+                break;
+            case Played::Nothing:
+                if (--wake_attempts_ == 0)
+                    Halo::Service::instance().set_power_gain(255);
+        }
     }
     LiveFrame::SnapshotStore::instance().capture_if_requested(canvas, matrix_->width(), matrix_->height());
     offer_halo(canvas, halo);
@@ -59,8 +68,13 @@ void FrameSink::present(FrameCanvas*& canvas, const int target_fps, const Halo::
 void FrameSink::offer_halo(FrameCanvas* canvas, const Halo::Painter& halo)
 {
     // The edge colours already carry the night warmth; the scene's own light gets it here.
+    Halo::Service::instance().offer(canvas, matrix_->width(), matrix_->height(), halo, white());
+}
+
+Halo::Rgb FrameSink::white() const
+{
     const auto channel = [this](int per_mille) { return static_cast<std::uint8_t>(255 * (1000 - per_mille * warmth_) / 1000); };
-    Halo::Service::instance().offer(canvas, matrix_->width(), matrix_->height(), halo, {255, channel(2), channel(5)});
+    return {255, channel(2), channel(5)};
 }
 
 void FrameSink::apply_scheduled_brightness(FrameCanvas* canvas)
@@ -106,46 +120,62 @@ void FrameSink::apply_scheduled_brightness(FrameCanvas* canvas)
     spdlog::debug("Scheduled brightness set to {}%", brightness);
 }
 
-// Freeze the composed image once. Even swap counts return the original front
-// buffer to the panel and keep the scratch buffer out of the scene's pool.
-bool FrameSink::fade(FrameCanvas* source, bool rising, const Halo::Painter& halo_layer)
+// Plays over one frozen copy of the composed image, so the scene costs nothing meanwhile.
+FrameSink::Played FrameSink::play(const PowerAnimation::Kind kind, FrameCanvas* source, float& from)
 {
     using namespace std::chrono;
+    constexpr auto kFrame = milliseconds(33);
     const int w = matrix_->width(), h = matrix_->height();
     std::vector<uint8_t> rgb(size_t(w) * h * 3);
     source->GetRGB(0, 0, w, h, rgb.data());
     if (std::ranges::all_of(rgb, [](auto v) { return v == 0; }))
-        return false;
+        return Played::Nothing;
     if (!scratch_)
         scratch_ = matrix_->CreateFrameCanvas();
     auto& halo = Halo::Service::instance();
-    if (rising)
-        offer_halo(source, halo_layer);
-    auto pixels = rgb;
+    const bool rising = kind != PowerAnimation::Kind::Off;
+    const float length = PowerAnimation::duration(kind);
+    const PowerAnimation animation(kind, w, h, std::move(rgb), white());
+    std::vector<uint8_t> pixels;
+    float last = from;
     const auto start = steady_clock::now();
-    const int steps = rising ? 18 : 12;
-    for (int step = 1; step <= steps; ++step) {
-        const float t = float(step) / steps;
-        const float eased = t * t * (3 - 2 * t);
-        const int gain = int(255 * (rising ? eased : 1 - eased) + 0.5f);
-        std::transform(rgb.begin(), rgb.end(), pixels.begin(), [gain](int c) { return (c * gain + 127) / 255; });
+    // Follows the clock: a slow frame is skipped instead of stretching the animation.
+    for (auto next = start;; next = std::max(next + kFrame, steady_clock::now())) {
+        std::this_thread::sleep_until(next);
+        float time = std::min(from + duration<float>(steady_clock::now() - start).count(), length);
+        const auto interrupt = rising && time < length && interrupt_check_ ? interrupt_check_() : Interrupt::None;
+        const bool wait = kind == PowerAnimation::Kind::Boot && interrupt == Interrupt::Restart && last < PowerAnimation::opening();
+        if (wait)
+            time = std::min(time, PowerAnimation::opening());
+        last = time;
+        animation.render(time, pixels);
+        // Stop where we are. The caller shows this same picture, so whatever follows continues from it.
+        if (interrupt != Interrupt::None && (!wait || time >= PowerAnimation::opening())) {
+            from = wait ? time : 0;
+            source->SetRGB(0, 0, w, h, pixels.data());
+            return Played::Interrupted;
+        }
         scratch_->SetRGB(0, 0, w, h, pixels.data());
         LiveFrame::SnapshotStore::instance().capture_if_requested(scratch_, w, h);
-        halo.set_power_gain(gain);
+        const float gain = halo.layer_wanted() ? animation.matched_halo_gain(time) : animation.halo_gain(time);
+        halo.set_power_gain(static_cast<int>(255 * gain + 0.5f));
+        offer_halo(scratch_, [&](Halo::Layer& layer) { animation.paint_halo(time, layer); });
         scratch_ = matrix_->SwapOnVSync(scratch_, 1);
         presenter_->present();
-        std::this_thread::sleep_until(start + milliseconds(25 * step));
+        if (time >= length)
+            return Played::Finished;
     }
-    return true;
 }
 
 void FrameSink::fade_out()
 {
-    if (shown_)
-        fade(shown_, false);
+    if (shown_) {
+        float from = 0;
+        play(PowerAnimation::Kind::Off, shown_, from);
+    }
     shown_ = nullptr;
     visible_ = nullptr;
     Halo::Service::instance().set_power_gain(0);
     Halo::Service::instance().submit_black();
-    arm_wake();
+    arm_wake(PowerAnimation::Kind::On);
 }
