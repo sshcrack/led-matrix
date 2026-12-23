@@ -51,7 +51,9 @@ struct State {
     std::mutex mutex;
     CommandSender sender;
     std::uint32_t next_session = 1;
-    std::uint32_t session = 0;
+    // Writers still hold mutex. The UDP thread can reject stale chunks
+    // without waiting for scene serialization or a diagnostics snapshot.
+    std::atomic<std::uint32_t> session{0};
     std::uint32_t last_sequence = 0;
     std::string scene;
     std::string scene_uuid;
@@ -284,7 +286,7 @@ std::optional<std::uint32_t> request_scene(
             && s.start_command.value("arguments", nlohmann::json::object()) == arguments) {
             const int requested_fps = std::clamp(target_fps, 1, 60);
             if (s.target_fps == requested_fps)
-                return s.session;
+                return s.session.load();
             // Keep the warmed scene's timeline, state and last complete frame.
             // Older workers can ignore this additive state field safely.
             s.target_fps = requested_fps;
@@ -306,7 +308,7 @@ std::optional<std::uint32_t> request_scene(
             s.start_command = {
                 {"op", "start"},
                 {"protocol", RemoteRenderProtocol::Version},
-                {"session", s.session},
+                {"session", s.session.load()},
                 {"scene", s.scene},
                 {"scene_contract", scene.remote_contract_version()},
                 {"uuid", uuid},
@@ -356,9 +358,9 @@ void publish_runtime_state(std::uint32_t session)
 
 bool session_requested(std::uint32_t session)
 {
-    auto &s = state();
-    std::lock_guard lock(s.mutex);
-    return session != 0 && session == s.session;
+    // Only the ID is needed here. submit_frame rechecks it under the
+    // mutex alongside geometry and sequence before publishing any pixels.
+    return session != 0 && session == state().session.load(std::memory_order_relaxed);
 }
 
 bool submit_frame(std::uint32_t session, std::uint32_t sequence,
@@ -470,17 +472,20 @@ std::optional<nlohmann::json> reconnect_command()
 
 Status status()
 {
-    auto &s = state();
-    std::lock_guard lock(s.mutex);
+    auto& s = state();
     Status result;
-    result.requested = s.session != 0;
-    const auto frame = s.latest_frame.load(std::memory_order_acquire);
-    result.frame_fresh = result.requested && frame && frame->session == s.session
-        && age_ms(frame->received_at) <= 300.0;
-    result.session = s.session;
-    result.last_sequence = s.last_sequence;
-    result.frame_age_ms = frame && frame->session == s.session ? age_ms(frame->received_at) : 1.0e9;
-    result.scene = s.scene;
+    {
+        std::lock_guard lock(s.mutex);
+        result.session = s.session;
+        result.requested = result.session != 0;
+        const auto frame = s.latest_frame.load(std::memory_order_acquire);
+        result.frame_age_ms = frame && frame->session == result.session ? age_ms(frame->received_at) : 1.0e9;
+        result.frame_fresh = result.requested && result.frame_age_ms <= 300.0;
+        result.last_sequence = s.last_sequence;
+        result.scene = s.scene;
+    }
+    // Both contract maps are immutable snapshots. Keep the compatibility
+    // scan outside the lock used to publish the next complete frame.
     const auto worker = s.latest_worker.load(std::memory_order_acquire);
     result.worker_available = worker_alive(worker);
     result.worker_protocol = worker ? worker->protocol : 0;
@@ -505,7 +510,7 @@ void stop()
         if (s.session == 0)
             return;
         if (s.sender) {
-            s.outbox.push_back({{"op", "stop"}, {"protocol", RemoteRenderProtocol::Version}, {"session", s.session}});
+            s.outbox.push_back({{"op", "stop"}, {"protocol", RemoteRenderProtocol::Version}, {"session", s.session.load()}});
             ++s.queued_commands;
         }
         s.session = 0;

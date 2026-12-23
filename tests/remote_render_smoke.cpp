@@ -230,6 +230,14 @@ int main(int argc, char **argv)
     if (RemoteRender::session_requested(*transitioning) || !RemoteRender::session_requested(*second))
         return 22;
 
+    // A chunk can pass the early ID check just before a handoff. Publication
+    // must still reject that session and wrong geometry with the same byte count.
+    if (RemoteRender::submit_frame(*transitioning, 20, 32, 32, frame) || RemoteRender::submit_frame(*second, 20, 16, 64, frame))
+        return 45;
+    const auto waiting = RemoteRender::status();
+    if (waiting.session != *second || waiting.frame_fresh || waiting.last_sequence != 0)
+        return 46;
+
     // A transition warms the scene at 60 FPS. Reusing it at its native rate
     // must keep the same session/frame and update the worker without a start.
     if (!RemoteRender::submit_frame(*second, 19, 32, 32, frame)) return 26;
