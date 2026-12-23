@@ -37,7 +37,7 @@ AutomaticDirector::SwitchOpportunity AutomaticDirector::consider_switch(
     std::optional<std::vector<Candidate>> alternatives;
     const auto ranked_alternatives = [&]() -> const std::vector<Candidate>& {
         if (!alternatives.has_value()) {
-            alternatives = rank(scenes, runtime_inputs, current_scene->get_name());
+            alternatives = rank_impl(scenes, runtime_inputs, current_scene->get_name(), false);
             if (!alternatives->empty())
                 result.alternative_score = alternatives->front().score;
         }

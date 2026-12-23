@@ -177,6 +177,12 @@ private:
     };
     std::unordered_map<std::shared_ptr<Scenes::Scene>, Look> catalog_;
 
+    [[nodiscard]] const Look* prepared_look(const std::shared_ptr<Scenes::Scene>& scene) const;
+    [[nodiscard]] Scenes::EffectiveSceneProfile profile_of(const std::shared_ptr<Scenes::Scene>& scene, bool music_layer) const;
+    [[nodiscard]] std::vector<Candidate> rank_impl(const std::vector<std::shared_ptr<Scenes::Scene>>& scenes,
+                                                   const RuntimeInputs::Snapshot& runtime_inputs, const std::string& exclude_name,
+                                                   bool explain) const;
+
     struct HistoryEntry {
         std::string scene;
         std::string family;

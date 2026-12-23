@@ -298,12 +298,27 @@ int main()
     // subsequent stochastic selector must honor that candidate while it remains
     // eligible, otherwise an MV-ready event could switch to unrelated visuals.
     AutomaticDirector mv_handoff_director(31);
+    for (const auto& scene : spotify_scenes) {
+        mv_handoff_director.prepare_look(scene, scene->get_descriptor());
+        std::static_pointer_cast<TestScene>(scene)->descriptor_reads = 0;
+    }
     const auto mv_handoff = mv_handoff_director.consider_switch(
         spotify_scenes, spotify_scenes.front(), mid_track, 9000, 60000);
     if (!mv_handoff.should_switch || !mv_handoff.preferred_scene
         || mv_handoff.preferred_scene->get_name() != "spotifymv") {
         std::cerr << "prepared SpotifyMV handoff did not preserve its preferred scene\n";
         return 20;
+    }
+    for (const auto& scene : spotify_scenes) {
+        if (std::static_pointer_cast<TestScene>(scene)->descriptor_reads != 0) {
+            std::cerr << "switch probe rebuilt prepared metadata\n";
+            return 1;
+        }
+    }
+    const auto explained = mv_handoff_director.rank(spotify_scenes, mid_track, "cover");
+    if (explained.empty() || explained.front().score != mv_handoff.alternative_score || explained.front().reasons.empty()) {
+        std::cerr << "switch probe disagreed with the explained ranking\n";
+        return 1;
     }
     const auto mv_decision = mv_handoff_director.choose(
         spotify_scenes, mid_track, "cover", mv_handoff.preferred_scene);

@@ -187,12 +187,6 @@ Scenes::EffectiveSceneProfile with_music_layer(Scenes::EffectiveSceneProfile pro
     return profile;
 }
 
-Scenes::EffectiveSceneProfile profile_of(const std::shared_ptr<Scenes::Scene>& scene, bool music_layer)
-{
-    const auto descriptor = scene->get_descriptor();
-    return with_music_layer(Scenes::effective_profile(descriptor, Scenes::find_variant(descriptor, scene->get_variant_id())), music_layer);
-}
-
 /// Only a compatible worker advertising this scene makes Pi cost irrelevant.
 /// The offload rule is DesktopHandoff's, injected so ranking and dwell agree with it.
 float effective_cost(const std::shared_ptr<Scenes::Scene>& scene, const Scenes::EffectiveSceneProfile& profile,
