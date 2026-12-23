@@ -75,6 +75,12 @@ bool RenderOffloadPlugin::on_udp_packet(uint8_t plugin_id, const uint8_t *data, 
 {
     if (plugin_id != PacketId)
         return false;
+    if (RemoteRenderProtocol::is_halo_packet(data, size)) {
+        const auto light = RemoteRenderProtocol::parse_halo_packet(data, size);
+        if (light)
+            RemoteRender::submit_halo_layer(light->session, light->sequence, light->rgb);
+        return light.has_value();
+    }
     const auto header = FrameStream::parse_chunk(data, size, ProtocolVersion);
     if (!header)
         return false;

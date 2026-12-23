@@ -683,6 +683,8 @@ int main(int argc, char **argv)
                             break;
                         }
                     }
+                    if (auto light = runtime.halo_light(now))
+                        udp.send(RemoteRenderProtocol::HaloPacket(std::move(*light)));
                     runtime.remember_sent_frame(rgb);
                 } catch (const std::exception &e) {
                     spdlog::error("Remote scene '{}' render failed: {}", runtime.scene->get_name(), e.what());

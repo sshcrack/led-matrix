@@ -40,6 +40,7 @@ public:
     HarbourScene();
     void initialize(int width, int height) override;
     bool render(rgb_matrix::FrameCanvas* canvas) override;
+    void paint_halo(Halo::Layer& layer) const override;
     [[nodiscard]] std::string get_name() const override { return "harbour_dawn"; }
     [[nodiscard]] std::string get_category() const override { return "Ambient"; }
     [[nodiscard]] Scenes::SceneDescriptor get_descriptor() const override;

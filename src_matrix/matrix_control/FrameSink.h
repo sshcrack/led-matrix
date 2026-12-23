@@ -9,6 +9,7 @@
 #include "shared/common/timesource/TimeSource.h"
 #include "shared/common/utils/utils.h"
 #include "shared/matrix/config/data.h"
+#include "shared/matrix/halo/layer.h"
 #include "shared/matrix/post_processor.h"
 
 using rgb_matrix::FrameCanvas;
@@ -44,7 +45,9 @@ public:
     }
 
     /// Presents `canvas`. On return `canvas` is the buffer the caller renders into next.
-    void present(FrameCanvas*& canvas, int target_fps);
+    /// `halo` paints the light the frame's scene adds behind the display; it is only called
+    /// when the halo takes a sample.
+    void present(FrameCanvas*& canvas, int target_fps, const Halo::Painter& halo = {});
 
     /// Most recent composition before display tint, nullptr before the first present().
     /// Valid until the next present(); read at scene-transition boundaries to recover the
@@ -64,7 +67,8 @@ private:
     FrameCanvas* shown_ = nullptr;  // Actual panel image, including night warmth.
     FrameCanvas* scratch_ = nullptr;
     int wake_attempts_ = 0;
-    bool fade(FrameCanvas* source, bool rising);
+    bool fade(FrameCanvas* source, bool rising, const Halo::Painter& halo = {});
+    void offer_halo(FrameCanvas* canvas, const Halo::Painter& halo);
     tmillis_t next_brightness_check_ms_ = 0;
     /// Present while a brightness schedule controls the panel. `restore_to`
     /// is the brightness from before the takeover, restored when it ends.

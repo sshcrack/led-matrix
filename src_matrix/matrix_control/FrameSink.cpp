@@ -15,7 +15,7 @@ FrameSink::FrameSink(RGBMatrixBase* matrix, TimeSource* time_source, PostProcess
 {
 }
 
-void FrameSink::present(FrameCanvas*& canvas, const int target_fps)
+void FrameSink::present(FrameCanvas*& canvas, const int target_fps, const Halo::Painter& halo)
 {
     if (post_processor_)
         post_processor_->apply_effects(canvas);
@@ -42,18 +42,25 @@ void FrameSink::present(FrameCanvas*& canvas, const int target_fps)
     // Some scenes prime with black. Bound retries so a deliberately dark
     // scene cannot trigger full-frame reads indefinitely or mute fixed mode.
     if (wake_attempts_ > 0) {
-        if (fade(canvas, true))
+        if (fade(canvas, true, halo))
             wake_attempts_ = 0;
         else if (--wake_attempts_ == 0)
             Halo::Service::instance().set_power_gain(255);
     }
     LiveFrame::SnapshotStore::instance().capture_if_requested(canvas, matrix_->width(), matrix_->height());
-    Halo::Service::instance().offer(canvas, matrix_->width(), matrix_->height());
+    offer_halo(canvas, halo);
 
     shown_ = canvas;
     canvas = matrix_->SwapOnVSync(canvas, 1);
     presenter_->present();
     Diagnostics::RuntimeDiagnostics::instance().record_presentation(target_fps);
+}
+
+void FrameSink::offer_halo(FrameCanvas* canvas, const Halo::Painter& halo)
+{
+    // The edge colours already carry the night warmth; the scene's own light gets it here.
+    const auto channel = [this](int per_mille) { return static_cast<std::uint8_t>(255 * (1000 - per_mille * warmth_) / 1000); };
+    Halo::Service::instance().offer(canvas, matrix_->width(), matrix_->height(), halo, {255, channel(2), channel(5)});
 }
 
 void FrameSink::apply_scheduled_brightness(FrameCanvas* canvas)
@@ -101,7 +108,7 @@ void FrameSink::apply_scheduled_brightness(FrameCanvas* canvas)
 
 // Freeze the composed image once. Even swap counts return the original front
 // buffer to the panel and keep the scratch buffer out of the scene's pool.
-bool FrameSink::fade(FrameCanvas* source, bool rising)
+bool FrameSink::fade(FrameCanvas* source, bool rising, const Halo::Painter& halo_layer)
 {
     using namespace std::chrono;
     const int w = matrix_->width(), h = matrix_->height();
@@ -113,7 +120,7 @@ bool FrameSink::fade(FrameCanvas* source, bool rising)
         scratch_ = matrix_->CreateFrameCanvas();
     auto& halo = Halo::Service::instance();
     if (rising)
-        halo.offer(source, w, h);
+        offer_halo(source, halo_layer);
     auto pixels = rgb;
     const auto start = steady_clock::now();
     const int steps = rising ? 18 : 12;

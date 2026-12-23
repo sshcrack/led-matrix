@@ -121,6 +121,33 @@ std::vector<std::uint8_t> FramePacket::toData() const
     return out;
 }
 
+std::vector<std::uint8_t> HaloPacket::toData() const
+{
+    std::vector<std::uint8_t> out;
+    out.reserve(HaloHeaderBytes + light_.rgb.size());
+    out.push_back(HaloMarker);
+    append_u32(out, light_.session);
+    append_u32(out, light_.sequence);
+    out.push_back(static_cast<std::uint8_t>(light_.rgb.size() / 3));
+    out.insert(out.end(), light_.rgb.begin(), light_.rgb.end());
+    return out;
+}
+
+bool is_halo_packet(const std::uint8_t* data, std::size_t size)
+{
+    return size > 0 && data[0] == HaloMarker;
+}
+
+std::optional<HaloLight> parse_halo_packet(const std::uint8_t* data, std::size_t size)
+{
+    if (!is_halo_packet(data, size) || size < HaloHeaderBytes || size != HaloHeaderBytes + 3U * data[9])
+        return std::nullopt;
+    const auto u32 = [data](std::size_t at) {
+        return (std::uint32_t{data[at]} << 24U) | (std::uint32_t{data[at + 1]} << 16U) | (std::uint32_t{data[at + 2]} << 8U) | data[at + 3];
+    };
+    return HaloLight{.session = u32(1), .sequence = u32(5), .rgb = {data + HaloHeaderBytes, data + size}};
+}
+
 std::vector<std::unique_ptr<UdpPacket>> make_frame_packets(
     std::uint32_t session, std::uint32_t sequence,
     std::uint16_t width, std::uint16_t height,

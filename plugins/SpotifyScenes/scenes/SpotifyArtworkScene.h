@@ -81,6 +81,7 @@ protected:
     /// Called when a different track's artwork becomes current.
     virtual void on_track_changed() {}
 
+    [[nodiscard]] bool has_artwork() const { return current_.has_value(); }
     [[nodiscard]] const Artwork& current() const { return *current_; }
     [[nodiscard]] const Artwork* previous() const { return previous_ ? &*previous_ : nullptr; }
     /// 0 = new track just arrived, 1 = settled (previous() is gone at 1).

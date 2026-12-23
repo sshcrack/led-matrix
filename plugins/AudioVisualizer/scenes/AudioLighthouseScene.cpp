@@ -1,4 +1,5 @@
 #include "AmbientMusicScenes.h"
+#include "shared/matrix/halo/layer.h"
 
 namespace Scenes {
 using namespace AudioKit;
@@ -370,6 +371,15 @@ bool AudioLighthouseScene::render(rgb_matrix::FrameCanvas* canvas)
 
     buf_.blit(canvas);
     return true;
+}
+
+void AudioLighthouseScene::paint_halo(Halo::Layer& layer) const
+{
+    const auto& L = env_->look();
+    Halo::paint_beam(layer, {0.87f, 0.155f}, std::sin(beamAngle_), std::cos(beamAngle_), 0.09f + 0.05f * L.fog, {255, 225, 150},
+                     0.55f + 0.12f * beat_.v);
+    // Lightning lights the whole wall for a moment.
+    layer.glow({200, 210, 255}, 0.35f * std::max(lightning_.v, L.flash));
 }
 
 SceneDescriptor AudioLighthouseScene::get_descriptor() const

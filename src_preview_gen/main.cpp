@@ -53,6 +53,7 @@
 #include "emulator.h"
 #include "led-matrix.h"
 #include "matrix-factory.h"
+#include "shared/matrix/halo/layer.h"
 #include "shared/matrix/plugin/lifecycle.h"
 #include "shared/matrix/plugin_loader/loader.h"
 #include "shared/matrix/preview.h"
@@ -86,6 +87,49 @@ static bool parse_float(const char* str, float& out)
     }
 }
 
+/// What the daemon would send to a 40-LED halo strip (LED 0 top-left, clockwise): per frame
+/// the edge colours alone, then with the scene's halo layer. Square roots of linear light.
+/// Used by scripts/halo-preview/render_video.py.
+class HaloRecorder {
+public:
+    HaloRecorder(const std::string& dir, const std::string& name)
+    {
+        if (dir.empty())
+            return;
+        std::error_code ec;
+        fs::create_directories(dir, ec);
+        out_.open(fs::path(dir) / (name + ".halo"), std::ios::binary);
+    }
+
+    void add(const Scenes::Scene& scene, const std::vector<uint8_t>& rgb, int width, int height, double seconds)
+    {
+        if (!out_.is_open())
+            return;
+        // The daemon samples 15 times a second, whatever the frame rate.
+        for (; static_cast<double>(ticks_) < seconds * 15.0 - 1e-6; ++ticks_) {
+            const auto zones = Halo::sample_zones(width, height, [&](int x, int y) {
+                const auto* p = &rgb[static_cast<size_t>((y * width + x) * 3)];
+                return Halo::Rgb{p[0], p[1], p[2]};
+            });
+            Halo::Layer layer;
+            edge_.step(zones, layer, Boost);
+            scene.paint_halo(layer);
+            full_.step(zones, layer, Boost);
+        }
+        for (const auto* mixer : {&edge_, &full_})
+            for (int i = 0; i < Leds; ++i) {
+                const auto c = Halo::to_bytes(mixer->at({}, i, Leds), true);
+                out_.write(reinterpret_cast<const char*>(&c), 3);
+            }
+    }
+
+private:
+    static constexpr int Leds = 40, Boost = 50;
+    std::ofstream out_;
+    Halo::MatchMixer edge_, full_;
+    int ticks_ = 0;
+};
+
 struct Args {
     std::string output_dir = "./previews";
     std::string filter_scene;                // legacy --scene (single scene)
@@ -101,6 +145,7 @@ struct Args {
     std::string manifest_out;  // path for --manifest-out; empty = stdout
     std::string metrics_out;   // optional perceptual metrics JSON for regression tests
     std::string raw_out;       // optional dir: write <scene>.rgb raw RGB24 frames instead of a GIF
+    std::string halo_out;      // optional dir: write <scene>.halo, the rear halo's 40 LED colours per frame
     double metrics_window_s = 0.0;  // > 0: also report metrics per window of this many seconds
     bool no_gif = false;            // measure only, write no GIF
     float audio_bpm = 120.0f;
@@ -154,6 +199,8 @@ static Args parse_args(int argc, char* argv[])
         }
         else if (std::string(argv[i]) == "--no-gif")
             a.no_gif = true;
+        else if (std::string(argv[i]) == "--halo-out" && i + 1 < argc)
+            a.halo_out = argv[++i];
         else if (std::string(argv[i]) == "--raw-out" && i + 1 < argc)
             a.raw_out = argv[++i];
         else if (std::string(argv[i]) == "--quality" && i + 1 < argc)
@@ -617,6 +664,7 @@ int main(int argc, char* argv[])
                 }
                 else if (!args.no_gif)
                     frames.reserve(static_cast<size_t>(args.total_frames));
+                HaloRecorder halo(args.halo_out, out_name);
                 std::vector<uint8_t> previous_rgb;
                 VisualMetricAccumulator metric_accumulator;
                 std::vector<VisualMetricAccumulator> window_accumulators;
@@ -655,6 +703,7 @@ int main(int argc, char* argv[])
                     }
 
                     const auto rgb = capture_canvas(canvas, args.matrix_width, args.matrix_height);
+                    halo.add(*scene, rgb, args.matrix_width, args.matrix_height, static_cast<double>(f + 1) * preview_dt);
                     if (!previous_rgb.empty() && rgb == previous_rgb)
                         ++identical_tail_frames;
                     else

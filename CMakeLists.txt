@@ -1005,6 +1005,24 @@ if(ENABLE_EMULATOR)
     add_test(NAME halo_smoke COMMAND $<TARGET_FILE:halo_smoke>)
     set_tests_properties(halo_smoke PROPERTIES ENVIRONMENT "${PREVIEW_TEST_ENV}")
 
+    # Scene halo layers through the renderer, transitions, frame sink and sender (#341).
+    add_executable(halo_scene_smoke
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/halo_scene_smoke.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/FrameSink.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/SceneRenderer.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/TransitionEngine.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/DesktopHandoff.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/LiveFrameSnapshot.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/halo/halo_service.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/halo/mini_uart.cpp
+    )
+    target_compile_features(halo_scene_smoke PRIVATE cxx_std_23)
+    target_compile_definitions(halo_scene_smoke PRIVATE ENABLE_EMULATOR)
+    target_include_directories(halo_scene_smoke PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix)
+    target_link_libraries(halo_scene_smoke PRIVATE SharedToolsCommon SharedToolsMatrix rpi_rgb_led_matrix::rpi-rgb-led-matrix nlohmann_json::nlohmann_json fmt::fmt spdlog::spdlog PkgConfig::GraphicsMagick)
+    add_test(NAME halo_scene_smoke COMMAND $<TARGET_FILE:halo_scene_smoke>)
+    set_tests_properties(halo_scene_smoke PROPERTIES ENVIRONMENT "${PREVIEW_TEST_ENV}")
+
     add_executable(update_release_parse_smoke
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/update_release_parse_smoke.cpp
     )

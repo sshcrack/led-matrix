@@ -26,6 +26,7 @@ disconnects, the Pi restores normal output within 20 seconds.
 | `mode` | `match` | `fixed` (one colour) or `match` (follow the display's edge colours) |
 | `brightness` | `50` | 0–100 %, independent of the matrix brightness |
 | `boost` | `50` | 0–100, `match` only: lifts dark display colours without changing their hue. 0 follows the panel's own light, where dark scenes barely light the wall |
+| `scene_lights` | `true` | `match` only: scenes may add their own light to the edge colours (**Scene light effects** in the web UI, see below) |
 | `color` | `#ffb070` | Colour of `fixed`, `#rrggbb`, shown as the panel would show it |
 | `led_count` | `40` | Strip length, 1–200, sent in every frame (no reflash needed) |
 | `protocol` | `1` | Protocol the Pro Micro understands (**Halo firmware** in the setup). Set 2 only after flashing firmware 2: older firmware ignores version 2 frames and stays dark |
@@ -36,7 +37,7 @@ disconnects, the Pi restores normal output within 20 seconds.
 | `sample_columns` | `8` | 1–16 samples per row (2–32 pixels per zone, 16 zones) |
 | `sample_depth` | `6` | Inner row depth in display pixels (3–24). The outer row is 2 pixels in. Depths are clamped on small displays |
 
-`GET /halo` returns `{settings, error, device_open, frames_sent, last_frame}`. `last_frame` holds the brightness
+`GET /halo` returns `{settings, error, device_open, frames_sent, last_frame, scene_lights_active}`. `scene_lights_active` is true while the running scene adds light of its own. `last_frame` holds the brightness
 (0–255) and the colours last written to the UART, starting at LED 0. They are linear strip values, so they
 look darker than the display. If they are colourful while the strip is white, look at the wiring, firmware or strip. The daemon works without any
 UART: on the emulator and dev machines it logs `no UART at …` once and keeps the settings.
@@ -73,6 +74,34 @@ without persisting a brightness change. Alignment tests still work in standby. L
 stays pull-only. A power cut cannot run the fade. Boot uses the existing config recovery path.
 If a desktop worker disconnects during a scene, the Pi renders locally and resumes the remote
 session only after a fresh frame arrives.
+
+## Scene lights
+
+A scene can add light that is not in the picture: `Scene::paint_halo()` fills a `Halo::Layer`
+(`shared/matrix/include/shared/matrix/halo/layer.h`), which is added to the edge colours. Scenes without
+one look the same as before. How to write one: [Scene authoring → Halo light](SCENE_AUTHORING.md#halo-light).
+
+| Scene | Light on the wall |
+|---|---|
+| `audio_lighthouse`, `harbour_dawn` | The beam runs around the frame after it leaves the picture; lightning lights the whole wall in storms |
+| `new_year_rooftop` | Each burst lights the frame next to it in its colour |
+| `audio_campfire` | The fire glows from below and swells with bass and beat; treble glints at the top |
+| `spotify` | The glow around the cover carries on in the cover's colours: bass at the bottom, treble at the top |
+| `music_director` | Whatever its current scene adds |
+
+- **Positions** are relative to the frame, so strip length, start and direction do not matter. The layer has
+  64 samples around the loop; the firmware and its protocol are unchanged.
+- **Calm by construction:** `LayerSmoother` caps the layer at 60 % light and limits its change per tick, so a
+  full flash takes about a second and anything above 3 flashes a second is left as a faint ripple.
+- **Lifetime:** the layer is painted for the frame being presented, so it cannot outlive its scene.
+  Transitions cross-fade it like the picture; after a hard cut it fades out within a second. Standby and wake
+  scale it with the rest of the halo, and night warmth tints it.
+- **Precedence:** off, `fixed`, the setup test and `scene_lights: false` never ask a scene for its layer.
+- **Cost:** painted on the render thread at most 15 times a second, without allocations, only while it is shown.
+- **Desktop rendering:** the worker sends the layer in a small UDP packet beside its frames when the matrix asks
+  for it (`halo_layer`). An older desktop app sends none, and the halo then follows the edge colours.
+
+`scripts/halo-preview/render_video.sh <out dir> <scene>...` renders videos of both versions side by side.
 
 For an offline comparison, run `python scripts/halo-preview/build.py /path/to/assembly-v08.glb /tmp/halo.html`
 with Pillow, a C++23 compiler and the scene preview GIFs present. Append `?scene=1&frame=20&level=35` to pause on a repeatable, zero-based scene and frame. The v0.8 strip centres, frame
@@ -169,7 +198,7 @@ reads `Serial1`. The v0.8 enclosure also leaves no room for a plug in the Pi's U
 ## Not verified on hardware
 
 Everything above the wire is unit/integration tested (`ctest -R halo`: protocol, parser
-resync/fuzz, sampling, smoothing, settings, the real sender service writing into a pty). Not yet
+resync/fuzz, sampling, smoothing, scene lights, settings, the real sender service writing into a pty). Not yet
 run on the Pi or the Pro Micro: UART electrical levels through the BSS138 converter, the strip
 output timing, current cap against a meter, the zone
 rotation/direction for the real strip start.

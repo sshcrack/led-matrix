@@ -28,6 +28,10 @@ namespace RuntimeInputs {
     class Snapshot;
 }
 
+namespace Halo {
+class Layer;
+}
+
 template <typename T>
 using Property = Plugins::Property<T>;
 namespace Scenes {
@@ -263,6 +267,12 @@ namespace Scenes {
 
         /// Returns true if the scene should continue rendering, false if not
         virtual bool render(FrameCanvas *canvas) = 0;
+
+        /// Optional light behind the display, added to the picture's edge colours when a
+        /// rear halo strip is fitted (docs/SCENE_AUTHORING.md, "Halo light"). Called
+        /// after render() on the same thread, at most 15 times a second and only while
+        /// the halo shows it: read state render() left behind, never advance any here.
+        virtual void paint_halo(Halo::Layer& /*layer*/) const {}
 
         /// Canonical render entrypoint. A deterministic delta is supplied by
         /// preview_gen and nested scenes; otherwise steady_clock drives dt.

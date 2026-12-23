@@ -60,6 +60,31 @@ private:
     std::vector<std::uint8_t> chunk_;
 };
 
+/// Light a scene adds to the rear halo, sent beside its frames. Additive: the worker only
+/// sends it while the matrix asks for it (`halo_layer: true` in start/state commands), which
+/// older matrices never do. The first byte can never be a frame header's version.
+inline constexpr std::uint8_t HaloMarker = 0xA1;
+inline constexpr std::size_t HaloHeaderBytes = 10;
+
+struct HaloLight {
+    std::uint32_t session = 0;
+    std::uint32_t sequence = 0;
+    std::vector<std::uint8_t> rgb;  ///< evenly spaced around the frame, square roots of linear light
+};
+
+class SHARED_COMMON_API HaloPacket final : public UdpPacket {
+public:
+    explicit HaloPacket(HaloLight light) : UdpPacket(PluginId), light_(std::move(light)) {}
+    [[nodiscard]] std::vector<std::uint8_t> toData() const override;
+
+private:
+    HaloLight light_;
+};
+
+[[nodiscard]] SHARED_COMMON_API bool is_halo_packet(const std::uint8_t* data, std::size_t size);
+/// Empty when the payload is not a complete halo packet.
+[[nodiscard]] SHARED_COMMON_API std::optional<HaloLight> parse_halo_packet(const std::uint8_t* data, std::size_t size);
+
 /// Split one RGB888 frame into MTU-safe datagrams. The matrix receiver keeps
 /// only the newest complete frame, so packet loss costs freshness rather than
 /// building a latency queue.

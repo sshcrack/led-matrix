@@ -13,6 +13,7 @@
 
 #include "led-matrix.h"
 #include "mini_uart.h"
+#include "shared/matrix/remote_render.h"
 
 namespace Halo {
 
@@ -111,7 +112,7 @@ void Service::start(const Settings& settings)
     stop_ = false;
     next_open_try_ = {};
     off_frames_left_ = 0;
-    smoother_.reset();
+    mixer_.reset();
     if (preopened_fd_ >= 0) {
         fd_ = preopened_fd_;
         fd_device_ = preopened_device_;
@@ -131,6 +132,7 @@ void Service::stop()
     cv_.notify_all();
     thread_.join();
     sample_wanted_ = false;
+    set_layer_wanted(false);
     if (preopened_fd_ >= 0) {
         ::close(preopened_fd_);
         preopened_fd_ = -1;
@@ -176,13 +178,21 @@ nlohmann::json Service::status()
     }
     j["frames_sent"] = frames_sent_.load();
     j["device_open"] = running_open_.load();
+    j["scene_lights_active"] = layer_lit_.load();
     return j;
 }
 
-void Service::submit_zones(const Zones& zones)
+void Service::set_layer_wanted(bool wanted)
+{
+    if (layer_wanted_.exchange(wanted) != wanted)
+        RemoteRender::set_halo_layer_wanted(wanted);  // a desktop-rendered scene sends its layer along
+}
+
+void Service::submit_zones(const Zones& zones, const Layer& layer)
 {
     std::lock_guard lock(zones_mutex_);
     latest_ = zones;
+    latest_layer_ = layer;
     sample_wanted_.store(false, std::memory_order_relaxed);
 }
 
@@ -191,7 +201,7 @@ void Service::submit_black()
     submit_zones(Zones{});
 }
 
-void Service::sample(rgb_matrix::FrameCanvas* canvas, int width, int height)
+void Service::sample(rgb_matrix::FrameCanvas* canvas, int width, int height, const Painter& layer, Rgb tint)
 {
     if (!canvas)
         return;
@@ -209,7 +219,18 @@ void Service::sample(rgb_matrix::FrameCanvas* canvas, int width, int height)
             return c;
         },
         columns, depth);
-    submit_zones(zones);
+    Layer light;
+    if (layer && layer_wanted()) {
+        try {
+            layer(light);
+            light.filter(to_light(tint));
+        }
+        catch (const std::exception& e) {
+            spdlog::debug("Halo: scene layer failed: {}", e.what());
+            light.clear();
+        }
+    }
+    submit_zones(zones, light);
 }
 
 void Service::note_error(const std::string& message, bool warn)
@@ -364,6 +385,9 @@ void Service::tick()
         if (std::chrono::steady_clock::now() < test_until_)
             alignment = alignment_;
     }
+    set_layer_wanted(alignment.led_count == 0 && s.enabled && s.mode == "match" && s.scene_lights);
+    if (!layer_wanted())
+        layer_lit_ = false;
     if (alignment.led_count > 0) {
         sample_wanted_ = false;
         off_frames_left_ = kOffFrames;
@@ -396,7 +420,7 @@ void Service::tick()
     }
     if (!s.enabled) {
         sample_wanted_ = false;
-        smoother_.reset();
+        mixer_.reset();
         if (off_frames_left_ > 0) {
             --off_frames_left_;
             ensure_open(s.device);
@@ -413,30 +437,36 @@ void Service::tick()
     ensure_open(s.device);
 
     const auto brightness = static_cast<std::uint8_t>((s.brightness * power_gain_.load(std::memory_order_relaxed) + 50) / 100);
-    std::array<Light, kEdgeZones> light;
+    const bool fixed = s.mode == "fixed";
+    Light fixed_light;
     StripLayout layout;
-    if (s.mode == "fixed") {
+    if (fixed) {
         sample_wanted_ = false;
-        smoother_.reset();
+        mixer_.reset();
         Rgb c;
         parse_color(s.color, c.r, c.g, c.b);
-        light.fill(to_light(c));
+        fixed_light = to_light(c);
     }
     else {
         Zones latest;
+        Layer layer;
         {
             std::lock_guard lock(zones_mutex_);
             latest = latest_;
+            if (s.scene_lights)
+                layer = latest_layer_;
         }
-        // Smooth the display's own (perceptual) values, convert afterwards.
-        const auto& smoothed = smoother_.step(latest);
-        std::ranges::transform(smoothed, light.begin(), [&](Rgb c) { return to_light(c, s.boost); });
+        mixer_.step(latest, layer, s.boost);
+        layer_lit_ = mixer_.layer_lit();
         layout = s.first_led >= 0 ? layout_from_slot(s.first_led, s.led_count, s.reverse)
                                   : layout_from_rotation(s.rotation, s.reverse, s.start_between_zones);
         sample_wanted_.store(true, std::memory_order_relaxed);  // ask for a fresh sample before the next tick
     }
+    const auto light_at = [&](int index, int count) { return fixed ? fixed_light : mixer_.at(layout, index, count); };
     if (s.protocol < 2) {
-        send(brightness, s.led_count, resample_loop(light, layout));
+        Zones colors;
+        for (int i = 0; i < kEdgeZones; ++i) colors[i] = to_bytes(light_at(i, kEdgeZones), false);
+        send(brightness, s.led_count, colors);
         return;
     }
     if (status_requests_ > 0) {
@@ -446,7 +476,7 @@ void Service::tick()
     }
     // One colour per LED, or evenly spaced ones on a strip longer than a frame can carry.
     std::vector<Light> strip(std::min<int>(s.led_count, kMaxColors));
-    for (int i = 0; i < static_cast<int>(strip.size()); ++i) strip[i] = loop_light(light, layout, i, static_cast<int>(strip.size()));
+    for (int i = 0; i < static_cast<int>(strip.size()); ++i) strip[i] = light_at(i, static_cast<int>(strip.size()));
     send_lights(brightness, s.led_count, strip);
 }
 

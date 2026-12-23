@@ -2,6 +2,7 @@
 
 #include <chrono>
 
+#include "halo/halo_service.h"
 #include "shared/common/crash_reporter.h"
 #include "shared/matrix/diagnostics.h"
 #include "shared/matrix/input_ids.h"
@@ -69,7 +70,9 @@ TransitionResult TransitionEngine::render_transition_phase(std::shared_ptr<Scene
         return false;
     };
 
+    bool outgoing_remote = false;
     if (start_delay_ms > 0) {
+        const Halo::Painter halo = [&](Halo::Layer& layer) { handoff_->paint_halo(*scene, outgoing_remote, layer); };
         const auto hold_start = time_source_->now_ms();
         while (time_source_->now_ms() - hold_start < start_delay_ms) {
             if (*interrupt_flag_ || *exit_flag_ || !runtime_inputs_valid())
@@ -77,6 +80,7 @@ TransitionResult TransitionEngine::render_transition_phase(std::shared_ptr<Scene
             bool frame_updated = false;
             try {
                 frame_updated = handoff_->copy_scene_frame(*scene, composite_offscreen_canvas, matrix_width, matrix_height);
+                outgoing_remote = frame_updated;
                 if (!frame_updated) {
                     if (!scene->render_frame(composite_offscreen_canvas, std::nullopt, true))
                         break;
@@ -92,7 +96,7 @@ TransitionResult TransitionEngine::render_transition_phase(std::shared_ptr<Scene
                 SleepMillis(std::max<tmillis_t>(1, 1000 / std::max(1, scene->get_declared_target_fps())));
                 continue;
             }
-            sink_->present(composite_offscreen_canvas, scene->get_declared_target_fps());
+            sink_->present(composite_offscreen_canvas, scene->get_declared_target_fps(), halo);
         }
     }
 
@@ -130,6 +134,7 @@ TransitionResult TransitionEngine::render_transition_phase(std::shared_ptr<Scene
     bool current_continue = true;
     bool current_frame_updated = false;
     current_frame_updated = handoff_->copy_scene_frame(*scene, first_offscreen_canvas, matrix_width, matrix_height);
+    outgoing_remote = current_frame_updated;
     if (!current_frame_updated) {
         current_continue = safe_render(scene, first_offscreen_canvas);
         current_frame_updated = scene->frame_was_updated();
@@ -143,6 +148,18 @@ TransitionResult TransitionEngine::render_transition_phase(std::shared_ptr<Scene
         current_frame_updated = true;
     }
 
+    // The halo cross-fades like the picture: from the outgoing scene's light, frozen with its
+    // last frame, to the incoming scene's current light.
+    Halo::Layer outgoing_halo;
+    if (Halo::Service::instance().layer_wanted())
+        handoff_->paint_halo(*scene, outgoing_remote, outgoing_halo);
+    bool incoming_remote = true;
+    float progress = 0.0f;
+    const Halo::Painter halo = [&](Halo::Layer& layer) {
+        handoff_->paint_halo(*next_scene, incoming_remote, layer);
+        layer.fade_from(outgoing_halo, progress);
+    };
+
     // The worker composes the transition when it can; the Pi only writes the finished pixels to GPIO.
     const auto request_started = std::chrono::steady_clock::now();
     const bool desktop_started = handoff_->begin_desktop_transition(*next_scene, *first_offscreen_canvas, matrix_width, matrix_height,
@@ -150,13 +167,19 @@ TransitionResult TransitionEngine::render_transition_phase(std::shared_ptr<Scene
     // Render-thread time spent snapshotting and sending the start command.
     const double request_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - request_started).count();
     if (desktop_started) {
+        tmillis_t first_frame_ms = -1;
         while (!*interrupt_flag_ && !*exit_flag_) {
             if (!runtime_inputs_valid())
                 return {};
             const auto now = time_source_->now_ms();
             const auto tick = handoff_->desktop_transition_tick(composite_offscreen_canvas, now);
             if (tick.frame) {
-                sink_->present(composite_offscreen_canvas, 60);
+                if (first_frame_ms < 0)
+                    first_frame_ms = now;
+                // The worker's blend clock starts with its first frame.
+                progress = TransitionComposer::ease(static_cast<float>(now - first_frame_ms) /
+                                                    static_cast<float>(std::max<tmillis_t>(1, transition_duration)));
+                sink_->present(composite_offscreen_canvas, 60, halo);
             } else {
                 SleepMillis(1);
             }
@@ -199,7 +222,8 @@ TransitionResult TransitionEngine::render_transition_phase(std::shared_ptr<Scene
     // Whether the incoming canvas received a real frame since the composer last saw it.
     bool incoming_updated = false;
     const auto render_next = [&]() {
-        if (handoff_->incoming_frame(second_offscreen_canvas)) {
+        incoming_remote = handoff_->incoming_frame(second_offscreen_canvas);
+        if (incoming_remote) {
             incoming_updated = true;
             return true;
         }
@@ -237,8 +261,9 @@ TransitionResult TransitionEngine::render_transition_phase(std::shared_ptr<Scene
         if (local_frames++ == 0) first_local_frame_ms = now_ms;
         const auto frame = composer.frame(composite_offscreen_canvas, second_offscreen_canvas, incoming_updated, now_ms);
         incoming_updated = false;
+        progress = frame.eased;
 
-        sink_->present(composite_offscreen_canvas, 60);
+        sink_->present(composite_offscreen_canvas, 60, halo);
 
         if (frame.done) {
             const auto elapsed_ms = now_ms - first_local_frame_ms;

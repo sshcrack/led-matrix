@@ -9,6 +9,7 @@
 #include "shared/common/remote_render_protocol.h"
 #include "shared/matrix/Scene.h"
 #include "shared/matrix/diagnostics.h"
+#include "shared/matrix/halo/layer.h"
 
 namespace {
 constexpr tmillis_t MaxTransitionMs = 10000;
@@ -36,6 +37,7 @@ public:
         std::uint32_t sequence = 0;
         return RemoteRender::copy_latest(session, canvas, width, height, max_age_ms, &sequence) ? sequence : 0;
     }
+    bool copy_halo_layer(std::uint32_t session, Halo::Layer& layer) override { return RemoteRender::copy_halo_layer(session, layer); }
     bool accepts_base64_snapshot() override
     {
         return RemoteRender::worker_has_feature(RemoteRenderProtocol::Features::TransitionSnapshotBase64);
@@ -103,6 +105,14 @@ std::optional<std::string> DesktopHandoff::offload_reason(const Scenes::Scene& s
     if (p95.has_value() && *p95 > frame_budget_ms(scene) * RenderPlacement::PressureBudgetFraction)
         return "measured local p95 exceeds 72% of the frame budget";
     return std::nullopt;
+}
+
+void DesktopHandoff::paint_halo(const Scenes::Scene& scene, bool desktop_frame, Halo::Layer& layer) const
+{
+    if (!desktop_frame)
+        scene.paint_halo(layer);
+    else if (session_ && session_scene_ == scene.get_name())
+        (void)link_.copy_halo_layer(*session_, layer);
 }
 
 // ---- scene phase ----

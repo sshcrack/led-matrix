@@ -1,4 +1,5 @@
 #include "AmbientMusicScenes.h"
+#include "shared/matrix/halo/layer.h"
 
 namespace Scenes {
 using namespace AudioKit;
@@ -237,6 +238,13 @@ bool AudioCampfireScene::render(rgb_matrix::FrameCanvas* canvas)
 
     buf_.blit(canvas);
     return true;
+}
+
+void AudioCampfireScene::paint_halo(Halo::Layer& layer) const
+{
+    // The fire lights the wall from below and swells with bass and beat; treble glints above.
+    layer.light(0.625f, 0.27f, {255, 130, 40}, 0.14f + 0.28f * std::min(1.0f, glow_) + 0.16f * beat_.v);
+    layer.light(0.125f, 0.18f, {255, 185, 95}, 0.22f * spectrum_.band(0.65f, 1.0f));
 }
 
 SceneDescriptor AudioCampfireScene::get_descriptor() const

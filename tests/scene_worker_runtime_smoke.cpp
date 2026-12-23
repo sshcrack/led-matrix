@@ -7,11 +7,13 @@
 #include <shared/matrix/wrappers.h>
 
 #include <array>
+#include <chrono>
 #include <iostream>
 #include <memory>
 #include <string>
 
 #include "RenderRuntime.h"
+#include "shared/matrix/halo/layer.h"
 
 namespace {
 
@@ -45,6 +47,8 @@ public:
         caps.supports_remote_rendering = true;
         return caps;
     }
+    void paint_halo(Halo::Layer& layer) const override { layer.glow({255, 0, 0}, light); }
+    float light = 0.25f;
     tmillis_t get_default_duration() override { return 1000; }
     int get_default_weight() override { return 1; }
     int frames = 0;
@@ -134,6 +138,33 @@ int main()
 
     TransitionManager transitions;
     transitions.register_transition(std::make_unique<LinearBlend>());
+
+    // The halo layer is sent only to a matrix that asks for it, at most about 15 times a second.
+    {
+        using namespace std::chrono_literals;
+        RenderRuntime runtime(transitions);
+        const auto t0 = RenderRuntime::Clock::now();
+        runtime.start(start_command(1, "runtime_probe"));  // an older matrix never mentions it
+        check(!runtime.halo_light(t0), "no halo layer unless asked for");
+        runtime.apply_state({{"halo_layer", true}});
+        runtime.sequence = 7;
+        const auto light = runtime.halo_light(t0);
+        check(light && light->session == 1 && light->sequence == 7 && light->rgb.size() == Halo::kLayerSamples * 3 &&
+                  light->rgb[0] == 128 && light->rgb[1] == 0,
+              "the halo layer follows the scene");
+        check(!runtime.halo_light(t0 + 20ms) && runtime.halo_light(t0 + 70ms), "halo layers are rate limited");
+        runtime.apply_state({{"target_fps", 30}});
+        check(runtime.halo_wanted, "a rate update keeps the halo request");
+        dynamic_cast<CountingScene&>(*runtime.scene).light = 0;
+        const auto last = runtime.halo_light(t0 + 140ms);
+        check(last && last->rgb[0] == 0 && !runtime.halo_light(t0 + 210ms), "one dark layer ends the light, then nothing is sent");
+        auto next = start_command(2, "runtime_probe");
+        next["halo_layer"] = true;
+        runtime.start(next);
+        check(runtime.halo_light(t0 + 211ms).has_value(), "the start command carries the request");
+        runtime.start(start_command(3, "runtime_probe"));
+        check(!runtime.halo_light(t0 + 400ms), "a new session forgets it");
+    }
 
     // A session without a transition shows its scene as is.
     {

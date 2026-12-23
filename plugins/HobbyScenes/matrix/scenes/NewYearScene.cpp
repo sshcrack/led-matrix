@@ -5,6 +5,7 @@
 #include <limits>
 
 #include "Backdrop.h"
+#include "shared/matrix/halo/layer.h"
 
 namespace Hobbies {
 namespace {
@@ -409,6 +410,14 @@ void NewYearRooftopScene::update_fireworks(float dt)
     flash_ += (std::min(1.0f, total) - flash_) * std::min(1.0f, dt * 12.0f);
     if (total > 0.01f)
         flashColor_ = mix(flashColor_, scale(tint, 1.0f / total), std::min(1.0f, dt * 8.0f));
+}
+
+void NewYearRooftopScene::paint_halo(Halo::Layer& layer) const
+{
+    // Each burst lights the wall next to it in its colour.
+    for (const auto& b : bursts_)
+        layer.light_near({b.x / 128.0f, b.y / 128.0f}, 0.8f, Halo::unit_rgb(b.color.r, b.color.g, b.color.b),
+                         0.8f * light_at(b.age, b.strength));
 }
 
 void NewYearRooftopScene::draw_sky_effects()

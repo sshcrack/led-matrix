@@ -38,6 +38,7 @@ protected:
 
 public:
     void initialize(int width, int height) override;
+    void paint_halo(Halo::Layer& layer) const override;
     [[nodiscard]] string get_name() const override;
     [[nodiscard]] SceneDescriptor get_descriptor() const override;
     void register_properties() override;

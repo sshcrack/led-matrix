@@ -18,14 +18,14 @@ std::string apply_halo_patch(const json& patch, Halo::Settings& settings)
     for (const auto& [key, value] : patch.items()) {
         if (key != "enabled" && key != "mode" && key != "brightness" && key != "color" && key != "led_count" && key != "device" &&
             key != "rotation" && key != "reverse" && key != "start_between_zones" && key != "sample_columns" && key != "sample_depth" &&
-            key != "first_led" && key != "boost" && key != "protocol")
+            key != "first_led" && key != "boost" && key != "protocol" && key != "scene_lights")
             return "Unknown halo setting: " + key;
         merged[key] = value;
     }
     // from_json is lenient (wrong types fall back to defaults), so check the
     // types of what the client sent first.
     const auto type_ok = [&](const char* key, bool (json::*is)() const noexcept) { return !patch.contains(key) || (patch.at(key).*is)(); };
-    if (!type_ok("enabled", &json::is_boolean) || !type_ok("reverse", &json::is_boolean) ||
+    if (!type_ok("enabled", &json::is_boolean) || !type_ok("reverse", &json::is_boolean) || !type_ok("scene_lights", &json::is_boolean) ||
         !type_ok("start_between_zones", &json::is_boolean) || !type_ok("mode", &json::is_string) || !type_ok("color", &json::is_string) ||
         !type_ok("device", &json::is_string) || !type_ok("brightness", &json::is_number_integer) ||
         !type_ok("led_count", &json::is_number_integer) || !type_ok("rotation", &json::is_number_integer) ||

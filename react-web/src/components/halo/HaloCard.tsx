@@ -19,6 +19,8 @@ export interface HaloSettings {
   mode: 'fixed' | 'match'
   brightness: number
   boost?: number
+  /** Missing on daemons whose scenes cannot light the wall. */
+  scene_lights?: boolean
   protocol?: number
   color: string
   led_count: number
@@ -41,7 +43,7 @@ export interface HaloStatus {
   test_step?: string | null
 }
 
-type Patch = Partial<Pick<HaloSettings, 'enabled' | 'mode' | 'brightness' | 'boost' | 'color'> & HaloSetupSettings>
+type Patch = Partial<Pick<HaloSettings, 'enabled' | 'mode' | 'brightness' | 'boost' | 'color' | 'scene_lights'> & HaloSetupSettings>
 
 function HaloForm({ status, onSaved }: { status: HaloStatus, onSaved: (next: HaloStatus) => void }) {
   const apiUrl = useApiUrl()
@@ -145,6 +147,16 @@ function HaloForm({ status, onSaved }: { status: HaloStatus, onSaved: (next: Hal
           </div>
         )}
       </div>
+      {s.mode === 'match' && s.scene_lights !== undefined && (
+        <div className="flex min-h-10 items-center justify-between gap-3">
+          <div className="min-w-0">
+            <Label htmlFor="halo-scene-lights">Scene light effects</Label>
+            <p className="text-sm text-muted-foreground">Some scenes light the wall themselves, like a lighthouse beam or fireworks.</p>
+          </div>
+          <Switch id="halo-scene-lights" checked={s.scene_lights} disabled={saving}
+            onCheckedChange={(scene_lights) => void save({ scene_lights })} />
+        </div>
+      )}
       <Button type="button" variant="outline" className="min-h-10" disabled={saving}
         onClick={() => { setTestLayout(initialHaloAlignment(s)); setSetupOpen(true) }}>Set up halo strip</Button>
       <Sheet open={setupOpen} onOpenChange={setSetupOpen} title="Set up halo strip"

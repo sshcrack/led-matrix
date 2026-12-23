@@ -17,6 +17,8 @@ struct Settings {
     int brightness = 50;
     /// Lifts dark display colours in "match" mode, 0..100 (0 = as dark as the panel).
     int boost = 50;
+    /// "match" mode: scenes may add light beyond the display's edge colours (halo/layer.h).
+    bool scene_lights = true;
     /// Colour of the "fixed" mode, "#rrggbb".
     std::string color = "#ffb070";
     /// LEDs on the strip (sent to the firmware, 1..200).
