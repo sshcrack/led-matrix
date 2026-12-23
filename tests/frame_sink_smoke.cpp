@@ -180,8 +180,10 @@ std::string check_animations()
         animation.render(0, frame);
         if (kind == Kind::Off ? std::ranges::min(frame) < 80 : std::ranges::max(frame) > 0)
             return "an animation jumps at its start";
-        if (animation.halo_gain(0) != (kind == Kind::Off ? 1 : 0) || animation.halo_gain(length) != (kind == Kind::Off ? 0 : 1) ||
-            animation.matched_halo_gain(length) != (kind == Kind::Off ? 0 : 1))
+        const float before = kind == Kind::Off ? 1 : 0, after = 1 - before;
+        const auto differs = [](float gain, float expected) { return std::abs(gain - expected) > 0.001f; };
+        if (differs(animation.halo_gain(0), before) || differs(animation.halo_gain(length), after) ||
+            differs(animation.matched_halo_gain(length), after))
             return "the halo does not follow an animation";
     }
     // Something is always moving during the long opening, until the picture settles.
