@@ -3,9 +3,9 @@ vcpkg_check_linkage(ONLY_DYNAMIC_LIBRARY)
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO sshcrack/rpi-rgb-led-matrix
-    # v0.2.7 adds brightness compensation (steady brightness).
-    REF v0.2.7
-    SHA512 e2855abb3a857d732d616fe5352a348c0eb2dac688a305bf7cc0784fd42d7142e4e8c06e52b6d2db264718e1d8d041dcfb0a90d5c25230023ad1bc502df9cc84
+    # Brightness compensation (steady brightness) since v0.2.7, faster uploads since v0.2.8.
+    REF v0.2.8
+    SHA512 6d725425d317b0eb99b7b7aee8b238b69f91bedcefdd74590dac8b9fe1f5461c75b186f430022a328178f8966205453633f4eb1d3a3ac023ed309fdaea420db1
     HEAD_REF master
 )
 
