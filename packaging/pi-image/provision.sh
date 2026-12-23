@@ -111,6 +111,11 @@ fi
 # Package updates of the OS happen in maintenance mode, not in the background.
 systemctl disable --now apt-daily.timer apt-daily-upgrade.timer 2>/dev/null || true
 systemctl disable --now unattended-upgrades.service 2>/dev/null || true
+# The panel does not use Bluetooth. Programs that start in the background delay the
+# panel refresh, which shows as flicker (docs/REFRESH_FLICKER.md). Leave the
+# hardware alone: dtoverlay=disable-bt would move the halo's serial port.
+systemctl disable --now bluetooth.service 2>/dev/null || true
+systemctl --global disable mpris-proxy.service 2>/dev/null || true
 
 install -m 755 "$PROVISION/led-matrix-system-mode" /usr/local/sbin/led-matrix-system-mode
 # On the read-only system it would remount the overlay root, which overlayfs

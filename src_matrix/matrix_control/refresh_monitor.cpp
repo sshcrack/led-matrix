@@ -210,8 +210,10 @@ bool Monitor::update_pacing(std::chrono::steady_clock::time_point now)
     const Pacing before = pacing_;
     if (!wanted) {
         if (pacing_ != Pacing::Off) {
-            if (hardware_ && pacing_ != Pacing::Unavailable)
+            if (hardware_ && pacing_ != Pacing::Unavailable) {
+                hardware_->SetBrightnessCompensation(false);
                 hardware_->SetRefreshLimit(configured_limit_hz_);
+            }
             pacing_ = Pacing::Off;
             pacing_limit_hz_ = 0;
             spdlog::info("Steady brightness off");
@@ -228,6 +230,7 @@ bool Monitor::update_pacing(std::chrono::steady_clock::time_point now)
             pacing_ = Pacing::Unavailable;
             return true;
         }
+        hardware_->SetBrightnessCompensation(false);
         hardware_->SetRefreshLimit(0);
         calibration_before_ = snapshot();
         calibration_started_ = now;
@@ -245,6 +248,8 @@ bool Monitor::update_pacing(std::chrono::steady_clock::time_point now)
         pacing_limit_hz_ = steady_limit_hz(window.min_micros);
         if (pacing_limit_hz_ > 0) {
             hardware_->SetRefreshLimit(pacing_limit_hz_);
+            // Refreshes that still take longer than the period.
+            hardware_->SetBrightnessCompensation(true);
             pacing_ = Pacing::On;
             spdlog::info("Steady brightness: refresh paced to {} Hz (fastest refresh {} us)", pacing_limit_hz_, pacing_fastest_us_);
         }

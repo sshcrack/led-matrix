@@ -3,9 +3,9 @@ vcpkg_check_linkage(ONLY_DYNAMIC_LIBRARY)
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO sshcrack/rpi-rgb-led-matrix
-    # v0.2.6 removes the CPU-paced pixel clock, which corrupted pixels.
-    REF v0.2.6
-    SHA512 5c59f2c2b208cc764a26d1209e17189bbabdbb0c6665fb49d1852f715f996927b25fd7c126a25707e52ee2f9e218dfd79fd23bed67f5d08e6c01d8a6e938401d
+    # Brightness compensation (steady brightness) since v0.2.7, faster uploads since v0.2.8.
+    REF v0.2.8
+    SHA512 6d725425d317b0eb99b7b7aee8b238b69f91bedcefdd74590dac8b9fe1f5461c75b186f430022a328178f8966205453633f4eb1d3a3ac023ed309fdaea420db1
     HEAD_REF master
 )
 

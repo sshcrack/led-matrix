@@ -59,6 +59,7 @@ nlohmann::json window_json(const Sample& before, const Sample& after, int refres
 /// (network and SD DMA, memory-heavy work) stretches a refresh by 10-15 %.
 /// Padding every refresh to 1.2x the fastest one keeps the rate, and so the
 /// brightness, constant through that, at the cost of a ~17 % dimmer panel.
+/// The library's brightness compensation covers refreshes that still take longer.
 /// 0 when the result would be below 50 Hz (pacing would flicker visibly).
 int steady_limit_hz(std::uint32_t fastest_us);
 
