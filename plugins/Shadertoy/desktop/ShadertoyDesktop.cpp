@@ -32,7 +32,6 @@ ShadertoyDesktop::~ShadertoyDesktop()
 }
 
 static std::atomic_bool isActive{false};
-static std::atomic_bool currShaderHasError{false};
 
 namespace {
 std::string shaderIdFromUrl(std::string_view value)
@@ -89,7 +88,7 @@ ShaderToy::AudioInput currentAudioInput() {
 }
 void ShadertoyDesktop::after_swap(ImGuiContext *imCtx)
 {
-    if (!runtime || currShaderHasError.load(std::memory_order_relaxed) || !isActive.load(std::memory_order_relaxed))
+    if (!runtime || !isActive.load(std::memory_order_relaxed))
         return;
 
     bool changed = false;
@@ -97,35 +96,44 @@ void ShadertoyDesktop::after_swap(ImGuiContext *imCtx)
     std::uint64_t generation = 0;
     {
         std::lock_guard lock(shaderStateMutex_);
+        if (loadFailed_ || !shaderRequested.load(std::memory_order_relaxed))
+            return;
         changed = hasUrlChanged;
-        pendingUrl = url;
-        pendingCode = custom_shader_code;
-        pendingName = custom_shader_name;
+        if (changed) {
+            pendingUrl = url;
+            pendingCode = custom_shader_code;
+            pendingName = custom_shader_name;
+        }
         generation = shaderStateGeneration_;
     }
-    if (changed)
-    {
-        if (!pendingCode.empty())
+    if (changed) {
+        const bool local = pendingUrl.starts_with("local://");
+        const bool loaded = local ? loadLocalShaderFromCode(pendingName, pendingCode) : loadCacheFromUrl(pendingUrl);
         {
-            spdlog::info("Custom shader changed, loading from code...");
-            loadLocalShaderFromCode(pendingName, pendingCode, generation);
+            std::lock_guard lock(shaderStateMutex_);
+            if (generation != shaderStateGeneration_)
+                return;
+            hasUrlChanged = false;
+            loadFailed_ = !loaded;
         }
-        else
-        {
-            spdlog::info("URL changed, loading shader {}...", pendingUrl);
-            loadCacheFromUrl(pendingUrl, generation);
+        if (!loaded) {
+            if (!local)
+                send_websocket_message("next_shader");
+            return;
         }
     }
+    if (!runtime->isValid())
+        return;
 
     ImGui::SetCurrentContext(imCtx);
     runtime->setAudioInput(currentAudioInput());
     runtime->tick(60);
 
-    const std::vector<uint8_t> data =
-        runtime->renderToBuffer(ShaderToy::Vec2{static_cast<float>(width.load()), static_cast<float>(height.load())});
+    auto data = runtime->renderToBuffer(ShaderToy::Vec2{static_cast<float>(width.load()), static_cast<float>(height.load())});
 
-    std::unique_lock lock(currDataMutex);
-    currData = data;
+    std::lock_guard lock(shaderStateMutex_);
+    if (generation == shaderStateGeneration_ && shaderRequested.load(std::memory_order_relaxed))
+        currData = std::move(data);
 }
 
 void ShadertoyDesktop::renderCanvasCallback(const ImDrawList*, const ImDrawCmd* command)
@@ -323,19 +331,12 @@ void ShadertoyDesktop::renderCacheEditorUI()
     ImGui::End();
 }
 
-void ShadertoyDesktop::markShaderLoaded(const std::uint64_t generation)
-{
-    std::lock_guard lock(shaderStateMutex_);
-    if (generation == shaderStateGeneration_)
-        hasUrlChanged = false;
-}
-
-void ShadertoyDesktop::loadCacheFromUrl(const std::string& shaderUrl, const std::uint64_t generation)
+bool ShadertoyDesktop::loadCacheFromUrl(const std::string& shaderUrl)
 {
     if (!mCache)
     {
         spdlog::error("Cache not initialized");
-        return;
+        return false;
     }
 
     auto cached = mCache->get(shaderUrl);
@@ -346,11 +347,8 @@ void ShadertoyDesktop::loadCacheFromUrl(const std::string& shaderUrl, const std:
         if (!res.has_value())
         {
             spdlog::error("Failed to load from cache: {}", res.error().what());
-            send_websocket_message("next_shader");
-            currShaderHasError.store(true, std::memory_order_relaxed);
-            return;
+            return false;
         }
-        markShaderLoaded(generation);
     }
     else
     {
@@ -359,26 +357,21 @@ void ShadertoyDesktop::loadCacheFromUrl(const std::string& shaderUrl, const std:
         if (!res.has_value())
         {
             spdlog::error("Failed to load from shadertoy: {}", res.error().what());
-            send_websocket_message("next_shader");
-            currShaderHasError.store(true, std::memory_order_relaxed);
-            return;
+            return false;
         }
-        markShaderLoaded(generation);
     }
+    return true;
 }
 
-void ShadertoyDesktop::loadLocalShaderFromCode(const std::string &name, const std::string &code, const std::uint64_t generation)
+bool ShadertoyDesktop::loadLocalShaderFromCode(const std::string& name, const std::string& code)
 {
     auto res = runtime->loadImageShader(name, code, 0);
     if (!res.has_value())
     {
         spdlog::error("Failed to prepare custom shader '{}': {}", name, res.error().what());
-        currShaderHasError.store(true, std::memory_order_relaxed);
-        return;
+        return false;
     }
-
-    markShaderLoaded(generation);
-    currShaderHasError.store(false, std::memory_order_relaxed);
+    return true;
 }
 
 void ShadertoyDesktop::on_websocket_message(const std::string message)
@@ -396,7 +389,9 @@ void ShadertoyDesktop::on_websocket_message(const std::string message)
 
     if (message == "shadertoy_inactive")
     {
+        std::lock_guard lock(shaderStateMutex_);
         shaderRequested.store(false, std::memory_order_relaxed);
+        currData.clear();
         return;
     }
 
@@ -405,15 +400,16 @@ void ShadertoyDesktop::on_websocket_message(const std::string message)
         std::string newUrl = message.substr(4);
         {
             std::lock_guard lock(shaderStateMutex_);
-            const bool urlChanged = newUrl != url || currShaderHasError.load(std::memory_order_relaxed);
+            const bool urlChanged = newUrl != url || hasUrlChanged || loadFailed_;
             custom_shader_code.clear();
             custom_shader_name.clear();
             url = std::move(newUrl);
             hasUrlChanged = urlChanged;
             ++shaderStateGeneration_;
+            loadFailed_ = false;
+            currData.clear();
+            shaderRequested.store(true, std::memory_order_relaxed);
         }
-        shaderRequested.store(true, std::memory_order_relaxed);
-        currShaderHasError.store(false, std::memory_order_relaxed);
     }
     else if (message.starts_with("custom_shader:"))
     {
@@ -424,16 +420,16 @@ void ShadertoyDesktop::on_websocket_message(const std::string message)
             
             {
                 std::lock_guard lock(shaderStateMutex_);
-                const bool changed = (code != custom_shader_code) || (name != custom_shader_name) ||
-                                     currShaderHasError.load(std::memory_order_relaxed);
+                const bool changed = (code != custom_shader_code) || (name != custom_shader_name) || hasUrlChanged || loadFailed_;
                 url = "local://" + name;
                 custom_shader_code = std::move(code);
                 custom_shader_name = std::move(name);
                 hasUrlChanged = changed;
                 ++shaderStateGeneration_;
+                loadFailed_ = false;
+                currData.clear();
+                shaderRequested.store(true, std::memory_order_relaxed);
             }
-            shaderRequested.store(true, std::memory_order_relaxed);
-            currShaderHasError.store(false, std::memory_order_relaxed);
         } catch (const std::exception& e) {
             spdlog::error("Failed to parse custom_shader payload: {}", e.what());
         }
@@ -456,12 +452,12 @@ std::vector<std::unique_ptr<UdpPacket>> ShadertoyDesktop::compute_next_packets(c
     const int h = height.load(std::memory_order_relaxed);
     std::vector<uint8_t> rgb;
     {
-        std::shared_lock lock(currDataMutex);
-        rgb = currData;
+        std::lock_guard lock(shaderStateMutex_);
+        rgb.swap(currData);
     }
-    if (rgb.empty())
+    if (rgb.empty() || rgb.size() != static_cast<std::size_t>(w) * h * 3)
         return {};
-    if (frames_.chunked() && rgb.size() == static_cast<std::size_t>(w) * h * 3) {
+    if (frames_.chunked()) {
         // Chunked frames are top-down; flip the OpenGL readback here once
         // instead of on the Pi.
         std::vector<uint8_t> top_down(rgb.size());

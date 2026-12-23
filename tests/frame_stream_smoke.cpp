@@ -90,8 +90,27 @@ void check_shader_start()
                 expect(render(), "completed shader frame resumes presentation");
                 canvas->GetPixel(0, 0, &r, &g, &b);
                 expect(r == color + 1 && g == color && b == color, "correct shader pixels");
+                expect(scene->render_frame(canvas, 0.25, true) && !scene->frame_was_updated(), "brief stream gap holds the image");
+                for (int i = 0; i < 8; ++i)
+                    expect(scene->render_frame(canvas, 0.25, true) && !scene->frame_was_updated(), "no swap during shader stall");
+                expect(!scene->render_frame(canvas, 0.25, true) && !scene->frame_was_updated(), "stalled shader yields to playback");
                 scene->after_render_stop();
             }
+            auto incoming = wrapper->create();
+            incoming->update_default_properties();
+            incoming->register_properties();
+            incoming->load_properties(nlohmann::json::object());
+            incoming->initialize(32, 32);
+            expect(!render(), "outgoing shader starts waiting");
+            expect(incoming->render_frame(canvas, 0.25, true) && !incoming->frame_was_updated(), "incoming shader starts waiting");
+            scene->after_render_stop();
+            const auto reconnect = plugin->on_websocket_open();
+            expect(reconnect && !reconnect->empty() && reconnect->back().starts_with("custom_shader:"),
+                   "outgoing scene cannot stop the incoming shader");
+            for (int i = 0; i < 8; ++i)
+                expect(incoming->render_frame(canvas, 0.25, true) && !incoming->frame_was_updated(), "shader compilation grace");
+            expect(!incoming->render_frame(canvas, 0.25, true) && !incoming->frame_was_updated(), "missing first frame times out");
+            incoming->after_render_stop();
             tested = true;
             break;
         }
