@@ -3,9 +3,9 @@ vcpkg_check_linkage(ONLY_DYNAMIC_LIBRARY)
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO sshcrack/rpi-rgb-led-matrix
-    # v0.2.5 supports CPU-paced pixel clocking on the Pi 3B.
-    REF v0.2.5
-    SHA512 267f32b5a7f6c45fd1e0768d620a70c22188a7bdda1805a6738ecc7d4bb0935f97373a1cfbb4244b709445d967db92460e1965ffbd8240e55aa91edd98446dd0
+    # v0.2.6 removes the CPU-paced pixel clock, which corrupted pixels.
+    REF v0.2.6
+    SHA512 5c59f2c2b208cc764a26d1209e17189bbabdbb0c6665fb49d1852f715f996927b25fd7c126a25707e52ee2f9e218dfd79fd23bed67f5d08e6c01d8a6e938401d
     HEAD_REF master
 )
 
