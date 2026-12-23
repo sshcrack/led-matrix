@@ -81,7 +81,7 @@ export function PanelRefresh({ apiUrl, refresh }: { apiUrl: string; refresh?: Re
     <label className="mt-4 flex min-h-10 cursor-pointer items-start justify-between gap-4 rounded-xl border border-border/70 bg-background/55 p-4">
       <span>
         <span className="block text-sm font-medium">Steady brightness</span>
-        <span className="mt-1 block text-xs text-muted-foreground">Uploads and SD card writes slow the refresh down, which dims the panel for a moment. This paces every refresh to a fixed rate a little below the fastest one, so the brightness stays even. The panel is about 15 % dimmer overall.</span>
+        <span className="mt-1 block text-xs text-muted-foreground">Uploads and SD card writes slow the refresh down, which dims the panel for a moment. This paces every refresh to a fixed rate a little below the fastest one, so the brightness stays even, and lights rows a little longer after a delay. The panel is about 15 % dimmer overall.</span>
         {enabled && note && <span className="mt-1 block text-xs">{note}</span>}
       </span>
       <Switch checked={enabled} onCheckedChange={next => void toggle(next)} aria-label="Steady brightness" />

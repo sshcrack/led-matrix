@@ -214,3 +214,45 @@ memory load can still occur.
 Judge changes to the pixel clock by the picture, with full-resolution camera
 frames and someone looking at the panel. Refresh counters cannot see
 corrupted pixels.
+
+## What stretches single refreshes, and brightness compensation (ledmat, 2026-12-23)
+
+**Hardware or software.** A program with only the matrix library and a still, bright picture
+was filmed with a phone (fixed exposure of a whole number of refreshes, linear tone curve).
+The panel's brightness varied by 0.2 % or less (rms) in every mode, with one or two dips of
+2-3 % in 20 s. The panel, wiring and power supply are not the cause. With the daemon showing
+plain white it was 0.4-0.6 %, with dips up to 4.9 % (1.6 % with steady brightness).
+
+**Triggers.** With the same program running, typical activity was triggered one at a time.
+Slowest refresh (normal: 10.2 ms):
+
+| Activity | Slowest refresh |
+|---|---:|
+| None (a status check every second or two) | 14 ms |
+| `/bin/true` started repeatedly | 19 ms |
+| Service start | 21 ms |
+| Login session | 19-24 ms |
+| 8 MiB written to the SD card | 25 ms |
+| Repeated 8 MiB copies | 38 ms |
+
+**Not scheduling.** The kernel trace of CPU 3 covered 36 refreshes of 16 ms or more. In 13 of
+the 14 inspected, no other task ran on that core, and no gap between its events was longer
+than 0.52 ms. The delay is memory and bus contention, so a real-time kernel is unlikely to
+help (not tested). Pinning the started programs to CPU 0 made no clear difference.
+
+**Compensation.** Steady brightness now also calls `SetBrightnessCompensation(true)` (library
+v0.2.7). Before a row is lit, the library measures the time since its previous flash and
+scales the pulses by it (0.75 to 1.75 times). Bright test picture, a Python process started
+about once a second, 15 s per run, two runs each unless noted:
+
+| | Flicker, 33 ms (rms) | Averaged over 99 ms (rms) | Deepest dip | Highest peak |
+|---|---:|---:|---:|---:|
+| No limit (one run) | 9.8 % | 8.8 % | -42 % | 0 % |
+| 80 Hz limit | 4.8, 4.7 % | 3.6, 3.6 % | -27 % | +6 % |
+| 80 Hz limit and compensation | 2.9, 3.0 % | 1.3, 1.4 % | -17 % | +18 % |
+
+An 88 Hz limit (less dimming) with an earlier version of the compensation left about twice
+the flicker of 80 Hz, so the 20 % margin stays. Large delays are softened, not removed.
+
+**Bluetooth.** The Pi images no longer start `bluetooth.service` and `mpris-proxy.service`.
+This removes background programs; its effect alone was not measured.

@@ -57,6 +57,8 @@ does not depend on the person:
 - packages (`overlayroot`, `nftables`, `systemd-coredump`, `avahi-daemon`)
 - the data partition binds
 - journald in RAM, zram swap, no apt timers
+- Bluetooth services off: the panel does not use them, and background programs cause
+  refresh flicker (`docs/REFRESH_FLICKER.md`)
 - the hostname `led-matrix`, so `led-matrix.local` resolves through mDNS
 
 It empties the machine ID and removes the SSH host keys and logs.

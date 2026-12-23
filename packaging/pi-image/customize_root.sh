@@ -73,6 +73,11 @@ fi
 
 systemctl disable apt-daily.timer apt-daily-upgrade.timer 2>/dev/null || true
 systemctl disable unattended-upgrades.service 2>/dev/null || true
+# The panel does not use Bluetooth. Programs that start in the background delay the
+# panel refresh, which shows as flicker (docs/REFRESH_FLICKER.md). Leave the
+# hardware alone: dtoverlay=disable-bt would move the halo's serial port.
+systemctl disable bluetooth.service 2>/dev/null || true
+systemctl --global disable mpris-proxy.service 2>/dev/null || true
 # The system partition has a fixed size (the first boot grows the data partition).
 # Raspberry Pi OS's rpi-resize pulls in systemd-growfs-root, which fails on every
 # boot once / is the read-only overlay.
