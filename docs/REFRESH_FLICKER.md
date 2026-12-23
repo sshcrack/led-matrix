@@ -168,15 +168,49 @@ timings on one device, not measurements of light output or electrical edge
 spacing. The temporary service override and rollback timer were removed and
 the original library and daemon checksums verified.
 
-### Selection and fallback
+### Image integrity and release decision
 
-The daemon requests CPU pacing for the measured setup (64×64, chain 2,
-parallel 2, regular wiring, slowdown 3, otherwise default panel options).
-[Matrix library v0.2.5](https://github.com/sshcrack/rpi-rgb-led-matrix/releases/tag/v0.2.5)
-checks for a 64-bit Pi 3 Model B with a 1.2 GHz maximum CPU frequency. The
-startup log prints `Using Pi 3B CPU-paced pixel clock.` when selected. Keep
-the CPU governor on performance. If the panel shows stray pixels or color
-errors, set `RGB_MATRIX_PI3_CPU_PACING=0` in `/etc/default/led-matrix` and
-restart the service to restore the conventional clock. An explicit value
-of 1 requests the library mode even on other panel geometries, subject to
-the same library checks and slowdown 3.
+The operator observed severe random pixels and an unclear picture with CPU
+pacing enabled on the 1.25.1 candidate, even while the last ten seconds
+recorded 943 scans at 94.3 Hz with zero late scans. Disabling CPU pacing
+on the same Pi, build and planetary shader restored a much clearer image.
+The median absolute difference between consecutive 20×20 camera samples
+(averaged over cells, excluding the first 50 frames of each clip) fell from
+12.2 to 1.5 grayscale levels. Scene motion and camera exposure can affect
+this metric. It does not measure individual pixel errors or GPIO edge timing.
+
+### Cause and removal
+
+GPIO writes are posted: the CPU continues before a write reaches the pins. A
+benchmark on ledmat that wrote only zeros (no pin changes) measured, per step:
+
+| Step | Time |
+|---|---:|
+| 24-iteration delay loop | 37 ns |
+| Same loop plus one GPIO write | 32 ns |
+| Same loop plus one GPIO write and `dsb st` | 100 ns |
+
+The write adds nothing to the loop, so the CPU delay does not set the spacing
+at the pins. When the bus stalls, queued data and clock edges can arrive back
+to back. The half-clock was also shorter: about 37 ns instead of about 54 ns
+(four bus writes of 13.6 ns). Dummy writes work because they pass through the
+same queue as the edges they separate. That this caused the random pixels is
+inferred from the timing; pin edges were not measured.
+
+Waiting for each edge to complete removes the advantage. Microseconds per
+128-column row, with memory load from two copying cores:
+
+| Clock | Median | p99 | Median, load | p99, load |
+|---|---:|---:|---:|---:|
+| Conventional, slowdown 3 | 13.9 | 39.5 | 278 | 640 |
+| CPU delay (corrupts) | 10.8 | 22.5 | 101 | 373 |
+| `dsb` after each edge | 21.6 | 99.2 | 385 | 1039 |
+
+The mode was therefore removed in
+[library v0.2.6](https://github.com/sshcrack/rpi-rgb-led-matrix/releases/tag/v0.2.6);
+`RGB_MATRIX_PI3_CPU_PACING=1` now only logs a notice. Long refreshes under
+memory load can still occur.
+
+Judge changes to the pixel clock by the picture, with full-resolution camera
+frames and someone looking at the panel. Refresh counters cannot see
+corrupted pixels.
