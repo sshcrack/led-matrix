@@ -336,6 +336,7 @@ bool AudioDrumKitScene::render(rgb_matrix::FrameCanvas* canvas)
     floorTom_.decay(dt, 0.22f);
     beat_.decay(dt, 0.22f);
     drop_.decay(dt, 2.5f);
+    swell_ += (drop_.v - swell_) * (1.0f - std::exp(-dt / 0.25f));  // light swells in, it never jumps
     palette_.update(dt, 1.5f);
     hatOpen_ *= std::exp(-dt / 0.22f);
     sway_ += dt;
@@ -359,7 +360,7 @@ bool AudioDrumKitScene::render(rgb_matrix::FrameCanvas* canvas)
     const float energy = std::min(1.0f, spectrum_.level * 1.6f);
     const float back = glowAmount_->get();
     const RGB accent = hsv(palette_.value, 0.78f, 1.0f);
-    const RGB glowC = accent * (back * (0.44f + 0.16f * energy + 0.06f * beat_.v + 0.12f * drop_.v));
+    const RGB glowC = accent * (back * (0.44f + 0.16f * energy + 0.06f * beat_.v + 0.12f * swell_));
     for (size_t i = 0; i < buf_.px.size(); ++i) buf_.px[i] = room_.px[i] + glowC * wash_[i];
     Pen pen(buf_);
     // Row of par cans over the kit, one per band, with soft cones of light.
@@ -368,7 +369,7 @@ bool AudioDrumKitScene::render(rgb_matrix::FrameCanvas* canvas)
         const float lv = spectrum_.band(i / static_cast<float>(Cans), (i + 1) / static_cast<float>(Cans));
         const float x = 12.0f + i * 26.0f;
         const RGB c = hsv(palette_.value + (i % 2 == 0 ? 35.0f : -25.0f), 0.62f, 1.0f);
-        const RGB cone = c * (back * (0.12f + 0.30f * lv + 0.06f * drop_.v));
+        const RGB cone = c * (back * (0.12f + 0.30f * lv + 0.06f * swell_));
         const float lean = (64.0f - x) * 0.0032f;
         const int y1 = static_cast<int>(74.0f * pen.sy);
         for (int y = static_cast<int>(6.0f * pen.sy); y < y1; ++y) {

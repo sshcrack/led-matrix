@@ -292,7 +292,7 @@ class AudioStageScene final : public AmbientMusicScene {
     std::vector<float> washA_, washB_;  // cached haze of the two light colours
     AudioKit::Envelope beat_, kick_, drop_, snare_;
     AudioKit::HueCycle palette_{{0.0f, 210.0f, 285.0f, 30.0f, 330.0f, 190.0f}};
-    float sweep_ = 0.0f, strum_ = 0.0f, raise_ = 0.0f, groove_ = 0.0f, nod_ = 0.0f;
+    float sweep_ = 0.0f, strum_ = 0.0f, raise_ = 0.0f, groove_ = 0.0f, nod_ = 0.0f, swell_ = 0.0f;
     bool strumDown_ = false;
     int beats_ = 0;
     PropertyPointer<float> crowdSize_ = MAKE_PROPERTY_MINMAX("crowd_density", float, 1.0f, 0.0f, 2.0f);

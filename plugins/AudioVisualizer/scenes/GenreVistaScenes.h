@@ -139,7 +139,7 @@ class AudioDrumKitScene final : public AmbientMusicScene {
     AudioKit::Envelope kick_, snare_, tom1_, tom2_, floorTom_, beat_, drop_;
     AudioKit::HueCycle palette_{{205.0f, 275.0f, 165.0f, 320.0f, 30.0f}};
     uint32_t hits_ = 0;
-    float hatOpen_ = 0.0f, crashHold_ = 0.0f, fillClock_ = 0.0f, sway_ = 0.0f;
+    float hatOpen_ = 0.0f, swell_ = 0.0f, crashHold_ = 0.0f, fillClock_ = 0.0f, sway_ = 0.0f;
     int fill_ = 4;  // step of the running tom fill, 4 = none
     PropertyPointer<float> glowAmount_ = MAKE_PROPERTY_MINMAX("backlight", float, 1.0f, 0.2f, 2.0f);
     PropertyPointer<bool> sticks_ = MAKE_PROPERTY("show_sticks", bool, true);

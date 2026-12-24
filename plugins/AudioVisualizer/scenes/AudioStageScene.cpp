@@ -127,7 +127,8 @@ void AudioStageScene::draw_player(const Player& p)
         leg(-1.0f);
         leg(1.0f);
         pen.limb(hip, chest, 3.0f, 3.9f, p.shirt, rim);
-        pen.limb(chest, head, 1.5f, 1.5f, Skin * 0.7f);
+        if (pass == 1)
+            pen.limb(chest, head, 1.5f, 1.5f, Skin * 0.7f);
         // Long hair flies on the beat.
         pen.limb(head + Vec{0.0f, -0.6f}, head + Vec{-f * (2.4f - 6.0f * nod) - 1.5f * sway, 5.6f - 1.5f * nod}, 3.4f, 2.0f, p.hair, rim);
         pen.disc(head + Vec{f * 1.2f, 0.5f}, 2.4f, Skin);
@@ -144,7 +145,8 @@ void AudioStageScene::draw_player(const Player& p)
             pen.limb(neckEnd, neckEnd + Vec{f * 2.4f, -1.2f}, 1.4f, 1.2f, p.instrument * 0.8f);
             pen.disc(body + Vec{-f * 3.0f, 1.4f}, 4.0f, p.instrument, {70, 60, 50});
             pen.disc(body + Vec{f * 2.4f, -0.4f}, 3.3f, p.instrument, {70, 60, 50});
-            pen.limb(body + Vec{-f * 2.4f, 1.0f}, body + Vec{f * 2.4f, -0.8f}, 1.4f, 1.2f, {250, 244, 230});
+            if (pass == 1)
+                pen.limb(body + Vec{-f * 2.4f, 1.0f}, body + Vec{f * 2.4f, -0.8f}, 1.4f, 1.2f, {250, 244, 230});
             pen.limb(shoulderF, elbowF, 1.9f, 1.6f, p.shirt * 1.15f, rim);
             pen.limb(elbowF, fret, 1.5f, 1.4f, Skin);
             const Vec pick = body + Vec{f * 0.4f - f * 2.0f * p.strum, 3.4f - 8.0f * p.strum};
@@ -246,6 +248,7 @@ bool AudioStageScene::render(rgb_matrix::FrameCanvas* canvas)
     kick_.decay(dt, 0.18f);
     snare_.decay(dt, 0.16f);
     drop_.decay(dt, 2.5f);
+    swell_ += (drop_.v - swell_) * (1.0f - std::exp(-dt / 0.25f));  // light swells in, it never jumps
     palette_.update(dt, 1.5f);
     strum_ += ((strumDown_ ? 1.0f : 0.0f) - strum_) * (1.0f - std::exp(-dt / 0.05f));
     raise_ += (std::max(drop_.v > 0.2f ? 1.0f : 0.0f, smoothstep(0.55f, 0.85f, energy)) - raise_) * (1.0f - std::exp(-dt / 0.25f));
@@ -261,7 +264,7 @@ bool AudioStageScene::render(rgb_matrix::FrameCanvas* canvas)
 
     // --- haze: the band stands in front of a glowing cloud, so its outline always reads ------
     const RGB main = hsv(palette_.value, 0.80f, 1.0f), second = hsv(palette_.value + 55.0f, 0.80f, 1.0f);
-    const RGB a = main * (0.30f + 0.09f * energy + 0.03f * beat_.v + 0.05f * drop_.v), b = second * (0.26f + 0.08f * energy);
+    const RGB a = main * (0.30f + 0.09f * energy + 0.03f * beat_.v + 0.05f * swell_), b = second * (0.26f + 0.08f * energy);
     for (size_t i = 0; i < buf_.px.size(); ++i) {
         if (set_.px[i].r >= 0.0f)
             continue;  // covered by the set below
@@ -286,10 +289,10 @@ bool AudioStageScene::render(rgb_matrix::FrameCanvas* canvas)
         const float side = i < Lights / 2 ? 1.0f : -1.0f;
         // Mirrored sweeps; on a drop the beams open into a wide fan and leave the centre clear.
         const float t = i < Lights / 2 ? static_cast<float>(i) : static_cast<float>(Lights - 1 - i);
-        const float fan = smoothstep(0.1f, 0.7f, drop_.v);
+        const float fan = smoothstep(0.1f, 0.6f, swell_);
         const float angle = std::sin(sweep_ + t * 0.9f) * 0.42f * side * (1.0f - fan) + (lx - 64.0f) / 128.0f * 0.8f * fan;
         const RGB col = i % 2 == 0 ? hsv(palette_.value + 150.0f, 0.72f, 1.0f) : hsv(palette_.value + 20.0f, 0.68f, 1.0f);
-        beams[n] = {lx, std::sin(angle), std::cos(angle), 1.0f, col * (0.18f + 0.30f * lv + 0.05f * drop_.v)};
+        beams[n] = {lx, std::sin(angle), std::cos(angle), 1.0f, col * (0.18f + 0.30f * lv + 0.05f * swell_)};
         lamp[n] = lerp(col, RGB{255, 255, 255}, 0.5f) * (0.7f + 0.3f * lv);
         beams[n].inv = 1.0f / (0.125f + 0.03f * lv);
     }
@@ -394,7 +397,7 @@ bool AudioStageScene::render(rgb_matrix::FrameCanvas* canvas)
         const RGB edge = rim * (c.row == 0 ? 0.50f : c.row == 1 ? 0.70f : 0.85f);
         pen.light = {(64.0f - x) / 100.0f, -0.9f};
         // Lit shoulders, the body below stays dark.
-        pen.limb({x, y + 10.0f * s}, {x, 134.0f}, 4.4f * s, 4.6f * s, body * 0.62f);
+        pen.rect(x - 4.4f * s, y + 8.0f * s, x + 4.4f * s, 128.0f, body * 0.62f);
         pen.limb({x - 2.9f * s, y + 7.6f * s}, {x + 2.9f * s, y + 7.6f * s}, 2.4f * s, 2.4f * s, body, edge);
         pen.limb({x, y + 2.0f * s}, {x, y + 5.0f * s}, 1.6f * s, 1.8f * s, body);
         // Most people just watch and nod; a few throw a hand up, more when the song lifts.
@@ -435,8 +438,8 @@ bool AudioStageScene::render(rgb_matrix::FrameCanvas* canvas)
 
     // --- blinder on drops: one warm swell that fades out. No flicker:
     // fast strobing (3-30 Hz) is a photosensitivity risk in a room.
-    if (strobe_->get() && drop_.v > 0.05f) {
-        const float glowUp = drop_.v * drop_.v;
+    if (strobe_->get() && swell_ > 0.05f) {
+        const float glowUp = swell_ * swell_;
         for (float x : {20.0f, 108.0f}) pen.pool(x, 12.0f, 34.0f, 30.0f, RGB{255, 170, 90} * (0.20f * glowUp));
     }
 

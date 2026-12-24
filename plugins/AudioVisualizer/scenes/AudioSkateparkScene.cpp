@@ -409,12 +409,10 @@ bool AudioSkateparkScene::render(rgb_matrix::FrameCanvas* canvas)
     }
     else {
         if (!airborne_) {
-            // A new trick for every air; a drop earns the highest one.
+            // A new trick for every air; drops send it higher.
             airborne_ = true;
             ++airs_;
             trick_ = airs_ % TrickCount;
-            if (drop_.v > 0.45f && trick_ == Handplant)
-                trick_ = Grab;
             airHeight_ = 24.0f + 9.0f * std::min(1.0f, spectrum_.level * 1.8f) + 6.0f * drop_.v;
         }
         const float v = (leg - RideBeats) / AirBeats;  // 0..1 through the air
