@@ -32,6 +32,7 @@ those runs; consult source and current test output for the present revision.
 
 - [Pi frame pacing and receiver cost](pi-frame-pacing.md)
 - [Transition performance](transition-performance.md)
+- [Compiler flags on the Pi](compiler-flags.md)
 - [Memory-safety tooling and original audit findings](memory-safety-report.md)
 - [State-machine inventory](implicit-state-machines.md) (source links refer to its audited revisions)
 - [CI caches and release reuse](ci-performance.md)
