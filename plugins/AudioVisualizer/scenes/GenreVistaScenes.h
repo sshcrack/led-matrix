@@ -37,21 +37,24 @@ class AudioSkateparkScene final : public AmbientMusicScene {
     AudioKit::Envelope beat_, kick_, drop_;
     AudioKit::HueCycle palette_{{300.0f, 175.0f, 50.0f, 340.0f, 130.0f}};
     struct Pose {
-        AudioKit::Vec pos;       // where the wheels are, design px
-        float angle = 0.0f;      // of the board, radians
-        float facing = 1.0f;     // -1..1, foreshortened while turning
-        float crouch = 0.0f;     // 0 tall, 1 tucked
-        float arms = 0.0f;       // 0 low, 1 thrown up
-        float grab = 0.0f;       // hand on the board
+        AudioKit::Vec pos;               // where the wheels are, design px
+        float angle = 0.0f;              // of the board, radians
+        float twist = 0.0f;              // of the body against the board
+        float bend = 0.0f;               // torso forward from the hips
+        float facing = 1.0f;             // -1..1, foreshortened while turning
+        float crouch = 0.0f;             // 0 legs straight, 1 tucked
+        float armF = 0.0f, armB = 0.0f;  // 0 hanging, pi straight up
+        float grab = 0.0f;               // hand on the board
+        bool frontGrab = false;
         float boardRoll = 0.0f;  // kickflip, radians
         float boardGap = 0.0f;   // feet above the board, design px
         AudioKit::Vec plant;     // hand on the coping in a handplant
         float planted = 0.0f;
     };
     AudioKit::Buffer world_;        // cached park
-    std::vector<int8_t> glowBand_;  // -1 static, 0.. sticker, 8.. arc of the mural, 16.. window
+    std::vector<int8_t> glowBand_;  // -1 static, 0.. sprayed field, 8.. arc of the mural, 16.. window
     std::vector<float> glowTint_;   // shade of the paint, above 1 = shine
-    float ride_ = 3.0f;             // beats, 0..8: there and back
+    float ride_ = 1.0f;             // beats, 0..8: there and back
     float airHeight_ = 24.0f;
     int trick_ = 0, airs_ = 0;
     bool airborne_ = false, paintedGraffiti_ = true;
@@ -122,7 +125,8 @@ class AudioDrumKitScene final : public AmbientMusicScene {
         float angle = 0.0f, vel = 0.0f;  // swing on the stand
     };
     struct Hand {
-        AudioKit::Vec tip, hand;  // smoothed, design px
+        AudioKit::Vec tip, hand;          // smoothed, design px
+        AudioKit::Vec overTip, overHand;  // place on the kit the arm has reached
         int target = 0;
         float since = 10.0f, power = 0.6f;  // seconds since the last stroke
         bool placed = false;
@@ -190,7 +194,7 @@ class AudioRollerRinkScene final : public AmbientMusicScene {
     AudioKit::HueCycle palette_{{320.0f, 190.0f, 50.0f, 270.0f, 150.0f}};
     float ballSpin_ = 0.0f, stride_ = 0.0f;
     int builtFor_ = -1;
-    PropertyPointer<int> skaterCount_ = MAKE_PROPERTY_MINMAX("skater_count", int, 14, 4, 30);
+    PropertyPointer<int> skaterCount_ = MAKE_PROPERTY_MINMAX("skater_count", int, 10, 4, 30);
     PropertyPointer<float> lapSpeed_ = MAKE_PROPERTY_MINMAX("lap_speed", float, 1.0f, 0.3f, 2.5f);
 
     void init_world();

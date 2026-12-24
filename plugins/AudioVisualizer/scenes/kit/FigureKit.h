@@ -48,6 +48,14 @@ public:
     Vec light{-0.55f, -0.83f};  // direction towards the rim light
     float rimWidth = 100.0f;    // design px from the outline that rim light reaches on limbs
 
+    // Limbs, discs and quads scale by zoom around origin. With outline set they
+    // are drawn flat in outlineColor and grown by that many design px, so a
+    // figure drawn twice gets a clean edge.
+    Vec origin{};
+    float zoom = 1.0f;
+    float outline = 0.0f;
+    RGB outlineColor{14, 8, 26};
+
     explicit Pen(Buffer& b) : b_(b), sx(b.w / 128.0f), sy(b.h / 128.0f) {}
 
     // f(x, y, colour) returns the coverage 0..1 of a pixel centre.
@@ -70,6 +78,85 @@ public:
 
     // Tapered round limb; rim is added on the side facing the light.
     void limb(const Vec& a, const Vec& b, float r0, float r1, const RGB& c, const RGB& rim = {})
+    {
+        if (outline > 0.0f)
+            capsule(place(a), place(b), r0 * zoom + outline, r1 * zoom + outline, outlineColor, {});
+        else
+            capsule(place(a), place(b), r0 * zoom, r1 * zoom, c, rim);
+    }
+    void disc(const Vec& c, float r, const RGB& col, const RGB& rim = {}) { limb(c, c, r, r, col, rim); }
+    void ellipse(float cx, float cy, float rx, float ry, const RGB& c)
+    {
+        const float soft = std::min(rx * sx, ry * sy);
+        paint(cx - rx - 1.0f, cy - ry - 1.0f, cx + rx + 1.0f, cy + ry + 1.0f, [&](float x, float y, RGB& out) {
+            out = c;
+            const float nx = (x - cx) / rx, ny = (y - cy) / ry, d2 = nx * nx + ny * ny;
+            return d2 > 1.6f ? 0.0f : std::clamp((1.0f - std::sqrt(d2)) * soft + 0.5f, 0.0f, 1.0f);
+        });
+    }
+    void rect(float x0, float y0, float x1, float y1, const RGB& c)
+    {
+        paint(x0, y0, x1, y1, [&](float x, float y, RGB& out) {
+            out = c;
+            return x >= x0 && x < x1 && y >= y0 && y < y1 ? 1.0f : 0.0f;
+        });
+    }
+    // Convex quad, any winding.
+    void quad(const Vec& a, const Vec& b, const Vec& c, const Vec& d, const RGB& col, const RGB& rim = {})
+    {
+        const Vec p[4] = {place(a), place(b), place(c), place(d)};
+        float ex[4], ey[4], eo[4], area = 0.0f;
+        for (int i = 0; i < 4; ++i) {
+            const Vec& q = p[(i + 1) % 4];
+            area += p[i].x * q.y - q.x * p[i].y;
+        }
+        const float sign = area > 0.0f ? 1.0f : -1.0f;
+        for (int i = 0; i < 4; ++i) {
+            const Vec e = p[(i + 1) % 4] - p[i];
+            const float l = sign / std::max(len(e.x, e.y), 0.001f);
+            ex[i] = -e.y * l;
+            ey[i] = e.x * l;
+            eo[i] = outline - (p[i].x * ex[i] + p[i].y * ey[i]);
+        }
+        const float m = outline + 0.6f;
+        paint(std::min({p[0].x, p[1].x, p[2].x, p[3].x}) - m, std::min({p[0].y, p[1].y, p[2].y, p[3].y}) - m,
+              std::max({p[0].x, p[1].x, p[2].x, p[3].x}) + m, std::max({p[0].y, p[1].y, p[2].y, p[3].y}) + m,
+              [&](float x, float y, RGB& out) {
+                  float inside = 100.0f, lit = 0.0f;
+                  for (int i = 0; i < 4; ++i) {
+                      const float dist = x * ex[i] + y * ey[i] + eo[i];
+                      inside = std::min(inside, dist);
+                      if (dist < 1.2f)
+                          lit = std::max(lit, -(ex[i] * light.x + ey[i] * light.y));
+                  }
+                  out = outline > 0.0f ? outlineColor : c_rim(col, rim, lit);
+                  return std::clamp(inside * sx + 0.5f, 0.0f, 1.0f);
+              });
+    }
+    // Soft additive ellipse, for pools of light and glows.
+    void pool(float cx, float cy, float rx, float ry, const RGB& c)
+    {
+        const int x0 = std::max(0, static_cast<int>((cx - rx) * sx)), x1 = std::min(b_.w, static_cast<int>((cx + rx) * sx) + 1);
+        const int y0 = std::max(0, static_cast<int>((cy - ry) * sy)), y1 = std::min(b_.h, static_cast<int>((cy + ry) * sy) + 1);
+        for (int y = y0; y < y1; ++y) {
+            const float ny = ((y + 0.5f) / sy - cy) / ry;
+            for (int x = x0; x < x1; ++x) {
+                const float nx = ((x + 0.5f) / sx - cx) / rx;
+                const float a = 1.0f - nx * nx - ny * ny;
+                if (a <= 0.0f)
+                    continue;
+                auto& p = b_.at(x, y);
+                const float k = a * a;
+                p.r += c.r * k;
+                p.g += c.g * k;
+                p.b += c.b * k;
+            }
+        }
+    }
+
+private:
+    [[nodiscard]] Vec place(const Vec& p) const { return origin + (p - origin) * zoom; }
+    void capsule(const Vec& a, const Vec& b, float r0, float r1, const RGB& c, const RGB& rim)
     {
         // Per row only the span the capsule can cover: the bounding box of a
         // diagonal limb is mostly empty.
@@ -124,75 +211,6 @@ public:
             }
         }
     }
-    void disc(const Vec& c, float r, const RGB& col, const RGB& rim = {}) { limb(c, c, r, r, col, rim); }
-    void ellipse(float cx, float cy, float rx, float ry, const RGB& c)
-    {
-        const float soft = std::min(rx * sx, ry * sy);
-        paint(cx - rx - 1.0f, cy - ry - 1.0f, cx + rx + 1.0f, cy + ry + 1.0f, [&](float x, float y, RGB& out) {
-            out = c;
-            const float nx = (x - cx) / rx, ny = (y - cy) / ry, d2 = nx * nx + ny * ny;
-            return d2 > 1.6f ? 0.0f : std::clamp((1.0f - std::sqrt(d2)) * soft + 0.5f, 0.0f, 1.0f);
-        });
-    }
-    void rect(float x0, float y0, float x1, float y1, const RGB& c)
-    {
-        paint(x0, y0, x1, y1, [&](float x, float y, RGB& out) {
-            out = c;
-            return x >= x0 && x < x1 && y >= y0 && y < y1 ? 1.0f : 0.0f;
-        });
-    }
-    // Convex quad, any winding.
-    void quad(const Vec& a, const Vec& b, const Vec& c, const Vec& d, const RGB& col, const RGB& rim = {})
-    {
-        const Vec p[4] = {a, b, c, d};
-        float ex[4], ey[4], eo[4], area = 0.0f;
-        for (int i = 0; i < 4; ++i) {
-            const Vec& q = p[(i + 1) % 4];
-            area += p[i].x * q.y - q.x * p[i].y;
-        }
-        const float sign = area > 0.0f ? 1.0f : -1.0f;
-        for (int i = 0; i < 4; ++i) {
-            const Vec e = p[(i + 1) % 4] - p[i];
-            const float l = sign / std::max(len(e.x, e.y), 0.001f);
-            ex[i] = -e.y * l;
-            ey[i] = e.x * l;
-            eo[i] = -(p[i].x * ex[i] + p[i].y * ey[i]);
-        }
-        paint(std::min({a.x, b.x, c.x, d.x}) - 0.6f, std::min({a.y, b.y, c.y, d.y}) - 0.6f, std::max({a.x, b.x, c.x, d.x}) + 0.6f,
-              std::max({a.y, b.y, c.y, d.y}) + 0.6f, [&](float x, float y, RGB& out) {
-                  float inside = 100.0f, lit = 0.0f;
-                  for (int i = 0; i < 4; ++i) {
-                      const float dist = x * ex[i] + y * ey[i] + eo[i];
-                      inside = std::min(inside, dist);
-                      if (dist < 1.2f)
-                          lit = std::max(lit, -(ex[i] * light.x + ey[i] * light.y));
-                  }
-                  out = c_rim(col, rim, lit);
-                  return std::clamp(inside * sx + 0.5f, 0.0f, 1.0f);
-              });
-    }
-    // Soft additive ellipse, for pools of light and glows.
-    void pool(float cx, float cy, float rx, float ry, const RGB& c)
-    {
-        const int x0 = std::max(0, static_cast<int>((cx - rx) * sx)), x1 = std::min(b_.w, static_cast<int>((cx + rx) * sx) + 1);
-        const int y0 = std::max(0, static_cast<int>((cy - ry) * sy)), y1 = std::min(b_.h, static_cast<int>((cy + ry) * sy) + 1);
-        for (int y = y0; y < y1; ++y) {
-            const float ny = ((y + 0.5f) / sy - cy) / ry;
-            for (int x = x0; x < x1; ++x) {
-                const float nx = ((x + 0.5f) / sx - cx) / rx;
-                const float a = 1.0f - nx * nx - ny * ny;
-                if (a <= 0.0f)
-                    continue;
-                auto& p = b_.at(x, y);
-                const float k = a * a;
-                p.r += c.r * k;
-                p.g += c.g * k;
-                p.b += c.b * k;
-            }
-        }
-    }
-
-private:
     static RGB c_rim(const RGB& c, const RGB& rim, float lit) { return c + rim * std::clamp(lit, 0.0f, 1.0f); }
 };
 

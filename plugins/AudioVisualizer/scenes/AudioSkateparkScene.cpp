@@ -54,53 +54,34 @@ Ride ride_line(float q)
     return r;
 }
 
-// Bright stickers on the plywood beside the pipe: plain shapes, never letters.
-// The wall behind the riding line stays calm, with one big muted rainbow.
-constexpr int Pieces = 4, Arcs = 4;
+// Paint in the park: a muted rainbow on the wall behind the ride and sprayed
+// colour fields on the plywood. Neither has outlines, so the skater stays the
+// only crisp, bright shape.
+constexpr int Pieces = 3, Arcs = 4;
 constexpr int MuralBand = 8, WindowBand = 16;  // offsets in glowBand_
 constexpr float ArcX = 64.0f, ArcY = 104.0f;
-constexpr Vec Star[] = {{10.5f, 80},    {13.1f, 86.7f}, {20.1f, 87.1f}, {14.7f, 91.7f}, {16.5f, 98.5f},
-                        {10.5f, 94.7f}, {4.5f, 98.5f},  {6.3f, 91.7f},  {0.9f, 87.1f},  {7.9f, 86.7f}};
-constexpr Vec Arrow[] = {{4, 108}, {13, 108}, {13, 102}, {23, 111}, {13, 120}, {13, 114}, {4, 114}};
-constexpr Vec Crown[] = {{110, 96}, {108.5f, 84}, {113.5f, 88.5f}, {117.5f, 81.5f}, {121.5f, 88.5f}, {126.5f, 84}, {125, 96}};
-constexpr Vec Gem[] = {{105, 107}, {109, 102}, {117, 102}, {121, 107}, {113, 119}};
-struct Outline {
-    const Vec* points;
-    int count, piece;
+struct Spray {
+    float x, y, rx, ry;
 };
-constexpr Outline Outlines[] = {{Star, 10, 0}, {Arrow, 7, 1}, {Crown, 7, 2}, {Gem, 5, 3}};
+constexpr Spray Sprays[Pieces] = {{8.0f, 92.0f, 13.0f, 9.0f}, {19.0f, 105.0f, 12.0f, 9.0f}, {108.0f, 108.0f, 13.0f, 8.0f}};
+constexpr float HutX = 108.0f, HutY = 86.0f, HutW = 15.0f, HutH = 12.0f;  // lit window under the right deck
+constexpr float GroundY = 121.0f;
 
-// Signed distance to a closed outline, negative inside.
-float outline_distance(const Outline& o, float x, float y)
-{
-    float best = 1e6f;
-    bool inside = false;
-    for (int i = 0, j = o.count - 1; i < o.count; j = i++) {
-        const Vec a = o.points[j], b = o.points[i], d = b - a;
-        const float t = std::clamp(((x - a.x) * d.x + (y - a.y) * d.y) / (d.x * d.x + d.y * d.y), 0.0f, 1.0f);
-        best = std::min(best, len(x - a.x - d.x * t, y - a.y - d.y * t));
-        if ((a.y > y) != (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x)
-            inside = !inside;
-    }
-    return inside ? -best : best;
-}
+// One crossing in beats: the ride, then the air.
+constexpr float RideBeats = 2.4f, AirBeats = 1.6f, LegBeats = RideBeats + AirBeats;
 
-struct Ink {
-    float distance = 100.0f;
-    int piece = -1;
+// Body positions through a crossing. Every phase has its own: absorb the
+// landing, stand up over the flat, pump, pop off the coping, tuck, reach for
+// the ramp again. Arm angles run from hanging (0) over level (1.6) to up (3.1).
+struct Key {
+    float t, crouch, bend, armF, armB;
 };
-Ink nearest_ink(float x, float y)
-{
-    Ink ink;
-    for (const auto& o : Outlines) {
-        const float d = outline_distance(o, x, y) - 0.6f;  // slightly rounded, like a spray can
-        if (d < ink.distance)
-            ink = {d, o.piece};
-    }
-    return ink;
-}
+constexpr Key Keys[] = {{0.0f, 0.30f, 0.45f, 1.7f, 1.6f},  {0.35f, 1.0f, 0.95f, 1.2f, 1.5f},  {0.85f, 0.45f, 0.45f, 0.9f, 1.2f},
+                        {1.25f, 0.15f, 0.20f, 0.7f, 0.9f}, {1.80f, 0.90f, 0.85f, 0.8f, 0.5f}, {2.20f, 0.35f, 0.35f, 1.8f, 1.1f},
+                        {2.45f, 0.0f, 0.05f, 2.7f, 1.7f},  {2.85f, 0.95f, 0.60f, 1.9f, 2.1f}, {3.35f, 1.0f, 0.70f, 2.0f, 2.3f},
+                        {3.75f, 0.10f, 0.20f, 1.9f, 1.8f}, {4.0f, 0.30f, 0.45f, 1.7f, 1.6f}};
 
-enum Trick { Grab, Kickflip, Spin, Backflip, Handplant, TrickCount };
+enum Trick { Grab, Method, Kickflip, Handplant, TrickCount };
 }  // namespace
 
 void AudioSkateparkScene::register_properties()
@@ -135,16 +116,36 @@ void AudioSkateparkScene::init_world()
             }
             RGB c;
             const bool skirt = depth >= 1.0f;
-            const Ink found = skirt ? nearest_ink(gx, gy) : Ink{};
-            const float ink = found.distance;
-            const int piece = found.piece;
-
             if (skirt) {
-                // Plywood front, framed by a pale edge along the curve.
                 const float edge = gy - profile(gx);
-                c = lerp(RGB{70, 48, 72}, RGB{38, 28, 54}, (gy - LipY) / 50.0f) * grain;
-                if (px % 22 == 10)
-                    c = c * 0.65f;
+                if (gy >= GroundY) {
+                    // Pavement in front of the ramp.
+                    c = lerp(RGB{84, 66, 92}, RGB{58, 46, 72}, (gy - GroundY) / 7.0f) * grain;
+                    if (gy < GroundY + 1.0f)
+                        c = RGB{34, 24, 48};
+                }
+                else {
+                    // Worn plywood sheets: warm where the lamps reach, scuffed, with darker joints.
+                    const int sheet = px / 22;
+                    const float ply = 0.90f + 0.16f * hash(static_cast<uint32_t>(sheet * 71 + 5)) +
+                                      0.10f * std::sin(gy * 1.1f + 2.0f * std::sin(gx * 0.21f + sheet));
+                    c = lerp(RGB{112, 76, 84}, RGB{66, 46, 72}, (gy - LipY) / 44.0f) * (ply * grain);
+                    if (px % 22 == 10 || py == 100)
+                        c = c * 0.68f;
+                    if (hash(static_cast<uint32_t>((px + py / 2) * 131 + (py / 3) * 977)) > 0.965f)
+                        c = c * 1.35f;
+                    if (graffiti_->get() && edge > 3.2f)
+                        for (int p = 0; p < Pieces; ++p) {
+                            const Spray& sp = Sprays[p];
+                            const float dx = (gx - sp.x) / sp.rx, dy = (gy - sp.y) / sp.ry, d2 = dx * dx + dy * dy;
+                            const float speck = 0.72f + 0.28f * hash(static_cast<uint32_t>(x * 31 + y * 977));
+                            const float a = std::min(1.0f, 1.5f * std::max(0.0f, 1.0f - d2)) * speck;
+                            if (a > 0.05f && (glowBand_[i] < 0 || a > glowTint_[i])) {
+                                glowBand_[i] = static_cast<int8_t>(p);
+                                glowTint_[i] = a;
+                            }
+                        }
+                }
                 if (edge < 1.6f)
                     c = RGB{236, 196, 170};
                 else if (edge < 3.2f)
@@ -212,17 +213,6 @@ void AudioSkateparkScene::init_world()
                     glowBand_[i] = -1;
                 }
             }
-            if (graffiti_->get() && piece >= 0 && ink < 1.3f && gy > profile(gx) + 3.0f) {
-                if (ink > 0.0f)
-                    c = RGB{24, 14, 44};
-                else {
-                    c = {};
-                    glowBand_[i] = static_cast<int8_t>(piece);
-                    // Fades from light at the top to deep at the bottom, with a shine along the upper left edge.
-                    const bool shine = ink < -0.8f && ink > -2.0f && nearest_ink(gx - 1.4f, gy - 1.4f).distance > -0.4f;
-                    glowTint_[i] = shine ? 2.0f : std::clamp(1.05f - (gy - 80.0f) / 60.0f, 0.6f, 1.0f);
-                }
-            }
             world_.at(x, y) = c;
         }
 
@@ -232,6 +222,48 @@ void AudioSkateparkScene::init_world()
         pen.rect(mx - 0.5f, 16.0f, mx + 1.5f, 75.0f, RGB{52, 44, 78});
         pen.rect(mx - 6.0f, 9.0f, mx + 7.0f, 17.0f, RGB{40, 34, 62});
     }
+
+    // Furniture in front of the plywood; whatever it covers no longer glows.
+    const Buffer before = world_;
+    pen.light = {0.75f, -0.66f};
+    const RGB leafDark{26, 62, 60}, leaf{44, 104, 76}, leafLit{70, 60, 20};
+    const auto bush = [&](float x, float y, float size) {
+        for (int l = 0; l < 13; ++l) {
+            const auto u = static_cast<uint32_t>(l * 13 + static_cast<int>(x) * 7);
+            const float a = Pi * (0.08f + 0.84f * l / 12.0f), reach = size * (0.75f + 0.4f * hash(u));
+            const Vec tip{x - std::cos(a) * reach, y - std::sin(a) * reach};
+            pen.limb({x, y}, tip, 1.3f, 0.6f, l % 3 == 0 ? leafDark : leaf, leafLit);
+        }
+    };
+    bush(4.0f, 121.0f, 13.0f);
+    bush(16.0f, 122.0f, 9.0f);
+    // Bench and a potted plant below the hut window.
+    const RGB slat{150, 92, 62}, iron{38, 30, 54};
+    for (float x : {102.0f, 114.0f}) pen.rect(x, 110.0f, x + 1.5f, 122.0f, iron);
+    for (float y : {107.0f, 110.0f}) pen.rect(100.0f, y, 118.0f, y + 2.0f, slat);
+    pen.rect(99.0f, 114.0f, 119.0f, 116.0f, {186, 118, 76});
+    bush(124.0f, 114.0f, 9.0f);
+    pen.quad({120.5f, 113.5f}, {127.5f, 113.5f}, {126.5f, 122.0f}, {121.5f, 122.0f}, {150, 74, 58}, {60, 40, 20});
+    pen.rect(HutX - 1.5f, HutY - 1.5f, HutX + HutW + 1.5f, HutY + HutH + 2.5f, {58, 38, 56});
+    pen.rect(HutX - 2.5f, HutY + HutH + 1.0f, HutX + HutW + 2.5f, HutY + HutH + 2.5f, {150, 110, 104});
+    for (size_t i = 0; i < world_.px.size(); ++i) {
+        const RGB &a = before.px[i], &b = world_.px[i];
+        if (a.r != b.r || a.g != b.g || a.b != b.b)
+            glowBand_[i] = -1;
+    }
+    // Six panes, each with its own band.
+    for (int y = 0; y < H; ++y)
+        for (int x = 0; x < W; ++x) {
+            const float gx = ((x + 0.5f) / sx - HutX) / HutW * 3.0f, gy = ((y + 0.5f) / sy - HutY) / HutH * 2.0f;
+            if (gx < 0.0f || gx >= 3.0f || gy < 0.0f || gy >= 2.0f)
+                continue;
+            const float fx = gx - std::floor(gx), fy = gy - std::floor(gy);
+            if (fx < 0.1f || fx > 0.9f || fy < 0.09f || fy > 0.91f)
+                continue;
+            const auto i = static_cast<size_t>(y * W + x);
+            world_.px[i] = lerp(RGB{96, 62, 44}, RGB{70, 40, 40}, gy * 0.5f);
+            glowBand_[i] = static_cast<int8_t>(WindowBand + static_cast<int>(gx) + 3 * static_cast<int>(gy));
+        }
     paintedGraffiti_ = graffiti_->get();
 }
 
@@ -239,67 +271,65 @@ void AudioSkateparkScene::draw_skater(const Pose& pose)
 {
     Pen pen(buf_);
     pen.light = {0.75f, -0.66f};
-    const float ca = std::cos(pose.angle), sa = std::sin(pose.angle);
+    constexpr float Size = 1.15f, Leg = 6.4f * Size, Arm = 5.4f * Size;
     const float f = pose.facing;
-    constexpr float Size = 1.15f;
-    // Local frame: x towards the nose, y up from the deck.
-    const auto at = [&](float x, float y) -> Vec {
-        return {pose.pos.x + (x * f * ca + y * sa) * Size, pose.pos.y + (x * f * sa - y * ca) * Size};
+    struct Frame {
+        Vec at, fwd, up;
+        [[nodiscard]] Vec operator()(float x, float y) const { return at + fwd * (x * Size) + up * (y * Size); }
     };
-    const float side = f * ca >= 0.0f ? 1.0f : -1.0f;
-
-    const float gap = pose.boardGap;
-    const Vec footB = at(-3.8f, 2.0f + gap), footF = at(3.8f, 2.0f + gap);
-    const float hipH = 12.0f - 5.0f * pose.crouch + gap;
-    const Vec hip = at(-1.2f * pose.crouch, hipH);
-    const Vec neck = at(1.0f + 2.8f * pose.crouch, hipH + 8.8f - 1.8f * pose.crouch);
-    const Vec head = at(1.6f + 3.8f * pose.crouch, hipH + 13.2f - 2.2f * pose.crouch);
-    const Vec kneeB = joint(hip, footB, 6.2f * Size, 6.2f * Size, side), kneeF = joint(hip, footF, 6.2f * Size, 6.2f * Size, -side);
-    // Arms: balancing by default, one hand on the board in a grab, one on the coping in a handplant.
-    Vec handB = at(-8.5f, hipH + 7.0f + 6.0f * pose.arms), handF = at(9.0f, hipH + 6.0f + 4.0f * pose.arms);
-    handB = mix(handB, at(-1.5f, 1.4f), pose.grab);
+    const auto frame = [&](const Vec& origin, float angle) -> Frame {
+        const float c = std::cos(angle), s = std::sin(angle);
+        return {origin, {f * c, f * s}, {s, -c}};
+    };
+    // The board has its own angle; the body balances over the feet at another.
+    const Frame board = frame(pose.pos, pose.angle);
+    const float side = f * board.up.y <= 0.0f ? 1.0f : -1.0f;
+    const Vec footB = board(-3.9f, 2.0f + pose.boardGap), footF = board(3.9f, 2.0f + pose.boardGap);
+    const Frame body = frame(mix(footB, footF, 0.5f), pose.angle + pose.twist);
+    const Vec hip = body(-2.4f * pose.crouch, 11.0f - 5.6f * pose.crouch);
+    const float cb = std::cos(pose.bend), sb = std::sin(pose.bend);
+    const Frame torso{hip, body.fwd * cb - body.up * sb, body.up * cb + body.fwd * sb};
+    const Vec neck = torso(0.0f, 8.6f), head = neck + (torso.up * 0.65f + body.up * 0.35f) * (4.4f * Size) + torso.fwd * (0.6f * Size);
+    const auto hand = [&](float dir, float raise) {
+        return neck + (torso.fwd * (std::sin(raise) * dir) - torso.up * std::cos(raise)) * (9.4f * Size);
+    };
+    Vec handF = hand(1.0f, pose.armF), handB = hand(-1.0f, pose.armB);
+    if (pose.grab > 0.0f) {
+        Vec& grabbing = pose.frontGrab ? handF : handB;
+        grabbing = mix(grabbing, board(pose.frontGrab ? 4.6f : 0.6f, 1.6f), pose.grab);
+    }
     handB = mix(handB, pose.plant, pose.planted);
-    const Vec elbowB = joint(neck, handB, 6.0f * Size, 6.0f * Size, side), elbowF = joint(neck, handF, 6.0f * Size, 6.0f * Size, -side);
+    const Vec kneeB = joint(hip, footB, Leg, Leg, side), kneeF = joint(hip, footF, Leg, Leg, -side);
+    const Vec elbowB = joint(neck, handB, Arm, Arm, side), elbowF = joint(neck, handF, Arm, Arm, -side);
 
-    const RGB shirt{255, 212, 56}, jeans{120, 178, 250}, skin{246, 186, 146}, helmet{250, 246, 236};
-    const RGB rim = RGB{90, 60, 30};
-    // Pass 0 lays a dark outline so the skater stands out against the mural.
+    const RGB shirt{255, 212, 56}, jeans{120, 178, 250}, skin{246, 186, 146}, helmet{250, 246, 236}, shoe{255, 90, 70};
+    const RGB rim{90, 60, 30};
+    // The first pass lays a dark outline so the skater stands out against the park.
     for (int pass = 0; pass < 2; ++pass) {
-        const float o = pass == 0 ? 1.4f : 0.25f;
-        const RGB dark{18, 10, 36};
-        const auto col = [&](const RGB& c) { return pass == 0 ? dark : c; };
-        const RGB lit = pass == 0 ? RGB{} : rim;
-        // Board: the underside shows while it flips.
-        {
-            const float roll = std::cos(pose.boardRoll);
-            const RGB deck = roll >= 0.0f ? RGB{255, 128, 60} : RGB{255, 70, 150};
-            const float thick = 0.8f + 1.3f * (1.0f - std::fabs(roll));
-            pen.limb(at(-5.5f, 1.0f), at(5.5f, 1.0f), thick + o, thick + o, col(deck));
-            pen.limb(at(5.5f, 1.0f), at(7.4f, 2.0f), 0.8f + o, 0.7f + o, col(deck));
-            pen.limb(at(-5.5f, 1.0f), at(-7.4f, 2.0f), 0.8f + o, 0.7f + o, col(deck));
-            const float wheelY = roll >= 0.0f ? -0.6f : 2.6f;
-            pen.disc(at(-4.4f, wheelY), 1.1f + o, col({255, 244, 210}));
-            pen.disc(at(4.4f, wheelY), 1.1f + o, col({255, 244, 210}));
-        }
-        pen.limb(neck, elbowF, 1.5f + o, 1.3f + o, col(shirt * 0.72f));
-        pen.limb(elbowF, handF, 1.2f + o, 1.1f + o, col(skin * 0.85f));
-        pen.limb(hip, kneeB, 2.3f + o, 1.9f + o, col(jeans * 0.75f), lit);
-        pen.limb(kneeB, footB, 1.9f + o, 1.7f + o, col(jeans * 0.75f), lit);
-        pen.limb(hip, kneeF, 2.3f + o, 1.9f + o, col(jeans), lit);
-        pen.limb(kneeF, footF, 1.9f + o, 1.7f + o, col(jeans), lit);
-        pen.limb(footB + (at(1.0f, 0.0f) - at(0.0f, 0.0f)) * -0.6f, footB + (at(1.0f, 0.0f) - at(0.0f, 0.0f)) * 1.5f, 1.1f + o, 1.0f + o,
-                 col({255, 90, 70}));
-        pen.limb(footF + (at(1.0f, 0.0f) - at(0.0f, 0.0f)) * -0.6f, footF + (at(1.0f, 0.0f) - at(0.0f, 0.0f)) * 1.5f, 1.1f + o, 1.0f + o,
-                 col({255, 90, 70}));
-        pen.limb(hip, neck, 2.5f + o, 3.0f + o, col(shirt), lit);
-        pen.disc(head, 2.9f + o, col(skin));
-        const Vec crown = at(1.3f + 3.8f * pose.crouch, hipH + 14.4f - 2.2f * pose.crouch);
-        pen.disc(crown, 2.9f + o, col(helmet));
+        pen.outline = pass == 0 ? 1.1f : 0.0f;
+        const float roll = std::cos(pose.boardRoll);
+        const RGB deck = roll >= 0.0f ? RGB{255, 128, 60} : RGB{255, 70, 150};  // the underside shows while it flips
+        const float thick = 1.0f + 1.3f * (1.0f - std::fabs(roll));
+        pen.limb(board(-5.5f, 1.0f), board(5.5f, 1.0f), thick, thick, deck);
+        pen.limb(board(5.5f, 1.0f), board(7.6f, 2.2f), 1.0f, 0.9f, deck);
+        pen.limb(board(-5.5f, 1.0f), board(-7.6f, 2.2f), 1.0f, 0.9f, deck);
+        const float wheelY = roll >= 0.0f ? -0.6f : 2.6f;
+        pen.disc(board(-4.4f, wheelY), 1.3f, {255, 244, 210});
+        pen.disc(board(4.4f, wheelY), 1.3f, {255, 244, 210});
+        pen.limb(neck, elbowF, 1.8f, 1.5f, shirt * 0.72f);
+        pen.limb(elbowF, handF, 1.5f, 1.3f, skin * 0.88f);
+        pen.limb(hip, kneeB, 2.6f, 2.1f, jeans * 0.75f, rim);
+        pen.limb(kneeB, footB, 2.1f, 1.8f, jeans * 0.75f, rim);
+        pen.limb(hip, kneeF, 2.6f, 2.1f, jeans, rim);
+        pen.limb(kneeF, footF, 2.1f, 1.8f, jeans, rim);
+        for (const Vec& foot : {footB, footF}) pen.limb(foot - board.fwd * 0.7f, foot + board.fwd * 1.8f, 1.4f, 1.2f, shoe);
+        pen.limb(hip, neck, 2.7f, 3.2f, shirt, rim);
+        pen.limb(neck, elbowB, 1.8f, 1.6f, shirt, rim);
+        pen.limb(elbowB, handB, 1.5f, 1.4f, skin);
+        pen.disc(head, 3.5f, skin);
+        pen.disc(head + torso.up * 1.3f - torso.fwd * 0.5f, 3.5f, helmet);
         if (pass == 1)
-            pen.limb(at(3.0f + 3.8f * pose.crouch, hipH + 12.6f - 2.2f * pose.crouch),
-                     at(4.0f + 3.8f * pose.crouch, hipH + 12.4f - 2.2f * pose.crouch), 0.9f, 0.7f, skin);
-        pen.limb(neck, elbowB, 1.6f + o, 1.4f + o, col(shirt), lit);
-        pen.limb(elbowB, handB, 1.3f + o, 1.2f + o, col(skin));
+            pen.limb(head + torso.fwd * 1.8f - torso.up * 0.7f, head + torso.fwd * 2.8f - torso.up * 0.9f, 1.0f, 0.8f, skin);
     }
 }
 
@@ -331,93 +361,114 @@ bool AudioSkateparkScene::render(rgb_matrix::FrameCanvas* canvas)
     drop_.decay(dt, 3.0f);
     palette_.update(dt, 1.5f);
 
-    // Ride clock in beats: two across the pipe, two in the air, so take-off,
-    // the peak of the trick and the landing fall on beats. Fast songs ride in
-    // half time.
-    float bpm = tempo(audio, 60.0f, 200.0f, 100.0f);
-    if (bpm > 140.0f)
-        bpm *= 0.5f;
+    // Ride clock in beats, calm at any tempo: faster songs ride in half time.
+    // Take-off and landing fall on beats.
+    float bpm = tempo(audio, 50.0f, 200.0f, 100.0f);
+    while (bpm > 84.0f) bpm *= 0.5f;
     const float clockDt = std::clamp(static_cast<float>(frame_context().delta_seconds), 0.0f, 0.12f);
-    ride_ += clockDt * bpm / 60.0f * speed_->get();
+    ride_ += clockDt * std::max(bpm, 50.0f) / 60.0f * speed_->get();
     if (events_.beatHit && std::fabs(speed_->get() - 1.0f) < 0.05f)
-        ride_ += (std::round(ride_) - ride_) * 0.25f;
-    if (ride_ >= 8.0f)
-        ride_ -= 8.0f;
-    const bool toRight = ride_ < 4.0f;
-    const float leg = toRight ? ride_ : ride_ - 4.0f;  // 0..4 within one crossing
+        ride_ += (std::round(ride_ * 2.0f) * 0.5f - ride_) * 0.15f;
+    if (ride_ >= 2.0f * LegBeats)
+        ride_ -= 2.0f * LegBeats;
+    const bool toRight = ride_ < LegBeats;
+    const float leg = toRight ? ride_ : ride_ - LegBeats;
+    const float side = toRight ? 1.0f : -1.0f;  // the coping ahead
 
     Pose pose;
+    for (size_t i = 1; i < std::size(Keys); ++i)
+        if (leg <= Keys[i].t || i + 1 == std::size(Keys)) {
+            const Key &a = Keys[i - 1], &b = Keys[i];
+            const float t = smoothstep(a.t, b.t, leg);
+            const auto ease = [t](float from, float to) { return from + (to - from) * t; };
+            pose.crouch = ease(a.crouch, b.crouch);
+            pose.bend = ease(a.bend, b.bend);
+            pose.armF = ease(a.armF, b.armF);
+            pose.armB = ease(a.armB, b.armB);
+            break;
+        }
     float shadowX = 0.0f, shadowY = 0.0f, shadow = 0.0f;
-    if (leg < 2.0f) {
+    // Dust where the wheels cross the coping, on the way out and on the way in.
+    float dust = 0.0f, dustX = 0.0f, dustY = 0.0f;
+    if (leg < RideBeats) {
         airborne_ = false;
-        const float u = leg * 0.5f;
-        const float q = u - 0.3f * std::sin(Tau * u) / Tau;
+        const float u = leg / RideBeats;
+        const float q = u - 0.12f * std::sin(Tau * u) / Tau;
         const Ride r = ride_line(toRight ? q : 1.0f - q);
         pose.pos = r.p;
         pose.angle = r.angle;
-        pose.facing = toRight ? 1.0f : -1.0f;
-        // Pumps through the transitions: low on the way in and out, tall across the flat.
-        pose.crouch = 0.45f + 0.4f * std::cos(2.0f * Tau * u) + 0.12f * beat_.v;
-        pose.arms = 0.35f + 0.25f * std::sin(Tau * u);
+        pose.twist = -0.22f * r.angle;  // the body stays a little more upright than the wall
+        pose.facing = side;
         shadowX = r.p.x;
         shadowY = r.p.y;
         shadow = 1.0f - std::min(1.0f, std::fabs(r.angle));
+        const Ride from = ride_line(toRight ? 0.0f : 1.0f);
+        dust = std::max(0.0f, 1.0f - leg / 0.45f);
+        dustX = from.p.x;
+        dustY = from.p.y;
     }
     else {
         if (!airborne_) {
-            // A new trick for every air; a drop always earns the backflip.
+            // A new trick for every air; a drop earns the highest one.
             airborne_ = true;
             ++airs_;
-            trick_ = drop_.v > 0.35f ? Backflip : (airs_ * 7 / 3) % TrickCount;
-            airHeight_ = trick_ == Handplant ? 9.0f : 27.0f + 11.0f * std::min(1.0f, spectrum_.level * 1.8f) + 4.0f * drop_.v;
+            trick_ = airs_ % TrickCount;
+            if (drop_.v > 0.45f && trick_ == Handplant)
+                trick_ = Grab;
+            airHeight_ = 24.0f + 9.0f * std::min(1.0f, spectrum_.level * 1.8f) + 6.0f * drop_.v;
         }
-        const float v = (leg - 2.0f) * 0.5f;        // 0..1 through the air
-        const float side = toRight ? 1.0f : -1.0f;  // which coping
+        const float v = (leg - RideBeats) / AirBeats;  // 0..1 through the air
         const Ride lip = ride_line(toRight ? 1.0f : 0.0f);
         const float hop = 4.0f * v * (1.0f - v);
-        const float mid = smoothstep(0.0f, 0.38f, v) * smoothstep(1.0f, 0.62f, v);
-        pose.pos = {lip.p.x - side * 5.0f * mid, lip.p.y - airHeight_ * hop};
-        pose.angle = lip.angle * (1.0f - 0.72f * mid);
-        // Turns round at the top to come down nose first.
-        pose.facing = side * std::cos(Pi * smoothstep(0.35f, 0.65f, v));
-        if (std::fabs(pose.facing) < 0.3f)
-            pose.facing = pose.facing < 0.0f ? -0.3f : 0.3f;
-        pose.crouch = 0.35f + 0.5f * mid;
-        pose.arms = 0.4f + 0.6f * mid;
-        const float turn = smoothstep(0.12f, 0.88f, v);
+        // hold: the trick itself; the arc starts and ends exactly on the coping.
+        const float hold = smoothstep(0.14f, 0.40f, v) * smoothstep(0.86f, 0.60f, v);
+        const float level = smoothstep(0.0f, 0.5f, v) * smoothstep(1.0f, 0.5f, v);
+        pose.pos = {lip.p.x - side * 4.0f * hop, lip.p.y - airHeight_ * hop};
+        pose.angle = lip.angle * (1.0f - 0.74f * level);
+        pose.twist = -0.22f * lip.angle * (1.0f - level);
+        // One slow half turn, so the nose points back down at the ramp.
+        pose.facing = side * std::cos(Pi * smoothstep(0.22f, 0.82f, v));
+        if (std::fabs(pose.facing) < 0.35f)
+            pose.facing = pose.facing < 0.0f ? -0.35f : 0.35f;
+        dust = std::max(0.0f, 1.0f - (leg - RideBeats) / 0.45f);
+        dustX = lip.p.x;
+        dustY = lip.p.y;
         switch (trick_) {
             case Grab:
-                pose.grab = mid;
-                pose.angle -= side * 0.5f * mid;  // tweaked out
+                // Trailing hand on the board, the other thrown up.
+                pose.grab = hold;
+                pose.angle -= side * 0.18f * hold;
+                pose.armF += 0.8f * hold;
+                break;
+            case Method:
+                // Board pulled up behind the back, chest arched to the sky.
+                pose.grab = hold;
+                pose.frontGrab = true;
+                pose.angle += side * 0.55f * hold;
+                pose.twist -= side * 0.75f * hold;
+                pose.bend -= 0.75f * hold;
+                pose.armB += 0.7f * hold;
                 break;
             case Kickflip:
-                pose.boardRoll = Tau * 2.0f * smoothstep(0.2f, 0.75f, v);
-                pose.boardGap = 4.0f * mid;
+                // The feet let go, the board turns once below them and is caught again.
+                pose.boardRoll = Tau * smoothstep(0.20f, 0.62f, v);
+                pose.boardGap = 5.0f * smoothstep(0.12f, 0.30f, v) * smoothstep(0.72f, 0.56f, v);
                 break;
-            case Spin:
-                pose.facing = side * std::cos(Pi * 3.0f * turn);
-                if (std::fabs(pose.facing) < 0.3f)
-                    pose.facing = pose.facing < 0.0f ? -0.3f : 0.3f;
-                break;
-            case Backflip: {
-                // Rotate about the hips, not the board.
-                const float spin = -side * Tau * turn;
-                const float before = pose.angle;
-                pose.angle += spin;
-                pose.pos.x += 9.0f * (std::sin(before) - std::sin(pose.angle));
-                pose.pos.y -= 9.0f * (std::cos(before) - std::cos(pose.angle));
-                pose.grab = mid;
-                break;
-            }
             default: {
-                // Handplant: upside down over the coping, held on one hand.
-                const float up = mid;
-                pose.angle = lip.angle * (1.0f - up) - side * (Pi - 0.35f) * up;
-                pose.pos = {lip.p.x - side * 2.0f * up, lip.p.y - 25.0f * up};
-                pose.plant = {lip.p.x + side * 0.5f, lip.p.y - 1.0f};
-                pose.planted = smoothstep(0.35f, 0.9f, up);
-                pose.crouch = 0.5f;
-                pose.facing = side;
+                // Handplant: one straight arm on the coping, legs folding over the top.
+                const float up = smoothstep(0.05f, 0.45f, v) * smoothstep(0.98f, 0.62f, v);
+                pose.angle = lip.angle * (1.0f - up) - side * (Pi - 0.45f) * up;
+                pose.twist = -0.22f * lip.angle * (1.0f - up) + side * 0.30f * up;
+                pose.pos = {lip.p.x - side * 3.0f * up, lip.p.y - 27.0f * up};
+                pose.plant = {lip.p.x, lip.p.y - 1.0f};
+                pose.planted = smoothstep(0.30f, 0.75f, up);
+                pose.crouch = 0.35f + 0.35f * up;
+                pose.bend = 0.3f;
+                pose.frontGrab = true;
+                pose.grab = smoothstep(0.6f, 1.0f, up);
+                pose.facing = side * std::cos(Pi * smoothstep(0.70f, 0.95f, v));
+                if (std::fabs(pose.facing) < 0.35f)
+                    pose.facing = pose.facing < 0.0f ? -0.35f : 0.35f;
                 break;
             }
         }
@@ -429,7 +480,7 @@ bool AudioSkateparkScene::render(rgb_matrix::FrameCanvas* canvas)
     std::array<float, Bands> window;
     for (int i = 0; i < Pieces; ++i) {
         const float v = spectrum_.band(i / static_cast<float>(Pieces), (i + 1) / static_cast<float>(Pieces));
-        paint[static_cast<size_t>(i)] = hsv(palette_.value + i * 67.0f, 0.78f, 1.0f) * (0.58f + 0.36f * v + 0.10f * beat_.v);
+        paint[static_cast<size_t>(i)] = hsv(palette_.value + i * 40.0f, 0.62f, 1.0f) * (0.30f + 0.38f * v);
     }
     for (int i = 0; i < Arcs; ++i) {
         const float v = spectrum_.band(i / static_cast<float>(Arcs), (i + 1) / static_cast<float>(Arcs));
@@ -448,7 +499,7 @@ bool AudioSkateparkScene::render(rgb_matrix::FrameCanvas* canvas)
         else if (band >= MuralBand)
             buf_.px[i] = world_.px[i] + mural[static_cast<size_t>(band - MuralBand)] * glowTint_[i];
         else
-            buf_.px[i] = glowTint_[i] > 1.0f ? RGB{255, 250, 240} * 0.9f : paint[static_cast<size_t>(band)] * glowTint_[i];
+            buf_.px[i] = lerp(world_.px[i], paint[static_cast<size_t>(band)], 0.75f * glowTint_[i]);
     }
 
     Pen pen(buf_);
@@ -488,6 +539,8 @@ bool AudioSkateparkScene::render(rgb_matrix::FrameCanvas* canvas)
             const float nx = (x - shadowX) / 9.0f, ny = (y - shadowY - 1.0f) / 2.0f;
             return 0.75f * shadow * std::clamp((1.0f - nx * nx - ny * ny) * 2.0f, 0.0f, 1.0f);
         });
+    if (dust > 0.0f)
+        pen.pool(dustX, dustY - 1.0f, 4.0f + 6.0f * (1.0f - dust), 2.0f + 3.0f * (1.0f - dust), RGB{150, 130, 120} * dust);
     draw_skater(pose);
 
     buf_.blit(canvas);

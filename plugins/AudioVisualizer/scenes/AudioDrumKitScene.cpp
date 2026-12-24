@@ -32,7 +32,7 @@ struct Strike {
     Vec tip, hand;
 };
 enum Target { ToHat, ToSnare, ToTomLeft, ToTomRight, ToFloorTom, ToRide, ToCrash };
-constexpr Strike Strikes[] = {{{106.0f, 61.5f}, {91.0f, 50.0f}}, {{100.0f, 79.0f}, {91.0f, 64.0f}}, {{49.0f, 53.0f}, {40.0f, 41.0f}},
+constexpr Strike Strikes[] = {{{106.0f, 61.5f}, {85.0f, 50.0f}}, {{100.0f, 79.0f}, {90.0f, 61.0f}}, {{49.0f, 53.0f}, {40.0f, 41.0f}},
                               {{77.0f, 53.0f}, {86.0f, 41.0f}},  {{25.0f, 78.5f}, {35.0f, 63.0f}},  {{31.0f, 40.0f}, {43.0f, 33.0f}},
                               {{97.0f, 29.0f}, {87.0f, 36.0f}}};
 
@@ -104,16 +104,14 @@ void AudioDrumKitScene::init_world()
                 const float u = std::fabs(wx) / 58.0f, v = (gy - 101.0f) / 24.0f;
                 if (u < 1.0f && v > 0.0f && v < 1.0f) {
                     const float edge = std::min((1.0f - u) * 2.4f, std::min(v, 1.0f - v) * 2.2f);
-                    const int mx = static_cast<int>(std::fabs(wx) / 5.0f), mz = static_cast<int>(v * 7.0f);
-                    c = edge < 0.10f ? RGB{214, 172, 104} : edge < 0.30f ? RGB{40, 46, 112} : RGB{138, 28, 50};
-                    if (edge >= 0.36f && (mx + mz) % 3 == 0)
-                        c = (mx + mz) % 2 == 0 ? RGB{216, 160, 90} : RGB{60, 62, 134};
-                    if (edge >= 0.13f && edge < 0.24f && static_cast<int>(std::fabs(wx) / 3.0f + v * 9.0f) % 2 == 0)
-                        c = RGB{176, 70, 70};
+                    // A plain field with a border, so the stand legs read against it.
+                    c = edge < 0.08f ? RGB{150, 116, 80} : edge < 0.24f ? RGB{38, 40, 88} : RGB{104, 28, 46};
+                    if (edge >= 0.30f && edge < 0.36f)
+                        c = RGB{124, 60, 56};
                 }
                 // Contact shadow under the kit.
                 const float sx = (gx - 62.0f) / 62.0f, sy = (gy - 109.0f) / 8.0f;
-                c = c * (1.0f - 0.5f * std::exp(-(sx * sx + sy * sy) * 1.6f));
+                c = c * (1.0f - 0.55f * std::exp(-(sx * sx + sy * sy) * 1.6f));
                 wash_[i] = 0.30f * std::exp(-(gx - 64.0f) * (gx - 64.0f) / 2600.0f);
             }
             room_.at(x, y) = c;
@@ -207,29 +205,34 @@ void AudioDrumKitScene::draw_cymbal(float cx, float cy, float r, float tilt, flo
 {
     Pen pen(buf_);
     const float ca = std::cos(tilt), sa = std::sin(tilt), ry = r * 0.24f;
-    pen.paint(cx - r - 1.0f, cy - r * 0.6f - 3.0f, cx + r + 1.0f, cy + r * 0.6f + 2.0f, [&](float x, float y, RGB& out) {
+    // Signed distance to an ellipse, near enough at its edge for sub-pixel
+    // coverage: the cymbal then glides instead of jumping from row to row.
+    const auto cover = [&](float lx, float ly, float a, float b) {
+        const float nx = lx / a, ny = ly / b, gx = nx / a, gy = ny / b;
+        const float f = 1.0f - nx * nx - ny * ny;
+        if (f < -0.6f)
+            return 0.0f;
+        return std::clamp(f / (2.0f * std::sqrt(gx * gx + gy * gy) + 0.0001f) * pen.sx + 0.5f, 0.0f, 1.0f);
+    };
+    const float reach = r * std::fabs(sa) + ry + 2.5f;
+    pen.paint(cx - r - 1.0f, cy - reach, cx + r + 1.0f, cy + reach, [&](float x, float y, RGB& out) {
         const float dx = x - cx, dy = y - cy;
         const float lx = dx * ca + dy * sa, ly = -dx * sa + dy * ca;
+        const float top = cover(lx, ly, r, ry), under = top < 1.0f ? cover(lx, ly - 1.0f, r, ry) : 1.0f;
+        const float any = std::max(top, under);
+        if (any <= 0.0f)
+            return 0.0f;
         const float nx = lx / r, ny = ly / ry, d2 = nx * nx + ny * ny;
-        // The bell stands up in the middle.
-        const float bx = lx / (r * 0.24f), by = (ly + r * 0.07f) / (r * 0.12f);
-        if (bx * bx + by * by < 1.0f) {
-            out = lerp(RGB{255, 236, 160}, RGB{190, 120, 40}, 0.5f + 0.5f * bx);
-            return 1.0f;
-        }
-        if (d2 > 1.12f) {
-            // Thin edge below the bow.
-            const float ey = (ly - 1.0f) / ry;
-            if (nx * nx + ey * ey > 1.0f)
-                return 0.0f;
-            out = {120, 72, 26};
-            return 1.0f;
-        }
         // Light on a lathed disc fans out from the centre in two opposite wedges.
         const float wedge = d2 > 0.001f ? (nx * 0.80f - ny * 0.60f) * (nx * 0.80f - ny * 0.60f) / d2 : 0.0f;
-        const float groove = 0.94f + 0.06f * std::fabs(std::fmod(d2 * 9.0f, 2.0f) - 1.0f);
-        out = lerp(RGB{176, 104, 30}, RGB{255, 226, 120}, wedge * wedge) * (groove * (0.86f + 0.30f * ring)) + RGB{50, 44, 30} * ring;
-        return std::clamp((1.0f - std::sqrt(d2)) * ry * 1.6f + 0.6f, 0.0f, 1.0f);
+        out = lerp(RGB{176, 104, 30}, RGB{255, 226, 120}, wedge * wedge) * (0.88f + 0.24f * ring) + RGB{40, 36, 24} * ring;
+        // The bell stands up in the middle, the thin edge shows below.
+        const float bell = cover(lx, ly + r * 0.07f, r * 0.24f, r * 0.12f);
+        if (bell > 0.0f)
+            out = lerp(out, lerp(RGB{255, 236, 160}, RGB{190, 120, 40}, 0.5f + 2.0f * nx), bell);
+        if (top < 1.0f)
+            out = lerp(RGB{120, 72, 26}, out, top);
+        return any;
     });
 }
 
@@ -251,7 +254,7 @@ bool AudioDrumKitScene::render(rgb_matrix::FrameCanvas* canvas)
     const auto hit_cymbal = [&](int c, float power) {
         auto& cy = cymbals_[static_cast<size_t>(c)];
         cy.ring.hit(power);
-        cy.vel += (c == Ride ? -1.0f : 1.0f) * (c == HatTop ? 1.2f : 3.4f) * power;
+        cy.vel += (c == Ride ? -1.0f : 1.0f) * (c == HatTop ? 0.8f : 0.95f) * power;
     };
     const auto hat = [&](float power) {
         strike(0, ToHat, power);
@@ -290,7 +293,7 @@ bool AudioDrumKitScene::render(rgb_matrix::FrameCanvas* canvas)
             strike(1, ToCrash, 1.0f);
             hit_cymbal(Ride, 1.0f);
             hit_cymbal(Crash, 1.0f);
-            crashHold_ = 0.6f;
+            crashHold_ = 0.9f;
             fill_ = 4;
         }
         else {
@@ -320,7 +323,7 @@ bool AudioDrumKitScene::render(rgb_matrix::FrameCanvas* canvas)
                     kick_.hit();
                     strike(1, ToCrash, 1.0f);
                     hit_cymbal(Crash, 0.9f);
-                    crashHold_ = 0.4f;
+                    crashHold_ = 0.8f;
                     break;
             }
         }
@@ -344,7 +347,7 @@ bool AudioDrumKitScene::render(rgb_matrix::FrameCanvas* canvas)
         auto& c = cymbals_[static_cast<size_t>(i)];
         c.ring.decay(dt, i == HatTop ? 0.12f : 0.7f);
         const int steps = std::max(1, static_cast<int>(std::ceil(dt * 120.0f)));
-        const float h = dt / steps, stiff = i == HatTop ? 420.0f : 120.0f, damp = i == HatTop ? 14.0f : 2.4f;
+        const float h = dt / steps, stiff = i == HatTop ? 300.0f : 34.0f, damp = i == HatTop ? 14.0f : 1.5f;
         for (int s = 0; s < steps; ++s) {
             c.vel += (-stiff * c.angle - damp * c.vel) * h;
             c.angle += c.vel * h;
@@ -393,19 +396,33 @@ bool AudioDrumKitScene::render(rgb_matrix::FrameCanvas* canvas)
             const int home = i == 0 ? ToHat : ToSnare;
             if (h.since > 0.45f)
                 h.target = home;
-            // Down onto the head at once, then the rebound lifts stick and hand.
-            const float lift = h.since < 0.05f ? 0.0f : 1.0f - std::exp(-(h.since - 0.05f) / 0.12f);
+            // Stroke: down in an eased sweep, off the head again, then settle at
+            // the ready height. The stick trails the wrist like a whip.
+            const auto stroke = [](float t) {
+                if (t < 0.07f)
+                    return 0.7f * (1.0f - smoothstep(0.0f, 0.07f, std::max(t, 0.0f)));
+                return smoothstep(0.07f, 0.36f, t) - 0.3f * smoothstep(0.42f, 0.95f, t);
+            };
             const Strike& s = Strikes[h.target];
-            const float up = lift * (0.65f + 0.35f * h.power);
-            const Vec wantTip = s.tip + Vec{0.0f, -13.0f * up}, wantHand = s.hand + Vec{0.0f, -4.0f * up};
-            const float k = 1.0f - std::exp(-dt / 0.028f);
+            const float power = 0.6f + 0.4f * h.power;
+            // Long moves across the kit take longer and swing up over the drums.
+            if (!h.placed) {
+                h.overTip = s.tip;
+                h.overHand = s.hand;
+            }
+            const float far = len(s.tip.x - h.overTip.x, s.tip.y - h.overTip.y);
+            const float travel = 1.0f - std::exp(-dt / (0.035f + 0.075f * smoothstep(12.0f, 50.0f, far)));
+            h.overTip = mix(h.overTip, s.tip, travel);
+            h.overHand = mix(h.overHand, s.hand, travel);
+            const float arc = -0.16f * far;
+            const Vec wantTip = h.overTip + Vec{0.0f, arc - 15.0f * power * stroke(h.since - 0.02f)};
+            const Vec wantHand = h.overHand + Vec{0.0f, arc - 7.0f * power * stroke(h.since)};
             if (!h.placed) {
                 h.tip = wantTip;
                 h.hand = wantHand;
-                h.placed = true;
             }
-            h.tip = mix(h.tip, wantTip, k);
-            h.hand = mix(h.hand, wantHand, k);
+            h.tip = mix(h.tip, wantTip, 1.0f - std::exp(-dt / 0.032f));
+            h.hand = mix(h.hand, wantHand, 1.0f - std::exp(-dt / 0.045f));
             tip[i] = h.tip;
             grip[i] = h.hand;
         }
@@ -428,10 +445,16 @@ bool AudioDrumKitScene::render(rgb_matrix::FrameCanvas* canvas)
         for (size_t i = 0; i < 2; ++i) {
             const float d = i == 0 ? -1.0f : 1.0f;
             const Vec shoulder = chest + Vec{d * 9.0f, 1.5f};
-            elbow_[i] = joint(shoulder, grip[i], 18.0f, 18.0f, d);
-            elbow_[i].y = std::clamp(elbow_[i].y, 43.0f, 58.0f);  // below the face, above the bass drum
+            // Reaching across the chest the elbow hangs below the arm, otherwise it points out.
+            const bool front = grip[i].y <= 53.0f;
+            const float bend = (grip[i].x - shoulder.x) * d < 0.0f ? -d : d;
+            Vec want = joint(shoulder, grip[i], 17.0f, 19.0f, bend);
+            want.y = std::clamp(want.y, 43.0f, front ? 49.0f : 58.0f);
+            // It follows the hand with a delay, which bends the arm through every stroke.
+            elbow_[i] = hands_[i].placed ? mix(elbow_[i], want, 1.0f - std::exp(-dt / 0.09f)) : want;
+            hands_[i].placed = true;
             pen.limb(shoulder, elbow_[i], 3.2f, 2.6f, shirt * 1.2f, rim);
-            if (grip[i].y > 48.0f + 6.0f * (i == 0))  // reaching down past the toms
+            if (!front)  // reaching down past the toms
                 pen.limb(elbow_[i], grip[i], 2.5f, 2.0f, skin, rim * 0.7f);
         }
     }
@@ -480,13 +503,15 @@ bool AudioDrumKitScene::render(rgb_matrix::FrameCanvas* canvas)
     if (playing)
         for (size_t i = 2; i-- > 0;) {
             const RGB rim = lerp(accent, RGB{255, 255, 255}, 0.5f) * 0.6f;
-            if (grip[i].y <= 48.0f + 6.0f * (i == 0))
-                pen.limb(elbow_[i], grip[i], 2.5f, 2.0f, RGB{226, 160, 122}, rim);
+            if (grip[i].y <= 53.0f)
+                pen.limb(elbow_[i], grip[i], 2.6f, 1.8f, RGB{226, 160, 122}, rim);
             const Vec along = tip[i] - grip[i];
             const float l = std::max(1.0f, len(along.x, along.y));
-            pen.limb(grip[i] - along * (3.5f / l), tip[i], 0.95f, 0.75f, {255, 224, 160});
+            // The hand turns in the wrist with the stick.
+            const Vec palm = grip[i] + along * (3.2f / l);
+            pen.limb(palm - along * (4.0f / l), tip[i], 0.95f, 0.75f, {255, 224, 160});
             pen.disc(tip[i], 1.2f, {255, 240, 200});
-            pen.disc(grip[i], 2.4f, {236, 172, 132}, rim);
+            pen.limb(grip[i], palm, 1.9f, 2.3f, {236, 172, 132}, rim);
         }
 
     buf_.blit(canvas);

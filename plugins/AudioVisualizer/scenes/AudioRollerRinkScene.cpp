@@ -130,11 +130,11 @@ void AudioRollerRinkScene::init_world()
                 const float lane = (wx + 8.0f) * 5.0f;
                 const int plank = static_cast<int>(lane);
                 const float tone =
-                    0.86f + 0.24f * hash(static_cast<uint32_t>(
+                    0.94f + 0.10f * hash(static_cast<uint32_t>(
                                         plank * 613 + static_cast<int>(z * 1.6f + hash(static_cast<uint32_t>(plank)) * 3.0f) * 71));
-                c = RGB{196, 116, 58} * tone;
+                c = RGB{168, 98, 54} * tone;
                 if (lane - plank < 0.09f * z)
-                    c = c * 0.78f;
+                    c = c * 0.86f;
                 // Painted lines: the oval lane and the centre spot.
                 const float oval = len(wx / TrackRx, (z - TrackZ) / TrackRz);
                 if (std::fabs(oval - 0.42f) < 0.035f)
@@ -150,9 +150,9 @@ void AudioRollerRinkScene::init_world()
                 // Mirror ball dots in rings around the centre of the floor.
                 const float ang = std::atan2((z - TrackZ) * 1.5f, wx), rad = len(wx, (z - TrackZ) * 1.5f) * 3.1f + 0.35f;
                 const int ring = static_cast<int>(rad);
-                const float per = 5.0f + 5.0f * ring;
+                const float per = 3.0f + 3.0f * ring;
                 dotAngle_[i] = ang / Tau * per + ring * 0.37f + 64.0f;
-                dotFall_[i] = rad - ring > 0.25f && rad - ring < 0.62f && ring < 9 ? 1.0f - 0.07f * ring : 0.0f;
+                dotFall_[i] = rad - ring > 0.30f && rad - ring < 0.58f && ring < 9 ? 0.42f - 0.02f * ring : 0.0f;
             }
             hall_.at(x, y) = c;
         }
@@ -160,13 +160,13 @@ void AudioRollerRinkScene::init_world()
     skaters_.clear();
     const int count = skaterCount_->get();
     for (int i = 0; i < count; ++i) {
-        // Three lanes; everybody keeps to one, evenly spread with some disorder.
+        // Everybody keeps the same pace, evenly spaced round the oval on
+        // alternating lanes, so skaters never catch up and merge.
         const auto u = static_cast<uint32_t>(i);
-        const int lane = i % 3;
-        const int inLane = (count + 2 - lane) / 3;
-        skaters_.push_back({0.66f + 0.20f * lane + 0.05f * hash(u * 11u + 5u),
-                            Tau * ((i / 3) + 0.33f * lane + 0.35f * hash(u * 3u)) / static_cast<float>(inLane), 1.0f - 0.1f * lane,
-                            hash(u * 29u) * Tau, static_cast<int>(hash(u * 17u + 2u) * 997.0f)});
+        const int lanes = count > 14 ? 3 : 2;
+        const float lane = lanes == 2 ? (i % 2 == 0 ? 1.06f : 0.76f) : 0.62f + 0.22f * (i % 3);
+        skaters_.push_back({lane, Tau * (i + 0.16f * hash(u * 3u)) / static_cast<float>(count), 1.0f, hash(u * 29u) * Tau,
+                            static_cast<int>(hash(u * 17u + 2u) * 997.0f)});
     }
     order_.resize(skaters_.size());
     builtFor_ = count;
@@ -219,23 +219,27 @@ void AudioRollerRinkScene::draw_skater(const Skater& s, const Vec& foot, float s
         pen.limb(shoulder, elbow, 1.6f * k, 1.4f * k, cloth, rim);
         pen.limb(elbow, hand, 1.4f * k, 1.2f * k, skin);
     };
-    arm(-dir, stride, top * 0.72f);
-    leg(-stride, -1.0f, legs * 0.72f);
-    leg(stride, 1.0f, legs);
-    pen.limb(hip, chest, 3.0f * k, (3.2f + 1.0f * front) * k, top, rim);
-    const Vec head = chest + Vec{(dir * side * 1.0f + 0.6f * stride) * k, (-7.2f + bob * 0.5f) * k};
-    if (s.look % 3 == 0)
-        pen.disc(head + Vec{-dir * side * 0.8f * k, -1.0f * k}, 4.9f * k, hair, rim);  // afro
-    else
-        pen.limb(head + Vec{-dir * side * 1.4f * k, -1.2f * k}, head + Vec{-dir * (side * 3.8f + 0.5f * stride) * k, 4.0f * k}, 3.3f * k,
-                 1.6f * k, hair, rim);
-    pen.disc(head + Vec{dir * side * 1.0f * k, 0.6f * k}, 2.7f * k, skin);
-    if (s.look % 3 != 0)
-        pen.limb(head + Vec{-1.8f * k, -2.2f * k}, head + Vec{1.8f * k, -2.2f * k}, 1.4f * k, 1.4f * k, hair, rim);
-    else
-        pen.limb(head + Vec{(dir * side - 2.4f) * k, -1.6f * k}, head + Vec{(dir * side + 2.4f) * k, -1.6f * k}, 0.8f * k, 0.8f * k,
-                 RGB{255, 240, 90} * shade);  // headband
-    arm(dir, -stride, top);
+    // A dark edge first, so figures separate from each other and from the floor.
+    for (int pass = 0; pass < 2; ++pass) {
+        pen.outline = pass == 0 ? 0.45f + 0.65f * scale : 0.0f;
+        arm(-dir, stride, top * 0.72f);
+        leg(-stride, -1.0f, legs * 0.72f);
+        leg(stride, 1.0f, legs);
+        pen.limb(hip, chest, 3.0f * k, (3.2f + 1.0f * front) * k, top, rim);
+        const Vec head = chest + Vec{(dir * side * 1.0f + 0.6f * stride) * k, (-7.2f + bob * 0.5f) * k};
+        if (s.look % 3 == 0)
+            pen.disc(head + Vec{-dir * side * 0.8f * k, -1.0f * k}, 4.9f * k, hair, rim);  // afro
+        else
+            pen.limb(head + Vec{-dir * side * 1.4f * k, -1.2f * k}, head + Vec{-dir * (side * 3.8f + 0.5f * stride) * k, 4.0f * k},
+                     3.3f * k, 1.6f * k, hair, rim);
+        pen.disc(head + Vec{dir * side * 1.0f * k, 0.6f * k}, 2.7f * k, skin);
+        if (s.look % 3 != 0)
+            pen.limb(head + Vec{-1.8f * k, -2.2f * k}, head + Vec{1.8f * k, -2.2f * k}, 1.4f * k, 1.4f * k, hair, rim);
+        else
+            pen.limb(head + Vec{(dir * side - 2.4f) * k, -1.6f * k}, head + Vec{(dir * side + 2.4f) * k, -1.6f * k}, 0.8f * k, 0.8f * k,
+                     RGB{255, 240, 90} * shade);  // headband
+        arm(dir, -stride, top);
+    }
 }
 
 bool AudioRollerRinkScene::render(rgb_matrix::FrameCanvas* canvas)
@@ -303,14 +307,28 @@ bool AudioRollerRinkScene::render(rgb_matrix::FrameCanvas* canvas)
     }
 
     Pen pen(buf_);
-    // Coloured spots wander over the boards.
-    for (int s = 0; s < 4; ++s) {
-        const float a = ballSpin_ * (0.32f + 0.05f * s) + s * Tau / 4.0f;
-        const float wx = std::cos(a) * 1.25f, z = TrackZ - 0.1f + std::sin(a * 1.3f + s) * 0.72f;
-        const Vec p = project(wx, z);
-        const float lv = spectrum_.band(s / 4.0f, (s + 1) / 4.0f);
-        pen.pool(p.x, p.y, 46.0f / z, 22.0f / z,
-                 hsv(palette_.value + s * 88.0f, 0.88f, 1.0f) * ((0.40f + 0.26f * lv + 0.10f * beat_.v) * std::min(1.0f, 2.0f / z)));
+    // Two broad spots drift over the boards. They tint the wood instead of
+    // adding light, so the colour stays saturated and never washes out.
+    for (int s = 0; s < 2; ++s) {
+        const float a = ballSpin_ * 0.22f + s * Pi;
+        const float z = TrackZ + 0.1f + std::sin(a * 1.3f + s) * 0.55f;
+        const Vec p = project(std::cos(a) * 1.0f, z);
+        const float lv = spectrum_.band(s * 0.5f, s * 0.5f + 0.5f), strength = 0.42f + 0.22f * lv + 0.06f * beat_.v;
+        const RGB tint = hsv(palette_.value + s * 130.0f, 0.80f, 1.0f);
+        const float rx = 62.0f / z, ry = 27.0f / z;
+        const int x0 = std::max(0, static_cast<int>((p.x - rx) * pen.sx)), x1 = std::min(W, static_cast<int>((p.x + rx) * pen.sx) + 1);
+        const int y0 = std::max(static_cast<int>(WallY * pen.sy), static_cast<int>((p.y - ry) * pen.sy)),
+                  y1 = std::min(H, static_cast<int>((p.y + ry) * pen.sy) + 1);
+        for (int y = y0; y < y1; ++y)
+            for (int x = x0; x < x1; ++x) {
+                const float nx = ((x + 0.5f) / pen.sx - p.x) / rx, ny = ((y + 0.5f) / pen.sy - p.y) / ry;
+                const float k = 1.0f - nx * nx - ny * ny;
+                if (k <= 0.0f)
+                    continue;
+                RGB& c = buf_.at(x, y);
+                const float luma = (0.40f * c.r + 0.45f * c.g + 0.15f * c.b) * (1.45f / 255.0f);
+                c = lerp(c, tint * std::min(0.85f, luma), strength * k * (2.0f - k));
+            }
     }
 
     // --- people watching from behind the far rail ---------------------------------------------
