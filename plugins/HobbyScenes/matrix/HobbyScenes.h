@@ -16,6 +16,9 @@ public:
 
     vector<std::unique_ptr<ImageProviderWrapper>> create_image_providers() override;
 
+    /// Publishes this panel's growing town.
+    std::optional<string> before_server_init() override;
+
     std::string get_plugin_name() const override { return PLUGIN_NAME; }
 };
 }  // namespace Hobbies
