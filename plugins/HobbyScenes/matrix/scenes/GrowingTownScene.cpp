@@ -233,8 +233,8 @@ void GrowingTownScene::build_backdrop()
                    plant({0.24f, 0.40f, 0.26f}, 0.55f, 0.7f, 0.6f));
     // The slope the town stands on.
     for (int y = 62; y < static_cast<int>(kShore); ++y) {
-        const float near = (static_cast<float>(y) - 62) / (kShore - 62);
-        const Rgb grass = meadow(mix({0.38f, 0.54f, 0.26f}, {0.30f, 0.48f, 0.20f}, near), 0.35f * (1 - near));
+        const float closeness = (static_cast<float>(y) - 62) / (kShore - 62);
+        const Rgb grass = meadow(mix({0.38f, 0.54f, 0.26f}, {0.30f, 0.48f, 0.20f}, closeness), 0.35f * (1 - closeness));
         for (int x = 0; x < 128; ++x) {
             const float edge = 64 - 3 * hill(static_cast<float>(x), 1.7f + shift);
             if (static_cast<float>(y) >= edge)
