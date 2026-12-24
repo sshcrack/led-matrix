@@ -55,24 +55,42 @@ class AudioVolcanoScene final : public AmbientMusicScene {
     };
     struct Puff {
         float x, y, r, life;
+        int shape;
+    };
+    struct Lava {
+        int x, y;
+        float along, edge, tip;  // way down the slope, distance from the middle, how far it has cooled
+        int band;
+    };
+    struct Billow {  // one texel of a cauliflower-shaped ash puff
+        float alpha, dusk, under;
     };
     std::vector<Ember> embers_;
-    std::vector<Puff> smoke_;
-    std::vector<float> cone_;       // per-column mountain top (y)
-    std::vector<uint8_t> lava_;     // lava-river mask (river index + 1)
-    std::vector<float> lavaPos_;    // position along its river 0..1
+    std::vector<Puff> smoke_, steam_;
+    AudioKit::Buffer art_, back_, front_;
+    std::vector<uint8_t> land_, frontMask_;  // the mountain hides the plume, the coast hides the sea
+    std::vector<float> glow_;                // where lava light falls
+    std::vector<float> crust_;               // tiling crust pattern carried by the flows
+    std::vector<Lava> lava_;
+    std::vector<Billow> billows_;
     std::vector<std::pair<float, float>> bolt_;
-    AudioKit::Envelope kick_, drop_, bolt_env_, glow_;
-    float boltCooldown_ = 0.0f;
+    AudioKit::Envelope kick_, drop_, bolt_env_, beatGlow_;
+    float boltCooldown_ = 0.0f, heat_ = 0.7f, flow_ = 0.0f, puffClock_ = 0.0f, steamClock_ = 0.0f;
     PropertyPointer<float> eruption_ = MAKE_PROPERTY_MINMAX("eruption_strength", float, 1.0f, 0.3f, 2.0f);
     PropertyPointer<bool> lightning_ = MAKE_PROPERTY("ash_lightning", bool, true);
 
     void init_world();
+    void paint_mountain();
+    void paint_flows();
+    void paint_coast();
+    void step_plume(float dt, float energy);
+    void draw_puff(const Puff& p, const AudioKit::RGB* tones, float light, float alpha);
 
 public:
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     void register_properties() override;
     std::string get_name() const override { return "audio_volcano"; }
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
     [[nodiscard]] SceneDescriptor get_descriptor() const override;
 };
 

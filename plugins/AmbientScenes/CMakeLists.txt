@@ -13,6 +13,8 @@ register_plugin(AmbientScenes
         scenes/StarFieldScene.h
         scenes/RainScene.cpp
         scenes/RainScene.h
+        scenes/RainStreet.cpp
+        scenes/RainStreet.h
         scenes/NeonTunnelScene.cpp
         scenes/NeonTunnelScene.h
         scenes/ShaderPort.h

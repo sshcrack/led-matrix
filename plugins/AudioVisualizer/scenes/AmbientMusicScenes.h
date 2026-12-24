@@ -3,7 +3,7 @@
 // Four music-reactive "ambient environment" scenes. Each hides the music
 // analysis inside a calm, recognisable place instead of drawing raw meters:
 //   audio_ridgeline - perspective spectral ridgeline under a synthwave sun
-//   audio_pond      - night pond; percussion becomes raindrops / ripples
+//   audio_pond      - moonlit pond; beats send rings across the water, reeds sway with the mids
 //   audio_reef      - aquarium; kelp heights are the spectrum, jellyfish pulse on beats
 //   audio_skyline   - night city whose towers are an EQ, fireworks on drops
 //   audio_planet    - ringed gas giant; each ring is a spectrum band
@@ -15,14 +15,15 @@
 // All of them carry the "music-showcase" tag, which both directors treat as
 // the preferred, longer-dwelling tier while live music is playing.
 
-#include <vector>
-
-#include <memory>
-
 #include <shared/matrix/environment/look.h>
 #include <shared/matrix/environment/paint.h>
 
+#include <array>
+#include <memory>
+#include <vector>
+
 #include "kit/AmbientMusicScene.h"
+#include "kit/FigureKit.h"
 
 namespace Scenes {
 
@@ -47,40 +48,54 @@ public:
 
 // --------------------------------------------------------------------------
 class AudioPondScene final : public AmbientMusicScene {
-    std::vector<float> h0_, h1_;
-    std::vector<AudioKit::RGB> sky_;
+    // One view: from the bank across the water to the trees on the far shore.
     struct Pad {
-        float x, y, r, phase;
+        float x, y, r, turn;
+        int flower;  // 0 none, 1 open lotus, 2 bud
     };
-    std::vector<Pad> pads_;
+    struct Reed {
+        float x, height, lean, phase;
+        bool cattail;
+    };
+    struct Ring {
+        float x, y, age, life, size, strength, dim;
+    };
+    struct Leaf {
+        float x, y, phase;
+        AudioKit::RGB color;
+    };
     struct Firefly {
         float x, y, vx, vy, phase;
     };
+    std::vector<Pad> pads_;
+    std::vector<Reed> reeds_;
+    std::vector<Ring> rings_;
+    std::vector<Leaf> leaves_;
     std::vector<Firefly> flies_;
-    float drizzle_ = 0.0f;
-    AudioKit::Envelope beat_;
+    AudioKit::Buffer art_, scene_, bank_;  // sky and far shore + plain water; the near bank
+    std::vector<uint8_t> bankMask_;
+    std::array<float, 128> rowShift_{};
+    AudioKit::Envelope beat_, drop_;
+    float drizzle_ = 0.0f, patter_ = 0.0f, leafClock_ = 0.0f;
+    int heronX_ = 0;
+    std::array<int, 12> builtFor_{};  // the look the cached picture was painted for
     PropertyPointer<float> rain_ = MAKE_PROPERTY_MINMAX("rain_amount", float, 1.0f, 0.0f, 3.0f);
     PropertyPointer<float> damping_ = MAKE_PROPERTY_MINMAX("ripple_damping", float, 0.985f, 0.95f, 0.998f);
-    // Always night; follows the real weather (rain on the water, snow melting
-    // into it, a grey reflected sky) and season (pads, leaves, fireflies).
+    // Always night; follows the real weather (rain on the water, snow, fog, a
+    // grey sky) and season (trees, pads, leaves, ice, fireflies).
     std::unique_ptr<Environment::SceneEnvironment> env_;
-    struct Flake {
-        float x, y, life, size;
-    };
-    std::vector<Flake> flakes_;
-    struct Leaf {
-        float x, y, angle, spin;
-        AudioKit::RGB color;
-    };
-    std::vector<Leaf> leaves_;
-    struct Ring {
-        float x, y, age, size, life;
-    };
-    std::vector<Ring> rings_;  // small raindrop rings drawn on top of the ripple field
-    float weatherDrops_ = 0.0f, flakeClock_ = 0.0f;
 
-    void drop(float x, float y, float radius, float strength);
-    void build_sky();
+    void ripple(float x, float y, float size, float strength);
+    void plant();
+    void paint_scene(const Environment::Look& look);
+    void paint_far_shore(const Environment::Look& look);
+    void paint_bank(const Environment::Look& look);
+    void draw_water(const Environment::Look& look);
+    void draw_rings(const Environment::Look& look);
+    void draw_pads(const Environment::Look& look);
+    void draw_reeds(const Environment::Look& look);
+    void draw_heron(const Environment::Look& look);
+    void draw_weather(const Environment::Look& look);
 
 public:
     AudioPondScene();
@@ -93,6 +108,7 @@ public:
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     void register_properties() override;
     std::string get_name() const override { return "audio_pond"; }
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
     [[nodiscard]] SceneDescriptor get_descriptor() const override;
 };
 
@@ -255,22 +271,43 @@ public:
 // --------------------------------------------------------------------------
 class AudioStageScene final : public AmbientMusicScene {
     static constexpr int Lights = 6;
-    struct Head {
-        float x, y, phase, hand;
+    struct Fan {
+        float x;
+        int row;                  // 0 at the stage, 2 right in front of us
+        float phase, hand, pick;  // 0..1
     };
-    std::vector<Head> crowd_;
+    struct Player {
+        AudioKit::Vec foot;
+        float facing;             // -1 left, 1 right
+        float nod, strum, slide;  // 0..1
+        float sway = 0.0f;        // -1..1, weight on the left or right foot
+        float lift = 0.0f;        // 0..1: neck of the guitar or free arm of the singer up
+        float stance = 5.2f;      // half the distance between the feet
+        bool guitar = false, bass = false;
+        AudioKit::RGB shirt{}, trousers{}, hair{}, instrument{}, rim{};
+    };
+    std::vector<Fan> crowd_;
     std::vector<float> lightLevel_;
+    AudioKit::Buffer set_;              // cached truss, amps, riser and boards; red < 0 = haze shows
+    std::vector<float> washA_, washB_;  // cached haze of the two light colours
     AudioKit::Envelope beat_, kick_, drop_, snare_;
     AudioKit::HueCycle palette_{{0.0f, 210.0f, 285.0f, 30.0f, 330.0f, 190.0f}};
-    float sweep_ = 0.0f;
+    float sweep_ = 0.0f, strum_ = 0.0f, raise_ = 0.0f, groove_ = 0.0f, nod_ = 0.0f, swell_ = 0.0f;
+    bool strumDown_ = false;
+    int beats_ = 0;
     PropertyPointer<float> crowdSize_ = MAKE_PROPERTY_MINMAX("crowd_density", float, 1.0f, 0.0f, 2.0f);
     PropertyPointer<bool> strobe_ = MAKE_PROPERTY("blinder_on_drop", bool, true);
+
+    void init_world();
+    void draw_player(const Player& p);
+    void draw_drummer(const AudioKit::RGB& rim, const AudioKit::RGB& accent);
 
 public:
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     void register_properties() override;
     std::string get_name() const override { return "audio_stage"; }
     [[nodiscard]] SceneDescriptor get_descriptor() const override;
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
 };
 
 // --------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 #include "RainScene.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 using namespace AudioKit;
@@ -8,33 +9,67 @@ using namespace AudioKit;
 namespace AmbientScenes {
 namespace {
 constexpr float MAX_STEP = 0.1f;
-// Rows where the puddle starts (fraction of the height); drops land below it,
-// nearer drops lower down.
-constexpr float PUDDLE_TOP = 0.80f;
-constexpr float FALL_SPEED = 95.0f;  // px/s for a near drop at speed 1
+constexpr float FALL_SPEED = 95.0f;  // design px/s for a near drop at speed 1
 constexpr float RIPPLE_LIFE = 0.9f;
 constexpr float DROPLET_LIFE = 0.35f;
 constexpr float GRAVITY = 160.0f;
-// A street lamp above the top edge lights a cone of rain.
-constexpr float LAMP_X = 0.62f;
-constexpr float LAMP_Y = 0.13f;
+constexpr float WALK_SPEED = 6.5f;  // design px/s
+constexpr float STRIDE = 12.0f;     // design px per pair of steps; feet on the ground stay put
+constexpr float CAR_SPEED = 30.0f;
+constexpr int WALKER_FOOT = 103, CAR_FOOT = 120;  // design rows
+constexpr int MistW = 256, MistH = 64;
+constexpr float FOG_RETURN = 9.0f;  // seconds until a wiped track has fogged over again
+
+constexpr std::array<RGB, 3> Umbrellas{{{226, 48, 46}, {250, 182, 48}, {46, 176, 176}}};
+
+float fract(float v)
+{
+    return v - std::floor(v);
+}
+uint32_t key(int a, int b)
+{
+    return static_cast<uint32_t>(a) * 2654435761u ^ static_cast<uint32_t>(b) * 40503u;
+}
+
+/// Averages (or repeats) design pixels so the artwork fits any panel.
+template <typename T>
+std::vector<T> resample(const std::vector<T>& in, int w, int h)
+{
+    constexpr int S = RainStreet::Size;
+    if (w == S && h == S)
+        return in;
+    std::vector<T> out(static_cast<size_t>(w * h));
+    for (int y = 0; y < h; ++y) {
+        const int y0 = y * S / h, y1 = std::max(y0 + 1, (y + 1) * S / h);
+        for (int x = 0; x < w; ++x) {
+            const int x0 = x * S / w, x1 = std::max(x0 + 1, (x + 1) * S / w);
+            T sum{};
+            for (int j = y0; j < y1; ++j)
+                for (int i = x0; i < x1; ++i) sum = sum + in[static_cast<size_t>(j * S + i)];
+            out[static_cast<size_t>(y * w + x)] = sum * (1.0f / static_cast<float>((y1 - y0) * (x1 - x0)));
+        }
+    }
+    return out;
+}
 }  // namespace
 
 RainScene::RainScene() = default;
 
 void RainScene::register_properties()
 {
-    density_->label("Density").description("Number of raindrops in view.").group("Rain");
+    density_->label("Density").description("Number of raindrops in view. A dense rain turns into a cloudburst.").group("Rain");
     speed_->label("Fall speed").description("How fast the rain falls.").group("Rain").step(0.05);
     wind_->label("Wind").description("Slant of the rain; negative leans left.").group("Rain").step(0.05);
-    splashes_->label("Splashes").description("Drops splash and ripple on the puddle.").group("Rain");
+    fog_->label("Fog").description("Soft mist that drifts through the street.").group("Rain").step(0.05);
+    splashes_->label("Splashes").description("Drops splash and ripple on the wet street.").group("Rain");
+    glass_drops_->label("Drops on glass").description("Shows the street through a fogged window with running drops.").group("Rain");
     look_palette_->label("Look palette").group("Appearance");
     look_brightness_->label("Look brightness").group("Appearance").step(0.05);
     add_property(density_);
     add_property(speed_);
     add_property(wind_);
+    add_property(fog_);
     add_property(splashes_);
-    glass_drops_->label("Drops on glass").description("A few drops run slowly down the window in front of the rain.").group("Rain");
     add_property(glass_drops_);
     add_property(look_palette_);
     add_property(look_brightness_);
@@ -42,35 +77,25 @@ void RainScene::register_properties()
 
 float RainScene::ground_y(float z) const
 {
-    const float h = static_cast<float>(matrix_height);
-    return h * PUDDLE_TOP + z * (h * (1.0f - PUDDLE_TOP) - 2.0f);
+    return (RainStreet::Ground + 1 + z * (RainStreet::Size - RainStreet::Ground - 3)) * sy_;
 }
 
-RGB RainScene::tint(float position, float brightness) const
+RGB RainScene::grade(const RGB& c) const
 {
     const auto palette = look_palette_->get().get();
-    if (palette != Ambiance::Palette::ORIGINAL) {
-        // Palette looks are dim by design; lift them less so drops stay visible.
-        brightness = std::clamp(brightness, 0.0f, 1.0f) * std::sqrt(look_brightness_->get());
-        const auto c = Ambiance::sample(palette, position, 1.0f);
-        return RGB{static_cast<float>(c.r), static_cast<float>(c.g), static_cast<float>(c.b)} * (1.4f * brightness);
-    }
-    brightness = std::clamp(brightness, 0.0f, 1.0f) * look_brightness_->get();
-    static constexpr RGB dark{14, 20, 34}, mid{78, 104, 140}, light{205, 220, 240};
-    position = std::clamp(position, 0.0f, 1.0f);
-    const RGB c = position < 0.5f ? lerp(dark, mid, position * 2) : lerp(mid, light, position * 2 - 1);
-    return c * brightness;
+    if (palette == Ambiance::Palette::ORIGINAL)
+        return c * look_brightness_->get();
+    // Tint the street with the palette, but let its lights keep some of their own colour.
+    const float luma = std::min(1.0f, (0.3f * c.r + 0.55f * c.g + 0.15f * c.b) / 255.0f);
+    const auto p = Ambiance::sample(palette, 0.15f + luma, 1.0f);
+    const RGB tinted = RGB{static_cast<float>(p.r), static_cast<float>(p.g), static_cast<float>(p.b)} * (0.15f + 1.22f * luma);
+    const float warm = std::clamp((c.r - c.b) / 150.0f, 0.0f, 1.0f);
+    return lerp(tinted, c, 0.15f + 0.75f * warm) * std::sqrt(look_brightness_->get());
 }
 
-void RainScene::spawn(Drop& d, bool anywhere)
+RGB RainScene::rain_color(float z, float lit) const
 {
-    d.z = rnd();
-    d.z *= d.z;  // more distant drops than near ones
-    const float w = static_cast<float>(matrix_width);
-    // Wind carries drops sideways, so start them upwind to keep the panel covered.
-    const float slant = wind_->get() * 0.35f * ground_y(d.z);
-    d.x = rnd() * (w + std::abs(slant)) - std::max(0.0f, slant);
-    d.y = anywhere ? rnd() * ground_y(d.z) : -rnd() * 30.0f;
+    return grade(lerp(lerp(RGB{96, 118, 160}, RGB{196, 212, 236}, z), RGB{255, 214, 158}, lit));
 }
 
 float RainScene::light_at(float x, float y) const
@@ -81,122 +106,93 @@ float RainScene::light_at(float x, float y) const
     return light_[static_cast<size_t>(iy * matrix_width + ix)];
 }
 
-void RainScene::build_backdrop()
+void RainScene::dot(int x, int y, const RGB& c, float alpha)
 {
-    const int w = matrix_width, h = matrix_height;
-    backdrop_.assign(static_cast<size_t>(w * h), {});
-    light_.assign(static_cast<size_t>(w * h), 0.0f);
-    const auto palette = look_palette_->get().get();
-    if (palette == Ambiance::Palette::ORIGINAL) {
-        lamp_ = RGB{255, 178, 105} * look_brightness_->get();
+    if (sx_ == 1.0f && sy_ == 1.0f) {
+        buf_.mix(x, y, c, alpha);
+        return;
     }
-    else {
-        // Dim looks keep the lamp a little brighter than the rest, so the scene keeps its focus.
-        const auto c = Ambiance::sample(palette, 1.0f, 1.0f);
-        lamp_ = {static_cast<float>(c.r), static_cast<float>(c.g), static_cast<float>(c.b)};
-    }
-    const float top = h * PUDDLE_TOP;
-    const float lx = w * LAMP_X;
-    const float ly = h * LAMP_Y;
-    // Palette looks are dim overall, so their lamp light carries more of the picture.
-    const bool dim = palette != Ambiance::Palette::ORIGINAL;
-    const float glow = dim ? 0.55f : 0.11f;
-    const float pool_half = 2.5f + std::max(0.0f, top - ly) * 0.6f;
-    const float pool_reach = std::exp(-(top - ly) / (h * 0.7f));
-    for (int y = 0; y < h; ++y) {
-        // The cone widens downwards from the lamp head and fades with distance.
-        const float py = y + 0.5f;
-        const float below = py - ly;
-        const float half = 2.5f + std::max(0.0f, below) * 0.6f;
-        const float reach = below < 0 ? std::exp(-below * below * 0.08f) * 0.5f : std::exp(-below / (h * 0.7f));
-        for (int x = 0; x < w; ++x) {
-            const float dx = (x + 0.5f - lx) / half;
-            const float cone = std::exp(-dx * dx * 1.4f) * reach;
-            if (py < top)
-                light_[static_cast<size_t>(y * w + x)] = cone;
-
-            float level;
-            float position = 0.05f;
-            if (y < top) {
-                // Dark sky with a faint mist just above the puddle.
-                const float mist = smoothstep(top - h * 0.22f, top, y + 0.5f);
-                // Dim looks let the mist rise into the wet street, so the street has no hard top edge.
-                level = 0.06f + (dim ? 0.22f : 0.10f) * mist;
-                position = 0.05f + 0.25f * mist;
-            }
-            else {
-                // Puddle: a dim sheen that brightens towards the far edge, broken by a slow pattern.
-                const float depth = (y - top) / (h - top);
-                const float sheen = 0.5f + 0.5f * std::sin(x * 0.21f + depth * 9.0f) * std::sin(x * 0.07f - depth * 4.0f);
-                // Dim looks light the wet street more, so the lower part of the picture carries detail.
-                level = (dim ? 0.30f : 0.13f) * (1.0f - depth * 0.6f) * (0.7f + 0.3f * sheen);
-                position = 0.2f + 0.2f * (1.0f - depth);
-            }
-            RGB c = tint(position, level);
-            if (py < top) {
-                c = c + lamp_ * (glow * cone);  // the lamp's glow in the wet air
-            }
-            else {
-                // Reflected lamp light on the puddle, strongest straight below it.
-                // The cone continues onto the wet ground as a pool, plus a narrow reflection streak.
-                const float pool = (x + 0.5f - lx) / (pool_half + (py - top) * 0.5f);
-                const float nearness = (py - top) / (h - top);
-                const float streak = (x + 0.5f - lx) / (2.0f + nearness * 5.0f);
-                c = c + lamp_ * (glow * pool_reach * std::exp(-pool * pool * 1.4f) +
-                                 (dim ? 0.22f : 0.09f) * (1.0f - 0.5f * nearness) * std::exp(-streak * streak));
-            }
-            if (dim) {
-                // A far light on the left, out of focus behind the rain, and its blur on the wet street.
-                const float fx = x + 0.5f - w * 0.17f, fy = py - h * 0.44f;
-                // Out-of-focus lights become discs: a soft edge a little brighter than the middle.
-                const float fd = len(fx, fy) / (h * 0.065f);
-                const float far_light = smoothstep(1.15f, 0.85f, fd) * (0.65f + 0.35f * smoothstep(0.4f, 0.95f, fd));
-                const float ry = py - top;
-                const float far_reflection = ry > 0 ? std::exp(-fx * fx / (h * h * 0.002f)) * std::exp(-ry / (h * 0.08f)) : 0.0f;
-                c = c + lamp_ * (0.34f * far_light + 0.08f * far_reflection);
-            }
-            backdrop_[static_cast<size_t>(y * w + x)] = c;
-        }
-    }
-    draw_lamp_post();
+    const int x0 = static_cast<int>(std::floor(x * sx_)), y0 = static_cast<int>(std::floor(y * sy_));
+    const int x1 = std::max(x0 + 1, static_cast<int>(std::floor((x + 1) * sx_)));
+    const int y1 = std::max(y0 + 1, static_cast<int>(std::floor((y + 1) * sy_)));
+    // Several design pixels share one pixel of a small panel.
+    const float cover = std::min(1.0f, 0.5f + 0.5f * sx_ * sy_);
+    for (int j = y0; j < y1; ++j)
+        for (int i = x0; i < x1; ++i) buf_.mix(i, j, c, alpha * cover);
 }
 
-void RainScene::draw_lamp_post()
+void RainScene::spawn(Drop& d, bool anywhere)
 {
-    // Post to the right of the head with an arm across; its lamp-facing edge
-    // catches a little light. Drawn straight into the cached backdrop.
+    d.z = rnd();
+    d.z *= d.z;  // more distant drops than near ones
+    // Wind carries drops sideways, so start them upwind to keep the panel covered.
+    const float slant = wind_->get() * 0.35f * ground_y(d.z);
+    d.x = rnd() * (matrix_width + std::abs(slant)) - std::max(0.0f, slant);
+    d.y = anywhere ? rnd() * ground_y(d.z) : -rnd() * 30.0f * sy_;
+}
+
+void RainScene::build_backdrop()
+{
+    const auto picture = RainStreet::paint({fog_->get(), storm_});
+    backdrop_ = resample(picture.scene, matrix_width, matrix_height);
+    reflection_ = resample(picture.reflection, matrix_width, matrix_height);
+    light_ = resample(picture.light, matrix_width, matrix_height);
+    if (glass_drops_->get()) {
+        for (size_t i = 0; i < backdrop_.size(); ++i) backdrop_[i] = backdrop_[i] + reflection_[i];
+        build_pane(backdrop_);
+    }
+    for (auto& c : backdrop_) c = grade(c);
+    for (auto& c : reflection_) c = grade(c);
+}
+
+void RainScene::build_pane(const std::vector<RGB>& street)
+{
+    // Out of focus: a disc blur over linear light, so lit windows melt into bright spots.
     const int w = matrix_width, h = matrix_height;
-    const float lx = w * LAMP_X, ly = h * LAMP_Y;
-    const int post = static_cast<int>(lx + w * 0.085f);
-    // Seen from the window it runs down out of the frame (dim looks), or stands out in the street.
-    const bool dim = look_palette_->get().get() != Ambiance::Palette::ORIGINAL;
-    const int foot = dim ? h : static_cast<int>(h * 0.9f);
-    const RGB dark{3, 4, 6};
-    // In dim looks the lit side of the post and the arm are brighter, so they read against the haze.
-    const float side = dim ? 0.30f : 0.10f, arm = dim ? 0.24f : 0.04f;
-    auto put = [&](int x, int y, const RGB& c) {
-        if (x >= 0 && y >= 0 && x < w && y < h)
-            backdrop_[static_cast<size_t>(y * w + x)] = c;
+    const float radius = std::max(1.2f, 3.3f * std::min(sx_, sy_));
+    const int reach = static_cast<int>(std::ceil(radius));
+    std::vector<RGB> linear(street.size());
+    for (size_t i = 0; i < street.size(); ++i)
+        linear[i] = {street[i].r * street[i].r, street[i].g * street[i].g, street[i].b * street[i].b};
+    blurred_.assign(street.size(), {});
+    clear_.assign(street.size(), 0.0f);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            RGB sum;
+            float total = 0;
+            for (int j = -reach; j <= reach; ++j)
+                for (int i = -reach; i <= reach; ++i) {
+                    if (static_cast<float>(i * i + j * j) > radius * radius + 0.5f)
+                        continue;
+                    sum = sum + linear[static_cast<size_t>(std::clamp(y + j, 0, h - 1) * w + std::clamp(x + i, 0, w - 1))];
+                    total += 1.0f;
+                }
+            sum = sum * (1.0f / total);
+            RGB c = RGB{std::sqrt(sum.r), std::sqrt(sum.g), std::sqrt(sum.b)} * 0.95f + RGB{8, 13, 22};
+            // Fine spray on the glass: a bright dot with a dark one above it.
+            const float speck = hash(key(x, y)), under = hash(key(x, y + 1));
+            if (speck < 0.016f)
+                c = c * 1.35f + RGB{10, 14, 20};
+            else if (under < 0.016f)
+                c = c * 0.8f;
+            blurred_[static_cast<size_t>(y * w + x)] = grade(c);
+        }
+
+    // The room is dark: an arched frame, with a thin edge of street light on the wood.
+    frame_.clear();
+    const auto outside = [](float x, float y) {
+        constexpr float Arch = 64.0f, Side = 3.0f, Sill = 122.0f, Half = RainStreet::Size * 0.5f;
+        const float across = (x - Half) / (Half - Side), up = std::max(0.0f, (Arch - y) / Arch);
+        return y > Sill || across * across + up * up > 1.0f;
     };
-    for (int y = static_cast<int>(ly) - 3; y < foot; ++y) {
-        put(post, y, dark + lamp_ * side);
-        put(post + 1, y, dark);
-    }
-    for (int x = static_cast<int>(lx) - 2; x <= post; ++x) put(x, static_cast<int>(ly) - 3, dark + lamp_ * arm);
-    // Hood over the bulb.
-    for (int x = static_cast<int>(lx) - 4; x <= static_cast<int>(lx) + 3; ++x) {
-        put(x, static_cast<int>(ly) - 2, dark + lamp_ * 0.12f);
-        if (x > static_cast<int>(lx) - 4 && x < static_cast<int>(lx) + 3)
-            put(x, static_cast<int>(ly) - 1, dark + lamp_ * 0.25f);
-    }
-    // Bulb and its halo.
-    for (int y = static_cast<int>(ly) - 8; y <= static_cast<int>(ly) + 8; ++y)
-        for (int x = static_cast<int>(lx) - 9; x <= static_cast<int>(lx) + 9; ++x) {
-            if (x < 0 || y < 0 || x >= w || y >= h)
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const float dx = (x + 0.5f) / sx_, dy = (y + 0.5f) / sy_;
+            if (!outside(dx, dy))
                 continue;
-            const float d2 = (x + 0.5f - lx) * (x + 0.5f - lx) + (y + 0.5f - ly - 0.5f) * (y + 0.5f - ly - 0.5f);
-            auto& p = backdrop_[static_cast<size_t>(y * w + x)];
-            p = p + lamp_ * (0.9f * std::exp(-d2 * 0.9f) + 0.16f * std::exp(-d2 * 0.05f));
+            const float in_x = dx < RainStreet::Size * 0.5f ? 1.6f : -1.6f;
+            const bool rim = !outside(dx + in_x, dy) || !outside(dx, dy + 1.6f) || !outside(dx, dy - 1.6f);
+            frame_.emplace_back(static_cast<size_t>(y * w + x), rim ? RGB{84, 54, 34} * look_brightness_->get() : RGB{});
         }
 }
 
@@ -204,200 +200,543 @@ void RainScene::initialize(int width, int height)
 {
     Scene::initialize(width, height);
     buf_.resize(width, height);
+    sx_ = width / static_cast<float>(RainStreet::Size);
+    sy_ = height / static_cast<float>(RainStreet::Size);
+    storm_ = smoothstep(190.0f, 310.0f, static_cast<float>(density_->get()));
+    time_ = 0;
+    build_backdrop();
+
     drops_.assign(static_cast<size_t>(density_->get()), {});
     for (auto& d : drops_) spawn(d, true);
     droplets_.clear();
+    droplets_.reserve(256);
     ripples_.clear();
-    beads_.assign(5, {});
-    for (auto& b : beads_) spawn_bead(b, true);
-    time_ = 0;
-    build_backdrop();
+    ripples_.reserve(128);
+    // Somebody is already on the way when the scene opens.
+    walker_ = {24.0f + 20.0f * rnd(), 1.0f, 0.0f, 0};
+    car_ = {-24.0f, 1.0f, 2.5f, 0};
+
+    mist_.assign(static_cast<size_t>(MistW * MistH), 0.0f);
+    for (int y = 0; y < MistH; ++y)
+        for (int x = 0; x < MistW; ++x) {
+            const float u = Tau * x / MistW, v = Tau * y / MistH;
+            const float n = std::sin(2 * u + 1.7f * std::sin(v)) + 0.7f * std::sin(5 * u + 2 * v + 1.3f * std::sin(2 * u + v)) +
+                            0.5f * std::sin(9 * u - 3 * v + 1.1f * std::sin(3 * u - v));
+            mist_[static_cast<size_t>(y * MistW + x)] = smoothstep(-1.4f, 1.8f, n);
+        }
+
+    beads_.clear();
+    if (glass_drops_->get()) {
+        beads_.assign(static_cast<size_t>(std::clamp(24 + density_->get() / 4, 30, 80)), {});
+        for (auto& b : beads_) {
+            respawn_bead(b);
+            b.r = 0.8f + rnd() * (b.limit - 1.0f);
+        }
+        for (int i = 0; i < 120; ++i) move_beads(0.06f);  // tracks are already on the glass
+    }
 }
 
-bool RainScene::render(rgb_matrix::FrameCanvas* canvas)
+void RainScene::draw_ground()
 {
-    const float dt = std::clamp(static_cast<float>(frame_context().delta_seconds), 0.0f, MAX_STEP);
-    time_ += dt;
+    // Reflections waver row by row, more towards the viewer.
+    const int w = matrix_width, h = matrix_height;
+    const int top = static_cast<int>(RainStreet::Ground * sy_);
+    for (int y = top; y < h; ++y) {
+        const float row = y / sy_;
+        const float closeness = (row - RainStreet::Ground) / (RainStreet::Size - RainStreet::Ground);
+        const float wave = std::sin(row * 2.3f + time_ * 1.9f) + 0.8f * std::sin(row * 0.9f - time_ * 1.3f);
+        const int shift = static_cast<int>(std::lround((0.35f + 1.5f * closeness) * wave * sx_));
+        const float gain = 1.0f + 0.14f * std::sin(row * 1.3f - time_ * 1.6f);
+        const RGB* src = &reflection_[static_cast<size_t>(y * w)];
+        RGB* dst = &buf_.at(0, y);
+        for (int x = 0; x < w; ++x) dst[x] = dst[x] + src[std::clamp(x + shift, 0, w - 1)] * gain;
+    }
+}
 
+void RainScene::draw_running_water()
+{
+    // A cloudburst runs along the kerb and down the road in bright, broken threads.
+    if (storm_ < 0.05f)
+        return;
+    const float flow = wind_->get() < 0 ? -1.0f : 1.0f;
+    for (int y = RainStreet::Kerb; y < RainStreet::Size; y += y < RainStreet::Kerb + 3 ? 1 : 2) {
+        const bool gutter = y < RainStreet::Kerb + 3;
+        const float closeness = static_cast<float>(y - RainStreet::Kerb) / (RainStreet::Size - RainStreet::Kerb);
+        const int threads = gutter ? 6 : 1;
+        for (int n = 0; n < threads; ++n) {
+            const float seed = hash(key(y, n + 7));
+            const float speed = gutter ? 0.11f + 0.04f * seed : 0.03f + 0.04f * closeness + 0.02f * seed;
+            const float at = fract(seed * 7.3f + time_ * speed * flow) * 164.0f - 18.0f;
+            const int length = static_cast<int>(gutter ? 6 + 9 * seed : 5 + 13 * closeness * (0.4f + seed));
+            const RGB color = rain_color(0.5f, 0.7f * light_at((at + length * 0.5f) * sx_, (RainStreet::Ground - 4) * sy_));
+            for (int i = 0; i < length; ++i) {
+                const float a = std::sin(Pi * (i + 0.5f) / length) * storm_ * (gutter ? 0.45f : 0.24f);
+                const int x = static_cast<int>(at) + i;
+                dot(x, y, color, a);
+            }
+        }
+    }
+}
+
+void RainScene::advance(Passer& p, float speed, float margin, float min_wait, float extra_wait, float dt)
+{
+    if (p.wait > 0) {
+        p.wait -= dt;
+        return;
+    }
+    p.x += p.dir * speed * dt;
+    if (p.x > -margin && p.x < RainStreet::Size + margin)
+        return;
+    p.dir = rnd() < 0.5f ? 1.0f : -1.0f;
+    p.x = p.dir > 0 ? -margin + 1 : RainStreet::Size + margin - 1;
+    p.look = (p.look + 1) % static_cast<int>(Umbrellas.size());
+    p.wait = min_wait + extra_wait * rnd();
+}
+
+void RainScene::draw_walker()
+{
+    if (walker_.wait > 0)
+        return;
+    const int cx = static_cast<int>(std::floor(walker_.x));
+    const int face = walker_.dir > 0 ? 1 : -1;
+    const RGB cloth = Umbrellas[static_cast<size_t>(walker_.look)];
+    const float step = fract(walker_.x * static_cast<float>(face) / STRIDE);
+    // The body rises over the standing leg and sinks when both feet are down.
+    const int bob = std::cos(2.0f * Tau * step) < -0.1f ? 1 : 0;
+    // The side towards the street lamp is lit.
+    const int lamp = walker_.x < RainStreet::LampX ? 1 : -1;
+
+    if (glass_drops_->get()) {
+        // Through the fogged pane only soft patches of colour are left.
+        const auto patch = [&](float x, float y, float rx, float ry, const RGB& c, float strength) {
+            for (int j = static_cast<int>(-ry * 1.6f); j <= static_cast<int>(ry * 1.6f); ++j)
+                for (int i = static_cast<int>(-rx * 1.6f); i <= static_cast<int>(rx * 1.6f); ++i) {
+                    const float d = (i * i) / (rx * rx) + (j * j) / (ry * ry);
+                    dot(static_cast<int>(x) + i, static_cast<int>(y) + j, c, strength * smoothstep(2.2f, 0.4f, d));
+                }
+        };
+        patch(static_cast<float>(cx), WALKER_FOOT + 9.0f, 6, 7, grade(cloth * 0.6f), 0.35f);
+        patch(static_cast<float>(cx), WALKER_FOOT - 7.0f, 4, 9, grade({30, 34, 60}), 0.85f);
+        patch(static_cast<float>(cx), WALKER_FOOT - 22.0f, 9, 5, grade(cloth), 0.9f);
+        return;
+    }
+
+    // Mist softens the figure, more towards the feet, but leaves the umbrella its colour.
+    const float fog = std::max(0.0f, fog_->get() - 0.2f);
+    const auto haze = [&](const RGB& c, int y) {
+        return fog > 0.0f ? lerp(c, {150, 146, 172}, fog * (0.10f + 0.40f * smoothstep(WALKER_FOOT - 20.0f, WALKER_FOOT + 4.0f, y))) : c;
+    };
+    // One pass paints the figure, the other its reflection on the road.
+    const auto figure = [&](auto&& put) {
+        const RGB coat{44, 50, 92}, boot{232, 176, 62}, skin{214, 156, 118}, hair{62, 38, 36};
+        for (int leg = 0; leg < 2; ++leg) {
+            // Half of the cycle a foot stands and drifts back under the body, then it swings forward.
+            const float p = fract(step + 0.5f * static_cast<float>(leg));
+            const float swing = std::max(0.0f, p * 2.0f - 1.0f);
+            const float offset = p < 0.5f ? STRIDE * 0.25f - STRIDE * p : STRIDE * (-0.25f + 0.5f * smoothstep(0.0f, 1.0f, swing));
+            const int lift = static_cast<int>(std::lround(2.0f * std::sin(Pi * swing)));
+            const float tone = leg == 0 ? 0.55f : 1.0f;  // the leg on the other side is darker
+            for (int j = 0; j <= 7; ++j) {
+                const float down = 1.0f - static_cast<float>(j) / 7.0f;
+                const float knee = lift * 0.8f * (1.0f - std::fabs(2.0f * down - 1.0f));
+                const int x = cx + face * static_cast<int>(std::lround(offset * down + knee));
+                const int y = WALKER_FOOT - j - (j < 4 ? lift : 0);
+                const RGB c = (j < 3 ? boot : RGB{104, 104, 150}) * tone;
+                put(x, y, c);
+                put(x - face, y, c * 0.8f);
+                if (j == 0)
+                    put(x + face, y, c);
+            }
+        }
+        for (int j = 7; j <= 14; ++j) {
+            const int half = j < 9 ? 3 : 2;
+            for (int i = -half; i <= half; ++i) put(cx + i, WALKER_FOOT - j - bob, i == lamp * half ? RGB{150, 108, 98} : coat);
+        }
+        for (int j = 15; j <= 18; ++j)
+            for (int i = -1; i <= 1; ++i) put(cx + i, WALKER_FOOT - j - bob, i == -face || j == 18 ? hair : skin);
+        for (int j = 10; j < 24; ++j) put(cx + face * 3, WALKER_FOOT - j - bob, {120, 104, 104});
+        put(cx + face * 2, WALKER_FOOT - 11 - bob, skin);
+        // The umbrella: a ribbed dome with a lit edge and a scalloped rim.
+        static constexpr std::array<int, 7> Half{10, 10, 9, 8, 7, 5, 2};
+        for (int j = 0; j < 7; ++j)
+            for (int i = -Half[static_cast<size_t>(j)]; i <= Half[static_cast<size_t>(j)]; ++i) {
+                if (j == 0 && (i + 10) % 5 == 2)
+                    continue;
+                const float across = static_cast<float>(i * lamp) / 10.0f;
+                float shade = 0.80f + 0.22f * across + 0.035f * j;
+                if (j < 6 && (i == Half[static_cast<size_t>(j)] / 2 || i == -Half[static_cast<size_t>(j)] / 2))
+                    shade *= 0.72f;
+                if (j == 0)
+                    shade *= 0.62f;
+                RGB c = cloth * shade;
+                if (i * lamp >= Half[static_cast<size_t>(j)] - 1 && j > 0)
+                    c = lerp(c, {255, 226, 186}, 0.55f);
+                put(cx + face + i, WALKER_FOOT - 20 - j - bob, c);
+            }
+        put(cx + face, WALKER_FOOT - 27 - bob, cloth);
+    };
+    figure([&](int x, int y, const RGB& c) {
+        const int down = WALKER_FOOT + 1 + (WALKER_FOOT - y) * 4 / 5;
+        const int wave = static_cast<int>(std::lround(1.1f * std::sin(down * 1.7f + time_ * 2.2f)));
+        dot(x + wave, down, grade(haze(c, down)), 0.36f);
+    });
+    figure([&](int x, int y, const RGB& c) { dot(x, y, grade(haze(c, y)), 1.0f); });
+}
+
+void RainScene::draw_car(float dt)
+{
+    if (storm_ < 0.5f)
+        return;
+    advance(car_, CAR_SPEED, 46.0f, 5.0f, 8.0f, dt);
+    if (car_.wait > 0)
+        return;
+    const int cx = static_cast<int>(std::floor(car_.x));
+    const int face = car_.dir > 0 ? 1 : -1;
+    const auto X = [&](int i) { return cx + face * i; };
+
+    // Headlights reach ahead through the rain and lie on the road.
+    for (int i = 0; i < 34; ++i) {
+        const float fade = (1.0f - i / 34.0f) * (1.0f - i / 34.0f);
+        const int half = 1 + i / 5;
+        for (int j = -half; j <= half + i / 6; ++j) {
+            const int x = X(19 + i), y = CAR_FOOT - 7 + j;
+            dot(x, y, grade({255, 230, 170}), 0.42f * fade * (1.0f - std::fabs(static_cast<float>(j)) / (half + i / 6 + 1.0f)));
+        }
+    }
+    const auto body = [&](auto&& put) {
+        const RGB paint{208, 156, 78}, low{146, 98, 58}, glass{66, 84, 122}, chrome{236, 224, 200}, dark{20, 20, 34};
+        for (int j = 3; j <= 9; ++j)
+            for (int i = -18 + (j > 7); i <= 18 - (j > 7) - (j == 9); ++i)
+                put(X(i), CAR_FOOT - j, j == 9 ? lerp(paint, chrome, 0.45f) : j < 5 ? low : paint);
+        for (int j = 10; j <= 16; ++j) {
+            const int in = (j - 10) * 2 / 3;
+            for (int i = -13 + in; i <= 9 - in; ++i) {
+                const bool frame = j == 16 || i <= -12 + in || i >= 8 - in || i == -2;
+                put(X(i), CAR_FOOT - j,
+                    frame ? (j == 16 ? lerp(paint, chrome, 0.35f) : paint) : lerp(glass, {180, 150, 130}, j > 13 ? 0.45f : 0.1f));
+            }
+        }
+        for (const int wheel : {-11, 11})
+            for (int j = 0; j < 7; ++j)
+                for (int i = -3; i <= 3; ++i) {
+                    const int d = i * i + (j - 3) * (j - 3);
+                    if (d <= 11)
+                        put(X(wheel + i), CAR_FOOT - j, d <= 2 ? chrome * 0.7f : dark);
+                }
+        for (int j = 6; j <= 7; ++j) {
+            put(X(18), CAR_FOOT - j, {255, 246, 212});
+            put(X(17), CAR_FOOT - j, {255, 236, 180});
+            put(X(-18), CAR_FOOT - j, {255, 50, 36});
+        }
+        for (int i = -18; i <= 18; ++i) put(X(i), CAR_FOOT - 5, chrome * 0.62f);
+    };
+    body([&](int x, int y, const RGB& c) {
+        const int down = CAR_FOOT + 1 + (CAR_FOOT - y);
+        dot(x + static_cast<int>(std::lround(std::sin(down * 1.9f + time_ * 3.0f))), down, grade(c), 0.32f);
+    });
+    body([&](int x, int y, const RGB& c) { dot(x, y, grade(c), 1.0f); });
+
+    // Water thrown up behind the wheels.
+    for (const int wheel : {-11, 11})
+        for (int n = 0; n < 2; ++n)
+            if (droplets_.size() < 240 && rnd() < dt * 26.0f)
+                droplets_.push_back({(X(wheel) - face * 4.0f) * sx_, (CAR_FOOT - 1.0f) * sy_, -face * (14.0f + 30.0f * rnd()) * sx_,
+                                     -(22.0f + 34.0f * rnd()) * sy_, DROPLET_LIFE, 0.9f});
+}
+
+void RainScene::draw_eaves()
+{
+    // Water drips off the awnings; in a cloudburst it falls as a curtain.
+    const int step = storm_ > 0.5f ? 2 : 7;
+    const float rate = storm_ > 0.5f ? 2.1f : 0.75f;
+    for (const auto& e : RainStreet::Eaves)
+        for (int x = e.x0 + 1; x <= e.x1; x += step) {
+            const float seed = hash(key(x, e.y));
+            const float t = fract(time_ * rate * (0.8f + 0.4f * seed) + seed);
+            const float fall = t * t * (RainStreet::Ground - e.y);
+            const int length = storm_ > 0.5f ? 3 : 2;
+            for (int j = 0; j < length; ++j)
+                if (fall - j >= 0)
+                    dot(x, e.y + static_cast<int>(fall) - j, grade({214, 224, 240}), (0.62f - 0.18f * j) * std::min(1.0f, t * 5.0f));
+        }
+    if (storm_ < 0.5f)
+        return;
+    // Gutter pipes between the houses gush onto the pavement.
+    for (const int x : {36, 100}) {
+        for (int y = 64; y < RainStreet::Ground; ++y) {
+            const float n = hash(key(y - static_cast<int>(time_ * 60.0f), x));
+            dot(x, y, grade({186, 206, 236}), 0.35f + 0.45f * n);
+        }
+        for (int n = 0; n < 9; ++n) {
+            const float t = fract(time_ * 1.9f + n * 0.37f);
+            const float side = (hash(key(n, x)) - 0.5f) * 13.0f;
+            dot(x + static_cast<int>(std::lround(side * t)), RainStreet::Ground - static_cast<int>(std::lround(14.0f * t * (1.0f - t))),
+                grade({220, 230, 246}), 0.75f * (1.0f - t));
+        }
+    }
+}
+
+void RainScene::draw_mist()
+{
+    // Two sheets of mist drift past each other, thickest over the road.
+    const float fog = fog_->get();
+    if (fog < 0.25f)
+        return;
+    const int w = matrix_width, h = matrix_height;
+    const RGB cool = grade({150, 148, 176}), warm = grade({255, 206, 156});
+    // Mist is soft: one value per 2 × 2 pixels looks the same and costs a quarter.
+    const int step = render_quality_scale() < 0.8f ? 3 : 2;
+    const float near_drift = time_ * 4.2f, far_drift = time_ * -1.7f + 90.0f;
+    const int a0 = static_cast<int>(std::floor(near_drift)), b0 = static_cast<int>(std::floor(far_drift));
+    const float af = near_drift - a0, bf = far_drift - b0;
+    for (int y = 0; y < h; y += step) {
+        const float row = y / sy_;
+        const float low = smoothstep(52.0f, 88.0f, row) * smoothstep(134.0f, 100.0f, row);
+        const float high = smoothstep(46.0f, 0.0f, row);
+        const float ka = fog * (0.62f * low + 0.10f), kb = fog * (0.40f * high + 0.30f * low + 0.08f);
+        const float* a = &mist_[static_cast<size_t>((static_cast<int>(row * 0.55f) % MistH) * MistW)];
+        const float* b = &mist_[static_cast<size_t>((static_cast<int>(row * 0.4f + 23.0f) % MistH) * MistW)];
+        for (int x = 0; x < w; x += step) {
+            const int i = static_cast<int>(x / sx_);
+            const float na = a[(i - a0) & (MistW - 1)] + (a[(i - a0 - 1) & (MistW - 1)] - a[(i - a0) & (MistW - 1)]) * af;
+            const float nb = b[(i - b0) & (MistW - 1)] + (b[(i - b0 - 1) & (MistW - 1)] - b[(i - b0) & (MistW - 1)]) * bf;
+            const float amount = std::min(0.8f, ka * na + kb * nb);
+            const RGB c = lerp(cool, warm, 0.75f * light_[static_cast<size_t>(y * w + x)]);
+            const RGB veil = c * amount;
+            const float keep = 1.0f - amount;
+            for (int j = 0; j < step; ++j)
+                for (int k = 0; k < step; ++k)
+                    if (buf_.inside(x + k, y + j)) {
+                        RGB& p = buf_.at(x + k, y + j);
+                        p = p * keep + veil;
+                    }
+        }
+    }
+}
+
+void RainScene::draw_rain(float dt)
+{
     const size_t wanted = static_cast<size_t>(std::max(1.0f, density_->get() * (0.55f + 0.45f * render_quality_scale())));
     if (drops_.size() != wanted) {
         const size_t old = drops_.size();
         drops_.resize(wanted);
         for (size_t i = old; i < drops_.size(); ++i) spawn(drops_[i], true);
     }
-
-    std::copy(backdrop_.begin(), backdrop_.end(), buf_.px.begin());
-
+    const bool pane = glass_drops_->get();
     const float speed = speed_->get();
     // Now and then a gust leans the rain further for a few seconds.
-    const float gust = std::pow(0.5f + 0.5f * std::sin(time_ * 0.21f), 6.0f);
-    const float slant = wind_->get() * 0.35f * (1.0f + 0.8f * gust);
+    const float swell = 0.5f + 0.5f * std::sin(time_ * 0.21f);
+    const float slant = wind_->get() * 0.35f * (1.0f + 0.8f * swell * swell * swell * swell);
     // Streaks grow with speed, like a camera shutter would smear them.
-    const float smear = std::max(0.85f, std::sqrt(speed));
-    // Dense rain would sparkle all over the puddle; let only the nearest drops splash.
-    const float splash_depth = std::clamp(0.3f + (static_cast<float>(drops_.size()) - 120.0f) / 500.0f, 0.3f, 0.78f);
-
-    // Dim looks draw the rain a little longer and brighter, so it shows outside the lamp light too.
-    const float rain_gain = look_palette_->get().get() != Ambiance::Palette::ORIGINAL ? 1.4f : 1.0f;
-    int splashes_this_frame = 0;  // staggers impacts so the ground never sparkles all at once
+    const float smear = std::max(0.85f, std::sqrt(speed)) * sy_;
+    // Dense rain would sparkle all over the road; let only the nearest drops splash.
+    const float splash_depth = 0.12f + 0.46f * storm_;
+    const int most = 1;
+    int splashes_this_frame = 0;
+    const std::array<RGB, 2> cold{rain_color(0, 0), rain_color(1, 0)}, warm{rain_color(0, 1), rain_color(1, 1)};
     for (auto& d : drops_) {
-        const float v = FALL_SPEED * speed * (0.45f + 0.8f * d.z);
+        const float v = FALL_SPEED * sy_ * speed * (0.45f + 0.8f * d.z);
         d.y += v * dt;
         d.x += v * slant * dt;
         const float gy = ground_y(d.z);
         if (d.y >= gy) {
-            if (splashes_->get() && d.z > splash_depth && splashes_this_frame++ < 2 && d.x >= 0 && d.x < matrix_width) {
-                const int n = d.z > 0.7f ? 3 : 2;
+            if (!pane && splashes_->get() && d.z > splash_depth && splashes_this_frame++ < most && d.x >= 0 && d.x < matrix_width &&
+                droplets_.size() < 240 && ripples_.size() < 120) {
+                const int n = d.z > 0.6f ? 4 : 2;
                 for (int i = 0; i < n; ++i) {
                     const float side = (i % 2 ? 1.0f : -1.0f) * (0.4f + rnd() * 0.6f);
                     // Droplets jump up more than sideways, so a splash reads as a small crown.
-                    droplets_.push_back({d.x, gy - 0.5f, side * (8.0f + 12.0f * d.z) + v * slant * 0.3f,
-                                         -(30.0f + 32.0f * d.z) * (0.6f + rnd() * 0.5f), DROPLET_LIFE, d.z});
+                    droplets_.push_back({d.x, gy - 0.5f, side * (8.0f + 14.0f * d.z) * sx_ + v * slant * 0.3f,
+                                         -(26.0f + 34.0f * d.z) * (0.6f + rnd() * 0.5f) * sy_, DROPLET_LIFE, d.z});
                 }
                 ripples_.push_back({d.x, gy, 0.0f, d.z});
             }
             spawn(d, false);
             continue;
         }
-
-        // Streak: bright head, tail fading upwards, drawn with sub-pixel splats.
-        // Far rain stays short and faint; only near drops draw long streaks.
-        const float length = (1.5f + 12.0f * d.z * d.z) * smear * rain_gain;
-        const float brightness = 0.12f + 0.68f * d.z * d.z + 0.1f * d.z;
         const float lit = light_at(d.x, d.y);
-        const RGB head = tint(0.55f + 0.45f * d.z, brightness * (0.75f - 0.35f * lit) * rain_gain) + lamp_ * (lit * (0.30f + 0.5f * d.z));
-        const int samples = std::max(2, static_cast<int>(length * 1.6f));
+        const RGB color = lerp(lerp(cold[0], cold[1], d.z), lerp(warm[0], warm[1], d.z), lit);
+        const float length = (2.5f + 4.0f * storm_ + 12.0f * d.z * d.z) * smear;
+        if (pane) {
+            // Out of focus behind the glass: short, wide and faint.
+            const float gain = 0.05f + 0.07f * d.z + 0.10f * lit;
+            for (int j = 0; j < static_cast<int>(length * 0.7f); ++j)
+                for (int i = -1; i <= 1; ++i)
+                    buf_.add(static_cast<int>(d.x) + i, static_cast<int>(d.y) - j, color * (i ? gain * 0.5f : gain));
+            continue;
+        }
+        // Streak: bright head, tail fading upwards. Rain in the lamp light stands out.
+        const float brightness = (0.16f + 0.16f * storm_ + 0.42f * d.z) * (1.0f + 0.9f * lit);
+        const int samples = std::max(2, static_cast<int>(length * 1.2f));
+        const float inv = 1.0f / static_cast<float>(samples - 1);
         for (int i = 0; i < samples; ++i) {
-            const float t = static_cast<float>(i) / static_cast<float>(samples - 1);
+            const float t = static_cast<float>(i) * inv;
             const float y = d.y - t * length;
-            if (y < 0 || y >= gy)
-                continue;
-            const float fade = (1.0f - t) * (1.0f - t);
-            buf_.splat(d.x - t * length * slant - 0.5f, y - 0.5f, head * fade);
+            if (y < 0)
+                break;
+            buf_.splat(d.x - t * length * slant - 0.5f, y - 0.5f, color * (brightness * (1.0f - t) * (1.0f - 0.4f * t)));
         }
     }
+}
 
-    const float top_of_puddle = matrix_height * PUDDLE_TOP;
-    // Dim looks would lose their splashes against the lit puddle; lift them a little.
-    const float splash_gain = look_palette_->get().get() != Ambiance::Palette::ORIGINAL ? 1.2f : 1.0f;
-    for (auto it = droplets_.begin(); it != droplets_.end();) {
-        it->life -= dt;
-        if (it->life <= 0) {
-            it = droplets_.erase(it);
+void RainScene::draw_splashes(float dt)
+{
+    const float near_ground = (RainStreet::Ground - 1) * sy_;
+    for (auto& d : droplets_) {
+        d.life -= dt;
+        if (d.life <= 0)
             continue;
-        }
-        it->vy += GRAVITY * dt;
-        it->x += it->vx * dt;
-        it->y += it->vy * dt;
+        d.vy += GRAVITY * sy_ * dt;
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
         // Fade in over the first frames so a splash spreads instead of flashing.
-        const float a = it->life / DROPLET_LIFE * std::min(1.0f, (DROPLET_LIFE - it->life) / 0.08f);
-        const float lit = std::max(light_at(it->x, top_of_puddle - 1.0f), 0.0f);
-        buf_.splat(it->x - 0.5f, it->y - 0.5f, (tint(0.75f, 0.22f + 0.3f * it->z) + lamp_ * (0.45f * lit)) * (a * splash_gain));
-        ++it;
+        const float a = d.life / DROPLET_LIFE * std::min(1.0f, (DROPLET_LIFE - d.life) / 0.08f);
+        buf_.splat(d.x - 0.5f, d.y - 0.5f,
+                   rain_color(d.z, light_at(d.x, near_ground)) * (a * (0.42f + 0.4f * d.z) * (1.0f - 0.4f * storm_)));
     }
+    std::erase_if(droplets_, [](const Droplet& d) { return d.life <= 0; });
 
-    for (auto it = ripples_.begin(); it != ripples_.end();) {
-        it->age += dt;
-        if (it->age >= RIPPLE_LIFE) {
-            it = ripples_.erase(it);
+    // Ripples: flat rings that widen and fade.
+    static const std::array<std::pair<float, float>, 24> Circle = [] {
+        std::array<std::pair<float, float>, 24> c{};
+        for (size_t i = 0; i < c.size(); ++i) c[i] = {std::cos(Tau * i / c.size()), std::sin(Tau * i / c.size())};
+        return c;
+    }();
+    // A cloudburst leaves wide, slow rings instead of a sparkle of small ones.
+    const float ripple_life = RIPPLE_LIFE * (1.0f + 0.8f * storm_);
+    for (auto& r : ripples_) {
+        r.age += dt;
+        const float k = r.age / ripple_life;
+        if (k >= 1.0f)
+            continue;
+        const float rx = (1.0f + k * (3.0f + 5.0f * r.z)) * sx_, ry = rx * (0.24f + 0.12f * r.z);
+        const RGB c = rain_color(r.z, light_at(r.x, near_ground)) * ((1.0f - k) * (1.0f - k) * (0.10f + 0.16f * r.z));
+        for (const auto& [ux, uy] : Circle) buf_.splat(r.x + ux * rx - 0.5f, r.y + uy * ry - 0.5f, c);
+    }
+    std::erase_if(ripples_, [ripple_life](const Ripple& r) { return r.age >= ripple_life; });
+}
+
+void RainScene::respawn_bead(Bead& b)
+{
+    b = {rnd() * RainStreet::Size, rnd() * (RainStreet::Size - 6.0f), 0.6f + 0.5f * rnd(), 2.5f + 2.0f * rnd(), Tau * rnd()};
+    // Some drops are round, others hang long or lean where they met the glass.
+    b.tall = 0.85f + 0.95f * rnd() * rnd() + 0.15f * rnd();
+    b.lean = (rnd() - 0.5f) * 0.9f;
+}
+
+void RainScene::move_beads(float dt)
+{
+    for (auto& c : clear_) c = std::max(0.0f, c - dt / FOG_RETURN);
+    const float rate = speed_->get() / 0.55f;
+    for (auto& b : beads_) {
+        if (!b.running) {
+            // Rain and smaller drops feed it until its weight tears it loose.
+            b.r += dt * rate * (0.085f + 0.05f * std::sin(b.sway));
+            // Heavy drops creep before they let go.
+            b.y += dt * rate * 1.6f * smoothstep(0.55f, 1.0f, b.r / b.limit);
+            b.running = b.r > b.limit;
             continue;
         }
-        const float k = it->age / RIPPLE_LIFE;
-        const float rx = 1.0f + k * (5.0f + 7.0f * it->z);
-        const float ry = rx * (0.22f + 0.12f * it->z);  // flattened by perspective
-        const float lit = light_at(it->x, top_of_puddle - 1.0f);
-        const RGB c =
-            (tint(0.7f, 0.2f + 0.3f * it->z) + lamp_ * (0.6f * lit)) * ((1.0f - k) * (1.0f - k) * (splash_gain > 1.0f ? 0.8f : 1.0f));
-        const int points = std::max(8, static_cast<int>(rx * 5.0f));
-        for (int i = 0; i < points; ++i) {
-            const float a = Tau * static_cast<float>(i) / static_cast<float>(points);
-            buf_.splat(it->x + std::cos(a) * rx - 0.5f, it->y + std::sin(a) * ry - 0.5f, c * (9.0f / static_cast<float>(points)));
+        // Drops run in fits and starts and never quite straight.
+        b.sway += dt * 2.6f;
+        const float pull = 0.35f + 0.65f * smoothstep(-0.6f, 0.7f, std::sin(b.sway * 1.3f));
+        const float step = (6.0f + 7.0f * b.r) * pull * rate * dt;
+        const float from = b.y;
+        b.y += step;
+        b.x += std::sin(b.sway * 0.8f + b.limit * 9.0f) * step * 0.16f;
+        b.r -= step * 0.011f;
+        const float half = std::max(0.6f, b.r * 0.62f) * sx_;
+        for (int y = std::max(0, static_cast<int>(from * sy_)); y <= std::min(matrix_height - 1, static_cast<int>(b.y * sy_)); ++y)
+            for (int x = static_cast<int>(std::floor(b.x * sx_ - half)); x <= static_cast<int>(std::floor(b.x * sx_ + half)); ++x)
+                if (x >= 0 && x < matrix_width)
+                    clear_[static_cast<size_t>(y * matrix_width + x)] = 1.0f;
+        for (auto& o : beads_) {
+            if (&o == &b || o.running)
+                continue;
+            const float dx = o.x - b.x, dy = o.y - b.y, touch = o.r + b.r * 0.9f;
+            if (dx * dx + dy * dy > touch * touch)
+                continue;
+            b.r = std::min(5.0f, std::cbrt(b.r * b.r * b.r + o.r * o.r * o.r));
+            respawn_bead(o);
+            if (rnd() < 0.4f) {  // a crumb of water stays behind on the track
+                o.x = b.x + rnd() - 0.5f;
+                o.y = b.y - b.r * 2.6f - 3.0f * rnd();
+            }
         }
-        ++it;
-    }
-
-    if (look_palette_->get().get() != Ambiance::Palette::ORIGINAL) {
-        // The lamp's reflection on the wet street breaks into short shimmering dashes.
-        const float lx = matrix_width * LAMP_X;
-        for (int y = static_cast<int>(top_of_puddle) + 1; y < matrix_height; y += 2) {
-            const float nearness = (y - top_of_puddle) / (matrix_height - top_of_puddle);
-            const float n = hash(static_cast<uint32_t>(y) * 2654435761u ^ static_cast<uint32_t>(time_ * 5.0f));
-            const float shift =
-                (hash(static_cast<uint32_t>(y) * 40503u ^ static_cast<uint32_t>(time_ * 3.0f)) - 0.5f) * (1.0f + 3.0f * nearness);
-            const float half = 0.8f + 2.2f * nearness * n;
-            for (float x = lx + shift - half; x <= lx + shift + half; x += 0.5f)
-                buf_.splat(x - 0.5f, y - 0.5f, lamp_ * (0.05f * (0.4f + 0.6f * n) * (1.0f - 0.4f * nearness)));
+        if (b.r < 1.5f) {
+            b.running = false;
+            b.limit = 2.5f + 2.0f * rnd();
         }
+        if (b.y > RainStreet::Size + 6.0f)
+            respawn_bead(b);
     }
+}
 
-    if (glass_drops_->get())
-        draw_beads(dt);
+void RainScene::draw_pane(float dt)
+{
+    move_beads(dt);
+    const int w = matrix_width, h = matrix_height;
+    const float k = std::min(sx_, sy_);
+    const RGB glint = grade({236, 244, 255});
+    for (const auto& b : beads_) {
+        const float cx = b.x * sx_, cy = b.y * sy_;
+        const float rx = std::max(0.7f, b.r * k), ry = rx * (b.running ? std::max(1.45f, b.tall) : b.tall);
+        const float narrow = b.running ? 0.45f : 0.22f, lean = b.running ? b.lean * 0.3f : b.lean;
+        const float side = rx * (1.0f + std::fabs(lean));
+        for (int y = std::max(0, static_cast<int>(cy - ry - 1)); y <= std::min(h - 1, static_cast<int>(cy + ry + 1)); ++y)
+            for (int x = std::max(0, static_cast<int>(cx - side - 1)); x <= std::min(w - 1, static_cast<int>(cx + side + 1)); ++x) {
+                const float ey = (y + 0.5f - cy) / ry;
+                const float ex = ((x + 0.5f - cx) / rx - lean * ey) / (1.0f - narrow * std::max(0.0f, -ey));  // narrower at the top
+                const float d = len(ex, ey);
+                const float cover = std::clamp((1.0f - d) * rx + 0.6f, 0.0f, 1.0f);
+                if (cover <= 0)
+                    continue;
+                // A drop is a tiny wide-angle lens: the whole street, upside down.
+                // It reads the blurred street, so the tiny picture stays smooth.
+                const int ix = std::clamp(static_cast<int>(cx - ex * 16.0f * sx_), 0, w - 1);
+                const int iy = std::clamp(static_cast<int>((64.0f - ey * 30.0f) * sy_), 0, h - 1);
+                const RGB seen = blurred_[static_cast<size_t>(iy * w + ix)] * 1.35f;
+                // Dark towards the top edge, bright where it gathers the sky at the bottom.
+                const float shade = 0.95f - 0.60f * smoothstep(0.0f, 0.95f, -ey) + 0.35f * smoothstep(0.2f, 1.0f, ey);
+                RGB c = seen * shade + glint * (0.03f + 0.30f * smoothstep(0.35f, 1.0f, ey));
+                buf_.mix(x, y, c, cover);
+            }
+        if (b.r > 1.3f)
+            buf_.mix(static_cast<int>(cx - rx * 0.35f), static_cast<int>(cy - ry * 0.4f), glint, 0.8f);
+    }
+}
+
+bool RainScene::render(rgb_matrix::FrameCanvas* canvas)
+{
+    const float dt = std::clamp(static_cast<float>(frame_context().delta_seconds), 0.0f, MAX_STEP);
+    time_ += dt;
+    advance(walker_, WALK_SPEED, 12.0f, 3.0f, 6.0f, dt);
+
+    if (glass_drops_->get()) {
+        std::copy(blurred_.begin(), blurred_.end(), buf_.px.begin());
+        draw_rain(dt);
+        for (size_t i = 0; i < clear_.size(); ++i)
+            if (clear_[i] > 0.0f)
+                buf_.px[i] = lerp(buf_.px[i], backdrop_[i], 0.85f * std::min(1.0f, clear_[i] * 1.6f));
+        draw_walker();
+        draw_pane(dt);
+        for (const auto& [i, c] : frame_) buf_.px[i] = c;
+    }
+    else {
+        std::copy(backdrop_.begin(), backdrop_.end(), buf_.px.begin());
+        draw_ground();
+        draw_running_water();
+        draw_mist();
+        draw_walker();
+        draw_eaves();
+        draw_car(dt);
+        draw_rain(dt);
+        draw_splashes(dt);
+    }
 
     buf_.blit(canvas);
     wait_until_next_frame();
     return true;
-}
-
-void RainScene::spawn_bead(Bead& b, bool anywhere)
-{
-    b.x = 3.0f + rnd() * (matrix_width - 6.0f);
-    b.y = anywhere ? rnd() * matrix_height : -4.0f - rnd() * 40.0f;
-    b.r = (1.3f + rnd() * rnd() * 2.6f) * static_cast<float>(matrix_height) / 64.0f;
-    b.stretch = 1.0f + rnd() * 0.3f;  // drops on glass hang slightly taller than wide
-    b.speed = (4.0f + rnd() * 6.0f) * static_cast<float>(matrix_height) / 64.0f;
-    b.pause = rnd() * 1.0f;
-}
-
-void RainScene::draw_beads(float dt)
-{
-    for (auto& b : beads_) {
-        // Drops on glass stick, then slide on: stop-and-go at their own pace.
-        if (b.pause > 0) {
-            b.pause -= dt;
-        }
-        else {
-            b.y += b.speed * dt;
-            if (rnd() < dt * 0.12f)
-                b.pause = 0.4f + rnd() * 1.2f;
-        }
-        if (b.y - b.r > matrix_height + 2)
-            spawn_bead(b, false);
-        // A broken wet track above the drop, then the drop as a small lens: it shows the street
-        // behind it upside down, catches the lamp as a crescent on the lamp side and has a soft
-        // shadow edge only on the far side.
-        const int track = static_cast<int>(b.r * 5.0f);
-        for (int i = 1; i < track; ++i) {
-            if (hash(static_cast<uint32_t>(i) * 2246822519u ^ static_cast<uint32_t>(b.x * 131.0f)) < 0.35f)
-                continue;
-            buf_.splat(b.x - 0.5f, b.y - b.r * b.stretch - i - 0.5f,
-                       tint(0.8f, 0.08f * (1.0f - static_cast<float>(i) / static_cast<float>(track))));
-        }
-        float to_lamp_x = matrix_width * LAMP_X - b.x, to_lamp_y = matrix_height * LAMP_Y - b.y;
-        const float to_lamp = std::max(0.001f, len(to_lamp_x, to_lamp_y));
-        to_lamp_x /= to_lamp;
-        to_lamp_y /= to_lamp;
-        const float ry = b.r * b.stretch;
-        const int reach_x = static_cast<int>(std::ceil(b.r + 1.5f)), reach_y = static_cast<int>(std::ceil(ry + 1.5f));
-        for (int y = static_cast<int>(b.y) - reach_y; y <= static_cast<int>(b.y) + reach_y; ++y)
-            for (int x = static_cast<int>(b.x) - reach_x; x <= static_cast<int>(b.x) + reach_x; ++x) {
-                if (x < 0 || y < 0 || x >= matrix_width || y >= matrix_height)
-                    continue;
-                const float ex = (x + 0.5f - b.x) / b.r, ey = (y + 0.5f - b.y) / ry;
-                const float d = len(ex, ey);
-                if (d > 1.6f)
-                    continue;
-                const float facing = (ex * to_lamp_x + ey * to_lamp_y) / std::max(d, 0.001f);  // +1 lamp side
-                auto& p = buf_.at(x, y);
-                const float edge = std::exp(-(d - 1.0f) * (d - 1.0f) * 8.0f);
-                p = p * (1.0f - 0.4f * edge * std::max(0.0f, -facing));
-                const float inside = smoothstep(1.1f, 0.6f, d);
-                const int sx = std::clamp(static_cast<int>(b.x - ex * b.r * 2.2f), 0, matrix_width - 1);
-                const int sy = std::clamp(static_cast<int>(b.y - ey * ry * 2.2f), 0, matrix_height - 1);
-                const RGB behind = backdrop_[static_cast<size_t>(sy * matrix_width + sx)];
-                const float crescent = smoothstep(0.55f, 0.9f, d) * smoothstep(1.1f, 0.95f, d) * smoothstep(0.2f, 0.8f, facing);
-                p = p + (behind * 1.2f + tint(0.75f, 0.12f)) * inside + (lamp_ * 0.45f + tint(1.0f, 0.25f)) * crescent;
-            }
-    }
 }
 
 Scenes::SceneDescriptor RainScene::get_descriptor() const
@@ -412,18 +751,18 @@ Scenes::SceneDescriptor RainScene::get_descriptor() const
     d.performance_cost = 0.30f;
     d.variants = {
         {"mist",
-         "Light rain",
-         "Sparse, slow drops with soft splashes",
-         {{"density", 70}, {"speed", 0.7f}, {"wind", 0.08f}},
+         "Misty evening",
+         "Light rain and soft layers of fog between the houses",
+         {{"density", 70}, {"speed", 0.7f}, {"wind", 0.08f}, {"fog", 0.85f}},
          {"calm", "flow"},
          0.24f,
          0.44f,
          0.10f,
-         0.22f},
+         0.26f},
         {"downpour",
          "Downpour",
-         "Dense, fast rain driven by the wind",
-         {{"density", 330}, {"speed", 1.6f}, {"wind", 0.4f}},
+         "A cloudburst: splashes, streaming gutters and cars throwing up spray",
+         {{"density", 330}, {"speed", 1.6f}, {"wind", 0.4f}, {"fog", 0.12f}},
          {"dense", "energetic"},
          0.62f,
          0.84f,
@@ -431,13 +770,13 @@ Scenes::SceneDescriptor RainScene::get_descriptor() const
          0.40f},
         {"window",
          "Rainy window",
-         "Slow blue rain with a compact, low-brightness palette",
+         "The street seen through a fogged window, with drops that gather and run",
          {{"look_palette", "RAIN"}, {"look_brightness", 0.55f}, {"density", 90}, {"speed", 0.55f}, {"wind", 0.12f}, {"glass_drops", true}},
          {"calm", "rain", "blue"},
          0.22f,
          0.32f,
          0.0f,
-         0.22f},
+         0.26f},
     };
     Scenes::set_off_by_default(d, {"downpour", "window"});
     return d;
