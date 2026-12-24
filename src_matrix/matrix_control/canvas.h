@@ -3,15 +3,12 @@
 #include <atomic>
 #include <functional>
 #include <memory>
-#include <optional>
 
-#include "AutomaticDirector.h"
 #include "FrameSink.h"
 #include "MatrixPresenter.h"
+#include "Programme.h"
 #include "SceneRenderer.h"
-#include "SceneScheduler.h"
 #include "TransitionEngine.h"
-#include "TransitionPlanner.h"
 #include "led-matrix.h"
 #include "shared/common/timesource/TimeSource.h"
 #include "shared/matrix/Scene.h"
@@ -41,7 +38,10 @@ public:
     /// The next scene appears with the startup animation.
     void arm_startup() { frame_sink_.arm_wake(PowerAnimation::Kind::Boot); }
     void fade_out() { frame_sink_.fade_out(); }
+    /// Plays the configured mode (or `pinned_scene`) until playback restarts or stops.
     void run(std::shared_ptr<Scenes::Scene> pinned_scene = nullptr);
+    /// Plays `programme`: picks its next scene, renders it, runs the transition.
+    void run(Programme& programme);
 
 private:
     RGBMatrixBase *matrix_;
@@ -60,18 +60,11 @@ private:
     std::function<void(std::shared_ptr<Scenes::Scene>)> set_curr_scene_fn_;
     std::function<void(const std::string &)> broadcast_fn_;
 
-    SceneScheduler scheduler_;
-    AutomaticDirector automatic_director_;
-    std::uint64_t automatic_director_generation_ = 0;
-    std::optional<std::uint64_t> automatic_preferences_version_;
-    TransitionPlanner transition_planner_;
-    std::vector<std::shared_ptr<Scenes::Scene>> automatic_scenes_;
-    std::shared_ptr<ConfigData::Preset> automatic_preset_;
+    AutomaticProgramme automatic_;
 
-    void ensure_automatic_catalog();
-    void sync_director_seed();
-    void sync_automatic_preferences();
-    void prepare_automatic_scenes(const RuntimeInputs::Snapshot &runtime_inputs);
+    void prepare(const std::shared_ptr<Scenes::Scene>& scene);
+    void show_fallback(tmillis_t wait_ms);
+    void hand_off(Programme& programme, const std::shared_ptr<Scenes::Scene>& scene, const std::shared_ptr<Scenes::Scene>& next_scene);
     /// Every frame, scene or transition, reaches the panel through this sink.
     FrameSink frame_sink_;
     /// One owner of the desktop render session across scene and transition phases.

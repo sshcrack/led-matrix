@@ -45,7 +45,7 @@ A variant is a curated look: `Scenes::SceneVariant{id, label, description, prope
 
 - Add variants when the scene has distinct looks worth picking in presets (calm/vivid, music, palettes). Example: `ReactionDiffusionScene::get_descriptor()`.
 - `automatic_default = false`, or `Scenes::set_off_by_default(d, {"id", …})`, keeps a look out of Automatic Mode unless the user opts it in: use it for extreme, heavy or near-duplicate looks.
-- How Automatic Mode plays them (`CanvasCoordinator::ensure_automatic_catalog`): a scene without variants plays its default properties; a scene with variants plays only its variants, unless it carries `environment-adaptive`, which adds the real-world-following default look ("Follows the real world" in the web UI) next to the variants.
+- How Automatic Mode plays them (`AutomaticProgramme::ensure_catalog`): a scene without variants plays its default properties; a scene with variants plays only its variants, unless it carries `environment-adaptive`, which adds the real-world-following default look ("Follows the real world" in the web UI) next to the variants.
 - Environment scenes get their fixed looks (`night`, `rain`, `winter`, …) from `SceneEnvironment::add_variants(d, extra)` (section 4); these are off in Automatic Mode by default and the call adds `environment-adaptive`.
 - Render one look with `preview_gen --scenes name/variant` (output `name--variant`); list all with `preview_gen --dump-manifest --manifest-out /tmp/scenes.json`.
 
