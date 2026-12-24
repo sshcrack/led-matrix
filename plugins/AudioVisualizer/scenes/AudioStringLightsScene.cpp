@@ -1,4 +1,5 @@
 #include "GenreVistaScenes.h"
+#include "kit/GenreVistaKit.h"
 #include "kit/SceneryKit.h"
 
 namespace Scenes {
@@ -164,6 +165,7 @@ void AudioStringLightsScene::paint_tree()
                                                    {123.0f, 48.0f, 7.0f},
                                                    {109.0f, 41.0f, 7.0f}}};
     static constexpr std::array<RGB, 5> Leaf{RGB{26, 48, 44}, RGB{40, 76, 52}, RGB{66, 108, 60}, RGB{104, 146, 72}, RGB{156, 186, 92}};
+    std::vector<uint8_t> leaves(Pixels, 0);
     for (const auto& c : Clumps)
         for (int y = static_cast<int>(c.y - c.r - 2); y <= static_cast<int>(c.y + c.r + 2); ++y)
             for (int x = static_cast<int>(c.x - c.r - 2); x <= static_cast<int>(c.x + c.r + 2); ++x) {
@@ -172,11 +174,21 @@ void AudioStringLightsScene::paint_tree()
                 const float d = len(dx, dy) + (rough - 0.5f) * 0.5f;
                 if (d > 1.0f)
                     continue;
+                if (x >= 0 && y >= 0 && x < Side && y < Side)
+                    leaves[index(x, y)] = 1;
                 const float v = 0.34f + 0.26f * dy - 0.22f * dx + (rough - 0.5f) * 0.9f;
                 put(x, y,
                     hash(static_cast<std::uint32_t>(x * 53 + y * 977)) > 0.988f && dy > 0.0f ? RGB{230, 70, 60} : tone(Leaf, v, x, y, 0.5f),
                     0.34f);
             }
+    // Leaves the breeze can move: the crown and the hedge.
+    flutter_.clear();
+    for (int y = 0; y < LawnY; ++y)
+        for (int x = 42; x + 1 < Side; ++x)
+            if ((leaves[index(x, y)] && leaves[index(x + 1, y)]) || (y > 74 && x < 103))
+                flutter_.push_back({static_cast<uint16_t>(index(x, y)),
+                                    static_cast<float>(x) * 0.017f - static_cast<float>(y) * 0.023f +
+                                        0.55f * noise(static_cast<float>(x) * 0.30f, static_cast<float>(y) * 0.30f, 63)});
 }
 
 void AudioStringLightsScene::paint_terrace()
@@ -445,8 +457,41 @@ bool AudioStringLightsScene::render(rgb_matrix::FrameCanvas* canvas)
         art_.px[i] = {b.r + a.r * k * tint.r, b.g + a.g * k * tint.g, b.b + a.b * k * tint.b};
     }
 
-    // Lantern on the table: a small flame that breathes, never flashes.
-    const float flame = 0.86f + 0.08f * std::sin(time_ * 5.3f) + 0.06f * std::sin(time_ * 8.9f + 1.0f);
+    // A breeze wanders through the leaves: patches shift by a pixel and swing back.
+    const float breeze = time_ * 0.21f;
+    for (const auto& f : flutter_)
+        if (fract(f.phase + breeze) > 0.72f)
+            art_.px[f.pixel] = art_.px[f.pixel + 1u];
+    // Now and then a leaf sails down onto the lawn.
+    const float glide = fract(time_ / 7.0f + 0.35f) * 1.25f;
+    if (glide < 1.0f) {
+        const float lx = 101.0f + 5.0f * std::sin(glide * 15.0f) - 9.0f * glide, ly = 44.0f + 48.0f * glide;
+        art_.set(static_cast<int>(lx), static_cast<int>(ly), RGB{206, 200, 92});
+        art_.set(static_cast<int>(lx) + 1, static_cast<int>(ly) + (std::cos(glide * 15.0f) > 0.0f ? 0 : 1), RGB{150, 164, 72});
+    }
+    // The hem of the tablecloth swings, the top stays put.
+    for (int y = 104; y < 118; ++y) {
+        const float loose = static_cast<float>(y - 102) / 16.0f;
+        const int shift = static_cast<int>(std::lround(loose * (1.5f * std::sin(time_ * 1.25f - loose * 1.6f) + 0.8f * std::sin(time_ * 0.53f))));
+        if (shift == 0)
+            continue;
+        std::array<RGB, 39> row;
+        for (int x = 0; x < 39; ++x) row[static_cast<std::size_t>(x)] = art_.at(51 + x, y);
+        for (int x = 3; x < 36; ++x) art_.at(51 + x, y) = row[static_cast<std::size_t>(std::clamp(x - shift, 0, 38))];
+    }
+    // The cat's tail curls up and lies down again.
+    const RGB fur = art_.at(24, 111);
+    const float curl = 0.5f + 0.5f * std::sin(time_ * 1.1f) * std::sin(time_ * 0.37f + 1.0f);
+    float tailX = 17.0f, tailY = 112.0f;
+    for (int k = 0; k < 7; ++k) {
+        const float angle = Pi + 0.2f + (0.20f + 0.34f * curl) * static_cast<float>(k);
+        art_.set(static_cast<int>(tailX), static_cast<int>(tailY), k > 4 ? RGB{255, 236, 196} : fur * 0.92f);
+        tailX += std::cos(angle);
+        tailY += std::sin(angle);
+    }
+
+    // Lantern on the table: the flame leans and breathes, but never flashes.
+    const float flame = 0.86f + 0.09f * std::sin(time_ * 5.3f) + 0.05f * std::sin(time_ * 8.9f + 1.0f);
     glow(art_, 70.0f, 91.0f, 17.0f, RGB{190, 96, 30} * (0.62f * flame));
     for (int y = 84; y < 99; ++y)
         for (int x = 66; x < 75; ++x) {
@@ -460,11 +505,15 @@ bool AudioStringLightsScene::render(rgb_matrix::FrameCanvas* canvas)
                          frame ? RGB{104, 68, 54}
                                : lerp(RGB{255, 190, 86}, RGB{216, 110, 40}, std::fabs(static_cast<float>(x) - 70.0f) / 5.0f) * flame);
         }
-    for (int y = 90; y < 97; ++y) art_.set(70, y, y < 93 ? RGB{255, 250, 206} : RGB{255, 232, 190});
+    for (int y = 93; y < 97; ++y) art_.set(70, y, RGB{255, 232, 190});
+    const float lean = std::sin(time_ * 2.7f) + 0.6f * std::sin(time_ * 4.9f + 0.7f);
+    const int tall = 3 + static_cast<int>(1.5f + 1.4f * std::sin(time_ * 3.9f));
+    for (int k = 0; k < tall; ++k)
+        art_.set(70 + static_cast<int>(std::lround(lean * 0.22f * static_cast<float>(k))), 92 - k, k < 2 ? RGB{255, 246, 190} : RGB{255, 214, 120});
 
     // --- garlands: cable, then warm glass bulbs ---
     const auto droop = [&](const Garland& g, int r) {
-        return g.sag * (1.0f + 0.05f * sway_.v * std::sin(time_ * 1.7f + static_cast<float>(r) * 1.9f));
+        return g.sag * (1.0f + (0.035f + 0.05f * sway_.v) * std::sin(time_ * 1.7f + static_cast<float>(r) * 1.9f));
     };
     for (int r = builtRows_ - 1; r >= 0; --r) {
         const auto& g = Garlands[static_cast<std::size_t>(r)];

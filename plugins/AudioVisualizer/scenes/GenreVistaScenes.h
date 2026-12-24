@@ -247,8 +247,13 @@ class AudioStringLightsScene final : public AmbientMusicScene {
         float x, y, level, tint;
         int band, row;
     };
+    struct Rustle {  // a pixel of foliage and when the breeze reaches it
+        uint16_t pixel;
+        float phase;
+    };
     std::vector<Fly> flies_;
     std::vector<Bulb> bulbs_;
+    std::vector<Rustle> flutter_;
     AudioKit::Buffer art_, base_, albedo_;     // dusk-lit garden, and what lamplight adds to it
     std::vector<std::array<float, 3>> light_;  // reach of the left, middle and right bulbs
     int builtRows_ = 0;
