@@ -448,7 +448,8 @@ void AudioPondScene::draw_heron(const Environment::Look& L)
     static constexpr Neck Preen{".............", ".............", "......www....", ".....wwwwk...", ".....wwbwk...",
                                 ".....ww.oo...", ".....ww..o...", "......ww.....", "......www...."};
     enum Act { Still, LookRound, Fishing, Preening, Ruffle, WadeLeft, WadeRight, FacingRight };
-    static constexpr std::array<Act, 12> Day{Still, LookRound, Still, Fishing, Fishing, Still, WadeLeft, Ruffle, Preening, Still, WadeRight, FacingRight};
+    static constexpr std::array<Act, 12> Day{Still,    LookRound, Still,    Fishing, Fishing,   Still,
+                                             WadeLeft, Ruffle,    Preening, Still,   WadeRight, FacingRight};
     constexpr float Slot = 3.2f;
     const float clock = time_ / Slot;
     const std::size_t turn = static_cast<std::size_t>(clock), slot = turn % Day.size();
@@ -514,12 +515,18 @@ void AudioPondScene::draw_heron(const Environment::Look& L)
     const RGB contour = lerp(RGB{18, 28, 56}, RGB{30, 52, 66}, L.fog);
     const auto body = [&](char k) {
         switch (k) {
-            case 'w': return lerp(RGB{226, 234, 244} * dim, RGB{250, 252, 255}, pale);
-            case 'g': return lerp(RGB{128, 152, 184} * dim, RGB{84, 104, 146}, pale);
-            case 'd': return lerp(RGB{66, 82, 118}, RGB{38, 48, 84}, pale);
-            case 'o': return RGB{250, 170, 56};
-            case 'l': return lerp(RGB{190, 148, 92}, RGB{150, 92, 50}, pale);
-            default: return RGB{26, 32, 52};
+            case 'w':
+                return lerp(RGB{226, 234, 244} * dim, RGB{250, 252, 255}, pale);
+            case 'g':
+                return lerp(RGB{128, 152, 184} * dim, RGB{84, 104, 146}, pale);
+            case 'd':
+                return lerp(RGB{66, 82, 118}, RGB{38, 48, 84}, pale);
+            case 'o':
+                return RGB{250, 170, 56};
+            case 'l':
+                return lerp(RGB{190, 148, 92}, RGB{150, 92, 50}, pale);
+            default:
+                return RGB{26, 32, 52};
         }
     };
     const int top = foot - H + 1;
@@ -664,8 +671,7 @@ bool AudioPondScene::render(rgb_matrix::FrameCanvas* canvas)
         for (int attempt = 0; attempt < 5; ++attempt) {
             place(x, y);
             bool free = true;
-            for (const auto& r : rings_)
-                free = free && (r.size < 9.0f || len(x - r.x, (y - r.y) / Flat) > 34.0f);
+            for (const auto& r : rings_) free = free && (r.size < 9.0f || len(x - r.x, (y - r.y) / Flat) > 34.0f);
             if (free)
                 return;
         }

@@ -472,7 +472,8 @@ bool AudioStringLightsScene::render(rgb_matrix::FrameCanvas* canvas)
     // The hem of the tablecloth swings, the top stays put.
     for (int y = 104; y < 118; ++y) {
         const float loose = static_cast<float>(y - 102) / 16.0f;
-        const int shift = static_cast<int>(std::lround(loose * (1.5f * std::sin(time_ * 1.25f - loose * 1.6f) + 0.8f * std::sin(time_ * 0.53f))));
+        const int shift =
+            static_cast<int>(std::lround(loose * (1.5f * std::sin(time_ * 1.25f - loose * 1.6f) + 0.8f * std::sin(time_ * 0.53f))));
         if (shift == 0)
             continue;
         std::array<RGB, 39> row;
@@ -509,7 +510,8 @@ bool AudioStringLightsScene::render(rgb_matrix::FrameCanvas* canvas)
     const float lean = std::sin(time_ * 2.7f) + 0.6f * std::sin(time_ * 4.9f + 0.7f);
     const int tall = 3 + static_cast<int>(1.5f + 1.4f * std::sin(time_ * 3.9f));
     for (int k = 0; k < tall; ++k)
-        art_.set(70 + static_cast<int>(std::lround(lean * 0.22f * static_cast<float>(k))), 92 - k, k < 2 ? RGB{255, 246, 190} : RGB{255, 214, 120});
+        art_.set(70 + static_cast<int>(std::lround(lean * 0.22f * static_cast<float>(k))), 92 - k,
+                 k < 2 ? RGB{255, 246, 190} : RGB{255, 214, 120});
 
     // --- garlands: cable, then warm glass bulbs ---
     const auto droop = [&](const Garland& g, int r) {
