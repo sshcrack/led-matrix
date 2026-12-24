@@ -29,9 +29,9 @@ class DesertDunesScene final : public HobbySceneBase {
         float pan = 0.0f;  // sideways offset of the view into the dune field
         float ambient = 0.5f, direct = 1.0f, fog = 1.0f;
         Rgb sand{}, shade{};
-        float moon = 0.0f;     // weight of the moonlit (or dawn) tones
+        float moon = 0.0f;               // weight of the moonlit (or dawn) tones
         Rgb silver{}, dark{}, bounce{};  // lit sand, the faces the light misses and the sky light in them
-        Rgb rim{};             // light caught by the crest lines
+        Rgb rim{};                       // light caught by the crest lines
         float rimStrength = 0.0f;
         float toneFrom = 0.16f, toneTo = 0.88f;  // light level where shadow ends and full light begins
         int next = -1;  // next column to build; -1 while idle

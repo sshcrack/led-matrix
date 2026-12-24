@@ -591,7 +591,8 @@ void RainScene::draw_splashes(float dt)
         d.y += d.vy * dt;
         // Fade in over the first frames so a splash spreads instead of flashing.
         const float a = d.life / DROPLET_LIFE * std::min(1.0f, (DROPLET_LIFE - d.life) / 0.08f);
-        buf_.splat(d.x - 0.5f, d.y - 0.5f, rain_color(d.z, light_at(d.x, near_ground)) * (a * (0.42f + 0.4f * d.z) * (1.0f - 0.4f * storm_)));
+        buf_.splat(d.x - 0.5f, d.y - 0.5f,
+                   rain_color(d.z, light_at(d.x, near_ground)) * (a * (0.42f + 0.4f * d.z) * (1.0f - 0.4f * storm_)));
     }
     std::erase_if(droplets_, [](const Droplet& d) { return d.life <= 0; });
 
