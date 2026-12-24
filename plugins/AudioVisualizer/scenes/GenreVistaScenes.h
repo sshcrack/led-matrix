@@ -22,6 +22,7 @@
 //   audio_cassette      - mixtape close-up; reels spool, LED bars are the
 //                         spectrum                         (acoustic, party: NDW, britpop)
 
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -160,18 +161,32 @@ class AudioMarinaSunsetScene final : public AmbientMusicScene {
     struct Gull {
         float x, y, vx, flap, size;
     };
+    struct Cloud {
+        float cover, light;
+    };
     std::vector<Gull> gulls_;
-    std::vector<float> shimmer_;   // per-column water shimmer level
+    AudioKit::Buffer art_, front_;
+    std::vector<Cloud> clouds_;           // wide tiling strip that drifts over the sky
+    std::vector<AudioKit::RGB> land_;     // distant hills and town, r < 0 where open
+    std::vector<uint8_t> frontMask_;      // the jetty in front of everything
+    std::array<AudioKit::RGB, 5> sky_{};  // current sky stops, zenith to horizon
+    std::array<float, 128> rowShift_{};
     AudioKit::Envelope beat_, kick_, drop_;
-    AudioKit::HueCycle palette_{{18.0f, 345.0f, 30.0f, 300.0f}};
-    float bob_ = 0.0f, sunDrift_ = 0.0f;
+    size_t palette_ = 0;
+    float bob_ = 0.0f, sail_ = 0.0f, swell_ = 0.0f;
     PropertyPointer<bool> boat_ = MAKE_PROPERTY("show_sailboat", bool, true);
     PropertyPointer<float> gullRate_ = MAKE_PROPERTY_MINMAX("seagulls", float, 1.0f, 0.0f, 2.0f);
+
+    void init_world();
+    void paint_jetty();
+    void plot(int x, int y, int waterline, const AudioKit::RGB& c);
+    void draw_yacht(float x, int waterline, float size, int mast, const AudioKit::RGB& hull, float phase, float light);
 
 public:
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     void register_properties() override;
     std::string get_name() const override { return "audio_marina_sunset"; }
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
     [[nodiscard]] SceneDescriptor get_descriptor() const override;
 };
 
@@ -180,19 +195,34 @@ class AudioStringLightsScene final : public AmbientMusicScene {
     struct Fly {
         float x, y, phase, speed;
     };
+    struct Bulb {
+        float x, y, level, tint;
+        int band, row;
+    };
     std::vector<Fly> flies_;
-    std::vector<float> bulbLevel_;
+    std::vector<Bulb> bulbs_;
+    AudioKit::Buffer art_, base_, albedo_;     // dusk-lit garden, and what lamplight adds to it
+    std::vector<std::array<float, 3>> light_;  // reach of the left, middle and right bulbs
+    int builtRows_ = 0;
+    std::array<float, 3> zone_{0.75f, 0.75f, 0.75f};  // eased light of the three bulb groups
+    float festive_ = 0.0f, pulse_ = 0.0f;             // eased drop colours and beat glow
     AudioKit::Envelope beat_, drop_, sway_;
     AudioKit::HueCycle palette_{{38.0f, 12.0f, 320.0f, 195.0f, 55.0f}};
     PropertyPointer<int> rows_ = MAKE_PROPERTY_MINMAX("garland_rows", int, 3, 2, 5);
     PropertyPointer<bool> fireflies_ = MAKE_PROPERTY("fireflies", bool, true);
 
     void init_world();
+    void hang_garlands();
+    void paint_house();
+    void paint_tree();
+    void paint_terrace();
+    void put(int x, int y, const AudioKit::RGB& albedo, float ambient = 0.30f);
 
 public:
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     void register_properties() override;
     std::string get_name() const override { return "audio_string_lights"; }
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
     [[nodiscard]] SceneDescriptor get_descriptor() const override;
 };
 
