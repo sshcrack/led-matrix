@@ -32,6 +32,8 @@ CMake + Ninja + vcpkg. Three presets, three distinct build dirs:
 
 **`ENABLE_EMULATOR` and `ENABLE_DESKTOP` cannot both be ON — CMake will fatal-error.**
 
+The root `CMakeLists.txt` holds the version, options, main target and its sources; the rest is in `cmake/`: `EmulatorTests`, `DesktopTests`, `SharedTests` (add tests there), `SceneWorker`, `PreviewGenerator`, `WebBuild`, `Install`, `Packaging`. Keep `set(VERSION …)` in the root file: the release workflow reads it there.
+
 ### Common commands
 
 ```bash
