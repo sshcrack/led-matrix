@@ -301,6 +301,7 @@ jobs:
             ${{ matrix.name == 'desktop-windows' && (inputs.version && format('desktop_build/led-matrix-desktop-{0}-win64.exe', inputs.version) || 'desktop_build/led-matrix-desktop-*-win64.exe') || '' }}
             ${{ matrix.name == 'led-matrix' && (inputs.version && format('build/led-matrix-{0}-arm64.tar.gz', inputs.version) || 'build/led-matrix-*-arm64.tar.gz') || '' }}
             ${{ matrix.name == 'led-matrix' && (inputs.version && format('build/led-matrix-{0}_arm64.deb', inputs.version) || 'build/led-matrix-*_arm64.deb') || '' }}
+            ${{ matrix.name == 'led-matrix' && (inputs.version && format('build/led-matrix-{0}-arm64-debug-symbols.tar.xz', inputs.version) || 'build/led-matrix-*-arm64-debug-symbols.tar.xz') || '' }}
 
   provenance:
     name: Record validated build source

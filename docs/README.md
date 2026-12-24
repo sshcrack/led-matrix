@@ -16,6 +16,7 @@
 - [Scene execution, previews and offload contracts](SCENE_EXECUTION.md)
 - [Automatic visual journeys](automatic-journeys.md)
 - [Transactional updates and recovery](transactional-updates.md)
+- [Debug symbols of the Pi package](DEBUG_SYMBOLS.md)
 - [Spotify setup](../plugins/SpotifyScenes/README.md)
 - [Shader authoring](../plugins/Shadertoy/SHADER_AUTHORING.md)
 
