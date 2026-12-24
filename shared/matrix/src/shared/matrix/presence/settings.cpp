@@ -55,8 +55,7 @@ void to_json(nlohmann::json& j, const Settings& s)
                        {"away_minutes", s.away_minutes},
                        {"guests_until", s.guests_until},
                        {"phones", nlohmann::json::array()}};
-    for (const auto& phone : s.phones)
-        j["phones"].push_back({{"mac", phone.mac}, {"name", phone.name}});
+    for (const auto& phone : s.phones) j["phones"].push_back({{"mac", phone.mac}, {"name", phone.name}});
 }
 
 void from_json(const nlohmann::json& j, Settings& s)

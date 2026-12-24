@@ -198,13 +198,12 @@ void test_service(const std::filesystem::path& dir)
     std::atomic<int> looks{0};
     std::atomic<int> changes{0};
     const auto history = (dir / "history.json").string();
-    Service service(
-        std::make_unique<FakeNetwork>(phone, looks),
-        [&](bool nobody) {
-            cfg.set_nobody_home(nobody);
-            ++changes;
-        },
-        history, {2ms, 2ms});
+    Service service(std::make_unique<FakeNetwork>(phone, looks),
+                    [&](bool nobody) {
+                        cfg.set_nobody_home(nobody);
+                        ++changes;
+                    },
+                    history, {2ms, 2ms});
 
     auto settings = watching();
     settings.enabled = false;

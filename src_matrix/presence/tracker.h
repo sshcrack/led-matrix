@@ -43,11 +43,11 @@ public:
         std::int64_t to = 0;
     };
     struct History {
-        std::int64_t since = 0;                  ///< First round for this phone
+        std::int64_t since = 0;  ///< First round for this phone
         std::optional<std::int64_t> last_seen;
-        std::optional<std::int64_t> gap_from;    ///< last_seen, unless the network failed since
+        std::optional<std::int64_t> gap_from;  ///< last_seen, unless the network failed since
         bool visible = false;
-        std::deque<Gap> gaps;                    ///< Oldest first, only gaps of kShortestGap or longer
+        std::deque<Gap> gaps;  ///< Oldest first, only gaps of kShortestGap or longer
     };
     static constexpr std::int64_t kShortestGap = 5 * 60;
     static constexpr std::int64_t kKeep = 7 * 24 * 3600;

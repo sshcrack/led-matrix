@@ -62,8 +62,7 @@ void Tracker::record(const Round& round, const Settings& settings, std::int64_t 
             entry.gap_from.reset();
         }
         entry.visible = seen;
-        while (!entry.gaps.empty() && (entry.gaps.front().to < wall - kKeep || entry.gaps.size() > kMaxGaps))
-            entry.gaps.pop_front();
+        while (!entry.gaps.empty() && (entry.gaps.front().to < wall - kKeep || entry.gaps.size() > kMaxGaps)) entry.gaps.pop_front();
         entry.since = std::max(entry.since, wall - kKeep);
     }
 }
@@ -73,8 +72,7 @@ nlohmann::json Tracker::save_history() const
     auto out = nlohmann::json::object();
     for (const auto& [mac, entry] : history_) {
         auto gaps = nlohmann::json::array();
-        for (const auto& gap : entry.gaps)
-            gaps.push_back({gap.from, gap.to});
+        for (const auto& gap : entry.gaps) gaps.push_back({gap.from, gap.to});
         out[mac] = {{"since", entry.since}, {"gaps", std::move(gaps)}};
     }
     return out;
