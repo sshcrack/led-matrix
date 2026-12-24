@@ -498,10 +498,21 @@ namespace Config {
     }
 
     bool MainConfig::is_turned_off() {
-        return this->data.turned_off;
+        return this->data.turned_off || nobody_home_;
+    }
+
+    bool MainConfig::set_nobody_home(bool nobody_home)
+    {
+        return nobody_home_.exchange(nobody_home) != nobody_home;
     }
 
     bool MainConfig::set_turned_off(bool turned_off)
+    {
+        nobody_home_ = false;
+        return set_scheduled_off(turned_off);
+    }
+
+    bool MainConfig::set_scheduled_off(bool turned_off)
     {
         if (this->data.turned_off.exchange(turned_off) == turned_off)
             return true;
@@ -596,6 +607,21 @@ namespace Config {
         // Scenes pick environment changes up live.
         return change([&](ConfigData::Root& d) {
             d.environment = std::move(settings);
+            return true;
+        });
+    }
+
+    Presence::Settings MainConfig::get_presence()
+    {
+        std::shared_lock lock(this->data_mutex);
+        return this->data.presence;
+    }
+
+    bool MainConfig::set_presence(Presence::Settings settings)
+    {
+        settings.sanitize();
+        return change([&](ConfigData::Root& d) {
+            d.presence = std::move(settings);
             return true;
         });
     }

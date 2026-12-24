@@ -15,6 +15,7 @@
 - [Matrix library ownership and release workflow](MATRIX_LIBRARY.md)
 - [Scene execution, previews and offload contracts](SCENE_EXECUTION.md)
 - [Automatic visual journeys](automatic-journeys.md)
+- [Home detection](HOME_DETECTION.md)
 - [Transactional updates and recovery](transactional-updates.md)
 - [Debug symbols of the Pi package](DEBUG_SYMBOLS.md)
 - [Spotify setup](../plugins/SpotifyScenes/README.md)

@@ -228,6 +228,10 @@ else()
         src_matrix/server/schedule_management.cpp
         src_matrix/server/environment_routes.cpp
         src_matrix/server/halo_routes.cpp
+        src_matrix/server/presence_routes.cpp
+        src_matrix/presence/network.cpp
+        src_matrix/presence/presence_service.cpp
+        src_matrix/presence/tracker.cpp
         src_matrix/server/hardware_routes.cpp
         src_matrix/hardware/panel_options.cpp
         src_matrix/server/server.cpp
@@ -1009,6 +1013,18 @@ if(ENABLE_EMULATOR)
     target_link_libraries(halo_smoke PRIVATE SharedToolsCommon SharedToolsMatrix rpi_rgb_led_matrix::rpi-rgb-led-matrix nlohmann_json::nlohmann_json fmt::fmt spdlog::spdlog PkgConfig::GraphicsMagick)
     add_test(NAME halo_smoke COMMAND $<TARGET_FILE:halo_smoke>)
     set_tests_properties(halo_smoke PROPERTIES ENVIRONMENT "${PREVIEW_TEST_ENV}")
+
+    # Home detection: network tables, home/away decision, service and power state.
+    add_executable(presence_smoke
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/presence_smoke.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/presence/network.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/presence/presence_service.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/presence/tracker.cpp)
+    target_compile_features(presence_smoke PRIVATE cxx_std_23)
+    target_include_directories(presence_smoke PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix)
+    target_link_libraries(presence_smoke PRIVATE SharedToolsCommon SharedToolsMatrix rpi_rgb_led_matrix::rpi-rgb-led-matrix nlohmann_json::nlohmann_json fmt::fmt spdlog::spdlog PkgConfig::GraphicsMagick)
+    add_test(NAME presence_smoke COMMAND $<TARGET_FILE:presence_smoke>)
+    set_tests_properties(presence_smoke PROPERTIES ENVIRONMENT "${PREVIEW_TEST_ENV}")
 
     # Scene halo layers through the renderer, transitions, frame sink and sender (#341).
     add_executable(halo_scene_smoke

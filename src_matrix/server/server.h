@@ -9,6 +9,10 @@ namespace Server {
 class DesktopHub;
 }
 
+namespace Presence {
+class Service;
+}
+
 namespace Config {
 class MainConfig;
 }
@@ -32,6 +36,7 @@ namespace Server
         Config::MainConfig* config = nullptr;
         std::shared_ptr<Update::UpdateManager> update_manager;
         DesktopHub* desktop_hub = nullptr;
+        Presence::Service* presence = nullptr;
         int matrix_width = 0;
         int matrix_height = 0;
     };

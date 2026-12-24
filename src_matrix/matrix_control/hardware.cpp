@@ -78,15 +78,15 @@ void hardware_mainloop(rgb_matrix::RGBMatrixBase* matrix, PostProcessor* post_pr
                 debug("Switching to scheduled preset: {}", active_preset.value());
                 cfg->set_curr(active_preset.value());
                 last_scheduled_preset = active_preset.value();
-                cfg->set_turned_off(false);
-                Server::broadcast_matrix_enabled(*desktop_hub, true);
+                cfg->set_scheduled_off(false);
+                Server::broadcast_matrix_enabled(*desktop_hub, !cfg->is_turned_off());
             }
             else if (!active_preset.has_value() && !last_scheduled_preset.empty())
             {
 
                 debug("No active schedule, clearing scheduled preset and turning off canvas");
                 last_scheduled_preset = "";
-                cfg->set_turned_off(true);
+                cfg->set_scheduled_off(true);
                 Server::broadcast_matrix_enabled(*desktop_hub, false);
             }
         }

@@ -67,6 +67,7 @@ public:
 
 private:
     std::string load_recovery_;
+    std::atomic<bool> nobody_home_{false};
 
     void load_from_file(LoadMode mode);
     void migrate_presets();
@@ -110,8 +111,15 @@ public:
 
     bool set_plugin_config(const std::string& pluginId, const std::string& config);
 
+    /// Off by power switch or schedule, or because nobody is home.
     bool is_turned_off();
+    /// The power switch. It also ends "nobody is home" until the next time somebody leaves.
     bool set_turned_off(bool turned_off);
+    /// The schedule's switch: it does not light the panel for an empty home.
+    bool set_scheduled_off(bool turned_off);
+    /// Home detection. Not saved, so a restart starts with the panel's own power state.
+    /// False when nothing changed.
+    bool set_nobody_home(bool nobody_home);
 
     // Schedule management methods
     std::map<std::string, ConfigData::Schedule> get_schedules();
@@ -124,6 +132,8 @@ public:
     bool set_brightness_schedule(ConfigData::BrightnessSchedule schedule);
     Environment::Settings get_environment();
     bool set_environment(Environment::Settings settings);
+    Presence::Settings get_presence();
+    bool set_presence(Presence::Settings settings);
     Halo::Settings get_halo();
     /// Sanitizes and stores the settings without restarting the scene.
     bool set_halo(Halo::Settings settings);

@@ -4,6 +4,7 @@
 #include <shared/matrix/Scene.h>
 #include <shared/matrix/environment/settings.h>
 #include <shared/matrix/halo/settings.h>
+#include <shared/matrix/presence/settings.h>
 
 #include <atomic>
 #include <cstdint>
@@ -136,6 +137,7 @@ inline bool valid_director_mode(std::string_view mode)
         UpdateSettings update_settings;
         Environment::Settings environment;
         Halo::Settings halo;
+        Presence::Settings presence;
         /// Pace the LED refresh to a fixed period so the brightness does not
         /// dip when other work (uploads, SD writes) slows the refresh down.
         bool steady_brightness = false;
@@ -164,6 +166,7 @@ inline bool valid_director_mode(std::string_view mode)
                 update_settings = std::move(other.update_settings);
                 environment = std::move(other.environment);
                 halo = std::move(other.halo);
+                presence = std::move(other.presence);
                 steady_brightness = other.steady_brightness;
                 music_layer = other.music_layer;
             }
@@ -188,6 +191,7 @@ inline bool valid_director_mode(std::string_view mode)
               update_settings(std::move(other.update_settings)),
               environment(std::move(other.environment)),
               halo(std::move(other.halo)),
+              presence(std::move(other.presence)),
               steady_brightness(other.steady_brightness),
               music_layer(other.music_layer)
         {

@@ -1,5 +1,6 @@
 import SpotifyConnection from '~/components/spotify/SpotifyConnection'
 import EnvironmentCard from '~/components/environment/EnvironmentCard'
+import PresenceCard from '~/components/presence/PresenceCard'
 import HaloCard from '~/components/halo/HaloCard'
 import MusicLayerCard from '~/components/musicLayer/MusicLayerCard'
 import PanelHardwareCard from '~/components/hardware/PanelHardwareCard'
@@ -14,6 +15,7 @@ export default function Integrations() {
     <SpotifyConnection settings />
     <MusicLayerCard />
     <EnvironmentCard />
+    <PresenceCard />
     <HaloCard />
   </div>
 }
