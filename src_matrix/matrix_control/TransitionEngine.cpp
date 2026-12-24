@@ -75,6 +75,7 @@ TransitionResult TransitionEngine::render_transition_phase(std::shared_ptr<Scene
         const Halo::Painter halo = [&](Halo::Layer& layer) { handoff_->paint_halo(*scene, outgoing_remote, layer); };
         const auto hold_start = time_source_->now_ms();
         while (time_source_->now_ms() - hold_start < start_delay_ms) {
+            PlaybackControl::report_progress();
             if (*interrupt_flag_ || *exit_flag_ || !runtime_inputs_valid())
                 return {};
             bool frame_updated = false;
@@ -169,6 +170,7 @@ TransitionResult TransitionEngine::render_transition_phase(std::shared_ptr<Scene
     if (desktop_started) {
         tmillis_t first_frame_ms = -1;
         while (!*interrupt_flag_ && !*exit_flag_) {
+            PlaybackControl::report_progress();
             if (!runtime_inputs_valid())
                 return {};
             const auto now = time_source_->now_ms();
@@ -238,6 +240,7 @@ TransitionResult TransitionEngine::render_transition_phase(std::shared_ptr<Scene
     tmillis_t first_local_frame_ms = 0;
 
     while (true) {
+        PlaybackControl::report_progress();
         const auto now_ms = time_source_->now_ms();
         if (!runtime_inputs_valid())
             return {};

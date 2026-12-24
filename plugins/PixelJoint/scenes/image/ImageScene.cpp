@@ -81,6 +81,9 @@ ImageScene::get_next_anim(rgb_matrix::FrameCanvas *canvas, int recursiveness) {
 
     tmillis_t start_loading = GetTimeInMillis();
 
+    // Slow downloads (each has its own timeout) hold up playback, but it is not hung.
+    while (next_img->wait_for(chrono::seconds(1)) != future_status::ready) PlaybackControl::report_progress();
+
     optional<expected<optional<ImageInfo>, string> > info_res_opt = nullopt;
     try {
         info_res_opt = std::move(next_img->get());
@@ -172,6 +175,7 @@ std::unique_ptr<FileInfo> ImageScene::GetFileInfo(const vector<Magick::Image> &f
 
     rgb_matrix::StreamWriter out(file_info->content_stream);
     for (const auto &img: frames) {
+        PlaybackControl::report_progress();
         tmillis_t delay_time_us;
         if (file_info->is_multi_frame) {
             delay_time_us = img.animationDelay() * 10000; // unit in 1/100s
@@ -189,7 +193,7 @@ ImageScene::~ImageScene() {
     spdlog::info("Waiting for ImageScene to finish...");
     is_exiting = true;
     if (next_img.has_value() && next_img.value().valid()) {
-        next_img.value().wait();
+        while (next_img->wait_for(chrono::seconds(1)) != future_status::ready) PlaybackControl::report_progress();
     }
     curr_animation.reset();  // Ensure animation is cleaned up
 }

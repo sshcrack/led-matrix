@@ -8,6 +8,7 @@
 #include "LiveFrameSnapshot.h"
 #include "halo/halo_service.h"
 #include "shared/matrix/diagnostics.h"
+#include "shared/matrix/playback_control.h"
 #include "spdlog/spdlog.h"
 
 FrameSink::FrameSink(RGBMatrixBase* matrix, TimeSource* time_source, PostProcessor* post_processor, MatrixPresenter* presenter)
@@ -141,6 +142,7 @@ FrameSink::Played FrameSink::play(const PowerAnimation::Kind kind, FrameCanvas* 
     const auto start = steady_clock::now();
     // Follows the clock: a slow frame is skipped instead of stretching the animation.
     for (auto next = start;; next = std::max(next + kFrame, steady_clock::now())) {
+        PlaybackControl::report_progress();
         std::this_thread::sleep_until(next);
         float time = std::min(from + duration<float>(steady_clock::now() - start).count(), length);
         const auto interrupt = rising && time < length && interrupt_check_ ? interrupt_check_() : Interrupt::None;

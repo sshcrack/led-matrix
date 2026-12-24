@@ -208,6 +208,7 @@ else()
         src_matrix/matrix_control/TransitionPlanner.cpp
         src_matrix/matrix_control/SceneLabRuntime.cpp
         src_matrix/matrix_control/FrameSink.cpp
+        src_matrix/matrix_control/playback_watchdog.cpp
         src_matrix/matrix_control/refresh_monitor.cpp
         src_matrix/matrix_control/SceneRenderer.cpp
         src_matrix/matrix_control/TransitionEngine.cpp
@@ -1061,6 +1062,19 @@ if(ENABLE_EMULATOR)
     target_link_libraries(panel_options_smoke PRIVATE rpi_rgb_led_matrix::rpi-rgb-led-matrix nlohmann_json::nlohmann_json)
     add_test(NAME panel_options_smoke COMMAND $<TARGET_FILE:panel_options_smoke>)
     set_tests_properties(panel_options_smoke PROPERTIES ENVIRONMENT "${PREVIEW_TEST_ENV}")
+
+    add_executable(playback_watchdog_smoke
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/playback_watchdog_smoke.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/playback_watchdog.cpp
+    )
+    target_compile_features(playback_watchdog_smoke PRIVATE cxx_std_23)
+    target_include_directories(playback_watchdog_smoke PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix)
+    target_link_libraries(playback_watchdog_smoke PRIVATE
+        SharedToolsCommon SharedToolsMatrix rpi_rgb_led_matrix::rpi-rgb-led-matrix nlohmann_json::nlohmann_json spdlog::spdlog fmt::fmt PkgConfig::GraphicsMagick
+    )
+    target_link_options(playback_watchdog_smoke PRIVATE -rdynamic)
+    add_test(NAME playback_watchdog_smoke COMMAND $<TARGET_FILE:playback_watchdog_smoke>)
+    set_tests_properties(playback_watchdog_smoke PROPERTIES TIMEOUT 60 ENVIRONMENT "${PREVIEW_TEST_ENV}")
 
     add_executable(refresh_monitor_smoke
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/refresh_monitor_smoke.cpp

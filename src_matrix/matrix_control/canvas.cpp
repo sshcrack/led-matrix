@@ -1,13 +1,15 @@
 #include "canvas.h"
 
-#include "shared/matrix/utils/utils.h"
-#include "shared/matrix/plugin_loader/loader.h"
-#include "shared/matrix/diagnostics.h"
-#include "SceneLabRuntime.h"
-#include "spdlog/spdlog.h"
 #include <algorithm>
 #include <chrono>
 #include <ctime>
+
+#include "SceneLabRuntime.h"
+#include "shared/matrix/diagnostics.h"
+#include "shared/matrix/playback_control.h"
+#include "shared/matrix/plugin_loader/loader.h"
+#include "shared/matrix/utils/utils.h"
+#include "spdlog/spdlog.h"
 
 using namespace std;
 using namespace spdlog;
@@ -175,6 +177,7 @@ void CanvasCoordinator::run(std::shared_ptr<Scenes::Scene> pinned_scene)
 
     int no_scene_count = 0;
     while (!*exit_flag_ && !(interrupt_flag_ && *interrupt_flag_)) {
+        PlaybackControl::report_progress();
         if (lab_mode && !SceneLabRuntime::instance().lease_active(lab_snapshot.generation))
             return;
         advance_journey();

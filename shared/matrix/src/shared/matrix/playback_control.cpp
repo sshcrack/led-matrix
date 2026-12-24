@@ -10,6 +10,7 @@ namespace {
 // Lock-free so interrupt() and skip() stay signal- and allocation-safe.
 std::atomic<bool> restart_requested{false};
 std::atomic<bool> skip_pending{false};
+std::atomic<std::uint64_t> progress_rounds{0};
 std::mutex reason_mutex;
 std::string last_reason;
 std::int64_t last_unix_ms = 0;
@@ -89,6 +90,16 @@ void reset_for_tests()
     }
     restart_count.store(0);
     acknowledge();
+}
+
+void report_progress() noexcept
+{
+    progress_rounds.fetch_add(1, std::memory_order_relaxed);
+}
+
+std::uint64_t progress_count() noexcept
+{
+    return progress_rounds.load(std::memory_order_relaxed);
 }
 
 }  // namespace PlaybackControl
