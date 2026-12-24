@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "kit/AmbientMusicScene.h"
+#include "kit/FigureKit.h"
 
 namespace Scenes {
 
@@ -269,22 +270,41 @@ public:
 // --------------------------------------------------------------------------
 class AudioStageScene final : public AmbientMusicScene {
     static constexpr int Lights = 6;
-    struct Head {
-        float x, y, phase, hand;
+    struct Fan {
+        float x;
+        int row;                  // 0 at the stage, 2 right in front of us
+        float phase, hand, pick;  // 0..1
     };
-    std::vector<Head> crowd_;
+    struct Player {
+        AudioKit::Vec foot;
+        float facing;             // -1 left, 1 right
+        float nod, strum, slide;  // 0..1
+        float raise = 0.0f;       // free arm of the singer
+        bool guitar = false, bass = false;
+        AudioKit::RGB shirt{}, trousers{}, hair{}, instrument{}, rim{};
+    };
+    std::vector<Fan> crowd_;
     std::vector<float> lightLevel_;
+    AudioKit::Buffer set_;              // cached truss, amps, riser and boards; red < 0 = haze shows
+    std::vector<float> washA_, washB_;  // cached haze of the two light colours
     AudioKit::Envelope beat_, kick_, drop_, snare_;
     AudioKit::HueCycle palette_{{0.0f, 210.0f, 285.0f, 30.0f, 330.0f, 190.0f}};
-    float sweep_ = 0.0f;
+    float sweep_ = 0.0f, strum_ = 0.0f, raise_ = 0.0f;
+    bool strumDown_ = false;
+    int beats_ = 0;
     PropertyPointer<float> crowdSize_ = MAKE_PROPERTY_MINMAX("crowd_density", float, 1.0f, 0.0f, 2.0f);
     PropertyPointer<bool> strobe_ = MAKE_PROPERTY("blinder_on_drop", bool, true);
+
+    void init_world();
+    void draw_player(const Player& p);
+    void draw_drummer(const AudioKit::RGB& rim, const AudioKit::RGB& accent);
 
 public:
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     void register_properties() override;
     std::string get_name() const override { return "audio_stage"; }
     [[nodiscard]] SceneDescriptor get_descriptor() const override;
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
 };
 
 // --------------------------------------------------------------------------
