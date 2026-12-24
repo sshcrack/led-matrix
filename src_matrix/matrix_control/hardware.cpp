@@ -9,6 +9,7 @@
 #include "canvas.h"
 #include "halo/halo_service.h"
 #include "led-matrix.h"
+#include "playback_watchdog.h"
 #include "server/desktop_ws.h"
 #include "shared/common/timesource/TimeSource.h"
 #include "shared/matrix/config/MainConfig.h"
@@ -49,6 +50,14 @@ void hardware_mainloop(rgb_matrix::RGBMatrixBase* matrix, PostProcessor* post_pr
     CanvasCoordinator coordinator(matrix, &wall_clock, post_processor, transition_manager, presenter.get(), cfg,
                                   &PlaybackControl::restart_flag(), &Shutdown::flag(), RuntimeInputs::snapshot, set_curr_scene, broadcast);
 
+    // Long enough for a scene that loads or downloads media before its first frame.
+#ifdef ENABLE_EMULATOR
+    constexpr int watchdog_seconds = 0;
+#else
+    constexpr int watchdog_seconds = 120;
+#endif
+    const PlaybackWatchdog::Guard watchdog(PlaybackWatchdog::limits_from_env(watchdog_seconds));
+
     coordinator.arm_startup();
     string last_scheduled_preset = "";
 
@@ -57,6 +66,7 @@ void hardware_mainloop(rgb_matrix::RGBMatrixBase* matrix, PostProcessor* post_pr
         // playback state: a request made after this point (e.g. power off right
         // after the check below) stays set and ends the next run() instead of
         // being lost.
+        PlaybackControl::report_progress();
         PlaybackControl::acknowledge();
         if (Shutdown::requested())
             break;  // a shutdown signal may have landed right before the clear

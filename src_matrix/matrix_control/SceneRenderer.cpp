@@ -33,6 +33,7 @@ bool SceneRenderer::render_scene_phase(std::shared_ptr<Scenes::Scene> scene, Fra
     if (skipped)
         *skipped = false;
     const auto interrupted = [&] {
+        PlaybackControl::report_progress();
         if (*exit_flag_ || *interrupt_flag_ || PlaybackControl::restart_pending())
             return true;
         if (!PlaybackControl::consume_skip())

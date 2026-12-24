@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <cstdint>
 #include <string_view>
 
 #include "nlohmann/json.hpp"
@@ -46,6 +47,13 @@ SHARED_MATRIX_API void skip() noexcept;
 /// Called by the outer playback loop before it samples schedule/power state, so
 /// every request made after that point ends the run it can no longer affect.
 SHARED_MATRIX_API void acknowledge() noexcept;
+
+/// The playback thread is alive. Every loop on it calls this on each round, and
+/// so must a scene that waits there for something slow (a download): after
+/// 120 s of silence the daemon restarts itself (docs/RECOVERY.md).
+SHARED_MATRIX_API void report_progress() noexcept;
+
+[[nodiscard]] SHARED_MATRIX_API std::uint64_t progress_count() noexcept;
 
 /// `{pending, restarts, last_restart: {reason, unix_ms} | null}`
 [[nodiscard]] SHARED_MATRIX_API nlohmann::json diagnostics_json();

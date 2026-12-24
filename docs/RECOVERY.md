@@ -22,6 +22,21 @@ not apply. Recovery mode loads no config, plugins or scenes. The panel layout
 comes from `/etc/led-matrix/fallback.env` (written by the package, layout
 only) when the real environment file on the data partition is gone.
 
+## When playback hangs
+
+systemd only notices a crash, so the daemon watches its own playback loop
+(`src_matrix/matrix_control/playback_watchdog.h`). When the loop makes no
+progress for 120 s, the stuck thread gets `SIGABRT`: it writes a crash report
+and core dump showing where it was stuck, and systemd restarts the service. If
+that thread cannot react within 15 s, the process is killed instead. A panel
+that is off, a scene that holds a still picture and a stopped process (debugger)
+do not count as hung. Every new loop on the playback thread, and a scene that
+waits there for a download, must call `PlaybackControl::report_progress()`.
+
+`LED_MATRIX_WATCHDOG_SECONDS` in `/etc/default/led-matrix` changes the limit;
+`0` switches it off, which is the default in the emulator. Startup and shutdown
+are not watched, and neither are the HTTP server and other threads.
+
 ## The recovery page
 
 `http://<ip>/` serves the page. The API needs the same token as normally
@@ -61,6 +76,8 @@ Repair and reset only exist on the [panel card](PI_IMAGE.md) (`LABEL=LEDDATA` in
 
 - `tests/recovery_smoke.cpp`: reasons, the screen layout and the helper
   protocol.
+- `tests/playback_watchdog_smoke.cpp`: a hung, blocked, slow and finished
+  playback thread.
 - `tests/recovery_action_test.py`: the real helper against a simulated card,
   covering repair, failed repair, reset with and without readable data, big
   uploads, the missing label, refusing the system partition and non-card
