@@ -864,6 +864,10 @@ if(ENABLE_EMULATOR)
     if(UNIX)
         add_test(NAME release_artifacts_test COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/release_artifacts_test.py)
+        add_test(NAME split_debug_symbols_test COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/split_debug_symbols_test.py ${CMAKE_COMMAND}
+            ${CMAKE_CURRENT_SOURCE_DIR}/cmake/split_debug_symbols.cmake
+            ${CMAKE_OBJCOPY} ${CMAKE_READELF} ${CMAKE_CXX_COMPILER})
         add_test(NAME update_transaction_test COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/update_transaction_test.py
             ${CMAKE_CURRENT_SOURCE_DIR}/scripts/update_service.sh
@@ -1949,6 +1953,17 @@ else()
     # default hyphenated name and broke the release upload expecting "_arm64").
     set(CPACK_PACKAGE_FILE_NAME "led-matrix-${PROJECT_VERSION}-arm64")
     set(CPACK_DEBIAN_FILE_NAME "led-matrix-${PROJECT_VERSION}_arm64.deb")
+    # xz: about half the download of the default gzip.
+    set(CPACK_DEBIAN_COMPRESSION_TYPE xz)
+
+    # Debug info goes to its own archive, not to the Pi (docs/DEBUG_SYMBOLS.md).
+    if(CMAKE_CROSSCOMPILING)
+        set(CPACK_LED_MATRIX_OBJCOPY "${CMAKE_OBJCOPY}")
+        set(CPACK_LED_MATRIX_READELF "${CMAKE_READELF}")
+        set(CPACK_LED_MATRIX_SYMBOLS_FILE
+            "${CMAKE_BINARY_DIR}/led-matrix-${PROJECT_VERSION}-arm64-debug-symbols.tar.xz")
+        set(CPACK_PRE_BUILD_SCRIPTS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/split_debug_symbols.cmake")
+    endif()
 
     # Refuse to build a DEB/TGZ without the web UI instead of shipping a
     # package whose matrix serves 403 {"error":"Invalid path"} for /web/.
