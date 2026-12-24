@@ -1554,19 +1554,19 @@ void FallingSandScene::compose(rgb_matrix::FrameCanvas* canvas)
                 case Mat::Empty: {
                     alpha = 0.0f;
                     // Falling streams close up: the gap between two falling cells shows their colour.
-                    const Cell* near = nullptr;
+                    const Cell* nearby = nullptr;
                     if (y + 1 < H && (cells_[i + static_cast<size_t>(W)].flags & Falling))
-                        near = &cells_[i + static_cast<size_t>(W)];
+                        nearby = &cells_[i + static_cast<size_t>(W)];
                     else if (y > 0 && (cells_[i - static_cast<size_t>(W)].flags & Falling))
-                        near = &cells_[i - static_cast<size_t>(W)];
-                    if (near && near->type == Mat::Water) {
+                        nearby = &cells_[i - static_cast<size_t>(W)];
+                    if (nearby && nearby->type == Mat::Water) {
                         r = 120, g = 204, b = 224;
                         alpha = 0.72f;
                     }
-                    else if (near && near->type == Mat::Sand) {
-                        if (near->life) {
+                    else if (nearby && nearby->type == Mat::Sand) {
+                        if (nearby->life) {
                             uint8_t rr, gg, bb;
-                            color::hsv_to_rgb(near->life * 360.0f / 255.0f, 0.52f, 0.8f, rr, gg, bb);
+                            color::hsv_to_rgb(nearby->life * 360.0f / 255.0f, 0.52f, 0.8f, rr, gg, bb);
                             r = rr, g = gg, b = bb;
                         }
                         else

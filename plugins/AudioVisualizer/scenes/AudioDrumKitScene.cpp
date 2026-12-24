@@ -411,11 +411,11 @@ bool AudioDrumKitScene::render(rgb_matrix::FrameCanvas* canvas)
                 h.overTip = s.tip;
                 h.overHand = s.hand;
             }
-            const float far = len(s.tip.x - h.overTip.x, s.tip.y - h.overTip.y);
-            const float travel = 1.0f - std::exp(-dt / (0.035f + 0.075f * smoothstep(12.0f, 50.0f, far)));
+            const float distant = len(s.tip.x - h.overTip.x, s.tip.y - h.overTip.y);
+            const float travel = 1.0f - std::exp(-dt / (0.035f + 0.075f * smoothstep(12.0f, 50.0f, distant)));
             h.overTip = mix(h.overTip, s.tip, travel);
             h.overHand = mix(h.overHand, s.hand, travel);
-            const float arc = -0.16f * far;
+            const float arc = -0.16f * distant;
             const Vec wantTip = h.overTip + Vec{0.0f, arc - 15.0f * power * stroke(h.since - 0.02f)};
             const Vec wantHand = h.overHand + Vec{0.0f, arc - 7.0f * power * stroke(h.since)};
             if (!h.placed) {

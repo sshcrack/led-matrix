@@ -127,16 +127,16 @@ void AudioMarinaSunsetScene::init_world()
     land_.assign(static_cast<std::size_t>(HorizonY * Side), RGB{-1, 0, 0});
     for (int x = 0; x < Side; ++x) {
         const float fx = static_cast<float>(x);
-        const float far = 13.0f * smoothstep(58.0f, 112.0f, fx) + 9.0f * smoothstep(24.0f, 0.0f, fx) +
-                          3.0f * noise(fx * 0.11f, 0.0f, 31) * smoothstep(52.0f, 70.0f, fx);
-        const float near = 10.0f * smoothstep(84.0f, 128.0f, fx) + 1.6f * noise(fx * 0.22f, 0.0f, 32) * smoothstep(76.0f, 90.0f, fx);
+        const float distant = 13.0f * smoothstep(58.0f, 112.0f, fx) + 9.0f * smoothstep(24.0f, 0.0f, fx) +
+                              3.0f * noise(fx * 0.11f, 0.0f, 31) * smoothstep(52.0f, 70.0f, fx);
+        const float nearby = 10.0f * smoothstep(84.0f, 128.0f, fx) + 1.6f * noise(fx * 0.22f, 0.0f, 32) * smoothstep(76.0f, 90.0f, fx);
         for (int y = 0; y < HorizonY; ++y) {
             const float up = static_cast<float>(HorizonY - y);
             const std::size_t i = index(x, y);
-            if (up <= near)
-                land_[i] = up > near - 1.0f ? RGB{120, 62, 92} : RGB{72, 40, 82};
-            else if (up <= far)
-                land_[i] = up > far - 1.0f ? RGB{206, 104, 104} : lerp(RGB{152, 78, 112}, RGB{124, 64, 108}, up / 14.0f);
+            if (up <= nearby)
+                land_[i] = up > nearby - 1.0f ? RGB{120, 62, 92} : RGB{72, 40, 82};
+            else if (up <= distant)
+                land_[i] = up > distant - 1.0f ? RGB{206, 104, 104} : lerp(RGB{152, 78, 112}, RGB{124, 64, 108}, up / 14.0f);
         }
     }
     for (int k = 0; k < 9; ++k) {
@@ -281,11 +281,11 @@ bool AudioMarinaSunsetScene::render(rgb_matrix::FrameCanvas* canvas)
                 continue;
             }
             const float dx = (static_cast<float>(x) + 0.5f - SunX) / 56.0f;
-            const float near = std::max(0.0f, 1.0f - dx * dx - dy * dy);
+            const float nearby = std::max(0.0f, 1.0f - dx * dx - dy * dy);
             const Cloud& c = clouds_[static_cast<std::size_t>(y * CloudW + ((x + drift) & (CloudW - 1)))];
-            const RGB cloud = lerp(shadow, lit, c.light * low * (0.62f + 0.38f * near));
+            const RGB cloud = lerp(shadow, lit, c.light * low * (0.62f + 0.38f * nearby));
             const RGB p = lerp(row, cloud, c.cover * 0.85f);
-            art_.px[i] = p + sunLight * (near * near * (0.24f + swell_));
+            art_.px[i] = p + sunLight * (nearby * nearby * (0.24f + swell_));
         }
     }
     for (int y = static_cast<int>(SunY - SunR); y < HorizonY; ++y)
@@ -309,9 +309,9 @@ bool AudioMarinaSunsetScene::render(rgb_matrix::FrameCanvas* canvas)
         const float t = static_cast<float>(y - HorizonY) / (Side - HorizonY), fy = static_cast<float>(y);
         rowShift_[static_cast<std::size_t>(y)] =
             std::sin(fy * 1.7f - time_ * 1.3f) * (0.8f + 1.8f * t) + std::sin(fy * 0.71f + time_ * 0.8f) * 1.4f * t;
-        const RGB far = lerp(sky_[3], RGB{90, 50, 90}, 0.30f), mid = lerp(sky_[2], RGB{40, 32, 84}, 0.52f),
+        const RGB distant = lerp(sky_[3], RGB{90, 50, 90}, 0.30f), mid = lerp(sky_[2], RGB{40, 32, 84}, 0.52f),
                   deep = lerp(sky_[1], RGB{16, 22, 62}, 0.62f);
-        const std::array<RGB, 3> stops{far, mid, deep};
+        const std::array<RGB, 3> stops{distant, mid, deep};
         const RGB base = gradient(stops, std::sqrt(t) * 0.9f + t * 0.1f);
         const RGB crest = lerp(base, sky_[3], 0.34f - 0.12f * t), trough = base * 0.80f;
         // Wavelets: runs of light and dark whose length grows towards the viewer.

@@ -153,9 +153,9 @@ void AudioSkateparkScene::init_world()
             }
             else if (depth > 0.0f) {
                 const float wx = VanishX + (gx - VanishX) / depth, a = std::fabs(wx - 64.0f);
-                const float far = (1.0f - depth) / (1.0f - BackScale);
+                const float distant = (1.0f - depth) / (1.0f - BackScale);
                 if (a >= LipX - 0.4f) {
-                    c = RGB{128, 100, 122} * (0.95f - 0.2f * far);  // deck
+                    c = RGB{128, 100, 122} * (0.95f - 0.2f * distant);  // deck
                     if (a < LipX + 1.4f)
                         c = RGB{255, 236, 214};  // steel coping
                 }
@@ -164,7 +164,7 @@ void AudioSkateparkScene::init_world()
                     const float steep = std::clamp((a - FlatX) / CurveW, 0.0f, 1.0f);
                     const RGB wood = wx < 64.0f ? lerp(RGB{176, 122, 116}, RGB{255, 178, 118}, steep)
                                                 : lerp(RGB{176, 122, 116}, RGB{104, 72, 118}, steep);
-                    c = wood * ((0.92f - 0.22f * far) * grain);
+                    c = wood * ((0.92f - 0.22f * distant) * grain);
                     if (std::fabs(a - FlatX) < 0.5f || std::fabs(a - FlatX - 15.0f) < 0.45f)
                         c = c * 0.72f;  // sheet seams
                 }

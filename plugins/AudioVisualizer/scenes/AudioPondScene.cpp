@@ -243,11 +243,11 @@ void AudioPondScene::paint_scene(const Environment::Look& L)
         }
     paint_far_shore(L);
     // Resting water: picks up the low sky far away and deepens towards the bank.
-    const RGB far = lerp(low, zenith, 0.35f) * 0.72f;
+    const RGB distant = lerp(low, zenith, 0.35f) * 0.72f;
     const RGB deep = lerp(lerp(blend4(L, RGB{12, 44, 66}, RGB{8, 40, 64}, RGB{38, 26, 58}, RGB{24, 56, 104}), RGB{26, 58, 74}, grey),
                           RGB{62, 84, 94}, L.fog * 0.7f);
     for (int y = ShoreY; y < Side; ++y)
-        for (int x = 0; x < Side; ++x) scene_.at(x, y) = lerp(far, deep, std::sqrt(static_cast<float>(y - ShoreY) / 62.0f));
+        for (int x = 0; x < Side; ++x) scene_.at(x, y) = lerp(distant, deep, std::sqrt(static_cast<float>(y - ShoreY) / 62.0f));
     // Ice reaches out from the near bank and the far shore in a hard frost.
     const float frost = L.winter * std::max(0.0f, 1.0f - 2.5f * L.snow) * (1.0f - L.rain);
     if (frost > 0.05f)
@@ -603,13 +603,13 @@ void AudioPondScene::draw_weather(const Environment::Look& L)
     const int flakes = static_cast<int>(110.0f * L.snow * render_quality_scale());
     for (int k = 0; k < flakes; ++k) {
         const std::uint32_t seed = static_cast<std::uint32_t>(k * 37 + 3);
-        const bool near = k % 3 == 0;
-        const float fall = lane(seed, near ? 15.0f + 5.0f * hash(seed + 1) : 8.0f + 4.0f * hash(seed + 1));
+        const bool nearby = k % 3 == 0;
+        const float fall = lane(seed, nearby ? 15.0f + 5.0f * hash(seed + 1) : 8.0f + 4.0f * hash(seed + 1));
         const float drift = hash(seed + 2) * Side + time_ * L.wind * 7.0f + 3.0f * std::sin(time_ * 0.8f + static_cast<float>(k));
         const int x = static_cast<int>(drift) & (Side - 1), y = static_cast<int>(fall) & (Side - 1);
         const RGB white{236, 240, 255};
-        art_.mix(x, y, white, near ? 1.0f : 0.7f);
-        if (near) {
+        art_.mix(x, y, white, nearby ? 1.0f : 0.7f);
+        if (nearby) {
             art_.mix(x + 1, y, white, 0.75f);
             art_.mix(x, y + 1, white, 0.6f);
         }

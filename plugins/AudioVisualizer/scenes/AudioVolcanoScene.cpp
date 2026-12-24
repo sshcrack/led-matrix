@@ -446,9 +446,9 @@ bool AudioVolcanoScene::render(rgb_matrix::FrameCanvas* canvas)
     static constexpr std::array<RGB, 4> Ash{RGB{46, 34, 62}, RGB{74, 54, 84}, RGB{112, 80, 104}, RGB{160, 116, 122}};
     static constexpr std::array<RGB, 4> Steam{RGB{104, 72, 92}, RGB{140, 98, 108}, RGB{178, 130, 126}, RGB{214, 168, 150}};
     for (const auto& p : smoke_) {
-        const float near = std::max(0.0f, 1.0f - (CraterY - p.y) / 42.0f);
+        const float nearby = std::max(0.0f, 1.0f - (CraterY - p.y) / 42.0f);
         const float fade = std::clamp((PlumeLife - p.life) / 7.0f, 0.0f, 1.0f);
-        draw_puff(p, Ash.data(), (0.10f + 0.95f * near * near) * heat, 0.92f * fade);
+        draw_puff(p, Ash.data(), (0.10f + 0.95f * nearby * nearby) * heat, 0.92f * fade);
     }
     if (bolt_env_.v > 0.05f)
         for (std::size_t i = 1; i < bolt_.size(); ++i)

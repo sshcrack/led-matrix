@@ -534,7 +534,7 @@ void GameOfLifeScene::draw_dish()
             const float fx = gx - static_cast<float>(cx);
             const size_t i = at(cx, cy);
             const float a = soft_[i], b = soft_[i + 1], c = soft_[i + stride], d = soft_[i + stride + 1];
-            const size_t near = i + (fx > 0.5f ? 1 : 0) + (fy > 0.5f ? stride : 0);
+            const size_t nearby = i + (fx > 0.5f ? 1 : 0) + (fy > 0.5f ? stride : 0);
             const float trail = heat_[i] * (1 - fx) * (1 - fy) + heat_[i + 1] * fx * (1 - fy) + heat_[i + stride] * (1 - fx) * fy +
                                 heat_[i + stride + 1] * fx * fy;
             float r = backdrop_[p] + trail * 14, g = backdrop_[p + 1] + trail * 46, bl = backdrop_[p + 2] + trail * 34;
@@ -548,7 +548,7 @@ void GameOfLifeScene::draw_dish()
                 const float slope_bottom = warmth_[i + stride] + (warmth_[i + stride + 1] - warmth_[i + stride]) * fx;
                 const float slope = slope_top + (slope_bottom - slope_top) * fy;
                 const float light = std::clamp(0.80f + slope * 0.75f + wall * 0.25f - core * 0.26f, 0.34f, 1.3f);
-                const auto& tint = age_color(near);
+                const auto& tint = age_color(nearby);
                 r += (tint[0] * light - r) * body;
                 g += (tint[1] * light - g) * body;
                 bl += (tint[2] * light - bl) * body;

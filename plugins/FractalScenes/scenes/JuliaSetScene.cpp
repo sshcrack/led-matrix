@@ -105,11 +105,11 @@ JuliaSetScene::Sample JuliaSetScene::sample(float zr, float zi, std::complex<flo
     const float keep = clear * (2.0f - clear);
     const float position = smoothed * 0.10f + phase;
     const auto& band = bands_[static_cast<size_t>((position - std::floor(position)) * 255.99f)];
-    const float far = std::min(1.0f, 0.55f + 0.07f * smoothed);  // calmer, darker towards the corners
+    const float distant = std::min(1.0f, 0.55f + 0.07f * smoothed);  // calmer, darker towards the corners
     // A bright seam runs along the shore, between the bands and the set.
     const float seam = std::clamp(1.0f - std::fabs(distance - 1.3f) * 0.6f, 0.0f, 1.0f) * 0.55f;
     for (size_t k = 0; k < 3; ++k) {
-        const float body = out.color[k] + (band[k] * far - out.color[k]) * keep;
+        const float body = out.color[k] + (band[k] * distant - out.color[k]) * keep;
         out.color[k] = body + (glow_[k] - body) * seam;
     }
     const float ur = zr * dr + zi * di, ui = zi * dr - zr * di;  // z / z', the direction away from the set
