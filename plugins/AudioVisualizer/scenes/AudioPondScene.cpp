@@ -147,9 +147,11 @@ void AudioPondScene::paint_far_shore(const Environment::Look& L)
             const float side = b % 2 == 0 ? 1.0f : -1.0f,
                         from = top + t.height * (0.74f - 0.060f * static_cast<float>(b) + 0.10f * (twig - 0.5f));
             const float reach = t.spread * (0.95f - 0.07f * static_cast<float>(b)) * (0.7f + 0.5f * twig) * side;
+            const bool laden = b % 3 == 0;  // snow only on a few boughs, so the wood stays one dark plane
             trace(t.x, from, t.x + reach, from - t.height * (0.16f + 0.24f * (1.0f - twig)), [&](int x, int y) {
                 put(x, y, lerp(trunk, RGB{90, 96, 124}, 0.35f * bare));
-                put(x, y - 1, RGB{206, 218, 242}, snow * 0.9f);
+                if (laden)
+                    put(x, y - 1, RGB{150, 162, 194}, snow * 0.8f);
             });
         }
         const float leafy = 1.0f - bare * 1.05f;
@@ -273,7 +275,7 @@ void AudioPondScene::ripple(float x, float y, float size, float strength)
         return;
     // The old damping property still decides how long rings live.
     const float last = 0.55f + 0.45f * std::clamp((damping_->get() - 0.95f) / 0.035f, 0.0f, 1.3f);
-    rings_.push_back({x, y, 0.0f, (0.7f + size * 0.075f) * last, size, strength});
+    rings_.push_back({x, y, 0.0f, (0.7f + size * 0.075f) * last, size, strength, 1.0f});
 }
 
 void AudioPondScene::draw_water(const Environment::Look& L)
@@ -333,10 +335,13 @@ void AudioPondScene::draw_rings(const Environment::Look& L)
     // Flattened circles: a bright crest with a dark trough inside it.
     const RGB crest =
         lerp(blend4(L, RGB{170, 214, 226}, RGB{160, 214, 228}, RGB{255, 190, 140}, RGB{220, 236, 255}), RGB{190, 208, 214}, veil(L));
+    // Rain and mist blur the surface: fainter crests, no fine inner circles.
+    const float soft = std::clamp(std::max(L.rain, L.fog), 0.0f, 1.0f);
+    const bool icy = L.winter * (1.0f - L.snow) * (1.0f - L.rain) > 0.05f;  // rings stay in the open channel
     for (const auto& r : rings_) {
         const float u = r.age / r.life, scale = nearness(r.y);
-        const float fade = (1.0f - u) * (1.0f - u * 0.4f) * r.strength;
-        const int waves = r.size > 9.0f ? 3 : 1;
+        const float fade = (1.0f - u) * (1.0f - u * 0.4f) * r.strength * r.dim * (1.0f - 0.48f * soft);
+        const int waves = r.size <= 9.0f ? 1 : soft > 0.5f ? 2 : 3;
         for (int k = 0; k < waves; ++k) {
             const float radius = (r.size * (1.0f - (1.0f - u) * (1.0f - u)) - static_cast<float>(k) * 5.0f) * scale;
             if (radius < 0.7f)
@@ -347,18 +352,18 @@ void AudioPondScene::draw_rings(const Environment::Look& L)
             float cx = 1.0f, cy = 0.0f;
             for (int i = 0; i < n; ++i) {
                 const int x = static_cast<int>(std::floor(r.x + cx * radius)), y = static_cast<int>(std::floor(r.y + cy * radius * Flat));
-                if (y > ShoreY) {
+                if (y > ShoreY && y < Side && x >= 0 && x < Side && !(icy && scene_.at(x, y).r > 80.0f)) {
                     art_.mix(x, y, crest, a * (cy > 0.0f ? 0.80f : 0.55f));
                     if (radius > 4.0f)
-                        art_.mix(x, y + (cy > 0.0f ? -1 : 1), RGB{6, 22, 40}, a * 0.35f);
+                        art_.mix(x, y + (cy > 0.0f ? -1 : 1), RGB{6, 22, 40}, a * 0.35f * (1.0f - soft));
                 }
                 const float nx = cx * cs - cy * sn;
                 cy = cx * sn + cy * cs;
                 cx = nx;
             }
         }
-        if (r.age < 0.12f)
-            art_.mix(static_cast<int>(r.x), static_cast<int>(r.y) - 1, crest, 0.9f * r.strength);
+        if (r.age < 0.12f && !icy)
+            art_.mix(static_cast<int>(r.x), static_cast<int>(r.y) - 1, crest, 0.9f * r.strength * (1.0f - 0.5f * soft));
     }
 }
 
@@ -424,29 +429,123 @@ void AudioPondScene::draw_pads(const Environment::Look& L)
 
 void AudioPondScene::draw_heron(const Environment::Look& L)
 {
-    // A heron waits in the shallows on the right, its mirror image below it.
-    static constexpr std::array<const char*, 24> Heron{
-        ".....kk....", "...kwwww...", "oooowbww...", "......ww...", "......ww...", ".....ww....", ".....ww....", "......ww...",
-        "......www..", ".....wwggg.", ".....wggggg", "....wwggggg", "....wggggdg", "....wgggddg", ".....ggdddg", "......gddgg",
-        ".......ddgd", ".......l..d", ".......l.l.", ".......l.l.", ".......l.l.", ".......l.l.", ".......l.l.", ".......l.l."};
-    const float dim = 1.0f - 0.25f * veil(L);
-    const int left = 94, foot = 79;
-    for (int y = 0; y < static_cast<int>(Heron.size()); ++y)
+    // A heron in the shallows on the right, its mirror image below it. Mostly it
+    // stands and watches; now and then it looks round, fishes, preens or wades.
+    static constexpr std::array<const char*, 15> Body{"......www..", ".....wwggg.", ".....wggggg", "....wwggggg", "....wggggdg",
+                                                      "....wgggddg", ".....ggdddg", "......gddgg", ".......ddgd", ".......l..d",
+                                                      ".......l.l.", ".......l.l.", ".......l.l.", ".......l.l.", ".......l.l."};
+    using Neck = std::array<const char*, 9>;  // the rows above and beside the breast
+    static constexpr Neck Watch{".....kk......", "...kwwww.....", "oooowbww.....", "......ww.....", "......ww.....",
+                                ".....ww......", ".....ww......", "......ww.....", "......www...."};
+    static constexpr Neck Front{"......k......", ".....www.....", ".....bwb.....", "......o......", "......ww.....",
+                                ".....ww......", ".....ww......", "......ww.....", "......www...."};
+    static constexpr Neck Round{"......kk.....", ".....wwwwk...", ".....wwbwoooo", ".....ww......", ".....ww......",
+                                ".....ww......", ".....ww......", "......ww.....", "......www...."};
+    static constexpr Neck Bend{".............", ".............", "...kkww......", "..kwwwww.....", "ooowb.ww.....",
+                               "......ww.....", ".....ww......", "......ww.....", "......www...."};
+    static constexpr Neck Fish{".............", ".............", ".............", "....wwww.....", "...ww..ww....",
+                               "..kww...ww...", "..kbw...ww...", "..ow....ww...", ".oo....www..."};
+    static constexpr Neck Preen{".............", ".............", "......www....", ".....wwwwk...", ".....wwbwk...",
+                                ".....ww.oo...", ".....ww..o...", "......ww.....", "......www...."};
+    enum Act { Still, LookRound, Fishing, Preening, Ruffle, WadeLeft, WadeRight, FacingRight };
+    static constexpr std::array<Act, 12> Day{Still, LookRound, Still, Fishing, Fishing, Still, WadeLeft, Ruffle, Preening, Still, WadeRight, FacingRight};
+    constexpr float Slot = 3.2f;
+    const float clock = time_ / Slot;
+    const std::size_t turn = static_cast<std::size_t>(clock), slot = turn % Day.size();
+    const float t = (clock - static_cast<float>(turn)) * Slot;
+    const Act act = Day[slot], before = Day[(slot + Day.size() - 1) % Day.size()], after = Day[(slot + 1) % Day.size()];
+    const bool entering = t < 0.35f && before != act, leaving = t > Slot - 0.35f && after != act;
+
+    const Neck* neck = &Watch;
+    if (act == LookRound)
+        neck = entering || leaving ? &Front : &Round;
+    else if (act == Fishing)
+        neck = entering || leaving ? &Bend : &Fish;
+    else if (act == Preening)
+        neck = entering || leaving ? &Front : &Preen;
+    const bool wading = act == WadeLeft || act == WadeRight, flip = act == WadeRight || act == FacingRight;
+    if (flip && ((act == WadeRight && entering) || (act == FacingRight && leaving)))
+        neck = &Front;
+
+    // Three slow paces out and three back; a leg lifts before each one.
+    const int paces = wading ? std::clamp(static_cast<int>((t + 0.1f) / 0.9f), 0, 3) : 3;
+    const bool lifted = wading && paces < 3 && t + 0.1f - static_cast<float>(paces) * 0.9f > 0.42f;
+    const int out = act == WadeLeft ? paces : act == WadeRight ? 3 - paces : slot > 6 && slot < 10 ? 3 : 0;
+    const int left = 91 - 2 * out, foot = 79;
+    if (left != heronX_) {
+        if (heronX_ != 0)
+            ripple(static_cast<float>(left + 11), static_cast<float>(foot), 7.0f, 0.5f);
+        heronX_ = left;
+    }
+
+    constexpr int W = 19, H = 25;
+    std::array<std::array<char, W>, H> grid;
+    for (auto& row : grid) row.fill('.');
+    const auto cell = [&](int x, int y, char k) { grid[static_cast<std::size_t>(y)][static_cast<std::size_t>(flip ? W - 1 - x : x)] = k; };
+    for (int y = 0; y < 15; ++y)
         for (int x = 0; x < 11; ++x) {
-            const char k = Heron[static_cast<std::size_t>(y)][x];
+            char k = Body[static_cast<std::size_t>(y)][x];
+            if (lifted && y > 10 && x == 7)  // the front leg is folded up
+                k = '.';
+            if (k != '.')
+                cell(x + 3, y + 9, k);
+        }
+    if (lifted) {
+        cell(9, 20, 'l');
+        cell(8, 21, 'l');
+    }
+    for (int y = 0; y < 9; ++y)
+        for (int x = 0; x < 13; ++x)
+            if (const char k = (*neck)[static_cast<std::size_t>(y)][x]; k != '.')
+                cell(x + 3, y + 1, k);
+    if (act == Ruffle && t > 0.4f && t < 2.2f) {
+        // Loose feathers stand up along the back and settle again.
+        const bool up = static_cast<int>(t * 5.0f) % 2 == 0;
+        for (int k = 0; k < 4; ++k) {
+            cell(11 + k - (up ? 0 : 1), 9 + k, 'g');
+            cell(up ? 6 : 7, 11 + k, up ? 'w' : 'g');
+            cell(14, 12 + k, (k + (up ? 1 : 0)) % 2 == 0 ? 'd' : '.');
+        }
+    }
+
+    // Pale surroundings get a darker bird with a dark contour, night water a lit one.
+    const float pale = std::clamp(std::max({L.winter, L.snow_cover, L.fog * 0.9f}), 0.0f, 1.0f);
+    const float dim = 1.0f - 0.15f * veil(L);
+    const RGB contour = lerp(RGB{18, 28, 56}, RGB{30, 52, 66}, L.fog);
+    const auto body = [&](char k) {
+        switch (k) {
+            case 'w': return lerp(RGB{226, 234, 244} * dim, RGB{250, 252, 255}, pale);
+            case 'g': return lerp(RGB{128, 152, 184} * dim, RGB{84, 104, 146}, pale);
+            case 'd': return lerp(RGB{66, 82, 118}, RGB{38, 48, 84}, pale);
+            case 'o': return RGB{250, 170, 56};
+            case 'l': return lerp(RGB{190, 148, 92}, RGB{150, 92, 50}, pale);
+            default: return RGB{26, 32, 52};
+        }
+    };
+    const int top = foot - H + 1;
+    if (pale > 0.05f)
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x) {
+                if (grid[static_cast<std::size_t>(y)][static_cast<std::size_t>(x)] != '.')
+                    continue;
+                const auto solid = [&](int nx, int ny) {
+                    if (nx < 0 || ny < 0 || nx >= W || ny >= H)
+                        return false;
+                    const char k = grid[static_cast<std::size_t>(ny)][static_cast<std::size_t>(nx)];
+                    return k != '.' && k != 'l';
+                };
+                if (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1))
+                    art_.mix(left + x, top + y, contour, 0.85f * pale);
+            }
+    for (int y = 0; y < H; ++y)
+        for (int x = 0; x < W; ++x) {
+            const char k = grid[static_cast<std::size_t>(y)][static_cast<std::size_t>(x)];
             if (k == '.')
                 continue;
-            RGB c = k == 'w'   ? RGB{226, 234, 244}
-                    : k == 'g' ? RGB{128, 152, 184}
-                    : k == 'd' ? RGB{66, 82, 118}
-                    : k == 'o' ? RGB{250, 178, 66}
-                    : k == 'l' ? RGB{190, 148, 92}
-                               : RGB{26, 32, 52};
-            c = lerp(c * dim, RGB{120, 142, 150}, L.fog * 0.35f);
-            const int py = foot - static_cast<int>(Heron.size()) + 1 + y;
+            const RGB c = body(k);
+            const int py = top + y, my = 2 * foot - py + 1;
             art_.set(left + x, py, c);
-            const int my = 2 * foot - py + 1;
-            art_.mix(left + x + static_cast<int>(std::lround(rowShift_[static_cast<std::size_t>(my)])), my, c, 0.42f);
+            art_.mix(left + x + static_cast<int>(std::lround(rowShift_[static_cast<std::size_t>(my)])), my, c, 0.36f);
         }
 }
 
@@ -473,7 +572,7 @@ void AudioPondScene::draw_reeds(const Environment::Look& L)
                 if (t > 0.89f)
                     for (int w = -1; w <= 1; ++w) art_.mix(x + w, y, RGB{232, 240, 255}, L.snow_cover);
             }
-            else if (L.snow_cover > 0.05f && (s * 5 + static_cast<int>(k) * 3) % 13 < 3)
+            else if (!r.cattail && t > 0.94f)
                 art_.mix(x, y, RGB{214, 226, 248}, L.snow_cover * 0.8f);
         }
         // A blade that bends over half way up.
@@ -560,11 +659,22 @@ bool AudioPondScene::render(rgb_matrix::FrameCanvas* canvas)
         y = ShoreY + 12.0f + rnd() * 54.0f;
         x = 74.0f + (rnd() - 0.5f) * (44.0f + 40.0f * (y - ShoreY) / 78.0f);
     };
+    // Beat rings keep apart, so they stay circles instead of weaving a mesh.
+    const auto place_apart = [&](float& x, float& y) {
+        for (int attempt = 0; attempt < 5; ++attempt) {
+            place(x, y);
+            bool free = true;
+            for (const auto& r : rings_)
+                free = free && (r.size < 9.0f || len(x - r.x, (y - r.y) / Flat) > 34.0f);
+            if (free)
+                return;
+        }
+    };
     float x = 0, y = 0;
     if (amount > 0.0f) {
         if (events_.beatHit) {
             beat_.hit(0.5f + 0.5f * kick);
-            place(x, y);
+            place_apart(x, y);
             ripple(x, y, 15.0f + 12.0f * kick, (0.60f + 0.35f * kick) * louder);
         }
         else if (events_.onsetHit && onset > 0.25f) {
@@ -586,13 +696,21 @@ bool AudioPondScene::render(rgb_matrix::FrameCanvas* canvas)
     beat_.decay(dt, 0.45f);
     drop_.decay(dt, 2.0f);
     // Real rain patters on the whole pond, big rings stay for the beats.
-    patter_ += dt * (L.rain * 34.0f + L.storm * 14.0f) * render_quality_scale();
+    patter_ += dt * (L.rain * 24.0f + L.storm * 10.0f) * render_quality_scale();
     while (patter_ >= 1.0f) {
         patter_ -= 1.0f;
         if (rings_.size() < 64)
-            ripple(rnd() * Side, ShoreY + 3.0f + rnd() * 70.0f, 3.5f + rnd() * 4.5f, 0.60f);
+            ripple(rnd() * Side, ShoreY + 3.0f + rnd() * 70.0f, 3.0f + rnd() * 3.0f, 0.62f);
     }
-    for (auto& r : rings_) r.age += dt;
+    // Only the newest large rings stay clear, older ones ease back.
+    int large = 0;
+    const int clear = std::max(L.rain, L.fog) > 0.5f ? 2 : 4;
+    for (std::size_t k = rings_.size(); k-- > 0;) {
+        auto& r = rings_[k];
+        r.age += dt;
+        if (r.size > 9.0f && ++large > clear)
+            r.dim += (0.25f - r.dim) * (1.0f - std::exp(-dt / 0.3f));
+    }
     std::erase_if(rings_, [](const Ring& r) { return r.age >= r.life; });
 
     std::copy_n(scene_.px.begin(), static_cast<std::size_t>(ShoreY * Side), art_.px.begin());
@@ -629,21 +747,42 @@ bool AudioPondScene::render(rgb_matrix::FrameCanvas* canvas)
     draw_heron(L);
     draw_pads(L);
 
-    // Fog lies in banks over the water, the trees fade behind it.
-    if (L.fog > 0.02f)
-        for (int by = 26; by < 104; ++by) {
-            const float fy = static_cast<float>(by);
-            const float centre = 1.0f - std::fabs(fy - 53.0f) / 52.0f;
-            const float drift = time_ * (by % 2 == 0 ? 0.9f : 0.8f);
-            const float a1 = std::sin(fy * 0.22f), a2 = std::sin(fy * 0.13f + 2.0f);
-            for (int bx = 0; bx < Side; ++bx) {
-                // Triangle waves instead of sines: soft enough and cheap.
-                const float p = fract((static_cast<float>(bx) + drift) * 0.0125f + a1 * 0.18f),
-                            q = fract((static_cast<float>(bx) - drift * 0.6f) * 0.021f + a2 * 0.25f);
-                const float wave = (1.0f - std::fabs(2.0f * p - 1.0f)) * 0.6f + (1.0f - std::fabs(2.0f * q - 1.0f)) * 0.4f;
-                art_.mix(bx, by, RGB{168, 188, 188}, L.fog * std::max(0.0f, centre) * (0.12f + 0.62f * wave * wave));
+    // A thin veil over the far shore, and long low banks of mist that drift by.
+    if (L.fog > 0.02f) {
+        const RGB mist{172, 192, 192};
+        for (int by = 22; by < 90; ++by) {
+            const float v = 1.0f - std::fabs(static_cast<float>(by) - 50.0f) / 40.0f;
+            const float veiled = L.fog * 0.30f * std::max(0.0f, v);
+            for (int bx = 0; bx < Side; ++bx) art_.mix(bx, by, mist, veiled);
+        }
+        struct Bank {
+            float start, y, rx, ry, speed;
+        };
+        static constexpr std::array<Bank, 6> Banks{{{10.0f, 42.0f, 34.0f, 6.0f, 3.2f},
+                                                    {105.0f, 47.0f, 42.0f, 7.0f, 4.0f},
+                                                    {60.0f, 54.0f, 38.0f, 5.0f, 5.0f},
+                                                    {150.0f, 62.0f, 44.0f, 6.0f, 6.2f},
+                                                    {30.0f, 73.0f, 40.0f, 5.0f, 7.4f},
+                                                    {118.0f, 88.0f, 46.0f, 6.0f, 9.0f}}};
+        constexpr float Lap = Side + 96.0f;
+        for (std::size_t k = 0; k < Banks.size(); ++k) {
+            const auto& b = Banks[k];
+            const float cx = fract((b.start + time_ * b.speed) / Lap) * Lap - 48.0f;
+            const float cy = b.y + std::sin(time_ * 0.3f + static_cast<float>(k)) * 1.2f;
+            // Three overlapping humps make one ragged bank.
+            for (int h = -1; h <= 1; ++h) {
+                const float hx = cx + static_cast<float>(h) * b.rx * 0.45f, hy = cy + (h == 0 ? -1.5f : 1.0f);
+                const float rx = b.rx * (h == 0 ? 0.62f : 0.55f), ry = b.ry * (h == 0 ? 1.15f : 0.8f);
+                for (int by = static_cast<int>(hy - ry); by <= static_cast<int>(hy + ry); ++by)
+                    for (int bx = std::max(0, static_cast<int>(hx - rx)); bx <= std::min(Side - 1, static_cast<int>(hx + rx)); ++bx) {
+                        const float dx = (static_cast<float>(bx) + 0.5f - hx) / rx, dy = (static_cast<float>(by) + 0.5f - hy) / ry;
+                        const float a = 1.0f - dx * dx - dy * dy;
+                        if (a > 0.0f)
+                            art_.mix(bx, by, mist, L.fog * 0.50f * a);
+                    }
             }
         }
+    }
     for (std::size_t i = static_cast<std::size_t>(100 * Side); i < Pixels; ++i)
         if (bankMask_[i])
             art_.px[i] = bank_.px[i];

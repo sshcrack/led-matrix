@@ -58,7 +58,7 @@ class AudioPondScene final : public AmbientMusicScene {
         bool cattail;
     };
     struct Ring {
-        float x, y, age, life, size, strength;
+        float x, y, age, life, size, strength, dim;
     };
     struct Leaf {
         float x, y, phase;
@@ -77,6 +77,7 @@ class AudioPondScene final : public AmbientMusicScene {
     std::array<float, 128> rowShift_{};
     AudioKit::Envelope beat_, drop_;
     float drizzle_ = 0.0f, patter_ = 0.0f, leafClock_ = 0.0f;
+    int heronX_ = 0;
     std::array<int, 12> builtFor_{};  // the look the cached picture was painted for
     PropertyPointer<float> rain_ = MAKE_PROPERTY_MINMAX("rain_amount", float, 1.0f, 0.0f, 3.0f);
     PropertyPointer<float> damping_ = MAKE_PROPERTY_MINMAX("ripple_damping", float, 0.985f, 0.95f, 0.998f);
