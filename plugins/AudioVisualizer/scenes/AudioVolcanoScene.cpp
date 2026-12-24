@@ -17,7 +17,7 @@ constexpr RGB LavaLight{255, 92, 26};
 RGB lava_color(float heat)
 {
     static constexpr std::array<RGB, 6> Ramp{RGB{58, 12, 14},  RGB{128, 20, 10},  RGB{205, 44, 8},
-                                             RGB{250, 98, 12}, RGB{255, 170, 40}, RGB{255, 232, 140}};
+                                             RGB{250, 98, 12}, RGB{255, 158, 30}, RGB{255, 206, 70}};
     return gradient(Ramp, heat);
 }
 
@@ -312,13 +312,13 @@ void AudioVolcanoScene::step_plume(float dt, float energy)
         smoke_.push_back({PeakX + (rnd() - 0.5f) * 6.0f, CraterY - 1.0f, 4.4f + rnd() * 3.0f, 0.0f, static_cast<int>(rnd() * 3.99f)});
     }
     for (auto& p : smoke_) {
-        // Fast and narrow at the vent, slowing into a cap that leans downwind.
+        // Fast and narrow at the vent, then the wind bends it over below the top edge.
         p.life += dt;
-        const float slow = std::max(0.0f, 1.0f - p.life / 11.0f);
+        const float slow = std::max(0.0f, 1.0f - p.life / 9.0f);
         const float side = p.shape % 2 == 0 ? 1.0f : -1.0f;
-        p.y -= dt * (0.3f + 5.0f * slow);
-        p.x += dt * (0.2f + p.life * 0.55f + side * 1.2f);
-        p.r += dt * (0.95f + 0.45f * slow);
+        p.y -= dt * (0.15f + 4.4f * slow);
+        p.x += dt * (0.2f + p.life * 0.80f + side * 0.9f);
+        p.r += dt * (0.38f + 0.35f * slow);
     }
     std::erase_if(smoke_, [](const Puff& p) { return p.life > PlumeLife; });
 
@@ -351,7 +351,7 @@ void AudioVolcanoScene::draw_puff(const Puff& p, const RGB* tones, float light, 
             if (b.alpha <= 0.0f)
                 continue;
             const int step = std::clamp(static_cast<int>(b.dusk * 4.0f + (bayer(x, y) - 0.5f) * 0.2f), 0, 3);
-            art_.mix(x, y, tones[step] + LavaLight * (b.under * light), b.alpha * alpha);
+            art_.mix(x, y, lerp(tones[step], RGB{236, 96, 34}, std::min(0.80f, b.under * light)), b.alpha * alpha);
         }
     }
 }
@@ -379,7 +379,7 @@ bool AudioVolcanoScene::render(rgb_matrix::FrameCanvas* canvas)
             const float spread = (rnd() - 0.5f) * (0.7f + power * 0.45f);
             const float speed = (22.0f + rnd() * 26.0f) * power;
             embers_.push_back({PeakX + (rnd() - 0.5f) * 7.0f, CraterY - 1.0f, std::sin(spread) * speed, -std::cos(spread) * speed, 0.0f,
-                               1.4f + rnd() * 1.6f, 0.85f + rnd() * 0.15f});
+                               1.4f + rnd() * 1.6f, 0.62f + rnd() * 0.30f});
         }
     };
     if (events_.onsetHit && kickF > 0.35f) {
@@ -447,7 +447,7 @@ bool AudioVolcanoScene::render(rgb_matrix::FrameCanvas* canvas)
     static constexpr std::array<RGB, 4> Steam{RGB{104, 72, 92}, RGB{140, 98, 108}, RGB{178, 130, 126}, RGB{214, 168, 150}};
     for (const auto& p : smoke_) {
         const float near = std::max(0.0f, 1.0f - (CraterY - p.y) / 42.0f);
-        const float fade = std::clamp((PlumeLife - p.life) / 3.5f, 0.0f, 1.0f);
+        const float fade = std::clamp((PlumeLife - p.life) / 7.0f, 0.0f, 1.0f);
         draw_puff(p, Ash.data(), (0.10f + 0.95f * near * near) * heat, 0.92f * fade);
     }
     if (bolt_env_.v > 0.05f)
@@ -464,14 +464,14 @@ bool AudioVolcanoScene::render(rgb_matrix::FrameCanvas* canvas)
     for (const auto& l : lava_) {
         if (l.y >= static_cast<int>(CraterY) + 14)
             continue;
-        art_.at(l.x, l.y) = lava_color(0.88f + 0.12f * bands[static_cast<std::size_t>(l.band)] - 0.25f * l.edge);
+        art_.at(l.x, l.y) = lava_color(0.78f + 0.10f * bands[static_cast<std::size_t>(l.band)] - 0.25f * l.edge);
     }
     // The lava lake brims in the notch of the rim.
     for (int y = -2; y <= 1; ++y)
         for (int x = -5; x <= 5; ++x) {
             const float e = static_cast<float>(x * x) / 28.0f + static_cast<float>(y * y) / 4.5f;
             if (e < 1.0f)
-                art_.set(static_cast<int>(PeakX) + x, static_cast<int>(CraterY) + y, lava_color(0.98f - 0.28f * e + 0.15f * kick_.v));
+                art_.set(static_cast<int>(PeakX) + x, static_cast<int>(CraterY) + y, lava_color(0.92f - 0.34f * e + 0.08f * kick_.v));
         }
 
     // --- lava bombs on their arcs ---
