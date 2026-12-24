@@ -15,11 +15,31 @@ constexpr int Samples = 2;          // sub-samples per pixel along each axis
 constexpr int ColumnsPerFrame = 6;  // backdrop columns rebuilt per frame after a change of light
 constexpr float CrossfadeSeconds = 3.0f;
 constexpr float CaravanZ = 36.0f;    // distance the caravan walks at
-constexpr float CamelScale = 0.72f;  // camel size at that distance
-constexpr int Camels = 4;
-constexpr float CamelGap = 6.5f;
-constexpr float CaravanSpeed = 1.9f;   // design px per second
+constexpr int Camels = 3;
+constexpr float CamelGap = 25.0f;      // design px from one animal to the next
+constexpr float CaravanSpeed = 2.6f;   // design px per second
+constexpr float TrackLength = 46.0f;   // design px of hoof prints left behind the last camel
 constexpr float NoCaravan = -1000.0f;  // caravan_ while no caravan is out
+
+// A dromedary walking right, without its legs: hide, lit back (h) and shaded belly (d).
+constexpr int CamelW = 15, CamelH = 9, CamelLegs = 5;
+constexpr std::array<const char*, CamelH> CamelShape{
+    "...........hh..",  //
+    "...........####",  //
+    "....hh.....##.d",  //
+    "...h###....##..",  //
+    "..h####h..##...",  //
+    ".h######h###...",  //
+    "############...",  //
+    "#.#########....",  //
+    "#..ddddddd.....",
+};
+
+// Clear mornings around sunrise, 0..1: the desert turns rose and lavender.
+float dawn_weight(const Environment::Look& look)
+{
+    return look.morning ? std::min(1.0f, look.twilight * 1.4f) * (1.0f - look.overcast) * (1.0f - look.storm) : 0.0f;
+}
 
 // Wind direction across the field: crests run across it, slip faces face downwind.
 constexpr float WindCos = 0.9004471f, WindSin = 0.4349655f;  // 0.45 rad
@@ -98,8 +118,9 @@ void DesertDunesScene::initialize(int width, int height)
     fade_ = 0.0f;
     build_.next = -1;
     grains_.clear();
-    caravan_ = NoCaravan;
-    caravanWait_ = 6.0f;
+    // The caravan is already on its way when the scene opens.
+    caravan_ = 84.0f;
+    caravanWait_ = 0.0f;
     spawn_ = 0.0f;
     // Torn, wind-drawn dust that tiles in both directions.
     dust_.resize(static_cast<size_t>(DustW * DustH));
@@ -123,8 +144,18 @@ void DesertDunesScene::start_build()
     const float horizon = Horizon * sy;
 
     Environment::paint_sky(s, L, horizon + 4 * sy);
+    const float dawn = dawn_weight(L);
+    if (dawn > 0.0f) {
+        // Cool lavender overhead, a narrow rose band above the dunes.
+        const Rgb top{0.17f, 0.21f, 0.47f}, middle{0.46f, 0.39f, 0.66f}, low{0.86f, 0.55f, 0.65f};
+        for (int y = 0; y < std::min(bg.h, static_cast<int>(horizon + 4 * sy)); ++y) {
+            const float v = (y + 0.5f) / horizon;
+            const Rgb c = v < 0.62f ? mix(top, middle, v / 0.62f) : mix(middle, low, smoothstep(0.62f, 1.0f, v));
+            for (int x = 0; x < bg.w; ++x) bg.blend(x, y, c, 0.82f * dawn);
+        }
+    }
     // Fine dust pales the sky just above the dunes by day.
-    const float dustBand = 0.4f * L.daylight * (1.0f - L.overcast) * (1.0f - L.storm);
+    const float dustBand = 0.4f * (1.0f - dawn) * L.daylight * (1.0f - L.overcast) * (1.0f - L.storm);
     if (dustBand > 0.0f)
         for (int y = 0; y < std::min(bg.h, static_cast<int>(horizon + 4 * sy)); ++y)
             for (int x = 0; x < bg.w; ++x)
@@ -147,7 +178,7 @@ void DesertDunesScene::start_build()
     const bool moon = L.night > 0.5f;
     const float lightX = moon ? Environment::moon_point(L, W, horizon).x / W : L.sun_x;
     b.mirror = lightX > 0.5f ? -1.0f : 1.0f;
-    const float elevation = (moon ? 28.0f : std::max(L.sun_elevation, 14.0f)) * kPi / 180.0f;
+    const float elevation = (moon ? 28.0f : std::max(L.sun_elevation, 14.0f - 4.0f * dawn)) * kPi / 180.0f;
     const float azimuth = (lightX - 0.5f) * 3.2f;
     b.lx = std::sin(azimuth) * std::cos(elevation) * b.mirror;
     b.ly = std::sin(elevation);
@@ -176,8 +207,22 @@ void DesertDunesScene::start_build()
     b.moon = L.night * (1.0f - L.storm);
     b.silver = scale(Rgb{0.50f, 0.60f, 0.84f}, (0.55f + 0.45f * L.moon_light) * (1.0f - 0.45f * L.overcast));
     b.dark = {0.014f, 0.020f, 0.052f};
+    b.toneFrom = 0.16f;
+    b.toneTo = 0.88f;
+    b.bounce = {0.045f, 0.080f, 0.200f};  // night sky reflected into the deepest shadows
     b.rim = mix(mix(scale(b.sand, 1.35f), Rgb{1.0f, 0.93f, 0.78f}, 0.25f * L.daylight), scale(b.silver, 1.45f), b.moon);
     b.rimStrength = (0.45f + 0.35f * b.moon) * (1.0f - 0.5f * L.overcast * (1.0f - L.storm));
+    if (dawn > 0.0f) {
+        // The first light is rose on the slopes and leaves long lavender shadows.
+        b.toneFrom = std::lerp(b.toneFrom, 0.02f, dawn);
+        b.toneTo = std::lerp(b.toneTo, 0.62f, dawn);
+        b.silver = mix(b.silver, {0.88f, 0.55f, 0.58f}, dawn);
+        b.dark = mix(b.dark, {0.17f, 0.14f, 0.32f}, dawn);
+        b.bounce = mix(b.bounce, {0.10f, 0.08f, 0.13f}, dawn);
+        b.rim = mix(b.rim, {1.0f, 0.78f, 0.76f}, dawn);
+        b.rimStrength = std::lerp(b.rimStrength, 0.7f, dawn);
+        b.moon = std::max(b.moon, 0.88f * dawn);
+    }
     if (L.storm > 0.0f) {
         // The dunes have to stand out against bright dust: dark bodies with a pale, blown crest.
         b.direct = std::lerp(b.direct, 0.95f, L.storm);
@@ -262,10 +307,14 @@ void DesertDunesScene::build_columns(int count)
                 Rgb c = scale(b.sand, (b.ambient + 0.9f * light) * sky * 1.45f);
                 c = mix(c, b.shade, (1.0f - light) * 0.35f);
                 if (b.moon > 0.0f) {
-                    // Moonlight has no soft fill: silver where it lands, close to black where it does not.
+                    // Moonlight (and the first light of dawn) gets its own tones: silver where it
+                    // lands, near-black where it does not, with sky light filling toward the trough.
                     const float hit = light / std::max(b.direct, 0.01f);
-                    const float tone = smoothstep(0.16f, 0.88f, hit);
-                    c = mix(c, mix(b.dark, b.silver, tone), b.moon);
+                    const float tone = smoothstep(b.toneFrom, b.toneTo, hit);
+                    const float slip = std::max(0.0f, (phase - CrestPhase) / (1.0f - CrestPhase));
+                    const float fill = fromCrest > 0.0f ? 0.12f + 0.88f * slip * slip : 0.55f;
+                    const Rgb dim{b.dark.r + b.bounce.r * fill, b.dark.g + b.bounce.g * fill, b.dark.b + b.bounce.b * fill};
+                    c = mix(c, mix(dim, b.silver, tone), b.moon);
                 }
                 c = mix(c, b.rim, rim * b.rimStrength);
                 const float fog = std::pow(std::clamp((z - 15.0f) / 180.0f, 0.0f, 1.0f), 0.7f) * b.fog;
@@ -304,6 +353,19 @@ void DesertDunesScene::finish_build()
     staged.resize(cv_.w, cv_.h);
     staged.px = b.px;
     for (size_t i = 0; i < sky_.size(); ++i) sky_[i] = unchanged(staged, b.skyStage, i);
+    // The music bars pass behind the sun instead of lighting up across it.
+    barMask_ = sky_;
+    const auto& L = env();
+    if (L.daylight > 0.05f) {
+        const auto sun = Environment::sun_point(L, static_cast<float>(cv_.w), Horizon * cv_.h / 128.0f);
+        const float r = 8.0f * std::min(cv_.w, cv_.h) / 128.0f;
+        for (int y = 0; y < cv_.h; ++y)
+            for (int x = 0; x < cv_.w; ++x) {
+                const float dx = x + 0.5f - sun.x, dy = y + 0.5f - sun.y;
+                if (dx * dx + dy * dy < r * r)
+                    barMask_[static_cast<size_t>(y * cv_.w + x)] = 0;
+            }
+    }
     if (!backdrop_.empty()) {
         previous_ = std::move(backdrop_);
         fade_ = 1.0f;
@@ -409,97 +471,135 @@ void DesertDunesScene::draw_grains(float raw_dt)
     std::erase_if(grains_, [w](const Grain& g) { return g.life <= 0.0f || g.x < -8.0f || g.x > w + 8.0f; });
 }
 
+void DesertDunesScene::draw_dawn_mist(float dawn)
+{
+    // Cold air pools between the dunes and drifts off as thin mist.
+    if (dawn < 0.03f)
+        return;
+    const float sx = cv_.w / 128.0f, sy = cv_.h / 128.0f;
+    const Rgb mist{0.78f, 0.68f, 0.82f};
+    const float drift = t_ * 2.4f;
+    const int whole = static_cast<int>(drift);
+    const float part = drift - static_cast<float>(whole);
+    const int y1 = std::min(cv_.h, static_cast<int>(96 * sy));
+    for (int y = static_cast<int>((Horizon - 3) * sy); y < y1; ++y) {
+        const float dy = (y + 0.5f) / sy;
+        const float band = smoothstep(Horizon - 3.0f, Horizon + 3.0f, dy) * smoothstep(96.0f, 66.0f, dy) * 0.62f * dawn;
+        const float* row = &dust_[static_cast<size_t>(static_cast<int>(dy * 1.4f) % DustH * DustW)];
+        for (int x = 0; x < cv_.w; ++x) {
+            const int i = static_cast<int>(static_cast<float>(x) / sx) - whole;
+            const float a = row[static_cast<size_t>(i & (DustW - 1))], b = row[static_cast<size_t>((i - 1) & (DustW - 1))];
+            cv_.blend(x, y, mist, band * (0.25f + 0.75f * (a + (b - a) * part)));
+        }
+    }
+}
+
 void DesertDunesScene::draw_caravan(float dt)
 {
     if (caravan_ <= NoCaravan) {
         caravanWait_ -= dt;
         if (caravanWait_ > 0.0f)
             return;
-        caravan_ = -6.0f;
+        caravan_ = -static_cast<float>(CamelW);
     }
     caravan_ += CaravanSpeed * dt;
-    if (caravan_ - CamelGap * Camels - 10.0f > 134.0f) {
+    const float tail = caravan_ - CamelGap * static_cast<float>(Camels - 1);
+    if (tail - TrackLength > 134.0f) {
         caravan_ = NoCaravan;
-        caravanWait_ = 35.0f + 40.0f * rnd();
+        caravanWait_ = 15.0f + 25.0f * rnd();
         return;
     }
     const auto& L = env();
     const float sx = cv_.w / 128.0f, sy = cv_.h / 128.0f;
-    // The caravan keeps to an even path over the dunes instead of every dip (design rows).
-    const auto ground = [&](float x) {
+    // The visible sand line at the caravan's distance: a nearer ridge where one rises in front (design rows).
+    const auto ground = [&](float x, int reach) {
         float total = 0.0f;
         int n = 0;
-        for (int j = -3; j <= 3; ++j) {
-            const int col = static_cast<int>((x + j * 2.5f) * sx);
+        for (int j = -reach; j <= reach; ++j) {
+            const int col = static_cast<int>((x + static_cast<float>(j)) * sx);
             if (col < 0 || col >= cv_.w)
                 continue;
-            total += groundRow_[static_cast<size_t>(col)];
+            total += std::min(groundRow_[static_cast<size_t>(col)], coverRow_[static_cast<size_t>(col)]);
             ++n;
         }
         return n ? total / static_cast<float>(n) / sy : Horizon + 20.0f;
     };
-    // At night the caravan is a dark silhouette against the moonlit sand.
+    // One design pixel; on a small panel several share a pixel.
+    const float share = std::min(1.0f, 0.4f + 0.6f * sx * sy);
+    const auto put = [&](int x, int y, Rgb c, float a) {
+        const int x0 = static_cast<int>(std::floor(x * sx)), y0 = static_cast<int>(std::floor(y * sy));
+        const int x1 = std::max(x0 + 1, static_cast<int>(std::floor((x + 1) * sx)));
+        const int y1 = std::max(y0 + 1, static_cast<int>(std::floor((y + 1) * sy)));
+        for (int j = y0; j < y1; ++j)
+            for (int i = x0; i < x1; ++i) cv_.blend(i, j, c, a * share);
+    };
+    // Dark animals with a lit back: they read against bright sand, moonlit slopes and dust alike.
     const auto calm = steady(L);
     const auto subject = [&](Rgb c) { return from_env(calm.subject(to_env(c))); };
-    const Rgb hide = mix(subject({0.42f, 0.29f, 0.18f}), {0.02f, 0.02f, 0.04f}, 0.85f * L.night), dark = scale(hide, 0.7f);
-    const Rgb cloth = mix(subject({0.46f, 0.20f, 0.14f}), {0.03f, 0.02f, 0.03f}, 0.8f * L.night);
-    const Rgb wrap = mix(subject({0.74f, 0.68f, 0.58f}), {0.04f, 0.04f, 0.06f}, 0.8f * L.night);
-    const Rgb shadow = scale(from_env(L.zenith), 0.25f);
-    const float side = (L.night > 0.5f ? Environment::moon_point(L, cv_.w, Horizon * sy).x / cv_.w : L.sun_x) < 0.5f ? 1.0f : -1.0f;
-    // Camel parts in design units around (x, gy), scaled to the distance the caravan walks at.
-    constexpr float k = CamelScale;
-    for (int n = Camels - 1; n >= 0; --n) {
-        // Fixed, uneven gaps; the lead camel walks a little ahead.
-        static constexpr std::array<float, 4> Lag{0.0f, 2.2f, 3.2f, 5.8f};
-        const float x = caravan_ - CamelGap * static_cast<float>(n) - Lag[static_cast<size_t>(n % 4)];
-        if (x < -8.0f || x > 136.0f)
+    const float gloom = std::max(0.92f * L.night, 0.45f * L.twilight);
+    const Rgb hide = mix(mix(subject({0.36f, 0.21f, 0.11f}), {0.030f, 0.024f, 0.045f}, gloom), {0.20f, 0.10f, 0.05f}, L.storm);
+    const Rgb belly = scale(hide, 0.6f), lit = mix(hide, build_.rim, 0.62f);
+    const Rgb red = mix(subject({0.72f, 0.16f, 0.12f}), {0.30f, 0.07f, 0.10f}, 0.7f * L.night);
+    const Rgb blue = mix(subject({0.16f, 0.36f, 0.50f}), {0.08f, 0.16f, 0.32f}, 0.7f * L.night);
+    const Rgb linen = mix(subject({0.88f, 0.80f, 0.66f}), {0.42f, 0.47f, 0.62f}, 0.8f * L.night);
+    const float solid = 1.0f - 0.22f * L.storm;
+
+    // Hoof prints, fading out behind the last camel; the wind covers them quickly in a storm.
+    const float reach = TrackLength * (1.0f - 0.5f * L.storm);
+    const Rgb print = mix(build_.shade, build_.dark, build_.moon);
+    for (int x = std::max(0, static_cast<int>(tail - reach)); x < std::min(128, static_cast<int>(caravan_)); ++x) {
+        if (x % 4 > 1)
             continue;
-        const float gy = ground(x);
-        const auto P = [&](float ox, float oy) { return std::pair{(x + k * ox) * sx, (gy + k * oy) * sy}; };
-        const float phase = x * 1.3f + static_cast<float>(n) * 1.9f;  // each animal in its own step
-        const float bob = 0.25f * std::sin(phase * 2.0f);
-        // A contact shadow under the feet and a faint cast shadow away from the light.
-        {
-            const auto [cx, cy] = P(side * 1.2f, 0.1f);
-            cv_.ellipse(cx, cy, 3.4f * k * sx, 0.45f * sy, 0.0f, shadow, 0.5f * (1.0f - 0.5f * L.overcast));
-        }
-        // Legs, far pair darker; each pair swings in opposite phase.
+        const float age = std::max(0.0f, tail - static_cast<float>(x)) / reach;
+        put(x, static_cast<int>(ground(static_cast<float>(x), 1)) + 1 + x % 4, print, 0.75f * (1.0f - age));
+    }
+
+    for (int n = Camels - 1; n >= 0; --n) {
+        // Uneven gaps look less like a carousel.
+        const float x = caravan_ - CamelGap * static_cast<float>(n) + (n == 1 ? 2.0f : 0.0f);
+        if (x < -9.0f || x > 137.0f)
+            continue;
+        const int left = static_cast<int>(std::floor(x)) - CamelW / 2;
+        const int foot = static_cast<int>(std::lround(ground(x - 1.0f, 5)));
+        const float phase = x * 0.75f + static_cast<float>(n) * 2.1f;  // each animal in its own step
+        const int top = foot - CamelLegs - CamelH + (std::sin(phase * 2.0f) > 0.55f ? 1 : 0);
+        for (int i = 1; i < 12; ++i) put(left + i, foot + 1, print, 0.55f * solid);  // contact shadow
+        // Camels pace: both legs of one side move together.
         for (int leg = 0; leg < 4; ++leg) {
-            const float hip = (leg < 2 ? 1.5f : -1.5f) + (leg % 2 ? 0.3f : 0.0f);
-            const float swing = 0.9f * std::sin(phase + (leg % 2 ? kPi : 0.0f) + (leg < 2 ? 0.0f : kPi * 0.5f));
-            const auto [ax, ay] = P(hip, -4.0f);
-            const auto [bx, by] = P(hip + swing, 0.0f);
-            cv_.capsule(ax, ay, 0.38f * k * sx, bx, by, 0.3f * k * sx, leg % 2 ? dark : hide);
+            const bool distant = leg % 2 != 0;
+            const float swing = 1.8f * std::sin(phase + (distant ? kPi : 0.0f));
+            const int hip = left + (leg < 2 ? 3 : 9) + (distant ? 1 : 0);
+            for (int j = 0; j < CamelLegs; ++j)
+                put(hip + static_cast<int>(std::lround(swing * static_cast<float>(j) / (CamelLegs - 1))), foot - CamelLegs + 1 + j,
+                    distant ? belly : hide, solid);
         }
-        {
-            const auto [bx, by] = P(0.0f, -4.9f + bob);
-            cv_.ellipse(bx, by, 2.7f * k * sx, 1.3f * k * sy, 0.0f, hide);
-            const auto [hx, hy] = P(-0.4f, -6.1f + bob);
-            cv_.ellipse(hx, hy, 1.4f * k * sx, 1.0f * k * sy, 0.0f, hide);  // hump
-            const auto [ax, ay] = P(2.1f, -5.2f + bob);
-            const auto [nx, ny] = P(3.5f, -7.6f + bob);
-            cv_.capsule(ax, ay, 0.55f * k * sx, nx, ny, 0.42f * k * sx, hide);  // neck
-            const auto [qx, qy] = P(4.5f, -7.4f + bob);
-            cv_.capsule(nx, ny, 0.5f * k * sx, qx, qy, 0.38f * k * sx, hide);  // head
-        }
-        if (n == 0) {
-            // The lead camel carries a rider in a red robe and pale headcloth.
-            const auto [ax, ay] = P(-0.4f, -6.8f + bob);
-            const auto [bx, by] = P(-0.3f, -9.0f + bob);
-            cv_.capsule(ax, ay, 0.75f * k * sx, bx, by, 0.55f * k * sx, cloth);
-            cv_.ellipse(bx, by - 1.0f * k * sy, 0.7f * k * sx, 0.7f * k * sy, 0.0f, wrap);
-            // After dark the rider carries a lantern, a small warm light moving over the dunes.
-            if (L.night > 0.05f) {
-                const auto [lx, ly] = P(3.0f, -6.0f + bob);
-                const float flicker = 0.85f + 0.15f * std::sin(t_ * 9.0f) * std::sin(t_ * 5.3f);
-                cv_.glow(lx, ly, 2.6f * sx, Rgb{1.0f, 0.62f, 0.25f}, 0.35f * L.night * flicker);
-                cv_.blend(static_cast<int>(lx), static_cast<int>(ly), Rgb{1.0f, 0.85f, 0.5f}, 0.9f * L.night);
+        for (int j = 0; j < CamelH; ++j)
+            for (int i = 0; i < CamelW; ++i) {
+                const char part = CamelShape[static_cast<size_t>(j)][i];
+                if (part != '.')
+                    put(left + i, top + 1 + j, part == 'h' ? lit : part == 'd' ? belly : hide, solid);
             }
+        // A saddle cloth with a pale hem; the others carry packs behind the hump.
+        for (int i = 3; i <= 6; ++i) {
+            put(left + i, top + 5, n == 1 ? blue : red, solid);
+            put(left + i, top + 6, n == 1 ? blue : red, solid);
+            put(left + i, top + 7, linen, 0.8f * solid);
         }
-        else {
-            // Pack loads on the others.
-            const auto [px, py] = P(-0.6f, -6.9f + bob);
-            cv_.ellipse(px, py, 1.5f * k * sx, 0.8f * k * sy, 0.0f, n % 2 ? wrap : scale(cloth, 0.8f));
+        if (n != 0) {
+            for (int j = 0; j < 3; ++j)
+                for (int i = 0; i < 3; ++i) put(left + 1 + i, top + 3 + j, j == 0 ? linen : scale(linen, 0.6f), solid);
+            continue;
+        }
+        // The lead camel carries a rider in a red robe and pale headcloth.
+        for (int j = 0; j < 4; ++j)
+            for (int i = 0; i < 3; ++i) put(left + 4 + i, top - 1 + j, i == 0 ? scale(red, 0.65f) : red, solid);
+        for (int j = 0; j < 2; ++j)
+            for (int i = 0; i < 2; ++i) put(left + 5 + i, top - 3 + j, linen, solid);
+        // After dark the rider carries a lantern, a small warm light moving over the dunes.
+        if (L.night > 0.05f) {
+            const float flicker = 0.85f + 0.15f * std::sin(t_ * 9.0f) * std::sin(t_ * 5.3f);
+            cv_.glow((left + 8.5f) * sx, (top + 2.5f) * sy, 7.0f * sx, Rgb{1.0f, 0.58f, 0.22f}, 0.42f * L.night * flicker);
+            put(left + 8, top + 2, {1.0f, 0.86f, 0.52f}, 0.95f * L.night);
         }
     }
 }
@@ -516,7 +616,7 @@ void DesertDunesScene::draw_sandstorm()
     const float bright = (0.80f + 0.20f * L.daylight) * (1.0f - 0.72f * L.night);
     const Rgb high = scale(Rgb{0.50f, 0.27f, 0.15f}, bright), low = scale(Rgb{0.90f, 0.57f, 0.28f}, bright);
     const Rgb gust = scale(Rgb{1.0f, 0.76f, 0.45f}, bright), glow = scale(Rgb{0.42f, 0.30f, 0.14f}, 1.0f - L.night);
-    const float lull = smoothstep(0.2f, 0.9f, std::sin(t_ * 0.3f));
+    const float lull = smoothstep(-0.2f, 0.7f, std::sin(t_ * 0.3f));
     const size_t w = static_cast<size_t>(cv_.w);
     const float sunX = Environment::sun_point(L, static_cast<float>(cv_.w), Horizon * sy).x / sx;
     constexpr float SunY = 27.0f;
@@ -539,6 +639,8 @@ void DesertDunesScene::draw_sandstorm()
             L.storm * (0.12f + 0.40f * smoothstep(24.0f, 74.0f, dy) - 0.26f * smoothstep(82.0f, 126.0f, dy)) * (1.0f - 0.45f * lull);
         const float* farRow = &dust_[static_cast<size_t>(static_cast<int>(dy) % DustH * DustW)];
         const float* nearRow = &dust_[static_cast<size_t>((static_cast<int>(dy) + 57) % DustH * DustW)];
+        // Gaps between the sheets open the view to the crests in the middle distance.
+        const float open = 0.62f * smoothstep(Horizon + 1.0f, Horizon + 9.0f, dy);
         const int lean = static_cast<int>(dy * 0.55f);
         for (int x = 0; x < cv_.w; ++x) {
             const size_t i = static_cast<size_t>(y * cv_.w + x);
@@ -549,7 +651,7 @@ void DesertDunesScene::draw_sandstorm()
             // Thicker dust between the sheets is darker, so they show against the sky as well.
             const float body = 0.80f + 0.30f * a;
             const Rgb air{(wall.r + glow.r * light) * body, (wall.g + glow.g * light) * body, (wall.b + glow.b * light) * body};
-            cv_.blend(x, y, air, sky_[i] ? L.storm * 0.95f : cover);
+            cv_.blend(x, y, air, sky_[i] ? L.storm * 0.95f : cover * (1.0f - open * (1.0f - a)));
             cv_.blend(x, y, gust, farAmount * a * a * 0.6f + nearAmount * n * n);
         }
     }
@@ -593,20 +695,29 @@ bool DesertDunesScene::render(rgb_matrix::FrameCanvas* canvas)
     bars.max_height = 43.0f * sy;
     bars.bar = std::max(1, static_cast<int>(std::lround(2.0f * sx)));
     bars.gap = std::max(1, static_cast<int>(std::lround(sx)));
-    bars.brightness = 0.55f + 0.45f * (1.0f - L.daylight);
-    paint_music_layer(&sky_, bars);
+    // Softest while the sky behind them glows, most of all in the pale dawn.
+    const float dawn = dawn_weight(L);
+    const float glow = L.twilight * (1.0f - L.night);
+    bars.brightness = (0.55f + 0.45f * (1.0f - L.daylight)) * (1.0f - 0.12f * glow) * (1.0f - 0.35f * dawn);
+    bars.headroom = 0.55f * glow;
+    bars.peak = 1.15f - 0.55f * glow;
+    paint_music_layer(&barMask_, bars);
 
-    paint_clouds_behind(cv_, backdrop_, sky_, L, t_, Horizon * sy, 4 * sy, 38 * sy, 13);
+    const Environment::Look* cloudLook = &L;
+    if (dawn > 0.0f) {
+        // Dawn clouds take the rose and lavender of the sky instead of evening gold.
+        dawnLook_ = L;
+        dawnLook_.sun_color = Environment::mix(L.sun_color, {0.92f, 0.62f, 0.80f}, dawn);
+        dawnLook_.horizon = Environment::mix(L.horizon, {0.50f, 0.42f, 0.68f}, dawn);
+        cloudLook = &dawnLook_;
+    }
+    paint_clouds_behind(cv_, backdrop_, sky_, *cloudLook, t_, Horizon * sy, 4 * sy, 38 * sy, 13);
     draw_shimmer();
 
-    // The caravan walks on the sand at a fixed distance; nearer dunes hide it where they rise in front.
-    draw_caravan(dt);
-    for (int x = 0; x < cv_.w; ++x) {
-        const int y0 = std::max(0, static_cast<int>(std::ceil(coverRow_[static_cast<size_t>(x)])));
-        for (int y = y0; y < cv_.h; ++y) std::copy_n(&backdrop_[static_cast<size_t>((y * cv_.w + x) * 3)], 3, cv_.at(x, y));
-    }
-
+    draw_dawn_mist(dawn);
     draw_sandstorm();
+    // The caravan keeps to the ridges, in front of the haze, so it stays visible in every look.
+    draw_caravan(dt);
     draw_grains(raw);
     present(canvas);
     wait_until_next_frame();

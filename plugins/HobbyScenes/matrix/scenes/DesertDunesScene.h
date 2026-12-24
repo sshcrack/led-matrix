@@ -29,17 +29,20 @@ class DesertDunesScene final : public HobbySceneBase {
         float pan = 0.0f;  // sideways offset of the view into the dune field
         float ambient = 0.5f, direct = 1.0f, fog = 1.0f;
         Rgb sand{}, shade{};
-        float moon = 0.0f;     // weight of the moonlit tones
-        Rgb silver{}, dark{};  // moonlit sand and the slip faces the moon misses
+        float moon = 0.0f;     // weight of the moonlit (or dawn) tones
+        Rgb silver{}, dark{}, bounce{};  // lit sand, the faces the light misses and the sky light in them
         Rgb rim{};             // light caught by the crest lines
         float rimStrength = 0.0f;
+        float toneFrom = 0.16f, toneTo = 0.88f;  // light level where shadow ends and full light begins
         int next = -1;  // next column to build; -1 while idle
     };
 
     std::vector<float> backdrop_, previous_;  // current and outgoing backdrop (sky and dunes)
     float fade_ = 0.0f;                       // weight of the outgoing backdrop during a crossfade
+    std::vector<uint8_t> barMask_;            // the open sky without the sun, for the music bars
     std::vector<uint8_t> sky_;                // 1 where open sky shows through the backdrop
     EnvironmentKey backdropKey_{};
+    Environment::Look dawnLook_;  // the look with dawn colours, for the clouds
     Build build_;
     // Per column, in pixels: the sand under the caravan's path and the top
     // of the nearer dunes that can hide it.
@@ -59,6 +62,7 @@ class DesertDunesScene final : public HobbySceneBase {
     void finish_build();
     void draw_shimmer();
     void draw_grains(float raw_dt);
+    void draw_dawn_mist(float dawn);
     void draw_caravan(float dt);
     void draw_sandstorm();
 
