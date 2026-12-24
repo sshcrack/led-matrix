@@ -179,6 +179,8 @@ The UI always talks to its own origin (the daemon serves it). `pnpm dev` proxies
 
 ## Plugin development
 
+**Song scenes** (a scene made for one song, played while Spotify plays it, designed from its lyrics and structure; pilot): [`docs/SONG_SCENES.md`](docs/SONG_SCENES.md), skill `song-scene`, plugin `plugins/SongScenes/`.
+
 **Creating or changing a scene:** follow [`docs/SCENE_AUTHORING.md`](docs/SCENE_AUTHORING.md): descriptor and tags, variants, real-world environment, music layer, music reactivity, Pi cost, previews and startup checks, review, retiring, and a final checklist. Code mechanics: [`docs/PLUGIN_DEVELOPMENT.md`](docs/PLUGIN_DEVELOPMENT.md).
 
 Plugins auto-register via `register_plugin()` in their `CMakeLists.txt`. The macro is defined in `plugins/CMakeLists.txt`. No changes to the root `CMakeLists.txt` or `vcpkg.json` are needed for plugins with no extra vcpkg dependencies.

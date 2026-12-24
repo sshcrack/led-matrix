@@ -136,6 +136,19 @@ Snapshot snapshot()
     return Snapshot(std::move(result));
 }
 
+void inspect_available(std::string_view id, const std::function<void(const Signals&, double age_seconds)>& inspect)
+{
+    const auto now = Clock::now();
+    std::lock_guard lock(inputs_mutex);
+    const auto it = std::find_if(inputs.begin(), inputs.end(), [id](const auto& entry) { return entry.first == id; });
+    if (it == inputs.end())
+        return;
+    const auto& input = it->second;
+    const auto age = now - input.updated_at;
+    if (input.available && (!input.ttl || age <= *input.ttl))
+        inspect(input.signals, std::max(0.0, std::chrono::duration<double>(age).count()));
+}
+
 std::vector<std::string> missing_required(
     const Scenes::SceneInputSpec &spec, const Snapshot &snapshot)
 {

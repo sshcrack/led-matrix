@@ -125,6 +125,8 @@ public:
         bool spotify_mv_first_frame_ready = false;
         bool spotify_mv_ready = false;
         std::string spotify_track_id;
+        std::string spotify_artist;
+        std::string spotify_title;
         std::string spotify_mv_track_id;
         std::string spotify_mv_state;
         std::uint64_t drop_counter = 0;
@@ -276,4 +278,6 @@ private:
         const std::string& role) const;
     [[nodiscard]] bool cooling_down(const std::string& scene) const;
     bool sync_track_context(const std::string& track_id);
+    /// Track (id|title) last searched for a song scene; see consider_switch().
+    std::string song_scan_key_;
 };

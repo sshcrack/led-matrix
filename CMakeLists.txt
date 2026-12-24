@@ -993,6 +993,15 @@ if(ENABLE_EMULATOR)
     add_test(NAME playback_control_smoke COMMAND $<TARGET_FILE:playback_control_smoke>)
     set_tests_properties(playback_control_smoke PROPERTIES ENVIRONMENT "${PREVIEW_TEST_ENV}")
 
+    # Song scene kit: song matching, storyboard timing, song clock (docs/SONG_SCENES.md).
+    add_executable(song_scene_kit_smoke
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/song_scene_kit_smoke.cpp
+    )
+    target_compile_features(song_scene_kit_smoke PRIVATE cxx_std_23)
+    target_include_directories(song_scene_kit_smoke PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/plugins/SongScenes/scenes/kit)
+    target_link_libraries(song_scene_kit_smoke PRIVATE SharedToolsCommon SharedToolsMatrix rpi_rgb_led_matrix::rpi-rgb-led-matrix)
+    add_test(NAME song_scene_kit_smoke COMMAND $<TARGET_FILE:song_scene_kit_smoke>)
+
     add_executable(halo_smoke
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/halo_smoke.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/halo/halo_service.cpp

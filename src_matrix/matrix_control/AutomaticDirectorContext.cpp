@@ -48,7 +48,7 @@ bool has_any_tag(const std::vector<std::string>& tags, std::initializer_list<std
 
 std::string presentation_role(const Scenes::EffectiveSceneProfile& profile)
 {
-    if (has_any_tag(profile.tags, {"spotify-video", "album-art", "media"}))
+    if (has_any_tag(profile.tags, {"spotify-video", "album-art", "media", SongMatch::SceneTag}))
         return "media";
     if (has_tag(profile.tags, "director"))
         return "director";
@@ -63,6 +63,12 @@ bool is_music_look(const Scenes::EffectiveSceneProfile& profile)
         && presentation_role(profile) == "reactive";
 }
 
+bool plays_its_song(const std::vector<std::string>& tags, const DirectorContext& context)
+{
+    return context.spotify && SongMatch::is_song_scene(tags) &&
+           SongMatch::matches(tags, context.spotify_track_id, context.spotify_artist, context.spotify_title);
+}
+
 DirectorContext context_for(const RuntimeInputs::Snapshot& runtime_inputs, const VisualJourney::Frame& journey)
 {
     DirectorContext c;
@@ -70,6 +76,8 @@ DirectorContext context_for(const RuntimeInputs::Snapshot& runtime_inputs, const
     c.spotify = runtime_inputs.available(RuntimeInputIds::SpotifyPlayback)
         && signal_bool(runtime_inputs, RuntimeInputIds::SpotifyPlayback, "playing", true);
     c.spotify_track_id = signal_text(runtime_inputs, RuntimeInputIds::SpotifyPlayback, "track_id");
+    c.spotify_artist = signal_text(runtime_inputs, RuntimeInputIds::SpotifyPlayback, "artist");
+    c.spotify_title = signal_text(runtime_inputs, RuntimeInputIds::SpotifyPlayback, "track");
     c.spotify_mv_tools_ready = runtime_inputs.available(RuntimeInputIds::SpotifyMVReady)
         && signal_bool(runtime_inputs, RuntimeInputIds::SpotifyMVReady, "tools_ready", true);
     c.spotify_mv_first_frame_ready = signal_bool(

@@ -12,6 +12,7 @@
 #include "AutomaticDirector.h"
 #include "RenderPlacement.h"
 #include "shared/matrix/scene_descriptor.h"
+#include "shared/matrix/song_match.h"
 
 namespace AutomaticDirectorDetail {
 bool has_tag(const std::vector<std::string>& tags, std::string_view wanted);
@@ -21,6 +22,9 @@ std::string presentation_role(const Scenes::EffectiveSceneProfile& profile);
 bool is_music_look(const Scenes::EffectiveSceneProfile& profile);
 
 using DirectorContext = AutomaticDirector::Context;
+
+/// A song scene (SongMatch tags) made for the track Spotify is playing now.
+bool plays_its_song(const std::vector<std::string>& tags, const DirectorContext& context);
 
 DirectorContext context_for(const RuntimeInputs::Snapshot& runtime_inputs, const VisualJourney::Frame& journey);
 /// A scene tagged MusicLayer::Tag shows spectrum bars while the layer is live:
@@ -83,6 +87,8 @@ inline constexpr float occasion_mixed = 0.60f;
 inline constexpr float occasion_strong = 1.00f;
 inline constexpr float party_music = 0.50f;
 inline constexpr float off_mode = 1.40f;                // scene does not suit the mode
+// A scene made for the playing song outranks everything else.
+inline constexpr float song_scene = 8.00f;
 }  // namespace weight
 
 // Live-music dwell (seconds) and minimum time before mid-scene cuts (ms).

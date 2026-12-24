@@ -1,0 +1,53 @@
+# Song scenes: scenes made for one specific song (docs/SONG_SCENES.md).
+# Add each song's scene files below the kit.
+register_plugin(SongScenes
+        matrix/SongScenes.cpp
+        matrix/SongScenes.h
+        scenes/kit/SongClock.h
+        scenes/kit/SongScene.cpp
+        scenes/kit/SongScene.h
+        scenes/kit/Storyboard.h
+        scenes/kit/Video.h
+        scenes/BlackHoleSun/BlackHoleSunScene.cpp
+        scenes/BlackHoleSun/BlackHoleSunScene.h
+        scenes/BlackHoleSunOpus/Art.h
+        scenes/BlackHoleSunOpus/BlackHoleSunOpusScene.cpp
+        scenes/BlackHoleSunOpus/BlackHoleSunOpusScene.h
+        scenes/BlackHoleSunAstra/BlackHoleSunAstraScene.cpp
+        scenes/BlackHoleSunAstra/BlackHoleSunAstraScene.h
+        scenes/BlackHoleSunAstra/Film.cpp
+        scenes/BlackHoleSunAstra/Film.h
+        scenes/BlackHoleSunAstra/Print.h
+        scenes/BlackHoleSunAstra/Harbour.h
+        scenes/BlackHoleSunAstra/Cast.h
+        scenes/BlackHoleSunOpus56/Act1.cpp
+        scenes/BlackHoleSunOpus56/Act2.cpp
+        scenes/BlackHoleSunOpus56/Act3.cpp
+        scenes/BlackHoleSunOpus56/BlackHoleSunOpus56Scene.cpp
+        scenes/BlackHoleSunOpus56/BlackHoleSunOpus56Scene.h
+        scenes/BlackHoleSunOpus56/Film.cpp
+        scenes/BlackHoleSunOpus56/Film.h
+        scenes/BlackHoleSunOpus56/Props.cpp
+        scenes/BlackHoleSunOpus56/Set.cpp
+        scenes/BlackHoleSunOpus56/Set.h
+        scenes/BlackHoleSunOpus56/Track.h
+        scenes/BlackHoleSunOpus56/Vec.h
+        scenes/BlackHoleSunOpus56/World.cpp
+        scenes/BlackHoleSunOpus56/World.h
+        scenes/MessageInABottleOpus56/ActOne.cpp
+        scenes/MessageInABottleOpus56/ActThree.cpp
+        scenes/MessageInABottleOpus56/ActTwo.cpp
+        scenes/MessageInABottleOpus56/Actors.cpp
+        scenes/MessageInABottleOpus56/Actors.h
+        scenes/MessageInABottleOpus56/Core.h
+        scenes/MessageInABottleOpus56/Engine.cpp
+        scenes/MessageInABottleOpus56/Engine.h
+        scenes/MessageInABottleOpus56/Film.cpp
+        scenes/MessageInABottleOpus56/Film.h
+        scenes/MessageInABottleOpus56/MessageInABottleOpus56Scene.cpp
+        scenes/MessageInABottleOpus56/MessageInABottleOpus56Scene.h
+        scenes/MessageInABottleOpus56/Music.h
+        scenes/MessageInABottleOpus56/Stage.h
+        scenes/MessageInABottleOpus56/Timing.h
+        scenes/MessageInABottleOpus56/Weather.cpp
+)

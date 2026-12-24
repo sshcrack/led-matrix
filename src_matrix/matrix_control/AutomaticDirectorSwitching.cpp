@@ -81,6 +81,26 @@ AutomaticDirector::SwitchOpportunity AutomaticDirector::consider_switch(
         return result;
     }
 
+    // Song scenes: hold the scene for its whole song, leave once the song is
+    // over, and cut to one as soon as its song starts (in every mode: the
+    // user made the scene for this song). Scanning for one ranks the catalog,
+    // so it happens once per track, not on every tick.
+    if (SongMatch::is_song_scene(current_profile.tags)) {
+        if (plays_its_song(current_profile.tags, context))
+            return result;
+        if (elapsed_ms >= 1500)
+            request("the song this scene was made for is no longer playing");
+        return result;
+    }
+    const std::string song_key = context.spotify ? context.spotify_track_id + "|" + context.spotify_title : std::string{};
+    if (!song_key.empty() && song_key != song_scan_key_ && elapsed_ms >= 1500) {
+        song_scan_key_ = song_key;
+        if (auto song = best_with_tag(SongMatch::SceneTag)) {
+            request("Spotify plays a song that has its own scene", std::move(song));
+            return result;
+        }
+    }
+
     const bool current_is_cover = has_tag(current_profile.tags, "album-art");
     const bool current_is_spotify_video = has_tag(current_profile.tags, "spotify-video");
     // Outside and Chill keep their long scenery dwell: a new track does not cut.

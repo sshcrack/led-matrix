@@ -93,13 +93,17 @@ void clear()
 
 Snapshot snapshot()
 {
-    std::lock_guard lock(stateMutex);
     Snapshot result;
+    snapshot(result);
+    return result;
+}
+
+void snapshot(Snapshot& result)
+{
+    std::lock_guard lock(stateMutex);
     static_cast<AudioProtocol::Frame&>(result) = currentFrame;
     result.available = hasFrame;
-    if (hasFrame)
-        result.age_seconds = std::chrono::duration<float>(std::chrono::steady_clock::now() - receivedAt).count();
-    return result;
+    result.age_seconds = hasFrame ? std::chrono::duration<float>(std::chrono::steady_clock::now() - receivedAt).count() : 1000.0f;
 }
 
 float average_spectrum(const Snapshot& state, float start_fraction, float end_fraction)

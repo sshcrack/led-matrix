@@ -1,7 +1,11 @@
 #pragma once
 
+#include <shared/matrix/scene_runtime.h>
+
 #include <chrono>
 #include <cstdint>
+#include <functional>
+#include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -9,10 +13,6 @@
 #include <utility>
 #include <variant>
 #include <vector>
-
-#include <nlohmann/json.hpp>
-
-#include <shared/matrix/scene_runtime.h>
 
 namespace RuntimeInputs {
 
@@ -70,6 +70,9 @@ void clear(std::string_view id);
 void clear_all();
 
 [[nodiscard]] Snapshot snapshot();
+/// Inspect one available, unexpired input without copying its signals.
+/// The callback runs under the input lock and must not call RuntimeInputs.
+void inspect_available(std::string_view id, const std::function<void(const Signals&, double age_seconds)>& inspect);
 [[nodiscard]] std::vector<std::string> missing_required(
     const Scenes::SceneInputSpec &spec, const Snapshot &snapshot);
 [[nodiscard]] bool satisfies(

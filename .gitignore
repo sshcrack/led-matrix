@@ -53,3 +53,6 @@ emulator_asan_build
 emulator_tsan_build
 desktop_asan_build
 desktop_tsan_build
+
+# Song scene work dirs: copyrighted audio and lyrics, never committed (docs/SONG_SCENES.md)
+.song-scenes/

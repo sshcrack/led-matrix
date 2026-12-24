@@ -195,6 +195,8 @@ public:
         }
     }
 
+    void prepare_blit() { rgb_.reserve(px.size() * 3); }
+
     void blit(rgb_matrix::FrameCanvas* canvas) const
     {
         rgb_.resize(px.size() * 3);

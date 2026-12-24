@@ -4,6 +4,7 @@
 #include <shared/matrix/music_layer.h>
 #include <shared/matrix/remote_render.h>
 #include <shared/matrix/runtime_inputs.h>
+#include <shared/matrix/song_match.h>
 
 #include <algorithm>
 #include <cmath>
@@ -903,6 +904,89 @@ int main()
         if (!penalised(ranked_off, "layered") || std::abs(score_of(ranked_off, "layered") - score_of(ranked_off, "plain")) > 1e-4f) {
             std::cerr << "globally disabled music layer still changes the ranking\n";
             return 75;
+        }
+        RuntimeInputs::clear_all();
+    }
+
+    // Song scenes (docs/SONG_SCENES.md) only play while Spotify plays their
+    // song, then lead, hold for the whole track and leave when it changes.
+    {
+        RuntimeInputs::clear_all();
+        const std::vector<std::string> song_tags{std::string(SongMatch::SceneTag), "music", SongMatch::track_tag("track-s"),
+                                                 SongMatch::title_tag("Soundgarden", "Black Hole Sun")};
+        std::vector<std::shared_ptr<Scenes::Scene>> pool{
+            std::make_shared<TestScene>("cover", .36f, 1.0f, .2f, false, "album-art", .28f,
+                                        std::vector<std::string>{"music", "media", "album-art", "spotify"},
+                                        std::vector<std::string>{std::string(RuntimeInputIds::SpotifyPlayback)}),
+            std::make_shared<TestScene>("visualizer", .6f, 1.0f, .2f, false, "music", .6f,
+                                        std::vector<std::string>{"music", "audio-reactive", "music-showcase"}),
+            std::make_shared<TestScene>("song", .5f, 1.0f, .2f, false, "song", .5f, song_tags),
+        };
+        const auto play = [](std::string id, std::string artist, std::string title, std::int64_t progress_ms) {
+            RuntimeInputs::publish(RuntimeInputIds::SpotifyPlayback,
+                                   {{"playing", true},
+                                    {"track_id", std::move(id)},
+                                    {"artist", std::move(artist)},
+                                    {"track", std::move(title)},
+                                    {"progress_ms", progress_ms},
+                                    {"duration_ms", std::int64_t{300000}}},
+                                   std::chrono::seconds(30));
+            return RuntimeInputs::snapshot();
+        };
+        const auto contains = [](const std::vector<AutomaticDirector::Candidate>& list, std::string_view name) {
+            return std::any_of(list.begin(), list.end(), [&](const auto& c) { return c.scene->get_name() == name; });
+        };
+
+        AutomaticDirector song_director(41);
+        if (contains(song_director.rank(pool, RuntimeInputs::snapshot()), "song")) {
+            std::cerr << "song scene eligible without Spotify playback\n";
+            return 80;
+        }
+        if (contains(song_director.rank(pool, play("track-a", "Green Day", "Basket Case", 60000)), "song")) {
+            std::cerr << "song scene eligible for another song\n";
+            return 81;
+        }
+        auto playing = play("track-s", "Soundgarden", "Black Hole Sun", 60000);
+        auto ranked_song = song_director.rank(pool, playing);
+        if (ranked_song.empty() || ranked_song.front().scene->get_name() != "song") {
+            std::cerr << "song scene does not lead while its song plays\n";
+            return 82;
+        }
+        const auto dwell = song_director.presentation_duration(pool[2], playing);
+        if (dwell < 240000 || dwell > 246000) {
+            std::cerr << "song scene does not stay for the rest of its song: " << dwell << "\n";
+            return 83;
+        }
+        const auto remaster = play("other-id", "Soundgarden", "Black Hole Sun - 2016 Remaster", 60000);
+        ranked_song = song_director.rank(pool, remaster);
+        if (ranked_song.empty() || ranked_song.front().scene->get_name() != "song") {
+            std::cerr << "song scene does not match another recording by artist and title\n";
+            return 84;
+        }
+        for (const auto mode : {AutomaticDirector::Mode::Mixed, AutomaticDirector::Mode::Environment}) {
+            AutomaticDirector cutter(43);
+            cutter.set_mode(mode);
+            const auto cut = cutter.consider_switch(pool, pool[1], playing, 5000, 60000);
+            if (!cut.should_switch || !cut.preferred_scene || cut.preferred_scene->get_name() != "song") {
+                std::cerr << "director does not cut to the song scene when its song starts\n";
+                return 85;
+            }
+            const auto again = cutter.consider_switch(pool, pool[1], playing, 6000, 60000);
+            if (again.should_switch && again.preferred_scene && again.preferred_scene->get_name() == "song") {
+                std::cerr << "director rescans for a song scene on every tick\n";
+                return 86;
+            }
+        }
+        AutomaticDirector holder(47);
+        if (holder.consider_switch(pool, pool[2], playing, 200000, 60000).should_switch) {
+            std::cerr << "song scene was cut while its song still plays\n";
+            return 87;
+        }
+        const auto next_track = play("track-a", "Green Day", "Basket Case", 1000);
+        const auto leave = holder.consider_switch(pool, pool[2], next_track, 200000, 60000);
+        if (!leave.should_switch) {
+            std::cerr << "song scene stays after its song ended\n";
+            return 88;
         }
         RuntimeInputs::clear_all();
     }

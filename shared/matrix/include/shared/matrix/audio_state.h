@@ -21,6 +21,8 @@ void update(const AudioProtocol::Frame &frame);
 void update(const AudioProtocol::Frame &frame, std::chrono::steady_clock::time_point now);
 void clear();
 Snapshot snapshot();
+/// Copy into storage the consumer can reuse across frames.
+void snapshot(Snapshot& result);
 float average_spectrum(const Snapshot &state, float start_fraction, float end_fraction);
 
 } // namespace AudioState

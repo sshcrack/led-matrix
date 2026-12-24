@@ -148,9 +148,19 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank(
                     continue;
             }
 
+            // Song scenes belong to one song: they only play while Spotify
+            // plays it, and then they lead (docs/SONG_SCENES.md).
+            const bool song_scene = SongMatch::is_song_scene(profile.tags);
+            if (song_scene && !plays_its_song(profile.tags, context))
+                continue;
+
             Candidate candidate;
             candidate.scene = scene;
             candidate.score = 1.0f;
+            if (song_scene) {
+                candidate.score += weight::song_scene;
+                candidate.reasons.push_back("made for the song that is playing");
+            }
             const auto journey = journey_.frame();
             candidate.reasons.push_back("journey phase: " + std::string(journey.phase));
             if (has_tag(profile.tags, journey.motif) || descriptor.family == journey.motif) {
@@ -495,6 +505,13 @@ tmillis_t AutomaticDirector::presentation_duration(
     const auto descriptor = scene->get_descriptor();
     const auto* variant = Scenes::find_variant(descriptor, scene->get_variant_id());
     const auto profile = with_music_layer(Scenes::effective_profile(descriptor, variant), context.music_layer);
+
+    // A song scene stays for the rest of its song; consider_switch() ends it
+    // as soon as the song stops or changes.
+    if (plays_its_song(profile.tags, context)) {
+        const float rest = context.spotify_remaining_seconds > 0.0f ? context.spotify_remaining_seconds + 3.0f : 300.0f;
+        return static_cast<tmillis_t>(std::clamp(rest, 12.0f, 1800.0f) * 1000.0f);
+    }
 
     float seconds = 30.0f;
     if (has_tag(profile.tags, "spotify-video")) {
