@@ -14,6 +14,9 @@ namespace rgb_matrix { class RGBMatrixBase; }
 namespace RefreshMonitor {
 class Monitor;
 }
+namespace Presence {
+class Service;
+}
 class PostProcessor;
 class TransitionManager;
 namespace Config { class MainConfig; }
@@ -54,6 +57,8 @@ private:
     // Desktop sockets and producer election. Declared before http_server_ so
     // the server (whose routes and sockets reference it) goes first.
     Server::DesktopHub desktop_hub_;
+    // Its callback uses the config and the hub; the routes use it.
+    std::unique_ptr<Presence::Service> presence_;
 
     std::unique_ptr<server_t> http_server_;
     std::thread control_thread_;

@@ -13,6 +13,8 @@
 #include "matrix_control/SceneLabRuntime.h"
 #include "matrix_control/hardware.h"
 #include "matrix_control/refresh_monitor.h"
+#include "presence/presence_service.h"
+#include "server/desktop_ws.h"
 #include "server/live_frame_ws.h"
 #include "server/request_guard.h"
 #include "server/server.h"
@@ -351,6 +353,20 @@ Daemon::Daemon(int argc, char* argv[])
     Halo::Service::instance().start(config_->get_halo());
 
     // -------------------------------------------------------------------
+    // 9d. Home detection: the panel goes off while nobody is home; idle unless enabled
+    // -------------------------------------------------------------------
+    presence_ = make_unique<Presence::Service>(
+        make_unique<Presence::ArpNetwork>(),
+        [this](bool nobody_home) {
+            if (!config_->set_nobody_home(nobody_home))
+                return;
+            Server::broadcast_matrix_enabled(desktop_hub_, !config_->is_turned_off());
+            PlaybackControl::restart("presence");
+        },
+        string(LED_MATRIX_DATA_DIR) + "/presence_history.json");
+    presence_->start(config_->get_presence());
+
+    // -------------------------------------------------------------------
     // 10. Plugin before-server init + register effects / transitions
     // -------------------------------------------------------------------
     for (const auto &item : PluginManager::instance()->get_plugins()) {
@@ -389,7 +405,7 @@ Daemon::Daemon(int argc, char* argv[])
     http_server_ =
         make_unique<server_t>(restinio::own_io_context(), [this, host](auto& settings) {
             auto router = Server::server_handler({post_processor_.get(), transition_manager_.get(), config_.get(), update_manager_,
-                                                  &desktop_hub_, matrix_->width(), matrix_->height()});
+                                                  &desktop_hub_, presence_.get(), matrix_->width(), matrix_->height()});
             if (is_debugging_)
                 router->http_post("/exit_debug", [](auto req, auto) {
                     PlaybackControl::restart("debug_exit");
@@ -472,6 +488,14 @@ void Daemon::shutdown(bool persist_config) noexcept
     refresh_monitor_.reset();
     try { udp_server_.reset(); }
     catch (...) { error("UDP shutdown failed"); }
+
+    // Its callback uses the config and the desktop hub.
+    try {
+        presence_.reset();
+    }
+    catch (...) {
+        error("Stopping home detection failed");
+    }
 
     // Its persist callback writes the config; stop it while config_ lives.
     try { Environment::Service::instance().stop(); }

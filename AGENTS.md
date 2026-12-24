@@ -210,6 +210,10 @@ Optional WS2812B strip driven by a Pro Micro (`firmware/halo-pro-micro/`) over U
 
 Brightness follows the library's refresh rate, so a slow refresh dims the panel and a single long one flickers (`/diagnostics` → `refresh`). Every program start on the Pi stretches refreshes through memory traffic: don't spawn processes from the daemon, and keep OS changes in both image scripts (`customize_root.sh`, `provision.sh`). Measurements and the opt-in `steady_brightness`: [`docs/REFRESH_FLICKER.md`](docs/REFRESH_FLICKER.md).
 
+## Home detection
+
+Opt-in: `src_matrix/presence/` looks for registered phones (one UDP byte, then `/proc/net/arp`; no processes) and `MainConfig::set_nobody_home()` keeps the panel off while all are away. That flag is never saved; `set_turned_off()` is the power switch and wins, the scheduler uses `set_scheduled_off()`. Details: [`docs/HOME_DETECTION.md`](docs/HOME_DETECTION.md).
+
 ## Panel hardware settings
 
 The web UI's Panel hardware card changes the `--led-*` panel options: `POST /hardware` (`src_matrix/server/hardware_routes.cpp`, validation in `src_matrix/hardware/panel_options.cpp`) queues `hardware/request.json`; `led-matrix-hardware.path` runs `scripts/apply_hardware.sh` as root, which validates again (keep both whitelists in sync), rewrites `MATRIX_OPTS`, restarts and restores the old flags when the daemon does not come back. The `panel_test` scene (plugin `PanelSetup`) is the test pattern. Details: `docs/PANEL_HARDWARE.md`.

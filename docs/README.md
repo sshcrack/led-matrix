@@ -16,6 +16,7 @@
 - [Matrix library ownership and release workflow](MATRIX_LIBRARY.md)
 - [Scene execution, previews and offload contracts](SCENE_EXECUTION.md)
 - [Automatic visual journeys](automatic-journeys.md)
+- [Home detection](HOME_DETECTION.md)
 - [Web UI architecture and plugin UI extensions](WEB_UI.md)
 - [Pi package: contents, service user, installed paths](PACKAGING.md)
 - [Transactional updates and recovery](transactional-updates.md)

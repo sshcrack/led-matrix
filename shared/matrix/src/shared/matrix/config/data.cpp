@@ -98,6 +98,7 @@ namespace ConfigData {
                  {"update_settings", p.update_settings},
                  {"environment", p.environment},
                  {"halo", p.halo},
+                 {"presence", p.presence},
                  {"steady_brightness", p.steady_brightness},
                  {"music_layer", p.music_layer},
                  {"turned_off", p.turned_off.load()}};
@@ -146,6 +147,7 @@ namespace ConfigData {
             ? j.at("environment").get<Environment::Settings>()
             : Environment::Settings{};
         p.halo = j.contains("halo") ? j.at("halo").get<Halo::Settings>() : Halo::Settings{};
+        p.presence = j.contains("presence") ? j.at("presence").get<Presence::Settings>() : Presence::Settings{};
         p.steady_brightness =
             j.contains("steady_brightness") && j.at("steady_brightness").is_boolean() && j.at("steady_brightness").get<bool>();
         p.music_layer = !j.contains("music_layer") || !j.at("music_layer").is_boolean() || j.at("music_layer").get<bool>();

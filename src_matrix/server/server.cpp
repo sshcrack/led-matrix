@@ -14,6 +14,7 @@
 #include "live_frame_ws.h"
 #include "other_routes.h"
 #include "post_processing_routes.h"
+#include "presence_routes.h"
 #include "preset_management.h"
 #include "scene_lab.h"
 #include "scene_management.h"
@@ -44,6 +45,7 @@ std::unique_ptr<router_t> Server::server_handler(const Dependencies& deps)
     router = add_schedule_routes(std::move(router), deps.config);
     router = add_environment_routes(std::move(router), deps.config);
     router = add_halo_routes(std::move(router), deps.config);
+    router = add_presence_routes(std::move(router), deps.config, deps.presence);
     router = add_hardware_routes(std::move(router));
     router = add_post_processing_routes(std::move(router), deps.post_processor);
     router = add_update_routes(std::move(router), deps.update_manager);
