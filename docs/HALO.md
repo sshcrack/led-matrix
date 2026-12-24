@@ -148,6 +148,10 @@ blends them per LED.
   firmware and the daemon compile; it resynchronises inside failed frames, so garbage, partial
   frames and console boot messages on GPIO14 never light the strip.
 
+## Tests
+
+`tests/halo_smoke.cpp` covers the shared frame parser, the settings and `Halo::is_allowed_device`; `tests/halo_scene_smoke.cpp` covers the scene lights.
+
 ## Pi setup
 
 1. `/boot/firmware/config.txt` (older images `/boot/config.txt`): `enable_uart=1`.
