@@ -99,6 +99,8 @@ also publishes when the image failed and then fails itself). That last one is a 
 always list the newest image. It sets `init_format: cloudinit-rpi`, so Imager writes
 its customisation as cloud-init files.
 
+**CI.** `.github/workflows/pi-image.yml` builds and checks the image.
+
 **Secrets check.** `check_image_secrets.sh` fails when the image contains any of:
 - SSH host or user keys, or other private keys
 - password hashes
