@@ -21,7 +21,7 @@ class DesertDunesScene final : public HobbySceneBase {
     // change of light never stalls a frame, then crossfades in.
     struct Build {
         std::vector<float> px, skyStage;
-        std::vector<float> ground, cover, skyline;
+        std::vector<float> ground, cover;
         std::vector<Crest> crests;
         float mirror = 1.0f;           // the dune field is mirrored so the light rakes across the long slopes
         float lx = 0, ly = 1, lz = 0;  // light direction in dune-field coordinates
@@ -29,6 +29,10 @@ class DesertDunesScene final : public HobbySceneBase {
         float pan = 0.0f;  // sideways offset of the view into the dune field
         float ambient = 0.5f, direct = 1.0f, fog = 1.0f;
         Rgb sand{}, shade{};
+        float moon = 0.0f;     // weight of the moonlit tones
+        Rgb silver{}, dark{};  // moonlit sand and the slip faces the moon misses
+        Rgb rim{};             // light caught by the crest lines
+        float rimStrength = 0.0f;
         int next = -1;  // next column to build; -1 while idle
     };
 
@@ -37,14 +41,15 @@ class DesertDunesScene final : public HobbySceneBase {
     std::vector<uint8_t> sky_;                // 1 where open sky shows through the backdrop
     EnvironmentKey backdropKey_{};
     Build build_;
-    // Per column, in pixels: the sand under the caravan's path, the top of the
-    // nearer dunes that can hide it, and the skyline.
-    std::vector<float> groundRow_, coverRow_, skyline_;
+    // Per column, in pixels: the sand under the caravan's path and the top
+    // of the nearer dunes that can hide it.
+    std::vector<float> groundRow_, coverRow_;
     std::vector<Crest> crests_;
     float windDir_ = 1.0f;  // screen direction the sand blows in
     std::vector<Grain> grains_;
     std::vector<float> row_;         // scratch row for the heat shimmer
-    std::vector<float> columnTops_;  // sandstorm, per column: skyline gust strength, sky glow
+    std::vector<float> columnTops_;  // sandstorm: glow of the hidden sun per column
+    std::vector<float> dust_;        // sandstorm: tileable dust texture
     float caravan_ = -1000.0f;       // design x of the lead camel; -1000 while no caravan is out
     float caravanWait_ = 6.0f;
     float spawn_ = 0.0f;

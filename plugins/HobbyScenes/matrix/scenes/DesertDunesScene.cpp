@@ -10,6 +10,7 @@ constexpr float Horizon = 58.0f;  // design row at eye level
 constexpr float Focal = 110.0f;   // design px per field unit at distance 1
 constexpr float Eye = 7.0f;       // camera height above the sand floor
 constexpr float NearZ = 6.0f, FarZ = 260.0f, ZGrowth = 1.012f;
+constexpr int DustW = 256, DustH = 128;  // tileable dust texture; the width is a power of two
 constexpr int Samples = 2;          // sub-samples per pixel along each axis
 constexpr int ColumnsPerFrame = 6;  // backdrop columns rebuilt per frame after a change of light
 constexpr float CrossfadeSeconds = 3.0f;
@@ -23,16 +24,25 @@ constexpr float NoCaravan = -1000.0f;  // caravan_ while no caravan is out
 // Wind direction across the field: crests run across it, slip faces face downwind.
 constexpr float WindCos = 0.9004471f, WindSin = 0.4349655f;  // 0.45 rad
 
+constexpr float DuneSpacing = 13.0f;  // field units from crest to crest
+constexpr float CrestPhase = 0.72f;   // where the crest sits between two troughs
+
+// Position within a dune, 0..1 downwind: windward slope up to CrestPhase, then the slip face.
+float dune_phase(float u, float v, float detail)
+{
+    const float wander = 3.0f * std::sin(v / 7.0f) + 1.6f * std::sin(v / 17.0f + 2.0f) + 0.8f * detail * std::sin(v / 3.1f + 1.0f);
+    const float p = (u + wander) / DuneSpacing;
+    return p - std::floor(p);
+}
+
 // Height of the sand at field position (x, z). Transverse dunes with sinuous crests,
 // a gentle windward slope and a steep slip face; `detail` fades the finest wiggles
 // in the distance. Big hazy ridges far away shape the skyline.
 float dune_height(float x, float z, float detail)
 {
     const float u = x * WindCos + z * WindSin, v = -x * WindSin + z * WindCos;
-    const float wander = 3.0f * std::sin(v / 7.0f) + 1.6f * std::sin(v / 17.0f + 2.0f) + 0.8f * detail * std::sin(v / 3.1f + 1.0f);
-    float p = (u + wander) / 13.0f;
-    p -= std::floor(p);
-    constexpr float crest = 0.72f;
+    const float p = dune_phase(u, v, detail);
+    constexpr float crest = CrestPhase;
     float profile;
     if (p < crest) {
         const float r = p / crest;
@@ -91,6 +101,16 @@ void DesertDunesScene::initialize(int width, int height)
     caravan_ = NoCaravan;
     caravanWait_ = 6.0f;
     spawn_ = 0.0f;
+    // Torn, wind-drawn dust that tiles in both directions.
+    dust_.resize(static_cast<size_t>(DustW * DustH));
+    for (int y = 0; y < DustH; ++y)
+        for (int x = 0; x < DustW; ++x) {
+            const float u = 2.0f * kPi * x / DustW, v = 2.0f * kPi * y / DustH;
+            const float n = std::sin(2 * u + 2 * v + 1.5f * std::sin(u - v)) +
+                            0.6f * std::sin(3 * u - 3 * v + 1.6f * std::sin(2 * u + 2 * v)) +
+                            0.35f * std::sin(5 * u + 5 * v + 1.4f * std::sin(3 * u - 2 * v));
+            dust_[static_cast<size_t>(y * DustW + x)] = smoothstep(-0.7f, 1.9f, n);
+        }
 }
 
 void DesertDunesScene::start_build()
@@ -119,7 +139,6 @@ void DesertDunesScene::start_build()
     b.px = std::move(bg.px);
     b.ground.assign(static_cast<size_t>(cv_.w), static_cast<float>(cv_.h));
     b.cover.assign(static_cast<size_t>(cv_.w), static_cast<float>(cv_.h));
-    b.skyline.assign(static_cast<size_t>(cv_.w), static_cast<float>(cv_.h));
     b.crests.clear();
 
     // Light comes from the sun by day and the moon at night. The field is mirrored
@@ -154,6 +173,19 @@ void DesertDunesScene::start_build()
     const float luma = 0.3f * sand.r + 0.55f * sand.g + 0.15f * sand.b;
     b.shade = mix(mix(scale(Rgb{0.42f, 0.30f, 0.44f}, luma * 1.6f), scale(from_env(L.zenith), 0.6f), 0.2f), Rgb{0.02f, 0.03f, 0.08f},
                   0.6f * L.night);
+    b.moon = L.night * (1.0f - L.storm);
+    b.silver = scale(Rgb{0.50f, 0.60f, 0.84f}, (0.55f + 0.45f * L.moon_light) * (1.0f - 0.45f * L.overcast));
+    b.dark = {0.014f, 0.020f, 0.052f};
+    b.rim = mix(mix(scale(b.sand, 1.35f), Rgb{1.0f, 0.93f, 0.78f}, 0.25f * L.daylight), scale(b.silver, 1.45f), b.moon);
+    b.rimStrength = (0.45f + 0.35f * b.moon) * (1.0f - 0.5f * L.overcast * (1.0f - L.storm));
+    if (L.storm > 0.0f) {
+        // The dunes have to stand out against bright dust: dark bodies with a pale, blown crest.
+        b.direct = std::lerp(b.direct, 0.95f, L.storm);
+        b.sand = mix(b.sand, scale(Rgb{0.88f, 0.54f, 0.27f}, 1.0f - 0.7f * L.night), 0.8f * L.storm);
+        b.shade = mix(b.shade, scale(b.sand, 0.22f), L.storm);
+        b.rim = mix(b.rim, scale(Rgb{1.0f, 0.74f, 0.42f}, 1.0f - 0.7f * L.night), L.storm);
+        b.ambient *= 1.0f - 0.45f * L.storm;
+    }
     b.next = 0;
 }
 
@@ -216,9 +248,26 @@ void DesertDunesScene::build_columns(int count)
                 }
                 // Far away the faces blend into soft bands instead of a field of dark specks.
                 light = std::lerp(light, 0.6f, 0.7f * smoothstep(60.0f, 170.0f, z)) * b.direct;
+                // Crest line: a bright rim about a pixel wide. The slip face is darkest right
+                // below it and lightens toward the trough.
+                const float phase = dune_phase(fx * WindCos + z * WindSin, -fx * WindSin + z * WindCos, detail);
+                const float fromCrest = (phase - CrestPhase) * DuneSpacing;
+                const float reach = 1.2f * z / Focal;
+                const float crisp = smoothstep(130.0f, 45.0f, z);
+                const float rim = std::max(0.0f, 1.0f - (fromCrest > 0.0f ? 2.5f : -0.7f) * fromCrest / reach) * crisp *
+                                  (0.7f + 0.3f * std::sin(z * 0.9f + fx * 0.5f));
+                if (fromCrest > 0.0f)
+                    light *= std::lerp(1.0f, smoothstep(0.0f, 0.8f, (phase - CrestPhase) / (1.0f - CrestPhase)), 0.8f * crisp);
                 const float sky = 0.55f + 0.25f * ny;
                 Rgb c = scale(b.sand, (b.ambient + 0.9f * light) * sky * 1.45f);
                 c = mix(c, b.shade, (1.0f - light) * 0.35f);
+                if (b.moon > 0.0f) {
+                    // Moonlight has no soft fill: silver where it lands, close to black where it does not.
+                    const float hit = light / std::max(b.direct, 0.01f);
+                    const float tone = smoothstep(0.16f, 0.88f, hit);
+                    c = mix(c, mix(b.dark, b.silver, tone), b.moon);
+                }
+                c = mix(c, b.rim, rim * b.rimStrength);
                 const float fog = std::pow(std::clamp((z - 15.0f) / 180.0f, 0.0f, 1.0f), 0.7f) * b.fog;
                 c = mix(c, haze, 0.55f * fog);
                 for (int y = y0; y < top; ++y) {
@@ -233,8 +282,6 @@ void DesertDunesScene::build_columns(int count)
                 if (sub == 0 && z < CaravanZ * 0.85f)
                     b.cover[static_cast<size_t>(x)] = static_cast<float>(top) / Samples;
             }
-            if (sub == 0)
-                b.skyline[static_cast<size_t>(x)] = static_cast<float>(top) / Samples;
         }
         // Average the sub-samples; pixels the dunes never touched stay exactly the sky.
         constexpr int n = Samples * Samples;
@@ -264,7 +311,6 @@ void DesertDunesScene::finish_build()
     backdrop_ = std::move(b.px);
     groundRow_ = std::move(b.ground);
     coverRow_ = std::move(b.cover);
-    skyline_ = std::move(b.skyline);
     crests_ = std::move(b.crests);
     // Sand blows off the crests toward the slip faces.
     windDir_ = b.mirror;
@@ -332,20 +378,22 @@ void DesertDunesScene::draw_grains(float raw_dt)
             g.y = storm ? (Horizon - 8 + rnd() * 70) * sy : c->y - rnd() * 1.2f * sy;
             g.vx = windDir_ * (7.0f + 9.0f * rnd()) * nearness * sx * (1.0f + 2.5f * L.storm);
             g.vy = (-1.5f + 3.0f * rnd()) * nearness * sy;
-            g.trail = nearness * sx;
+            g.trail = (3.0f + 5.0f * rnd() + 6.0f * L.storm) * nearness * sx;
             g.max_life = g.life = 0.7f + 1.1f * rnd();
         }
         grains_.push_back(g);
     }
     if (spawn_ > 1.0f)
         spawn_ = 0.0f;
-    const Rgb dust = from_env(steady(L).lit(to_env({0.98f, 0.84f, 0.62f}), 0.2f));
+    // Grains flying in a storm catch the same light as the sheets of dust.
+    const Rgb dust =
+        mix(from_env(steady(L).lit(to_env({0.98f, 0.84f, 0.62f}), 0.2f)), scale(Rgb{1.0f, 0.76f, 0.45f}, 1.0f - 0.7f * L.night), L.storm);
     for (auto& g : grains_) {
         g.life -= raw_dt;
         g.x += g.vx * raw_dt;
         g.y += g.vy * raw_dt;
         g.vy += 2.0f * sy * raw_dt;
-        const float a = 0.4f * std::sin(kPi * std::clamp(g.life / g.max_life, 0.0f, 1.0f));
+        const float a = (0.45f - 0.1f * L.storm) * std::sin(kPi * std::clamp(g.life / g.max_life, 0.0f, 1.0f));
         // A short trail behind the grain, fading toward its tail.
         const int steps = std::max(1, static_cast<int>(g.trail + 0.5f));
         for (int i = 0; i < steps; ++i) {
@@ -459,59 +507,58 @@ void DesertDunesScene::draw_caravan(float dt)
 void DesertDunesScene::draw_sandstorm()
 {
     const auto& L = env();
-    if (L.storm < 0.02f || skyline_.empty())
+    if (L.storm < 0.02f)
         return;
-    // The air is thick with lit dust that hides the distance most. Sheets of blowing sand
-    // sweep diagonally across the whole view at different speeds, and veils lift off the
-    // skyline. Every so often the wind drops for a while and the dunes and caravan show.
-    const Rgb dust =
-        mix(from_env(steady(L).lit(to_env({0.80f, 0.57f, 0.33f}), 0.4f)), scale(Rgb{0.85f, 0.60f, 0.34f}, 0.3f + 0.65f * L.daylight), 0.6f);
-    const Rgb gust = scale(dust, 1.6f);
-    const Rgb skyDust = scale(dust, 1.55f);
-    const float lull = smoothstep(0.2f, 0.8f, std::sin(t_ * 0.3f));
+    // One wall of lit dust stands behind and over the dunes: it hides the horizon completely
+    // and thins out toward the viewer, so the near dunes emerge from it. Torn sheets of sand
+    // race through it, and now and then the wind drops and shows more of the dune field.
     const float sx = cv_.w / 128.0f, sy = cv_.h / 128.0f;
+    const float bright = (0.80f + 0.20f * L.daylight) * (1.0f - 0.72f * L.night);
+    const Rgb high = scale(Rgb{0.50f, 0.27f, 0.15f}, bright), low = scale(Rgb{0.90f, 0.57f, 0.28f}, bright);
+    const Rgb gust = scale(Rgb{1.0f, 0.76f, 0.45f}, bright), glow = scale(Rgb{0.42f, 0.30f, 0.14f}, 1.0f - L.night);
+    const float lull = smoothstep(0.2f, 0.9f, std::sin(t_ * 0.3f));
     const size_t w = static_cast<size_t>(cv_.w);
-    // Per column: gust strength over the skyline and the glow around the hidden sun.
-    columnTops_.resize(2 * w);
-    for (int x = 0; x < cv_.w; ++x) {
-        const float dx = (x + 0.5f) / sx;
-        const float off = (x + 0.5f) / cv_.w - L.sun_x;
-        columnTops_[w + static_cast<size_t>(x)] = 1.0f + 1.1f * L.daylight * std::exp(-off * off / 0.05f);
-        columnTops_[static_cast<size_t>(x)] = smoothstep(0.5f, 1.0f, 0.5f + 0.5f * std::sin(dx * 0.07f - windDir_ * t_ * 3.2f)) *
-                                              (0.55f + 0.45f * std::sin(dx * 0.023f - windDir_ * t_ * 0.7f));
+    const float sunX = Environment::sun_point(L, static_cast<float>(cv_.w), Horizon * sy).x / sx;
+    constexpr float SunY = 27.0f;
+    columnTops_.resize(w);
+    for (size_t x = 0; x < w; ++x) {
+        const float off = ((static_cast<float>(x) + 0.5f) / sx - sunX) / 30.0f;
+        columnTops_[x] = std::exp(-off * off);
     }
-    // Sheets depend only on the position along the diagonal, so they come from a small table.
-    constexpr int Bands = 256;
-    std::array<float, Bands> sheets{};
-    for (int i = 0; i < Bands; ++i) {
-        const float d = static_cast<float>(i);  // design px along the diagonal, 0..255
-        const float fast = smoothstep(0.55f, 1.0f, 0.5f + 0.5f * std::sin(d * 0.09f - t_ * 2.6f));
-        const float slow = smoothstep(0.45f, 1.0f, 0.5f + 0.5f * std::sin(d * 0.045f - t_ * 1.1f + 1.7f));
-        sheets[static_cast<size_t>(i)] = 0.6f * fast * (0.5f + 0.5f * std::sin(d * 0.013f - t_ * 0.4f)) + 0.45f * slow;
-    }
-    const float strength = L.storm * (1.0f - 0.7f * lull);
+    // Two sheets: a slow, tall one far off and a fast, low one near the viewer.
+    const int farShift = static_cast<int>(t_ * 26.0f), nearShift = static_cast<int>(t_ * 74.0f);
+    const int step = windDir_ > 0.0f ? 1 : -1;
     for (int y = 0; y < cv_.h; ++y) {
         const float dy = (y + 0.5f) / sy;
-        // Thick in the distance, thin over the nearest dunes so they stay darker than the air.
-        const float distance = 1.0f - 0.8f * smoothstep(Horizon + 4.0f, 128.0f, dy);
-        const float haze = L.storm * (0.06f + 0.3f * distance) * (1.0f - 0.5f * lull);
+        const Rgb wall = mix(high, low, smoothstep(0.0f, Horizon, dy));
+        const float sunRow = std::exp(-(dy - SunY) * (dy - SunY) / 520.0f);
+        const float veil = 1.0f - smoothstep(Horizon - 1.0f, Horizon + 36.0f, dy);
+        const float cover = L.storm * (0.04f + 0.93f * veil * (1.0f - 0.25f * lull * (1.0f - veil)));
+        const float farAmount = L.storm * (0.10f + 0.40f * veil);
+        const float nearAmount =
+            L.storm * (0.12f + 0.40f * smoothstep(24.0f, 74.0f, dy) - 0.26f * smoothstep(82.0f, 126.0f, dy)) * (1.0f - 0.45f * lull);
+        const float* farRow = &dust_[static_cast<size_t>(static_cast<int>(dy) % DustH * DustW)];
+        const float* nearRow = &dust_[static_cast<size_t>((static_cast<int>(dy) + 57) % DustH * DustW)];
+        const int lean = static_cast<int>(dy * 0.55f);
         for (int x = 0; x < cv_.w; ++x) {
             const size_t i = static_cast<size_t>(y * cv_.w + x);
-            if (sky_[i])
-                cv_.blend(x, y, scale(skyDust, columnTops_[w + static_cast<size_t>(x)]),
-                          L.storm * (0.55f + 0.2f * smoothstep(0.0f, Horizon, dy)));
-            else
-                cv_.blend(x, y, dust, haze);
-            // Diagonal sheets, running downwind and down toward the viewer.
-            const float dx = (x + 0.5f) / sx;
-            const float along = windDir_ > 0.0f ? dx + 0.5f * dy : 128.0f - dx + 0.5f * dy;
-            const float sheet = sheets[static_cast<size_t>(std::clamp(along, 0.0f, Bands - 1.0f))];
-            // Veils lift off the skyline in pulses.
-            const float pulse = columnTops_[static_cast<size_t>(x)];
-            const float d = dy - (skyline_[static_cast<size_t>(x)] / sy - 1.5f - 2.5f * pulse);
-            const float veil = pulse * std::exp(-d * d / (2.0f + 3.0f * pulse));
-            cv_.blend(x, y, gust, std::min(0.6f, strength * (0.4f * sheet + 0.8f * veil)));
+            const int dx = static_cast<int>(static_cast<float>(x) / sx) * step;
+            const float a = farRow[static_cast<size_t>((dx + lean - farShift) & (DustW - 1))];
+            const float n = nearRow[static_cast<size_t>((dx - lean - nearShift) & (DustW - 1))];
+            const float light = sunRow * columnTops_[static_cast<size_t>(x)];
+            // Thicker dust between the sheets is darker, so they show against the sky as well.
+            const float body = 0.80f + 0.30f * a;
+            const Rgb air{(wall.r + glow.r * light) * body, (wall.g + glow.g * light) * body, (wall.b + glow.b * light) * body};
+            cv_.blend(x, y, air, sky_[i] ? L.storm * 0.95f : cover);
+            cv_.blend(x, y, gust, farAmount * a * a * 0.6f + nearAmount * n * n);
         }
+    }
+    // The sun is a pale coin behind the dust and fades when a sheet passes it.
+    if (L.night < 0.95f) {
+        const float r = 6.5f;
+        const float seen =
+            0.75f - 0.35f * dust_[static_cast<size_t>((27 * DustW) + ((static_cast<int>(sunX) * step + 14 - farShift) & (DustW - 1)))];
+        cv_.ellipse(sunX * sx, SunY * sy, r * sx, r * sy, 0.0f, Rgb{1.0f, 0.90f, 0.66f}, L.storm * (1.0f - L.night) * seen);
     }
 }
 
@@ -559,8 +606,8 @@ bool DesertDunesScene::render(rgb_matrix::FrameCanvas* canvas)
         for (int y = y0; y < cv_.h; ++y) std::copy_n(&backdrop_[static_cast<size_t>((y * cv_.w + x) * 3)], 3, cv_.at(x, y));
     }
 
-    draw_grains(raw);
     draw_sandstorm();
+    draw_grains(raw);
     present(canvas);
     wait_until_next_frame();
     return true;
