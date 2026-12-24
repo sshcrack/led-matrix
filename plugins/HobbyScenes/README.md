@@ -72,3 +72,20 @@ are functions of wall time, so they continue across scene changes and
 restarts without simulation in the background. Speed scales the timetable
 as well as the animation. Deterministic renders use the preview timeline,
 starting during a crossing. Pin the time, season or weather for a fixed look.
+
+## Growing Town
+
+`growing_town` is a town by a lake that really grows. It starts as one farmhouse
+on the day the panel first runs it. A house is added every few days at first and
+more rarely later; a church, a windmill, a quay with lamps, boats and a big wheel
+follow, and houses get a second storey. After about two years the town is full and
+only its trees still grow. Every panel has a different town.
+
+Nothing is simulated in between: the picture is a function of a seed, the first day
+and the clock (`matrix/scenes/TownPlan.h`). The plugin saves the seed and first day
+once under `pluginConfigs` → `HobbyScenes.town` in `config.json` and publishes them
+as the Runtime Input `town`, which the desktop worker receives too. They are not
+saved while the Pi's clock is still unset. Previews use a fixed seed.
+
+*Age in days* pins an age (-1 follows the calendar); the variants `day_1`,
+`month_1`, `month_6`, `year_1` and `year_3` do the same.

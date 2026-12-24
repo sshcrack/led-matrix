@@ -4,6 +4,7 @@
 #include "scenes/AllotmentScene.h"
 #include "scenes/BonsaiTerrariumScene.h"
 #include "scenes/DesertDunesScene.h"
+#include "scenes/GrowingTownScene.h"
 #include "scenes/HalloweenScene.h"
 #include "scenes/HarbourScene.h"
 #include "scenes/HikingScenes.h"
@@ -38,6 +39,7 @@ vector<std::unique_ptr<SceneWrapper>> HobbyPlugin::create_scenes()
     wrappers.push_back(std::make_unique<HobbySceneWrapper<RailwayViaductScene>>());
     wrappers.push_back(std::make_unique<HobbySceneWrapper<RiverVillageScene>>());
     wrappers.push_back(std::make_unique<HobbySceneWrapper<HarbourScene>>());
+    wrappers.push_back(std::make_unique<HobbySceneWrapper<GrowingTownScene>>());
     wrappers.push_back(std::make_unique<HobbySceneWrapper<DesertDunesScene>>());
     wrappers.push_back(std::make_unique<HobbySceneWrapper<SpaceStationWindowScene>>());
     wrappers.push_back(std::make_unique<HobbySceneWrapper<BonsaiTerrariumScene>>());
@@ -54,5 +56,11 @@ vector<std::unique_ptr<SceneWrapper>> HobbyPlugin::create_scenes()
 }
 
 vector<std::unique_ptr<ImageProviderWrapper>> HobbyPlugin::create_image_providers() { return {}; }
+
+std::optional<string> HobbyPlugin::before_server_init()
+{
+    publish_town(host_config());
+    return std::nullopt;
+}
 
 HobbyPlugin::HobbyPlugin() = default;

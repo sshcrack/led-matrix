@@ -20,6 +20,9 @@ register_plugin(HobbyScenes
         matrix/scenes/RailwayViaductScene.h
         matrix/scenes/RiverVillageScene.cpp
         matrix/scenes/RiverVillageScene.h
+        matrix/scenes/GrowingTownScene.cpp
+        matrix/scenes/GrowingTownScene.h
+        matrix/scenes/TownPlan.h
         matrix/scenes/HarbourScene.cpp
         matrix/scenes/DesertDunesScene.cpp
         matrix/scenes/DesertDunesScene.h
@@ -47,4 +50,6 @@ register_plugin(HobbyScenes
 if(ENABLE_EMULATOR)
     add_executable(horse_gait_loop_test tests/gait_loop.cpp)
     add_test(NAME horse_gait_loop COMMAND horse_gait_loop_test)
+    add_executable(town_plan_test tests/town_plan.cpp)
+    add_test(NAME town_plan COMMAND town_plan_test)
 endif()
