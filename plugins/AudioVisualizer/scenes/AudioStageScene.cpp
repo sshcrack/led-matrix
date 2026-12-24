@@ -11,7 +11,7 @@ namespace {
 constexpr float FloorBack = 80.0f, FloorFront = 95.0f;  // stage boards
 constexpr float StageLip = 101.0f;
 constexpr float TrussY = 6.0f;
-constexpr float RiserX = 74.0f, RiserTop = 71.0f;
+constexpr float RiserX = 77.0f, RiserTop = 71.0f;
 
 constexpr RGB Skin{214, 150, 112};
 constexpr RGB Boot{26, 20, 34};
@@ -39,10 +39,10 @@ void AudioStageScene::init_world()
         for (int x = 0; x < W; ++x) {
             const float gx = (x + 0.5f) / pen.sx, gy = (y + 0.5f) / pen.sy;
             const float puff = 0.88f + 0.12f * std::sin(gx * 0.11f + 2.0f * std::sin(gy * 0.07f)) * std::sin(gy * 0.13f + gx * 0.04f);
-            const float dx = (gx - 64.0f) / 62.0f, dy = (gy - 62.0f) / 48.0f;
+            const float dx = (gx - 64.0f) / 92.0f, dy = (gy - 50.0f) / 58.0f;
             const auto i = static_cast<size_t>(y * W + x);
             washA_[i] = std::exp(-(dx * dx + dy * dy) * 1.5f) * puff;
-            washB_[i] = std::clamp(std::fabs(dx) * 1.05f - 0.25f, 0.0f, 1.0f) * std::exp(-dy * dy * 1.2f) * puff;
+            washB_[i] = std::clamp(std::fabs(dx) * 1.5f - 0.25f, 0.0f, 1.0f) * std::exp(-dy * dy * 1.2f) * puff;
         }
 
     // Truss with diagonal bracing.
@@ -92,10 +92,10 @@ void AudioStageScene::init_world()
 
     crowd_.clear();
     for (int r = 0; r < 3; ++r) {
-        const int n = r == 0 ? 15 : r == 1 ? 11 : 7;
+        const int n = r == 0 ? 10 : r == 1 ? 7 : 4;
         for (int i = 0; i < n; ++i) {
             const auto u = static_cast<uint32_t>(r * 101 + i * 13 + 7);
-            crowd_.push_back({(i + 0.5f + 0.5f * (hash(u) - 0.5f)) * 134.0f / n - 3.0f, r, hash(u * 3u), hash(u * 7u), hash(u * 11u)});
+            crowd_.push_back({(i + 0.5f + 0.85f * (hash(u) - 0.5f)) * 134.0f / n - 3.0f, r, hash(u * 3u), hash(u * 7u), hash(u * 11u)});
         }
     }
 }
@@ -104,64 +104,72 @@ void AudioStageScene::init_world()
 void AudioStageScene::draw_player(const Player& p)
 {
     Pen pen(buf_);
+    pen.origin = p.foot;
+    pen.zoom = 1.16f;
     const RGB rim = p.rim;
-    const float f = p.facing, nod = p.nod;
+    const float f = p.facing, nod = p.nod, sway = p.sway;
     const Vec foot = p.foot;
-    const Vec hip = foot + Vec{-f * 0.6f, -19.0f + 1.2f * nod};
-    const Vec chest = hip + Vec{f * (1.2f + 2.6f * nod), -11.5f + 0.8f * nod};
-    const Vec head = chest + Vec{f * (1.0f + 3.4f * nod), -6.6f + 2.6f * nod};
+    // Weight shifts from foot to foot; the upper body follows further than the hips.
+    const Vec hip = foot + Vec{-f * 0.6f + 2.4f * sway, -18.6f + 2.4f * nod + 0.8f * std::fabs(sway)};
+    const Vec chest = hip + Vec{f * (0.8f + 3.6f * nod - 3.0f * p.lift) + 2.0f * sway, -11.5f + 1.4f * nod};
+    const Vec head = chest + Vec{f * (1.0f + 4.4f * nod - 2.2f * p.lift) + 1.0f * sway, -6.6f + 3.2f * nod};
     const auto leg = [&](float side) {
-        const Vec to = foot + Vec{side * 5.2f, -1.0f};
+        const Vec to = foot + Vec{side * p.stance, -1.0f};
         const Vec from = hip + Vec{side * 1.5f, 0.0f};
         const Vec knee = joint(from, to, 9.6f, 9.8f, -side);
         pen.limb(from, knee, 2.4f, 1.9f, p.trousers, rim);
         pen.limb(knee, to, 1.9f, 1.6f, p.trousers, rim);
         pen.limb(to, to + Vec{side * 2.2f, 0.4f}, 1.4f, 1.2f, Boot, rim * 0.7f);
     };
-    leg(-1.0f);
-    leg(1.0f);
-    pen.limb(hip, chest, 3.0f, 3.9f, p.shirt, rim);
-    pen.limb(chest, head, 1.5f, 1.5f, Skin * 0.7f);
-    // Long hair flies on the beat.
-    pen.limb(head + Vec{0.0f, -0.6f}, head + Vec{-f * (2.4f - 5.0f * nod), 5.6f - 1.5f * nod}, 3.4f, 2.0f, p.hair, rim);
-    pen.disc(head + Vec{f * 1.2f, 0.5f}, 2.4f, Skin);
-    pen.limb(head + Vec{-f * 0.6f, -1.9f}, head + Vec{f * 1.6f, -2.0f}, 1.7f, 1.4f, p.hair, rim);
+    // The first pass is a dark edge that keeps the figure clear of haze and amps.
+    for (int pass = 0; pass < 2; ++pass) {
+        pen.outline = pass == 0 ? 1.0f : 0.0f;
+        leg(-1.0f);
+        leg(1.0f);
+        pen.limb(hip, chest, 3.0f, 3.9f, p.shirt, rim);
+        pen.limb(chest, head, 1.5f, 1.5f, Skin * 0.7f);
+        // Long hair flies on the beat.
+        pen.limb(head + Vec{0.0f, -0.6f}, head + Vec{-f * (2.4f - 6.0f * nod) - 1.5f * sway, 5.6f - 1.5f * nod}, 3.4f, 2.0f, p.hair, rim);
+        pen.disc(head + Vec{f * 1.2f, 0.5f}, 2.4f, Skin);
+        pen.limb(head + Vec{-f * 0.6f, -1.9f}, head + Vec{f * 1.6f, -2.0f}, 1.7f, 1.4f, p.hair, rim);
 
-    if (p.guitar) {
-        // Guitar slung low, neck up and out; the strumming hand crosses the strings.
-        const Vec body = hip + Vec{-f * 1.6f, -2.6f};
-        const Vec neckEnd = body + Vec{f * (p.bass ? 20.0f : 17.0f), -8.5f - 1.6f * nod};
-        const Vec shoulderF = chest + Vec{f * 3.0f, 0.4f}, shoulderB = chest + Vec{-f * 3.0f, 0.4f};
-        const Vec fret = mix(body, neckEnd, 0.72f - 0.14f * p.slide);
-        const Vec elbowF = joint(shoulderF, fret, 7.4f, 7.4f, f);
-        pen.limb(body, neckEnd, 1.0f, 0.8f, {196, 140, 84});
-        pen.limb(neckEnd, neckEnd + Vec{f * 2.4f, -1.2f}, 1.4f, 1.2f, p.instrument * 0.8f);
-        pen.disc(body + Vec{-f * 3.0f, 1.4f}, 4.0f, p.instrument, {110, 100, 90});
-        pen.disc(body + Vec{f * 2.4f, -0.4f}, 3.3f, p.instrument, {110, 100, 90});
-        pen.limb(body + Vec{-f * 2.4f, 1.0f}, body + Vec{f * 2.4f, -0.8f}, 1.4f, 1.2f, {250, 244, 230});
-        pen.limb(shoulderF, elbowF, 1.9f, 1.6f, p.shirt * 1.15f, rim);
-        pen.limb(elbowF, fret, 1.5f, 1.4f, Skin);
-        const Vec pick = body + Vec{f * 0.4f, 1.6f - 4.0f * p.strum};
-        const Vec elbowB = joint(shoulderB, pick, 7.6f, 7.2f, f);
-        pen.limb(shoulderB, elbowB, 1.9f, 1.6f, p.shirt * 1.15f, rim);
-        pen.limb(elbowB, pick, 1.5f, 1.4f, Skin);
-    }
-    else {
-        // Singer: one hand on the mic, the other thrown up when the song lifts.
-        const Vec mic = head + Vec{f * 4.6f, 1.6f};
-        const Vec base = foot + Vec{f * 8.0f, 0.0f};
-        pen.limb(mic, base, 0.55f, 0.55f, {210, 206, 224});
-        pen.limb(base + Vec{-3.5f, 0.2f}, base + Vec{3.5f, 0.2f}, 0.8f, 0.8f, {130, 126, 150});
-        const Vec shoulderF = chest + Vec{f * 3.0f, 0.2f}, shoulderB = chest + Vec{-f * 3.0f, 0.2f};
-        const Vec grip = mic + Vec{f * 0.5f, 2.2f};
-        const Vec elbowF = joint(shoulderF, grip, 6.6f, 6.6f, f);
-        pen.limb(shoulderF, elbowF, 1.8f, 1.5f, p.shirt * 1.15f, rim);
-        pen.limb(elbowF, grip, 1.4f, 1.3f, Skin);
-        pen.disc(mic, 1.6f, {70, 66, 84}, {180, 180, 190});
-        const Vec hand = mix(shoulderB + Vec{-f * 7.0f, 9.0f}, shoulderB + Vec{-f * 6.0f, -13.0f}, p.raise);
-        const Vec elbowB = joint(shoulderB, hand, 7.2f, 7.2f, -f);
-        pen.limb(shoulderB, elbowB, 1.8f, 1.5f, p.shirt * 1.15f, rim);
-        pen.limb(elbowB, hand, 1.4f, 1.3f, Skin, rim);
+        if (p.guitar) {
+            // Guitar slung low; the neck swings up when the song lifts.
+            const Vec body = hip + Vec{-f * 1.6f, -2.6f};
+            const Vec neckEnd = body + Vec{f * ((p.bass ? 19.0f : 17.0f) - 5.0f * p.lift), -6.0f - 2.0f * nod - 11.0f * p.lift};
+            const Vec shoulderF = chest + Vec{f * 3.0f, 0.4f}, shoulderB = chest + Vec{-f * 3.0f, 0.4f};
+            const Vec fret = mix(body, neckEnd, 0.76f - 0.24f * p.slide);
+            const Vec elbowF = joint(shoulderF, fret, 7.4f, 7.4f, f);
+            pen.limb(body, neckEnd, 1.0f, 0.8f, {196, 140, 84});
+            pen.limb(neckEnd, neckEnd + Vec{f * 2.4f, -1.2f}, 1.4f, 1.2f, p.instrument * 0.8f);
+            pen.disc(body + Vec{-f * 3.0f, 1.4f}, 4.0f, p.instrument, {70, 60, 50});
+            pen.disc(body + Vec{f * 2.4f, -0.4f}, 3.3f, p.instrument, {70, 60, 50});
+            pen.limb(body + Vec{-f * 2.4f, 1.0f}, body + Vec{f * 2.4f, -0.8f}, 1.4f, 1.2f, {250, 244, 230});
+            pen.limb(shoulderF, elbowF, 1.9f, 1.6f, p.shirt * 1.15f, rim);
+            pen.limb(elbowF, fret, 1.5f, 1.4f, Skin);
+            const Vec pick = body + Vec{f * 0.4f - f * 2.0f * p.strum, 3.4f - 8.0f * p.strum};
+            const Vec elbowB = joint(shoulderB, pick, 7.6f, 7.2f, f);
+            pen.limb(shoulderB, elbowB, 1.9f, 1.6f, p.shirt * 1.15f, rim);
+            pen.limb(elbowB, pick, 1.5f, 1.4f, Skin);
+        }
+        else {
+            // Singer: one hand on the mic, the stand leans along; the other arm goes up when the song lifts.
+            const Vec mic = head + Vec{f * 4.6f, 1.6f};
+            const Vec base = foot + Vec{f * 8.0f, 0.0f};
+            pen.limb(mic, base, 0.55f, 0.55f, {210, 206, 224});
+            pen.limb(base + Vec{-3.5f, 0.2f}, base + Vec{3.5f, 0.2f}, 0.8f, 0.8f, {130, 126, 150});
+            const Vec shoulderF = chest + Vec{f * 3.0f, 0.2f}, shoulderB = chest + Vec{-f * 3.0f, 0.2f};
+            const Vec grip = mic + Vec{f * 0.5f, 2.2f};
+            const Vec elbowF = joint(shoulderF, grip, 6.6f, 6.6f, f);
+            pen.limb(shoulderF, elbowF, 1.8f, 1.5f, p.shirt * 1.15f, rim);
+            pen.limb(elbowF, grip, 1.4f, 1.3f, Skin);
+            pen.disc(mic, 1.6f, {70, 66, 84}, {180, 180, 190});
+            const Vec hand =
+                mix(shoulderB + Vec{-f * (7.5f - 2.0f * sway), 8.0f}, shoulderB + Vec{-f * 6.5f + 2.0f * sway, -13.0f}, p.lift);
+            const Vec elbowB = joint(shoulderB, hand, 7.4f, 7.4f, -f);
+            pen.limb(shoulderB, elbowB, 1.8f, 1.5f, p.shirt * 1.15f, rim);
+            pen.limb(elbowB, hand, 1.4f, 1.3f, Skin, rim);
+        }
     }
 }
 
@@ -242,13 +250,18 @@ bool AudioStageScene::render(rgb_matrix::FrameCanvas* canvas)
     strum_ += ((strumDown_ ? 1.0f : 0.0f) - strum_) * (1.0f - std::exp(-dt / 0.05f));
     raise_ += (std::max(drop_.v > 0.2f ? 1.0f : 0.0f, smoothstep(0.55f, 0.85f, energy)) - raise_) * (1.0f - std::exp(-dt / 0.25f));
     const float bpm = tempo(audio, 60.0f, 180.0f, 110.0f);
+    // The band rocks from foot to foot, one side per beat (per two when the song is fast).
+    groove_ += dt * Pi * bpm / (bpm > 135.0f ? 120.0f : 60.0f);
+    if (groove_ > Tau * 64.0f)
+        groove_ -= Tau * 64.0f;
+    nod_ += (beat_.v - nod_) * (1.0f - std::exp(-dt / 0.07f));
     sweep_ += dt * (bpm / 60.0f) * (0.16f + energy * 0.14f);
     if (sweep_ > Tau * 100.0f)
         sweep_ -= Tau * 100.0f;
 
     // --- haze: the band stands in front of a glowing cloud, so its outline always reads ------
     const RGB main = hsv(palette_.value, 0.80f, 1.0f), second = hsv(palette_.value + 55.0f, 0.80f, 1.0f);
-    const RGB a = main * (0.54f + 0.16f * energy + 0.07f * beat_.v + 0.14f * drop_.v), b = second * (0.28f + 0.12f * energy);
+    const RGB a = main * (0.30f + 0.09f * energy + 0.03f * beat_.v + 0.05f * drop_.v), b = second * (0.26f + 0.08f * energy);
     for (size_t i = 0; i < buf_.px.size(); ++i) {
         if (set_.px[i].r >= 0.0f)
             continue;  // covered by the set below
@@ -271,12 +284,12 @@ bool AudioStageScene::render(rgb_matrix::FrameCanvas* canvas)
         const float lv = lightLevel_[n];
         const float lx = (i + 0.5f) / Lights * 128.0f;
         const float side = i < Lights / 2 ? 1.0f : -1.0f;
-        // Mirrored sweeps; on a drop every beam swings to centre stage.
+        // Mirrored sweeps; on a drop the beams open into a wide fan and leave the centre clear.
         const float t = i < Lights / 2 ? static_cast<float>(i) : static_cast<float>(Lights - 1 - i);
-        const float gather = smoothstep(0.1f, 0.7f, drop_.v);
-        const float angle = std::sin(sweep_ + t * 0.9f) * 0.5f * side * (1.0f - gather) + (64.0f - lx) / 128.0f * gather;
-        const RGB col = i % 2 == 0 ? hsv(palette_.value + 150.0f, 0.6f, 1.0f) : hsv(palette_.value + 20.0f, 0.35f, 1.0f);
-        beams[n] = {lx, std::sin(angle), std::cos(angle), 1.0f, col * (0.26f + 0.42f * lv + 0.10f * drop_.v)};
+        const float fan = smoothstep(0.1f, 0.7f, drop_.v);
+        const float angle = std::sin(sweep_ + t * 0.9f) * 0.42f * side * (1.0f - fan) + (lx - 64.0f) / 128.0f * 0.8f * fan;
+        const RGB col = i % 2 == 0 ? hsv(palette_.value + 150.0f, 0.72f, 1.0f) : hsv(palette_.value + 20.0f, 0.68f, 1.0f);
+        beams[n] = {lx, std::sin(angle), std::cos(angle), 1.0f, col * (0.18f + 0.30f * lv + 0.05f * drop_.v)};
         lamp[n] = lerp(col, RGB{255, 255, 255}, 0.5f) * (0.7f + 0.3f * lv);
         beams[n].inv = 1.0f / (0.125f + 0.03f * lv);
     }
@@ -320,14 +333,18 @@ bool AudioStageScene::render(rgb_matrix::FrameCanvas* canvas)
         for (float y : {57.6f, 64.2f, 72.6f, 79.2f})
             for (float cx : {x + 4.35f, x + 10.65f})
                 pen.disc({cx, y}, 1.0f + 0.7f * kick_.v, lerp(RGB{104, 96, 124}, main, 0.3f + 0.4f * bass));
-    pen.pool(64.0f, 88.0f, 62.0f, 10.0f, main * (0.34f + 0.12f * beat_.v));
-    pen.pool(30.0f, 90.0f, 22.0f, 6.0f, second * 0.30f);
-    pen.pool(100.0f, 90.0f, 22.0f, 6.0f, second * 0.30f);
+    pen.pool(64.0f, 88.0f, 62.0f, 10.0f, main * (0.20f + 0.06f * beat_.v));
+    pen.pool(30.0f, 90.0f, 22.0f, 6.0f, second * 0.24f);
+    pen.pool(100.0f, 90.0f, 22.0f, 6.0f, second * 0.24f);
 
     // --- the band ---------------------------------------------------------------------------------------
-    const RGB rim = lerp(main, RGB{255, 255, 255}, 0.45f) * (0.86f + 0.14f * beat_.v);
+    const RGB rim = lerp(main, RGB{255, 255, 255}, 0.35f) * (0.78f + 0.12f * beat_.v);
     draw_drummer(rim, main);
-    Player guitar{{25.0f, 92.0f}, 1.0f, beat_.v, strum_, 0.5f + 0.5f * std::sin(sweep_ * 1.7f)};
+    const float sway = std::sin(groove_);
+    Player guitar{{17.0f, 92.0f}, 1.0f, nod_, strum_, 0.5f + 0.5f * std::sin(sweep_ * 1.7f)};
+    guitar.sway = sway;
+    guitar.lift = raise_;
+    guitar.stance = 6.4f;
     guitar.shirt = {112, 24, 44};
     guitar.trousers = {38, 34, 62};
     guitar.hair = {70, 34, 26};
@@ -335,11 +352,11 @@ bool AudioStageScene::render(rgb_matrix::FrameCanvas* canvas)
     guitar.rim = rim;
     guitar.guitar = true;
     draw_player(guitar);
-    Player bassist{{105.0f, 92.0f},
-                   -1.0f,
-                   beats_ % 2 == 0 ? beat_.v * 0.9f : beat_.v * 0.4f,
-                   1.0f - strum_,
-                   0.5f + 0.5f * std::sin(sweep_ * 1.1f + 1.0f)};
+    Player bassist{
+        {110.0f, 92.0f}, -1.0f, nod_ * (beats_ % 2 == 0 ? 0.8f : 0.5f), 1.0f - strum_, 0.5f + 0.5f * std::sin(sweep_ * 1.1f + 1.0f)};
+    bassist.sway = std::sin(groove_ * 0.5f + 1.0f);  // slower and out of step with the guitar
+    bassist.lift = 0.55f * raise_;
+    bassist.stance = 5.6f;
     bassist.shirt = {40, 62, 96};
     bassist.trousers = {30, 26, 44};
     bassist.hair = {30, 20, 34};
@@ -347,12 +364,13 @@ bool AudioStageScene::render(rgb_matrix::FrameCanvas* canvas)
     bassist.rim = rim;
     bassist.guitar = bassist.bass = true;
     draw_player(bassist);
-    Player singer{{49.0f, 94.0f}, 1.0f, 0.35f * beat_.v + 0.12f * std::sin(sweep_ * 2.0f), 0.0f, 0.0f};
+    Player singer{{48.0f, 94.0f}, 1.0f, 0.30f * nod_, 0.0f, 0.0f};
+    singer.sway = 1.5f * std::sin(groove_ * 0.5f);
     singer.shirt = {222, 218, 232};
     singer.trousers = {52, 40, 84};
     singer.hair = {214, 156, 70};
     singer.rim = rim;
-    singer.raise = raise_;
+    singer.lift = raise_;
     draw_player(singer);
     // Wedge monitors along the front edge.
     for (float x : {36.0f, 62.0f, 88.0f})
@@ -368,43 +386,58 @@ bool AudioStageScene::render(rgb_matrix::FrameCanvas* canvas)
             continue;
         if (thin && c.row == 0 && c.phase > 0.5f)
             continue;
-        const float s = c.row == 0 ? 0.72f : c.row == 1 ? 1.05f : 1.55f;
-        const float jump = (beat_.v * (0.4f + 0.6f * c.phase) + 1.2f * drop_.v * beat_.v) * 2.2f * s;
-        const float y = (c.row == 0 ? 104.5f : c.row == 1 ? 111.0f : 120.5f) - jump;
-        const float x = c.x + std::sin(sweep_ * 1.5f + c.phase * Tau) * 0.9f * s;
-        const RGB body = c.row == 0 ? lerp(RGB{52, 30, 66}, main, 0.16f) : c.row == 1 ? lerp(RGB{32, 18, 46}, main, 0.06f) : RGB{15, 8, 26};
-        const RGB edge = rim * (c.row == 0 ? 0.60f : c.row == 1 ? 0.75f : 0.85f);
+        const float s = (c.row == 0 ? 0.74f : c.row == 1 ? 1.08f : 1.55f) * (0.90f + 0.2f * c.phase);
+        const float jump = beat_.v * (0.3f + 0.7f * c.phase) * (1.4f + 1.2f * drop_.v) * s;
+        const float y = (c.row == 0 ? 104.0f : c.row == 1 ? 111.5f : 120.5f) + (c.pick - 0.5f) * 5.0f * s - jump;
+        const float x = c.x + std::sin(sweep_ * 0.8f + c.phase * Tau) * 1.2f * s;
+        const RGB body = c.row == 0 ? lerp(RGB{46, 26, 60}, main, 0.09f) : c.row == 1 ? lerp(RGB{28, 15, 42}, main, 0.04f) : RGB{13, 7, 24};
+        const RGB edge = rim * (c.row == 0 ? 0.50f : c.row == 1 ? 0.70f : 0.85f);
         pen.light = {(64.0f - x) / 100.0f, -0.9f};
-        pen.limb({x, y + 7.6f * s}, {x, c.row == 0 && density >= 0.9f ? 117.0f : 134.0f}, 4.6f * s, 5.4f * s, body,
-                 edge);  // the rest is behind the next row
+        // Lit shoulders, the body below stays dark.
+        pen.limb({x, y + 10.0f * s}, {x, 134.0f}, 4.4f * s, 4.6f * s, body * 0.62f);
+        pen.limb({x - 2.9f * s, y + 7.6f * s}, {x + 2.9f * s, y + 7.6f * s}, 2.4f * s, 2.4f * s, body, edge);
         pen.limb({x, y + 2.0f * s}, {x, y + 5.0f * s}, 1.6f * s, 1.8f * s, body);
-        const bool up = c.hand < 0.22f + 0.55f * lift;
-        if (up) {
-            // Fists, open hands and horns; both arms for the wildest ones.
-            const float wave = std::sin(sweep_ * 2.0f + c.phase * Tau) * 1.6f * s;
-            for (float d : {-1.0f, 1.0f}) {
-                if (d * (c.phase - 0.5f) < 0.0f && c.hand > 0.16f)
-                    continue;
-                const Vec shoulder{x + d * 4.2f * s, y + 6.0f * s};
-                const Vec hand{x + d * 6.2f * s + wave, y - 6.5f * s - 1.5f * beat_.v * s};
-                const Vec elbow = joint(shoulder, hand, 6.9f * s, 6.6f * s, d);
-                pen.limb(shoulder, elbow, 1.5f * s, 1.3f * s, body, edge);
-                pen.limb(elbow, hand, 1.3f * s, 1.1f * s, body, edge);
-                pen.disc(hand, 1.5f * s, body, edge);
-                if (c.pick > 0.5f) {
-                    pen.limb(hand, hand + Vec{-1.3f * s, -3.0f * s}, 0.6f * s, 0.5f * s, body, edge);
-                    pen.limb(hand, hand + Vec{1.3f * s, -3.0f * s}, 0.6f * s, 0.5f * s, body, edge);
-                }
-            }
+        // Most people just watch and nod; a few throw a hand up, more when the song lifts.
+        if (c.hand < 0.12f + 0.24f * lift) {
+            const float d = c.phase > 0.5f ? 1.0f : -1.0f;
+            const float wave = std::sin(sweep_ * 0.9f + c.phase * Tau) * 2.4f * s, reach = 4.0f + 5.0f * c.pick;
+            const auto raised = [&](float dir) {
+                const Vec shoulder{x + dir * 4.2f * s, y + 6.0f * s}, hand{x + dir * 7.0f * s + wave, y - reach * s};
+                const Vec elbow = joint(shoulder, hand, 6.9f * s, 6.6f * s, dir);
+                pen.limb(shoulder, elbow, 1.6f * s, 1.4f * s, body, edge);
+                pen.limb(elbow, hand, 1.4f * s, 1.2f * s, body, edge);
+                pen.disc(hand, 1.7f * s, body, edge);
+            };
+            raised(d);
+            if (c.hand < 0.05f)
+                raised(-d);
         }
         pen.limb({x, y - 0.4f * s}, {x, y + 0.6f * s}, 3.1f * s, 2.9f * s, body, edge);
+        // Different hair, so no two heads are alike.
+        switch (static_cast<int>(c.pick * 50.0f) % 5) {
+            case 0:  // bun
+                pen.disc({x + 0.6f * s, y - 4.0f * s}, 1.6f * s, body, edge);
+                break;
+            case 1:  // long hair
+                pen.limb({x - 2.2f * s, y}, {x - 2.8f * s, y + 5.5f * s}, 1.7f * s, 1.3f * s, body, edge);
+                pen.limb({x + 2.2f * s, y}, {x + 2.8f * s, y + 5.5f * s}, 1.7f * s, 1.3f * s, body, edge);
+                break;
+            case 2:  // afro
+                pen.disc({x, y - 1.2f * s}, 4.4f * s, body, edge);
+                break;
+            case 3:  // ponytail
+                pen.limb({x + 2.6f * s, y - 1.6f * s}, {x + 4.6f * s, y + 3.0f * s}, 1.3f * s, 0.7f * s, body, edge);
+                break;
+            default:
+                break;
+        }
     }
 
     // --- blinder on drops: one warm swell that fades out. No flicker:
     // fast strobing (3-30 Hz) is a photosensitivity risk in a room.
     if (strobe_->get() && drop_.v > 0.05f) {
         const float glowUp = drop_.v * drop_.v;
-        for (float x : {42.0f, 64.0f, 86.0f}) pen.pool(x, 12.0f, 40.0f, 34.0f, RGB{255, 220, 170} * (0.26f * glowUp));
+        for (float x : {20.0f, 108.0f}) pen.pool(x, 12.0f, 34.0f, 30.0f, RGB{255, 170, 90} * (0.20f * glowUp));
     }
 
     buf_.blit(canvas);
