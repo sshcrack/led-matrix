@@ -38,6 +38,7 @@ class RainScene : public Scenes::Scene {
     };
     struct Bead {  // water on the window pane, in design pixels
         float x = 0, y = 0, r = 1, limit = 3, sway = 0;
+        float tall = 1, lean = 0;  // height to width, sideways slant
         bool running = false;
     };
     struct Passer {  // somebody (or a car) crossing the picture, in design pixels
