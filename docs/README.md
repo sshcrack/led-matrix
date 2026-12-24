@@ -5,6 +5,7 @@
 - [Project overview, installation and build commands](../README.md)
 - [Coding-agent handbook](../AGENTS.md)
 - [Agent-driven hardware setup](AGENT_SETUP.md)
+- [Sanitizers, warnings and core dumps](SANITIZERS.md)
 - [Domain vocabulary](../CONTEXT.md)
 - [GitHub issues](https://github.com/sshcrack/led-matrix/issues) and [Led Matrix project](https://github.com/users/sshcrack/projects/7): planned work and priorities
 
@@ -16,8 +17,11 @@
 - [Scene execution, previews and offload contracts](SCENE_EXECUTION.md)
 - [Automatic visual journeys](automatic-journeys.md)
 - [Home detection](HOME_DETECTION.md)
+- [Web UI architecture and plugin UI extensions](WEB_UI.md)
+- [Pi package: contents, service user, installed paths](PACKAGING.md)
 - [Transactional updates and recovery](transactional-updates.md)
 - [Debug symbols of the Pi package](DEBUG_SYMBOLS.md)
+- [Releases and the desktop app](RELEASES.md)
 - [Spotify setup](../plugins/SpotifyScenes/README.md)
 - [Shader authoring](../plugins/Shadertoy/SHADER_AUTHORING.md)
 

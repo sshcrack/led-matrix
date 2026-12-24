@@ -197,6 +197,7 @@ else()
         src_matrix/recovery/recovery.cpp
         src_matrix/recovery/recovery_state.cpp
         src_matrix/matrix_control/canvas.cpp
+        src_matrix/matrix_control/Programme.cpp
         src_matrix/matrix_control/hardware.cpp
         src_matrix/matrix_control/SceneScheduler.cpp
         src_matrix/matrix_control/AutomaticDirector.cpp
@@ -1247,10 +1248,45 @@ if(ENABLE_EMULATOR)
     target_compile_features(section_tracker_smoke PRIVATE cxx_std_23)
     add_test(NAME section_tracker_smoke COMMAND $<TARGET_FILE:section_tracker_smoke>)
 
+    add_executable(canvas_coordinator_smoke
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/canvas_coordinator_smoke.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/canvas.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/Programme.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/SceneLabRuntime.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/SceneScheduler.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/TransitionPlanner.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/AutomaticDirector.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/AutomaticDirectorContext.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/AutomaticDirectorRanking.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/AutomaticDirectorSwitching.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/AutomaticDirectorDiagnostics.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/VisualJourney.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/FrameSink.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/SceneRenderer.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/TransitionEngine.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/DesktopHandoff.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/LiveFrameSnapshot.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/halo/halo_service.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/halo/mini_uart.cpp
+    )
+    target_compile_features(canvas_coordinator_smoke PRIVATE cxx_std_23)
+    target_compile_definitions(canvas_coordinator_smoke PRIVATE ENABLE_EMULATOR)
+    target_include_directories(canvas_coordinator_smoke PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix)
+    target_link_libraries(canvas_coordinator_smoke PRIVATE
+        SharedToolsCommon SharedToolsMatrix rpi_rgb_led_matrix::rpi-rgb-led-matrix nlohmann_json::nlohmann_json
+        spdlog::spdlog fmt::fmt PkgConfig::GraphicsMagick ${CMAKE_DL_LIBS}
+    )
+    add_test(NAME canvas_coordinator_smoke COMMAND $<TARGET_FILE:canvas_coordinator_smoke>)
+    set_tests_properties(canvas_coordinator_smoke PROPERTIES TIMEOUT 60 ENVIRONMENT "${PREVIEW_TEST_ENV}")
+
     # Offline Automatic Director simulation against recorded music analysis
     # (tests/audio_analysis_dump output). Not a CTest: a judging tool.
     add_executable(director_music_sim
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/director_music_sim.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/Programme.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/SceneLabRuntime.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/SceneScheduler.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/TransitionPlanner.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/AutomaticDirector.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/AutomaticDirectorContext.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix/matrix_control/AutomaticDirectorRanking.cpp

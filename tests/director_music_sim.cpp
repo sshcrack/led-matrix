@@ -2,9 +2,9 @@
 //
 // Loads the real plugin catalog (like preview_gen), replays an .audr file
 // produced by tests/audio_analysis_dump through AudioState / Runtime Inputs and
-// drives AutomaticDirector exactly like CanvasCoordinator does: choose ->
-// presentation_duration -> consider_switch every tick -> handoff. Prints the
-// resulting timeline so director behaviour can be judged against real songs.
+// drives the daemon's own AutomaticProgramme in the order CanvasCoordinator
+// uses, on simulated time. Prints the resulting timeline so director behaviour
+// can be judged against real songs.
 //
 //   director_music_sim <song.audr> [--desktop] [--seed N] [--genre "Electro,Dance"]
 #include <spdlog/spdlog.h>
@@ -15,8 +15,9 @@
 #include <iostream>
 #include <map>
 #include <random>
+#include <utility>
 
-#include "matrix_control/AutomaticDirector.h"
+#include "matrix_control/Programme.h"
 #include "shared/common/audio_protocol.h"
 #include "shared/matrix/audio_state.h"
 #include "shared/matrix/config/MainConfig.h"
@@ -55,6 +56,14 @@ static std::vector<AudioProtocol::Frame> load_audr(const std::string& path, int&
     }
     return frames;
 }
+
+namespace {
+class SimulatedTime final : public TimeSource {
+public:
+    std::int64_t now_ms() override { return ms; }
+    std::int64_t ms = 0;
+};
+}  // namespace
 
 int main(int argc, char** argv)
 {
@@ -96,30 +105,10 @@ int main(int argc, char** argv)
     pl->attach_host_config(config);
     pl->attach_matrix_size(128, 128);
 
-    std::vector<std::shared_ptr<Scenes::Scene>> catalog;
-    for (const auto& wrapper : pl->get_scenes()) {
-        if (!wrapper)
-            continue;
-        const auto descriptor = wrapper->get_default()->get_descriptor();
-        if (!descriptor.automatic_eligible)
-            continue;
-        auto make = [&](const std::string& variant) {
-            auto s = wrapper->create();
-            s->update_default_properties();
-            s->register_properties();
-            if (!variant.empty())
-                s->apply_variant(variant);
-            else
-                s->load_properties(nlohmann::json::object());
-            catalog.push_back(std::shared_ptr<Scenes::Scene>(std::move(s)));
-        };
-        if (descriptor.variants.empty())
-            make("");
-        else
-            for (const auto& v : descriptor.variants) make(v.id);
-    }
-
-    AutomaticDirector director(seed);
+    config->set_automatic_director_seed(seed);
+    SimulatedTime time;
+    auto programme = std::make_unique<AutomaticProgramme>(config, &time, RuntimeInputs::snapshot, AutomaticDirector::OffloadRule{});
+    programme->ensure_catalog();
     constexpr int TickMs = 200;
     const int framesPerTick = std::max(1, fps * TickMs / 1000);
     const auto t0 = std::chrono::steady_clock::now();
@@ -146,38 +135,40 @@ int main(int argc, char** argv)
     size_t frame = 0;
     publish(0);
     std::map<std::string, double> screen_time;
-    std::string exclude;
-    std::shared_ptr<Scenes::Scene> preferred;
     int presentations = 0;
+    programme->begin_run();
+    std::shared_ptr<Scenes::Scene> successor;
     while (frame < frames.size()) {
         publish(frame);
-        auto decision = director.choose(catalog, RuntimeInputs::snapshot(), exclude, preferred);
-        if (!decision.scene)
+        const auto inputs = RuntimeInputs::snapshot();
+        const auto scene = successor ? std::exchange(successor, nullptr) : programme->next(inputs);
+        if (!scene)
             break;
-        const auto scene = decision.scene;
-        const auto planned = director.presentation_duration(scene, RuntimeInputs::snapshot());
-        director.record_played(scene);
+        const auto ranked = programme->last_decision().ranked;
+        const auto [planned, grace] = programme->begin(scene, inputs);
+        const auto handoff_requested = programme->start(scene);
         const double start = static_cast<double>(frame) / fps;
         std::string reason = "end of track";
         tmillis_t elapsed = 0;
-        preferred = nullptr;
+        Programme::Result result;
         while (frame < frames.size()) {
             frame += static_cast<size_t>(framesPerTick);
             elapsed += TickMs;
-            director.advance_journey(TickMs);
+            time.ms += TickMs;
             publish(frame);
-            const auto op = director.consider_switch(catalog, scene, RuntimeInputs::snapshot(), elapsed, planned);
-            if (op.should_switch) {
-                reason = op.reason;
-                preferred = op.preferred_scene;
+            if (handoff_requested()) {
+                reason = programme->switch_reason();
+                result.early_exit = true;
                 break;
             }
-            if (elapsed >= planned + AutomaticDirector::phrase_grace_ms) {
+            if (elapsed >= planned + grace) {
                 reason = "hard deadline";
                 break;
             }
         }
-        director.report_outcome(scene, {});
+        if (programme->finished(scene, result))
+            successor = programme->successor(scene);
+        programme->round_ended();
         const double end = std::min(static_cast<double>(frame), static_cast<double>(frames.size())) / fps;
         const auto key = AutomaticDirector::look_key(*scene);
         screen_time[key] += end - start;
@@ -187,11 +178,9 @@ int main(int argc, char** argv)
                     end - start, std::string(MusicStyle::name(style.dominant)).c_str(),
                     style.weights[static_cast<size_t>(style.dominant)] * 100.0f, style.source.c_str(), reason.c_str());
         if (std::getenv("SIM_TOP")) {
-            for (size_t i = 0; i < std::min<size_t>(5, decision.ranked.size()); ++i)
-                std::printf("          #%zu %-36s %.2f\n", i + 1, AutomaticDirector::look_key(*decision.ranked[i].scene).c_str(),
-                            decision.ranked[i].score);
+            for (size_t i = 0; i < std::min<size_t>(5, ranked.size()); ++i)
+                std::printf("          #%zu %-36s %.2f\n", i + 1, AutomaticDirector::look_key(*ranked[i].scene).c_str(), ranked[i].score);
         }
-        exclude = scene->get_name();
     }
     std::printf("\n%d presentations over %.0fs (mean %.1fs)\n", presentations, frames.size() / static_cast<double>(fps),
                 frames.size() / static_cast<double>(fps) / std::max(1, presentations));
@@ -200,7 +189,7 @@ int main(int argc, char** argv)
     std::sort(sorted.rbegin(), sorted.rend());
     for (const auto& [v, k] : sorted) std::printf("  %5.1fs  %s\n", v, k.c_str());
 
-    catalog.clear();
+    programme.reset();
     pl->delete_references();
     pl->destroy_plugins();
     std::error_code ignored;

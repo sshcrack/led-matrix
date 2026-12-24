@@ -78,77 +78,30 @@ Fresh worktrees build in seconds instead of minutes: `cmake/BuildCache.cmake` fi
 
 ### DEB packaging (cross-compile)
 
-The cross-compile preset now produces both `.tar.gz` and `.deb` packages. The `.deb` installs to FHS paths (`/usr/bin/`, `/usr/lib/led-matrix/`, `/usr/share/led-matrix/`) via CPack.
-
-Package the DEB:
 ```bash
 cmake --preset cross-compile
-cmake --build --preset cross-compile --target package
-# Produces build/led-matrix-<version>_arm64.deb
+cmake --build --preset cross-compile --target package   # build/led-matrix-<version>_arm64.deb and a .tar.gz
 ```
 
-The DEB includes:
-- **debconf templates** — interactive prompts for hardware config (rows, cols, chain, parallel), Spotify credentials, and auto-update settings on first install
-- **postinst** — writes `/etc/default/led-matrix` (flags + Spotify env), creates `/var/lib/led-matrix/` owned by `pi:pi`, migrates data from `/opt/led-matrix/` if present, enables and starts the systemd service
-- **prerm/postrm** — clean stop/disable on remove, purge `/var/lib/led-matrix` and debconf answers on `dpkg --purge`
-- **systemd unit** (`/lib/systemd/system/led-matrix.service`) — runs as `root` (required for GPIO `/dev/mem` access), reads `EnvironmentFile=/etc/default/led-matrix`, the library drops privileges to `pi:pi` after init via `--led-drop-priv-user=pi --led-drop-priv-group=pi`
+The service starts as root for GPIO, then the library drops to `pi:pi`; runtime data lives in `/var/lib/led-matrix/`, settings in `/etc/default/led-matrix` (`sudo dpkg-reconfigure led-matrix`). Contents, maintainer scripts and installed paths: [`docs/PACKAGING.md`](docs/PACKAGING.md).
 
 ### Read-only panel card
 
-`packaging/pi-image/` builds a power-cut-safe SD card (rootless): `export_state.sh <host> <dir>` copies settings answers, Wi-Fi, SSH keys, firewall and `/var/lib/led-matrix` from a running Pi; `build_image.sh --state <dir> --deb <deb> --out <img>` resizes Raspberry Pi OS Lite (trixie) into boot / 8 GiB read-only system / 4 GiB data partition (`LABEL=LEDDATA` at `/srv/led-matrix`, `state/` bind-mounted at `/var/lib/led-matrix`, `/etc/default/led-matrix` symlinked to `etc/led-matrix.env`), and cloud-init runs `provision.sh` on first boot. The system is `overlayroot=tmpfs:recurse=0` (switch with `led-matrix-system-mode readonly|writable|status`, never raspi-config's overlay switch). App updates go to `/srv/led-matrix/app` (bind-mounted at `/var/lib/led-matrix-app`, see below). The public image without secrets comes from `sudo build_generic_image.sh --deb <deb> --out <img.xz>` (root, arm64 chroot through qemu-user; package preinstalled; Raspberry Pi Imager's cloud-init customisation supplies user/Wi-Fi/keys, then `led-matrix-firstboot.service` grows the data partition and switches to read-only); `check_image_secrets.sh` verifies it (CI: `.github/workflows/pi-image.yml`). Details: `docs/PI_IMAGE.md`. The live panel `ledmat` is reached on the LAN at `192.168.178.65` (not WireGuard).
+`packaging/pi-image/` builds a power-cut-safe SD card: a read-only system (`led-matrix-system-mode readonly|writable|status`, never raspi-config's overlay switch) plus a data partition at `/srv/led-matrix`. The public image must hold no secrets (`check_image_secrets.sh`). Details: [`docs/PI_IMAGE.md`](docs/PI_IMAGE.md). The live panel `ledmat` is reached on the LAN at `192.168.178.65` (not WireGuard).
 
 ### Updates and the launcher
 
-`update_service.sh` never runs `dpkg`: it unpacks the release `.deb` into `/var/lib/led-matrix-app/versions/<version>-<hash>/`, switches the `current` symlink with one rename, health-checks, and switches back on failure. `led-matrix.service` runs `/usr/lib/led-matrix/launcher run $MATRIX_OPTS`, which execs `current` → `previous` → the factory `/usr/bin/led-matrix`, counts starts of a version on trial and switches back after 3 failed starts. Binaries find their files relative to themselves (`get_share_dir()` in `shared/common/utils`; don't hardcode `/usr/share/led-matrix`). `dpkg -i`/`apt install` resets to the factory copy. Details and tests: `docs/transactional-updates.md`, `tests/update_transaction_test.py`.
-
-The launcher starts the factory copy with `--recovery=storage|crash` when `/var/lib/led-matrix` is not on writable persistent storage or the service started more than 6 times since boot without its API answering. Recovery mode (`src_matrix/recovery/`) shows an icon, a word and the page address on the panel and serves a repair page; root actions (fsck, reformat, retry) go through `/run/led-matrix-recovery/request` → `led-matrix-recovery.path` → `scripts/recovery_action.sh`. Details: `docs/RECOVERY.md`.
-
-### Service user model
-
-- The systemd service runs as **root** (`User=root`) because `rpi-rgb-led-matrix` needs to open `/dev/mem` for GPIO
-- After matrix initialisation, the library automatically drops privileges via `setresuid`/`setresgid` to `pi:pi` (controlled by `--led-drop-priv-user=pi --led-drop-priv-group=pi` in `MATRIX_OPTS`)
-- Runtime data lives in `/var/lib/led-matrix/` (owned by `pi:pi`) so the process can write config files after privilege drop
-- To reconfigure: `sudo dpkg-reconfigure led-matrix` — this re-runs the debconf `config` script and `postinst`, updating `/etc/default/led-matrix`
-
-### FHS layout (DEB)
-
-| Content | Path |
-|---|---|
-| Main binary | `/usr/bin/led-matrix` |
-| Shared libs | `/usr/lib/led-matrix/*.so` |
-| Plugins | `/usr/lib/led-matrix/plugins/` |
-| Update script | `/usr/lib/led-matrix/update_service.sh` |
-| Launcher (service `ExecStart`) | `/usr/lib/led-matrix/launcher` |
-| Updated versions | `/var/lib/led-matrix-app/{versions/,current,previous}` |
-| Web UI | `/usr/share/led-matrix/web/` |
-| Scene previews | `/usr/share/led-matrix/scene_previews/` |
-| Fonts | `/usr/share/led-matrix/7x13.bdf` |
-| Licenses | `/usr/share/doc/led-matrix/licenses/` |
-| Copyright | `/usr/share/doc/led-matrix/copyright` |
-| config.json | `/var/lib/led-matrix/config.json` |
-| Custom user data | `/var/lib/led-matrix/data/` |
-| Update flags | `/var/lib/led-matrix/.update_success` / `.update_error` |
-| Env config | `/etc/default/led-matrix` |
+`update_service.sh` never runs `dpkg`: it unpacks each release into `/var/lib/led-matrix-app/versions/` and switches a symlink; the launcher runs `current` → `previous` → the factory `/usr/bin/led-matrix` and switches back from a version that keeps failing. So an update replaces neither the systemd units nor anything else outside the version folder, and binaries must find their files relative to themselves (`get_share_dir()`; don't hardcode `/usr/share/led-matrix`). `dpkg -i`/`apt install` resets to the factory copy. Details: [`docs/transactional-updates.md`](docs/transactional-updates.md); recovery mode (`src_matrix/recovery/`): [`docs/RECOVERY.md`](docs/RECOVERY.md).
 
 ### Sanitizers, warnings and core dumps
-
-`-DLED_MATRIX_SANITIZE=address` (ASan+UBSan, UB aborts) or `=thread` (TSan) instruments every in-tree target, plugin DSOs included (`cmake/Sanitizers.cmake`; ASan and TSan are mutually exclusive). Presets with their own build dirs and `SKIP_WEB_BUILD=ON`: `emulator-asan` (`emulator_asan_build/`), `emulator-tsan`, `desktop-linux-asan` (`desktop_asan_build/`), `desktop-linux-tsan`.
 
 ```bash
 cmake --preset emulator-asan && cmake --build --preset emulator-asan --target install
 source scripts/sanitizers/env.sh   # *SAN_OPTIONS + third-party suppressions
-./emulator_asan_build/install/bin/led-matrix --led-chain 2 --led-parallel 2 --led-rows 64 --led-cols 64 --led-emulator --led-emulator-headless
 ctest --test-dir emulator_asan_build --output-on-failure
 ```
 
-- `scripts/sanitizers/{lsan,tsan,ubsan,asan}.supp` suppress **third-party frames only** (SDL, GLFW, Mesa, portaudio, GraphicsMagick, ...). Fix our own findings instead of suppressing them.
-- Sanitizer builds define `LED_MATRIX_SANITIZER_BUILD` and do not `dlclose()` plugins, so exit-time reports still symbolize plugin frames.
-- Every build defines `_GLIBCXX_ASSERTIONS` (bounds-checked `operator[]` etc.; aborts with a message instead of corrupting memory).
-- Our targets (not `thirdparty/`, not vcpkg) build with `-Wall -Wextra -Wshadow -Wnon-virtual-dtor -Wnull-dereference -Wuse-after-free=3` (`cmake/Warnings.cmake`). Warnings only by default; `-DLED_MATRIX_WERROR=ON` makes them errors for our targets (CI's `emulator-tests`, `desktop-linux`, `desktop-windows` and cross-compile builds set it; all were clean on 2026-11-13 with GCC 15 locally, the GCC 12.2 aarch64 toolchain and MSVC on `windows-latest`). MSVC gets `/W4` (narrowing conversions and C4251 off, CRT "unsafe function" nags silenced) and `/WX`. Don't add new warnings.
-- Core dumps: the crash reporter writes `crashes/crash-*.txt` and then re-raises the signal, so the kernel still dumps core. The systemd unit sets `LimitCORE=infinity`; on the Pi install `systemd-coredump` (it also sets `fs.suid_dumpable=2`, which the daemon needs because it drops privileges after GPIO init). Then `coredumpctl list led-matrix`, `coredumpctl info led-matrix` (symbolized backtrace) and `coredumpctl debug led-matrix` (gdb; packages carry function names only; file and line need the release's debug symbols, see `docs/DEBUG_SYMBOLS.md`). Locally, run `ulimit -c unlimited` before reproducing.
-- Daemon/worker recovery soak (kill/restart the scene worker during handoff, stale-session rejection, demand-driven `/live_frame`, zero capture without demand): `tests/recovery_soak.py` over the emulator install tree and the desktop build; `-DLED_MATRIX_SOAK_TESTS=ON` then `ctest -L soak-quick`. See `docs/memory-safety-report.md`.
-- Live-network success paths (Open-Meteo, IP location, Deezer, GitHub update download + SHA-256): `LED_MATRIX_NETWORK_TESTS=1 ctest --test-dir emulator_asan_build -L network` (`tests/network_paths_probe.cpp`; skipped without the variable, so CI never hits the network).
-- Findings and open risks so far: `docs/memory-safety-report.md`.
+Also `emulator-tsan`, `desktop-linux-asan` and `desktop-linux-tsan`. Fix our own findings; the suppression files are for third-party frames only. Don't add compiler warnings: CI builds with `-DLED_MATRIX_WERROR=ON`. Core dumps, the recovery soak and the live-network tests: [`docs/SANITIZERS.md`](docs/SANITIZERS.md). Installed packages carry function names only; file and line need the release's debug symbols ([`docs/DEBUG_SYMBOLS.md`](docs/DEBUG_SYMBOLS.md)).
 
 ### clangd
 
@@ -165,17 +118,14 @@ pnpm run dev   # local dev server
 
 The matrix CMake build embeds `react-web/dist/` into the installed binary tree. Add `-DSKIP_WEB_BUILD=ON` on every `cmake --preset` reconfigure when you haven't changed the web app.
 
-### Web UI architecture and plugin UI extensions
+### Web UI
 
-`react-web/src/core/` is the shared layer (data, actions, editing engine, reusable UI) and `react-web/src/shell/` is the "Console" layout: a top bar with a ⌘K command palette, and a one-screen home with preset rail · live preview · inline inspector (`?edit=<id>` edits a preset, `?new=1` opens the quick builder; `/modify-preset/:id` redirects there). Screens never call the API themselves: `useMatrix()` (`core/matrixContext.ts`) exposes status/presets/scenes plus optimistic actions (`setPower`, `setMode`, `activate`, `createPreset`, `savePreset`, …), `usePresetEditor` autosaves edits (no Save button, delete-with-undo); every preset read and write (inspector, menu rename/delete, source editors, gallery) goes through `useMatrix().persistence` (`core/presetPersistence.ts`: per-preset ordered write queue, reads wait for queued writes, delete holds/drops writes, acknowledged saves update the list), and `QuickBuilder` creates *and plays* a preset from picked scenes / ambiance packs / plugin templates in one step. On phones (<1024px) the shell switches to a bottom tab bar + always-visible mini-player, and the inspector (editor/builder) opens as a full-height bottom sheet (`core/ui/Sheet.tsx`, `useMediaQuery`) instead of inline; keep touch targets ≥40px and inputs ≥16px there. Design tokens live in `index.css` (dark by default, `core/colorScheme.ts`).
+`react-web/src/core/` is the shared layer, `react-web/src/shell/` the layout. Read [`docs/WEB_UI.md`](docs/WEB_UI.md) before changing either, or before adding UI to a plugin. Rules:
 
-A plugin can extend the web UI by adding `plugins/<Name>/web/index.ts(x)` with `export default definePluginUi({...})` (`core/pluginUi.ts`). `core/pluginRegistry.ts` discovers these with `import.meta.glob` (one lazy chunk per plugin) — no registration, no CMake or other UI change; plugins without `web/` keep working from the metadata `/list_scenes` already sends. Extension points: `propertyControls` (custom control keyed by the `control` id a property declares via `.control("…")` in C++; real example: `plugins/Video/web/` provides `video_playlist`, the YouTube search + playlist editor), `sceneActions` (extra buttons on a scene; the "Configure sources" button is itself one, in `pluginRegistry.ts`), `presetTemplates` (one-tap starting points in the quick builder; example `plugins/AmbientScenes/web/index.ts`). 
-
-**Runtime loading.** `pnpm build` also runs `scripts/build-plugin-uis.mjs`, which turns every `plugins/<Name>/web/index.ts(x)` into a standalone bundle `dist/plugin-ui/<Name>/{ui.js,ui.css,ui.json}` (installed with the web app to `share/led-matrix/web/plugin-ui/`). `react`, `react/jsx-runtime` and `~/plugin-sdk` are externals bound to `globalThis.__LED_MATRIX_SDK__` (`core/pluginSdk.ts`); lucide icons are bundled into the plugin; `ui.css` is Tailwind generated from the plugin's own sources with the host theme tokens. **Plugin web modules may import only `react`, `lucide-react` and `~/plugin-sdk`** (`src/plugin-sdk.ts` is the whole host API: keep it a list of `export { … } from` lines, the build script reads the names from it). Adding a name there is additive; removing one needs a `UI_API_VERSION` bump (in `pluginRegistry.ts` and the build script).
-
-The daemon's `GET /plugin_ui` returns `{ui_api_version, plugins:[installed names], web_ui:{<Name>:{api_version, js, css?}}}` and `GET /plugin_ui/<Name>/<ui.js|ui.css>` serves the files (only those two names, only for loaded plugins). The daemon looks in `<plugin dir>/web/` (next to `lib<Name>.so`, so a plugin can ship or update its UI by itself) and then in `share/led-matrix/web/plugin-ui/<Name>/`. `MatrixProvider` calls `loadPluginUis(apiUrl)`: a plugin with a runtime bundle is loaded from it (fetched through the authenticated API and imported from a Blob URL, so tokens and the dev proxy work), otherwise the module compiled into the build is used; if the daemon speaks a newer `ui_api_version` than the build, or the bundle's `api_version` is too new, it is skipped; an older daemon without the route gets all bundled modules. Limits: a runtime bundle can only use the SDK names above plus its own code, and its CSS only covers the Tailwind classes it uses itself.
-
-The UI always talks to its own origin (the daemon serves it). `pnpm dev` proxies `/__api` (REST + `/live_frame` WebSocket) to `LED_MATRIX_DEV_API`, default `http://localhost:8080` (the emulator), e.g. `LED_MATRIX_DEV_API=http://ledmat:8080 pnpm dev`; there is no API-address setting.
+- Screens never call the API themselves: they use `useMatrix()`, and every preset read and write goes through `useMatrix().persistence`.
+- Phones (<1024px): touch targets ≥40px, inputs ≥16px.
+- Plugin web modules (`plugins/<Name>/web/`) may import only `react`, `lucide-react` and `~/plugin-sdk`. Removing a name from the SDK needs a `UI_API_VERSION` bump.
+- The UI talks to its own origin. `LED_MATRIX_DEV_API=http://ledmat pnpm dev` points the dev server at a panel; the default is the emulator on `http://localhost:8080`.
 
 ## Plugin development
 
@@ -224,12 +174,12 @@ Rejected ideas (do not implement without asking the owner):
 | Idea | Reason |
 |---|---|
 | Home Assistant / MQTT | Not needed |
-| Continuously pushed / always-on live preview | Too heavy on the Pi; live capture must stay viewer-demand-driven (pull-based, see "Live web matrix capture performance") |
+| Continuously pushed / always-on live preview | Too heavy on the Pi; live capture must stay viewer-demand-driven (pull-based, see the live preview rule below) |
 | RSS / news, sports scores, crypto/stock tickers, scrolling text | Violates the no-text rule |
 | Web paint / pixel canvas | Too interactive |
 | Emoji signal scene | Implies active triggering from a user |
 
-Live preview rule (2026-08-22): `/live_frame` is a WebSocket-only, pull-based transport (no HTTP polling). A connected socket does no capture work; each browser `next` message requests exactly one future composed frame, concurrent viewers coalesce, and hidden/off-screen previews stop requesting.
+Live preview rule (2026-08-22): `/live_frame` is a WebSocket-only, pull-based transport (no HTTP polling). A connected socket does no capture work; each browser `next` message requests exactly one future composed frame, concurrent viewers coalesce, and hidden/off-screen previews stop requesting. Without outstanding demand, `LiveFrameSnapshot` must not read matrix pixels, allocate RGB buffers, take the publish mutex, or run a lease/timer; a connected WebSocket by itself is **not** demand.
 
 Scene systems (music director and `style:` tags, the music layer and its global `config.json` → `music_layer` switch, `render_quality_scale()`, Pi cost, previews): `docs/SCENE_AUTHORING.md`.
 
@@ -239,9 +189,7 @@ Desktop frame streams: plugins that stream whole frames from the desktop (Shader
 
 Desktop offload: the Pi offloads a scene to the desktop scene worker when its p95 exceeds 72% of the frame budget or its quality is below 1. Offload requires matching `RemoteRenderProtocol::Version` and the scene's `Scene::remote_contract_version()` (worker advertises `scene_contracts`; `/diagnostics` → `remote_render`). Bump the scene contract for incompatible property/variant/runtime-state changes, the protocol for shared wire changes, and keep saved payload fixtures; rules and tests: `docs/SCENE_EXECUTION.md`.
 
-Desktop app install and updates: the desktop app installs per user (no root/admin) and updates itself (`shared/desktop/SelfUpdate.{h,cpp}`): `versions/<v>/` plus a `current` symlink (Linux) or junction (Windows) under `~/.local/share/led-matrix-desktop` or `%LOCALAPPDATA%\led-matrix-desktop`, and launchers, autostart and the Windows "Installed apps" entry all point at `current/`. `led-matrix-desktop --install` installs the package it was started from (`scripts/install-desktop.sh`, `.ps1`, and the Windows setup `.exe` built from the ZIP by `packaging/windows/`). CPack's NSIS generator is not used because it always requires admin. `--uninstall` removes it. `UpdateManager` follows the **matrix's** version (GitHub latest when no matrix answers). When a newer release is out and the matrix has auto-update on, it first sends `POST /api/update/install` to the matrix, so both run one release with aligned features and data contracts. Updates install silently and restart while the app is hidden in the tray. Release assets `led-matrix-desktop-<v>-Linux.tar.gz` / `-win64.zip` (with GitHub sha256 digests) are what it downloads, so keep those names.
-
-Release handling: `shared/common/Releases.{h,cpp}` is the one module for GitHub release fetching (latest / by tag / list, with User-Agent and timeouts), null-safe parsing, asset choice, allowed download host (`https://github.com/` only), the single SHA-256 check, and the shared `UpdateStatus` with its JSON names. The Pi `UpdateManager`, desktop `UpdateChecker`/`SelfUpdate`/`MatrixVersionChecker` and `GET /api/update/releases` only call it. Policy: never install a package without a valid SHA-256 digest (the Pi reports the refusal through the update status and `.update_error`; parsing without a digest still succeeds). `GET /api/update/status` sends both the legacy int `status` and `status_name`; readers use `Releases::read_status` (name wins, int is the fallback for older matrices). Fixture tests (no network): `releases_smoke`, `update_release_parse_smoke`, `desktop_update_release_smoke`.
+Releases and the desktop app's self-update ([`docs/RELEASES.md`](docs/RELEASES.md)): `shared/common/Releases.{h,cpp}` is the only module that fetches or checks releases. Never install a package without a valid SHA-256 digest, and keep the release asset names: installed updaters look for them.
 
 ## Real-world environment (time of day, weather, season)
 
@@ -256,11 +204,15 @@ The daemon serves HTTP, WebSocket and UDP on port 80 (`PORT` overrides it; the e
 
 ## Rear halo light
 
-Optional WS2812B strip behind the display, driven by a Pro Micro (`firmware/halo-pro-micro/`, PlatformIO) that the daemon feeds over UART (`/dev/serial0`, GPIO14 TX). `src_matrix/halo/halo_service.*` is the sender thread (15 Hz, also the firmware heartbeat); `match` mode samples 128 edge pixels from the composed canvas via `Halo::Service::offer()` in `FrameSink::present()` next to `capture_if_requested()` (one relaxed atomic load when idle; never `/live_frame`). Settings: `config.json` → `halo`, `GET/POST /halo`. The frame parser in `shared/matrix/include/shared/matrix/halo/protocol.h` is shared by daemon and firmware; `tests/halo_smoke.cpp` covers it. A scene can add light beyond its edge colours with `Scene::paint_halo()` (`halo/layer.h`; `halo.scene_lights` switches it off; the worker sends it as an additive `HaloPacket`; `tests/halo_scene_smoke.cpp`); never write LED numbers in scenes. The daemon holds the UART only while the halo is on or an alignment test runs: an open UART costs ~12k break interrupts/s on the Pi 3B (GPIO15, its RX, is the panel's E line), measured at about 18 % CPU and 12 % late frames. It also clears the mini UART's receiver-enable bit at start (root, `src_matrix/halo/mini_uart.cpp`; stays off until reboot), so an open halo UART no longer costs refresh time. The unit's `SupplementaryGroups=dialout` survives the library's privilege drop, so the daemon can open the UART later. When the halo is on at start, the UART is opened as root, so `halo.device` is limited to serial-port names and must be a tty (`Halo::is_allowed_device`). Details and Pi setup: `docs/HALO.md`.
+Optional WS2812B strip driven by a Pro Micro (`firmware/halo-pro-micro/`) over UART; `src_matrix/halo/halo_service.*` sends, `shared/matrix/include/shared/matrix/halo/protocol.h` is shared with the firmware. Never sample it from `/live_frame`, and never write LED numbers in scenes: they add light with `Scene::paint_halo()`. Keep the UART closed while the halo is off, because an open one can cost refresh time. Details and Pi setup: [`docs/HALO.md`](docs/HALO.md).
 
 ## LED refresh flicker
 
-Brightness follows the library's refresh rate (bit-plane lit time is hardware-timed), so a slow refresh dims the panel and a single long one flickers. `/diagnostics` → `refresh` (`src_matrix/matrix_control/refresh_monitor.*`, library `GetRefreshTiming()`) has 10 s/60 s windows of refresh rate, median/p99/max, late refreshes and per-CPU interrupts; the Diagnostics page shows them. On the Pi 3 uploads dim the panel through memory/bus contention, and interrupts cannot be kept off CPU 3 (the BCM2836 driver rotates GPU IRQs over all cores). Opt-in `steady_brightness` (`GET/POST /steady_brightness`) calibrates a refresh limit 20 % below the fastest refresh, pads every refresh to it, and switches on the library's brightness compensation (rows whose flash comes late are lit longer). Every program start on the Pi (logins, timers) stretches refreshes through memory traffic, so avoid spawning processes from the daemon and keep OS changes in both image scripts (`customize_root.sh`, `provision.sh`). Measurements: `docs/REFRESH_FLICKER.md`.
+Brightness follows the library's refresh rate, so a slow refresh dims the panel and a single long one flickers (`/diagnostics` → `refresh`). Every program start on the Pi stretches refreshes through memory traffic: don't spawn processes from the daemon, and keep OS changes in both image scripts (`customize_root.sh`, `provision.sh`). Measurements and the opt-in `steady_brightness`: [`docs/REFRESH_FLICKER.md`](docs/REFRESH_FLICKER.md).
+
+## Home detection
+
+Opt-in: `src_matrix/presence/` looks for registered phones (one UDP byte, then `/proc/net/arp`; no processes) and `MainConfig::set_nobody_home()` keeps the panel off while all are away. That flag is never saved; `set_turned_off()` is the power switch and wins, the scheduler uses `set_scheduled_off()`. Details: [`docs/HOME_DETECTION.md`](docs/HOME_DETECTION.md).
 
 ## Panel hardware settings
 
@@ -305,10 +257,6 @@ Usage after building the emulator preset:
 Scene-side preview declarations (`get_preview_spec()`, `Previews::DataProvider` fixtures, `--preview-option`), startup/long-run checks and published GIFs: `docs/SCENE_AUTHORING.md` §7 and §9.
 
 Network-dependent scenes (`weather`, `image_scene`) switch to offline fixtures only when `LED_MATRIX_PREVIEW_OFFLINE=1` is set (CI's `sanitizer_scene_sweep` sets it, so a slow network cannot fail `--strict`); normal runs and published previews keep live data.
-
-### Live web matrix capture performance
-
-Live matrix capture is strict pull/on-demand. The React UI normally keeps one `/live_frame` WebSocket open and sends a `next` message only when it wants one future composed frame; simultaneous viewers are coalesced into one capture and all viewers whose request preceded that capture receive the same binary `LMF1` frame. When there is no outstanding demand, `LiveFrameSnapshot` must not read matrix pixels, allocate RGB buffers, take the publish mutex, or run a lease/timer. A connected WebSocket by itself is **not** demand. The React preview stops requesting frames while hidden/off-screen.
 
 ## Scene videos and PR media
 
