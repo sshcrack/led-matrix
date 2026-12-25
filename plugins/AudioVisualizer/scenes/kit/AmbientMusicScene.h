@@ -49,7 +49,8 @@ protected:
     // Copies a painted picture (0..1) into the frame buffer.
     void show(const Painting::Canvas& picture)
     {
-        for (size_t i = 0; i < buf_.px.size(); ++i) buf_.px[i] = AudioKit::RGB{picture.px[i * 3], picture.px[i * 3 + 1], picture.px[i * 3 + 2]} * 255.0f;
+        for (size_t i = 0; i < buf_.px.size(); ++i)
+            buf_.px[i] = AudioKit::RGB{picture.px[i * 3], picture.px[i * 3 + 1], picture.px[i * 3 + 2]} * 255.0f;
     }
     void present_picture(rgb_matrix::FrameCanvas* canvas)
     {

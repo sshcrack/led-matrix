@@ -63,7 +63,10 @@ void HobbySceneBase::paint_weather(float raw_dt, float horizon, const Environmen
     lightning_.update_and_draw(s, env(), raw_dt, horizon);
 }
 
-bool HobbySceneBase::environment_changed(EnvironmentKey& key) const { return look_changed(env(), key); }
+bool HobbySceneBase::environment_changed(EnvironmentKey& key) const
+{
+    return look_changed(env(), key);
+}
 
 void HobbySceneBase::light_look(Hobbies::Look& look) const
 {

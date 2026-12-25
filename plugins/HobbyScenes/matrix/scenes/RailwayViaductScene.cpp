@@ -84,11 +84,14 @@ void RailwayViaductScene::build_backdrop()
     p.depth = 0.32f;
     for (int x = 0; x < 128; ++x)
         for (int y = static_cast<int>(far_bank(static_cast<float>(x))), top = y; y < 104; ++y)
-            p.dot(x, y, scale(p.snowy(p.grass({0.28f, 0.42f, 0.22f}), 0.95f), (y == top ? 1.22f : 0.86f + 0.26f * soft_noise(x * 0.12f, y * 0.3f, 4))));
+            p.dot(x, y,
+                  scale(p.snowy(p.grass({0.28f, 0.42f, 0.22f}), 0.95f),
+                        (y == top ? 1.22f : 0.86f + 0.26f * soft_noise(x * 0.12f, y * 0.3f, 4))));
     auto house = [&](int x, int base, int w, Rgb wall, Rgb tiles) {
         p.wall(x, base - 5, x + w, base, wall, Texture::Plaster, static_cast<uint32_t>(x));
         for (int j = 0; j < 4; ++j)
-            for (int i = x - 1 + j; i <= x + w + 1 - j; ++i) p.dot(i, base - 6 - j, p.snowy(scale(tiles, j == 3 ? 1.35f : 0.85f + 0.25f * grain(i, j)), 0.95f));
+            for (int i = x - 1 + j; i <= x + w + 1 - j; ++i)
+                p.dot(i, base - 6 - j, p.snowy(scale(tiles, j == 3 ? 1.35f : 0.85f + 0.25f * grain(i, j)), 0.95f));
         for (int i = x + 1; i < x + w - 1; i += 3) p.window(i, base - 4, 2, 2, scale(wall, 0.8f), {1.0f, 0.72f, 0.36f}, 1.0f, false);
     };
     house(47, 97, 7, {0.84f, 0.76f, 0.62f}, {0.54f, 0.26f, 0.20f});
@@ -168,7 +171,10 @@ void RailwayViaductScene::build_backdrop()
 
     // The hillside with the tunnel on the left, trees on it and in front.
     p.depth = 0.0f;
-    auto edge = [](int y) { return 17 + 12 * smoothstep(50, 66, static_cast<float>(y)) - 4 * smoothstep(70, 92, static_cast<float>(y)) + 9 * smoothstep(100, 128, static_cast<float>(y)); };
+    auto edge = [](int y) {
+        return 17 + 12 * smoothstep(50, 66, static_cast<float>(y)) - 4 * smoothstep(70, 92, static_cast<float>(y)) +
+               9 * smoothstep(100, 128, static_cast<float>(y));
+    };
     for (int y = 46; y < 128; ++y) {
         const float to = edge(y) + 2.4f * soft_noise(1, y * 0.4f, 9);
         for (int x = 0; x < to; ++x) {
@@ -177,7 +183,8 @@ void RailwayViaductScene::build_backdrop()
                 continue;
             const float rock = soft_noise(x * 0.20f, y * 0.12f, 19), v = (y - 46) / 82.0f;
             Rgb c = mix(p.grass({0.27f, 0.42f, 0.18f}), {0.46f, 0.42f, 0.38f}, smoothstep(0.58f, 0.68f, rock));
-            c = scale(p.snowy(c, y < 100 ? 0.95f : 0.80f), (y - top < 1.5f ? 1.25f : 0.94f - 0.34f * v) * (0.80f + 0.36f * soft_noise(x * 0.3f, y * 0.3f, 20)));
+            c = scale(p.snowy(c, y < 100 ? 0.95f : 0.80f),
+                      (y - top < 1.5f ? 1.25f : 0.94f - 0.34f * v) * (0.80f + 0.36f * soft_noise(x * 0.3f, y * 0.3f, 20)));
             p.dot(x, y, c);
         }
     }
@@ -199,7 +206,8 @@ void RailwayViaductScene::build_backdrop()
     Painter::TreeStyle near_tree;
     near_tree.crown = {0.26f, 0.44f, 0.16f};
     p.tree(10, 110, 34, 12, near_tree);
-    for (int i = 0; i < 8; ++i) p.foliage(3.0f + i * 5.0f, 123 + (i % 3), 5.0f, 4.0f, p.leaves({0.16f, 0.32f, 0.12f}, 0.8f), 400U + i, 1.0f - 0.55f * L.winter);
+    for (int i = 0; i < 8; ++i)
+        p.foliage(3.0f + i * 5.0f, 123 + (i % 3), 5.0f, 4.0f, p.leaves({0.16f, 0.32f, 0.12f}, 0.8f), 400U + i, 1.0f - 0.55f * L.winter);
     p.conifer(121, 133, 42, 17);
     p.conifer(109, 134, 27, 19);
     // The signal at the tunnel: a white post and a red lamp.
@@ -253,7 +261,8 @@ void RailwayViaductScene::draw_water(float raw_dt, float front, bool train)
                 for (int y = 109; y < 128; ++y) {
                     const float shimmer = 0.5f + 0.5f * std::sin(t_ * 2.6f + y * 1.7f + window * 2.1f + car);
                     const float drift = 1.3f * std::sin(y * 0.8f + t_ * 1.7f);
-                    water.soft(x + drift, static_cast<float>(y), {1.0f, 0.66f, 0.32f}, 0.34f * lamp * shimmer * (1 - (y - 109) / 22.0f) * calm);
+                    water.soft(x + drift, static_cast<float>(y), {1.0f, 0.66f, 0.32f},
+                               0.34f * lamp * shimmer * (1 - (y - 109) / 22.0f) * calm);
                 }
             }
 
@@ -308,7 +317,8 @@ void RailwayViaductScene::draw_train(float front)
     const float turn = front * 0.55f;
     for (int wheel : {3, 7, 11})
         for (int i = -1; i <= 1; ++i)
-            for (int j = 0; j <= 2; ++j) dot(wheel + i, j, subject(i == 0 && j == 1 ? brass : scale(red, 0.55f + 0.25f * std::sin(turn + i * 1.6f + j))));
+            for (int j = 0; j <= 2; ++j)
+                dot(wheel + i, j, subject(i == 0 && j == 1 ? brass : scale(red, 0.55f + 0.25f * std::sin(turn + i * 1.6f + j))));
     for (int wheel : {15, 19, 22})
         for (int j = 0; j <= 1; ++j) dot(wheel, j, subject(steel));
     // The coupling rod goes round with the wheels.
@@ -327,7 +337,8 @@ void RailwayViaductScene::draw_train(float front)
             for (int back = at; back <= at + 18; ++back) dot(back, 11, subject({0.92f, 0.95f, 1.0f}));
         for (int w = 0; w < 5; ++w)
             for (int i = 0; i < 2; ++i)
-                for (int up = 7; up <= 8; ++up) dot(at + 1 + w * 4 - (w == 4) + i, up, mix(glass, scale({1.0f, 0.74f, 0.38f}, up == 8 ? 1.0f : 0.86f), lamp));
+                for (int up = 7; up <= 8; ++up)
+                    dot(at + 1 + w * 4 - (w == 4) + i, up, mix(glass, scale({1.0f, 0.74f, 0.38f}, up == 8 ? 1.0f : 0.86f), lamp));
         for (int wheel : {3, 5, 13, 15})
             for (int j = 0; j <= 1; ++j) dot(at + wheel, j, subject(steel));
         dot(at + 19, 3, subject(steel));

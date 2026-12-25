@@ -33,8 +33,8 @@ class AudioRainWindowScene final : public AmbientMusicScene {
         float x, y, vy, size, wobble;
     };
     std::vector<Window> windows_;
-    Painting::Canvas city_, room_;     // the still view and what stands inside
-    std::vector<uint8_t> inRoom_;      // where room_ covers the glass
+    Painting::Canvas city_, room_;  // the still view and what stands inside
+    std::vector<uint8_t> inRoom_;   // where room_ covers the glass
     std::vector<Drop> drops_;     // running drops
     std::vector<float> beads_;    // static bead mask (0..1) on the glass
     std::vector<float> trail_;    // wet trails left by running drops

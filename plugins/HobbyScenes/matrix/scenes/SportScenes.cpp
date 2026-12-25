@@ -1,5 +1,7 @@
 #include "SportScenes.h"
 
+#include <shared/matrix/painter/Painter.h>
+
 using namespace Hobbies;
 
 namespace {
@@ -56,56 +58,106 @@ void BasketballScene::build_background()
     Environment::paint_moon(surf, L, Environment::moon_point(L, W, horizon), 4.0f * k);
     const float lamp = L.lamp();
 
-    // City skyline with a few lit windows.
-    float x = -2.0f;
-    uint32_t id = 17;
-    while (x < W) {
-        const float bw = (6 + hash01(id) * 10) * k;
-        const float bh = (8 + hash01(id + 1) * 26) * k;
-        const float top = c.floor - 22 * k - bh;
-        // Concrete and brick towers fading into the haze; snow on the roofs.
-        const Rgb col = lit(mix({0.36f, 0.38f, 0.46f}, {0.48f, 0.42f, 0.44f}, hash01(id + 2)), 0.85f);
-        const Rgb roof = terrain({0.36f, 0.38f, 0.46f}, 0.85f, 1.0f);
-        const Rgb glass = lit({0.30f, 0.38f, 0.50f}, 0.8f);
-        for (int yy = std::max(0, static_cast<int>(top)); yy < static_cast<int>(c.floor); ++yy)
-            for (int xx = std::max(0, static_cast<int>(x)); xx < std::min(w, static_cast<int>(x + bw)); ++xx) {
-                bg.set(xx, yy, yy < static_cast<int>(top) + 1 ? roof : col);
-                const bool window = (xx - static_cast<int>(x)) % 3 == 1 && (yy - static_cast<int>(top)) % 4 == 2;
-                if (!window)
-                    continue;
-                // More windows light up the darker it gets.
-                const float r = hash01(static_cast<uint32_t>(xx * 131 + yy * 7919));
-                if (r > 1.0f - 0.16f * lamp)
-                    bg.set(xx, yy, mix(glass, {0.95f, 0.72f, 0.42f}, 0.4f + 0.6f * lamp));
-                else
-                    bg.set(xx, yy, glass);
+    Painter p(bg, L);
+    const float dusk = std::min(1.0f, lamp * 1.4f);
+    // Towers far away in the haze.
+    p.depth = 0.9f;
+    int x = -2;
+    for (uint32_t id = 17; x < 128; id += 5) {
+        const int bw = 7 + static_cast<int>(9 * hash01(id)), top = 74 - static_cast<int>(8 + 30 * hash01(id + 1));
+        const Rgb col = mix({0.42f, 0.44f, 0.56f}, {0.56f, 0.46f, 0.50f}, hash01(id + 2));
+        for (int yy = top; yy < 90; ++yy)
+            for (int xx = x; xx < x + bw; ++xx) {
+                const float edge = xx == (p.side < 0 ? x : x + bw - 1) ? 1.25f : 1.0f - 0.10f * (xx - x) / bw;
+                p.dot(xx, yy, yy == top ? p.snowy(scale(col, 1.2f), 1.0f) : scale(col, edge * (0.94f + 0.08f * grain(xx, yy, 3))));
+                if ((xx - x) % 3 == 1 && (yy - top) % 3 == 2 && xx < x + bw - 1) {
+                    if (hash01(static_cast<uint32_t>(xx * 131 + yy * 7919)) > 1.0f - 0.42f * dusk)
+                        p.lamp(xx, yy, {1.0f, 0.76f, 0.42f}, 0.75f * dusk);
+                    else
+                        p.dot(xx, yy, {0.26f, 0.32f, 0.44f});
+                }
             }
+        if (id % 3 == 0)
+            p.box(x + bw / 2, top - 6, x + bw / 2, top - 1, scale(col, 0.7f));
         x += bw;
-        id += 5;
     }
-    // Chain-link fence in front of the city.
+    p.mist(58, 92, 0.30f, 5);
+    // Brick houses behind the court: windows with sills, a water tank, a
+    // fire escape, and a sunburst painted on the end wall.
+    p.depth = 0.22f;
+    p.wall(-1, 52, 33, 109, {0.62f, 0.36f, 0.28f}, Texture::Brick, 4);
+    p.box(-1, 50, 34, 51, {0.72f, 0.60f, 0.52f});
+    p.wall(34, 66, 75, 109, {0.50f, 0.42f, 0.42f}, Texture::Brick, 6);
+    p.box(34, 64, 76, 65, {0.64f, 0.56f, 0.54f});
+    p.wall(104, 60, 128, 109, {0.58f, 0.34f, 0.30f}, Texture::Brick, 8);
+    p.box(103, 58, 128, 59, {0.70f, 0.56f, 0.50f});
+    for (int xx : {-1, 34, 104}) p.snow_ledge(xx, xx + (xx < 0 ? 34 : xx == 34 ? 41 : 24), xx < 0 ? 50 : xx == 34 ? 64 : 58);
+    p.box(9, 47, 10, 49, {0.34f, 0.26f, 0.22f});
+    p.box(19, 47, 20, 49, {0.34f, 0.26f, 0.22f});
+    p.wall(8, 36, 21, 46, {0.52f, 0.36f, 0.26f}, Texture::Planks, 9);
+    p.roof(31, 14, 15, 35, 7, 22, {0.36f, 0.30f, 0.32f}, false, 10);
+    for (int row = 0; row < 3; ++row)
+        for (int i = 0; i < 4; ++i) p.window(2 + i * 8, 56 + row * 13, 4, 6, {0.80f, 0.70f, 0.60f}, {1.0f, 0.76f, 0.42f}, hash01(row * 7u + i) > 0.35f ? 1.0f : 0.0f);
+    for (int row = 0; row < 2; ++row)
+        for (int i = 0; i < 3; ++i) p.window(107 + i * 7, 64 + row * 13, 4, 6, {0.80f, 0.70f, 0.60f}, {1.0f, 0.80f, 0.50f}, (row + i) % 3 ? 1.0f : 0.0f);
+    for (int row = 0; row < 3; ++row) {  // fire escape
+        p.box(1, 63 + row * 13, 15, 63 + row * 13, {0.20f, 0.19f, 0.22f});
+        for (int j = 0; j < 12; ++j) p.dot(3 + j, 64 + row * 13 + j, {0.22f, 0.21f, 0.24f});
+        for (int i = 1; i < 16; i += 2) p.dot(i, 62 + row * 13, {0.24f, 0.23f, 0.26f});
+    }
+    for (int yy = 68; yy < 106; ++yy)  // the mural
+        for (int xx = 37; xx < 73; ++xx) {
+            const float mx = xx - 55.0f, my = yy - 106.0f, r = std::hypot(mx, my), a = std::atan2(-my, mx);
+            Rgb paint = static_cast<int>(a / kPi * 11.0f) % 2 ? Rgb{1.0f, 0.86f, 0.40f} : Rgb{0.94f, 0.42f, 0.26f};
+            if (r < 13)
+                paint = {0.98f, 0.86f, 0.52f};
+            else if (r < 15)
+                paint = {0.16f, 0.52f, 0.62f};
+            else if (r > 32)
+                paint = {0.16f, 0.52f, 0.62f};
+            p.dot(xx, yy, scale(paint, 0.72f + 0.34f * Painter::texture(Texture::Brick, xx, yy, 6)));
+        }
+    // A garden wall closes the gap between the houses.
+    p.wall(76, 88, 103, 109, {0.56f, 0.50f, 0.48f}, Texture::Stone, 13);
+    p.box(76, 87, 103, 87, p.snowy({0.72f, 0.66f, 0.62f}, 1.0f));
+    // Street trees between houses and fence.
+    p.depth = 0.12f;
+    p.tree(84, 109, 40, 3);
+    p.tree(97, 109, 31, 8);
+    p.foliage(30, 106, 7, 4, p.leaves({0.24f, 0.40f, 0.18f}), 12, 1.0f - 0.8f * L.winter);
+    // Chain-link fence, its posts and the floodlight poles.
+    p.depth = 0.05f;
     const int fenceTop = static_cast<int>(c.floor - 30 * k);
-    for (int yy = std::max(0, fenceTop); yy < static_cast<int>(c.floor); ++yy)
+    for (int yy = fenceTop; yy < static_cast<int>(c.floor); ++yy)
         for (int xx = 0; xx < w; ++xx)
-            if ((xx + yy) % 5 == 0 || (xx - yy + 1000) % 5 == 0)
-                bg.blend(xx, yy, lit({0.75f, 0.75f, 0.82f}, 0.2f), 0.14f);  // faint: the player reads in front
-    bg.capsule(0, fenceTop, 0.4f * k, W, fenceTop, 0.4f * k, lit({0.45f, 0.43f, 0.50f}));
-    // Floodlight poles.
-    for (float lx : {W * 0.05f, W * 0.55f}) bg.capsule(lx, c.floor, 0.6f * k, lx, H * 0.12f, 0.5f * k, lit({0.28f, 0.26f, 0.32f}));
-    // Court: asphalt (darker and glossy when wet, swept clear of snow) with a
-    // painted key under the hoop.
-    const Rgb asphaltTop = terrain(mix({0.40f, 0.40f, 0.46f}, {0.24f, 0.24f, 0.30f}, L.wetness), 0.0f, 0.2f);  // swept court
-    const Rgb asphaltLow = terrain(mix({0.22f, 0.22f, 0.28f}, {0.12f, 0.12f, 0.17f}, L.wetness), 0.0f, 0.2f);
-    const Rgb key = lit({0.62f, 0.22f, 0.22f}), courtLine = lit({0.92f, 0.92f, 0.92f});
+            if ((xx + yy) % 4 == 0 || (xx - yy + 1000) % 4 == 0)
+                p.dot(xx, yy, {0.80f, 0.82f, 0.88f}, 0.15f);
+    p.box(0, fenceTop, 127, fenceTop, {0.62f, 0.62f, 0.68f});
+    for (int xx = 11; xx < 128; xx += 26) {
+        p.box(xx, fenceTop, xx, static_cast<int>(c.floor), {0.50f, 0.50f, 0.56f});
+        p.box(xx + 1, fenceTop, xx + 1, static_cast<int>(c.floor), {0.24f, 0.24f, 0.28f});
+    }
+    for (int lx : {static_cast<int>(W * 0.05f), static_cast<int>(W * 0.55f)}) {
+        p.box(lx, 15, lx, static_cast<int>(c.floor), {0.44f, 0.44f, 0.50f});
+        p.box(lx + 1, 15, lx + 1, static_cast<int>(c.floor), {0.22f, 0.22f, 0.27f});
+    }
+    p.shine(20, 82, 34, 34, {1.0f, 0.70f, 0.40f}, 0.45f * dusk);
+    p.shine(112, 80, 26, 30, {1.0f, 0.70f, 0.40f}, 0.40f * dusk);
+    // The court: painted asphalt with worn paint, lines and a few cracks.
+    p.depth = 0.0f;
     for (int yy = static_cast<int>(c.floor); yy < h; ++yy)
         for (int xx = 0; xx < w; ++xx) {
-            const float d = (yy - c.floor) / std::max(1.0f, H - c.floor);
-            Rgb col = mix(asphaltTop, asphaltLow, d);
-            if (xx > W * 0.62f && yy < c.floor + 3 * k)
-                col = mix(col, key, 0.6f * (1.0f - 0.7f * L.snow_cover));
-            if (yy == static_cast<int>(c.floor))
-                col = courtLine;
-            bg.set(xx, yy, col);
+            const float d = (yy - c.floor) / (H - c.floor);
+            const float toLeft = 84.0f - 14.0f * d;  // the key widens towards us
+            Rgb col = xx > toLeft ? Rgb{0.80f, 0.36f, 0.26f} : Rgb{0.24f, 0.46f, 0.52f};
+            const float worn = soft_noise(xx * 0.10f, yy * 0.40f, 21);
+            col = mix(col, {0.36f, 0.36f, 0.40f}, smoothstep(0.55f, 0.85f, worn) * 0.8f);
+            if (std::fabs(xx - toLeft) < 0.9f || yy == static_cast<int>(c.floor) || (xx > 8 - 6 * d && xx < 10 - 6 * d))
+                col = mix({0.95f, 0.94f, 0.90f}, col, worn * 0.5f);
+            col = scale(mix(col, scale(col, 0.55f), L.wetness), (1.02f - 0.30f * d) * (0.88f + 0.20f * grain(xx, yy, 22)));
+            if (std::fabs(xx - 46 - 3 * std::sin(yy * 0.9f) - yy * 0.4f) < 0.6f)
+                col = scale(col, 0.6f);
+            p.dot(xx, yy, p.snowy(col, 0.2f));
         }
     // Snow: banks shovelled against the fence and on the top rail.
     if (L.snow_cover > 0.05f) {
@@ -132,22 +184,28 @@ void BasketballScene::build_background()
                 const float* src = bg.at(xx, my);
                 bg.blend(xx, yy, {src[0], src[1], src[2]}, 0.35f * L.wetness * (1.0f - (yy - c.floor) / (H - c.floor)));
             }
-    // Hoop: pole, arm and edge-on backboard.
+    // Hoop: a padded pole, a braced arm and the backboard, seen almost edge-on.
     const float poleX = W * 0.93f;
-    const Rgb steel = lit({0.30f, 0.30f, 0.36f});
-    bg.capsule(poleX, c.floor, 1.1f * k, poleX, c.rimY - 12 * k, 1.0f * k, steel);
-    bg.capsule(poleX, c.rimY - 8 * k, 0.7f * k, c.boardX, c.rimY - 6 * k, 0.7f * k, steel);
-    bg.capsule(c.boardX, c.rimY - 14 * k, 0.9f * k, c.boardX, c.rimY + 3 * k, 0.9f * k, lit({0.92f, 0.94f, 0.98f}));
+    const Rgb steel = p.lit({0.40f, 0.42f, 0.50f}), bright = p.lit({0.72f, 0.74f, 0.80f});
+    bg.capsule(poleX, c.floor + 1, 1.3f, poleX, c.rimY - 12, 1.1f, steel);
+    bg.capsule(poleX + p.side * 0.8f, c.floor, 0.35f, poleX + p.side * 0.8f, c.rimY - 12, 0.3f, bright);
+    bg.capsule(poleX, c.floor - 1, 2.3f, poleX, c.floor - 22, 2.3f, p.lit({0.86f, 0.52f, 0.16f}));
+    bg.capsule(poleX, c.rimY - 11, 0.8f, c.boardX, c.rimY - 9, 0.8f, steel);
+    bg.capsule(poleX, c.rimY - 2, 0.6f, c.boardX, c.rimY - 7, 0.6f, steel);
+    p.box(static_cast<int>(c.boardX) - 1, static_cast<int>(c.rimY) - 16, static_cast<int>(c.boardX) + 1, static_cast<int>(c.rimY) + 3, {0.94f, 0.95f, 0.98f});
+    p.box(static_cast<int>(c.boardX) - 1, static_cast<int>(c.rimY) - 9, static_cast<int>(c.boardX) - 1, static_cast<int>(c.rimY) - 3, {0.90f, 0.36f, 0.20f});
+    p.box(static_cast<int>(c.boardX) + 1, static_cast<int>(c.rimY) - 16, static_cast<int>(c.boardX) + 1, static_cast<int>(c.rimY) + 3, {0.52f, 0.54f, 0.60f});
     if (L.snow_cover > 0.05f)
-        bg.ellipse(c.boardX, c.rimY - 14.8f * k, 1.6f * k, 0.8f * k, 0, lit({0.95f, 0.96f, 1.0f}), L.snow_cover);
+        bg.ellipse(c.boardX, c.rimY - 16.8f, 2.0f, 0.9f, 0, lit({0.95f, 0.96f, 1.0f}), L.snow_cover);
     background_ = std::move(bg.px);
 }
 
 void BasketballScene::initialize(int width, int height)
 {
     AudioHobbyScene::initialize(width, height);
+    use_art_canvas();
     background_.clear();
-    px_ = pTarget_ = width * 0.32f;
+    px_ = pTarget_ = cv_.w * 0.32f;
     state_ = State::Dribble;
     stateT_ = 0.0f;
     bouncesLeft_ = 5;

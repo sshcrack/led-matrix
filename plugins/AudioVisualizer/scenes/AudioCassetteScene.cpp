@@ -92,7 +92,8 @@ void AudioCassetteScene::paint_deck()
             p.dot(x, y, scale({0.17f, 0.18f, 0.22f}, f));
         }
     // Paper label with a printed sunset: warm bands around the window.
-    static constexpr Rgb bands[] = {{0.98f, 0.76f, 0.34f}, {0.95f, 0.55f, 0.24f}, {0.85f, 0.32f, 0.24f}, {0.55f, 0.20f, 0.30f}, {0.16f, 0.40f, 0.44f}};
+    static constexpr Rgb bands[] = {
+        {0.98f, 0.76f, 0.34f}, {0.95f, 0.55f, 0.24f}, {0.85f, 0.32f, 0.24f}, {0.55f, 0.20f, 0.30f}, {0.16f, 0.40f, 0.44f}};
     for (int y = 29; y <= 61; ++y)
         for (int x = 22; x <= 105; ++x) {
             if ((x == 22 || x == 105) && (y == 29 || y == 61))
@@ -112,7 +113,8 @@ void AudioCassetteScene::paint_deck()
         if (x < 78 && soft_noise(x * 0.16f, 0.0f, 5) > 0.30f)
             p.dot(x, 34 + static_cast<int>(std::lround(pen * 0.9f)), {0.16f, 0.20f, 0.42f}, 0.85f);
     }
-    for (const auto& [x, y] : {std::pair{83, 32}, {85, 32}, {82, 33}, {83, 33}, {84, 33}, {85, 33}, {86, 33}, {83, 34}, {84, 34}, {85, 34}, {84, 35}})
+    for (const auto& [x, y] :
+         {std::pair{83, 32}, {85, 32}, {82, 33}, {83, 33}, {84, 33}, {85, 33}, {86, 33}, {83, 34}, {84, 34}, {85, 34}, {84, 35}})
         p.dot(x, y, {0.80f, 0.20f, 0.20f});
     p.box(26, 32, 29, 36, {0.85f, 0.32f, 0.24f});
     // The window frame; its inside is drawn every frame.
@@ -126,7 +128,8 @@ void AudioCassetteScene::paint_deck()
     // The thicker foot with its holes, and the screws.
     for (int y = 65; y <= 76; ++y) {
         const int in = (76 - y) / 4;
-        for (int x = 35 + in; x <= 92 - in; ++x) p.dot(x, y, scale({0.23f, 0.24f, 0.29f}, y == 65 ? 1.8f : x == 35 + in ? 1.4f : 0.95f + 0.1f * grain(x, y, 35)));
+        for (int x = 35 + in; x <= 92 - in; ++x)
+            p.dot(x, y, scale({0.23f, 0.24f, 0.29f}, y == 65 ? 1.8f : x == 35 + in ? 1.4f : 0.95f + 0.1f * grain(x, y, 35)));
     }
     for (int x : {42, 54, 72, 84}) {
         deck_.ellipse(x + 0.5f, 71.5f, 1.9f, 1.9f, 0, {0.02f, 0.02f, 0.03f});
@@ -151,7 +154,8 @@ void AudioCassetteScene::paint_deck()
                 }
                 const float d = std::hypot((x - MeterW * 0.5f) / MeterW, (y - MeterH * 0.9f) / MeterH);
                 Rgb c = scale({1.0f, 0.80f, 0.46f}, 1.02f - 0.42f * d);
-                const float a = std::atan2(MeterH + 3.0f - y, x + 0.5f - MeterW * 0.5f), r = std::hypot(x + 0.5f - MeterW * 0.5f, MeterH + 3.0f - y);
+                const float a = std::atan2(MeterH + 3.0f - y, x + 0.5f - MeterW * 0.5f),
+                            r = std::hypot(x + 0.5f - MeterW * 0.5f, MeterH + 3.0f - y);
                 const float at = (kPi * 0.80f - a) / (kPi * 0.60f);
                 if (at > 0 && at < 1 && std::fabs(r - 17.0f) < 0.6f)
                     c = at > 0.70f ? Rgb{0.80f, 0.12f, 0.08f} : Rgb{0.24f, 0.13f, 0.08f};
@@ -170,7 +174,9 @@ void AudioCassetteScene::paint_deck()
                 if (r > 5.6f)
                     continue;
                 const float light = 1.0f - 0.07f * (x + y);
-                p.dot(static_cast<int>(cx) + x, static_cast<int>(cy) + y, scale(r > 4.2f ? Rgb{0.30f, 0.26f, 0.24f} : Rgb{0.80f, 0.74f, 0.66f}, light * (r > 4.2f && (x + y) % 2 ? 0.7f : 1.0f)));
+                p.dot(
+                    static_cast<int>(cx) + x, static_cast<int>(cy) + y,
+                    scale(r > 4.2f ? Rgb{0.30f, 0.26f, 0.24f} : Rgb{0.80f, 0.74f, 0.66f}, light * (r > 4.2f && (x + y) % 2 ? 0.7f : 1.0f)));
             }
         deck_.capsule(cx + 0.5f, cy + 0.5f, 0.4f, cx + (k ? 3.2f : -2.2f), cy - 3.0f, 0.4f, {0.70f, 0.18f, 0.12f});
     }
@@ -180,7 +186,12 @@ void AudioCassetteScene::paint_deck()
     for (int i = 0; i < 3; ++i) {
         const int x0 = 14 + (i * 5) % 7, y0 = 12 - 4 * i;
         for (int y = 0; y < 4; ++y)
-            for (int x = 0; x < 27; ++x) p.dot(x0 + x, y0 + y, y == 0 ? scale(cases[i], 1.35f) : y == 3 ? scale(cases[i], 0.5f) : x > 3 && x < 21 && y == 1 ? Rgb{0.90f, 0.84f, 0.70f} : cases[i]);
+            for (int x = 0; x < 27; ++x)
+                p.dot(x0 + x, y0 + y,
+                      y == 0                      ? scale(cases[i], 1.35f)
+                      : y == 3                    ? scale(cases[i], 0.5f)
+                      : x > 3 && x < 21 && y == 1 ? Rgb{0.90f, 0.84f, 0.70f}
+                                                  : cases[i]);
     }
     p.box(98, 8, 110, 15, {0.70f, 0.38f, 0.26f});
     p.box(97, 7, 111, 8, {0.84f, 0.48f, 0.33f});
@@ -213,7 +224,8 @@ void AudioCassetteScene::paint_deck()
         for (int y = 0; y < MeterH; ++y)
             for (int x = 0; x < MeterW; ++x) {
                 float* c = deck_.at(m + x, MeterY + y);
-                const float lift = 1.0f / (0.40f + 0.72f * std::exp(-(std::pow(m + x - 26.0f, 2.0f) + std::pow(MeterY + y - 2.0f, 2.0f)) / 7800.0f));
+                const float lift =
+                    1.0f / (0.40f + 0.72f * std::exp(-(std::pow(m + x - 26.0f, 2.0f) + std::pow(MeterY + y - 2.0f, 2.0f)) / 7800.0f));
                 c[0] = std::min(1.0f, c[0] * lift * 0.95f);
                 c[1] = std::min(1.0f, c[1] * lift * 0.98f);
                 c[2] = std::min(1.0f, c[2] * lift * 0.90f);
@@ -299,7 +311,8 @@ bool AudioCassetteScene::render(rgb_matrix::FrameCanvas* canvas)
         }
 
     // --- meters: needles with some weight ---
-    const float left = std::min(1.0f, spectrum_.band(0.0f, 0.35f) * 1.15f + 0.12f * kick_.v), right = std::min(1.0f, spectrum_.band(0.35f, 1.0f) * 1.35f + 0.10f * beat_.v);
+    const float left = std::min(1.0f, spectrum_.band(0.0f, 0.35f) * 1.15f + 0.12f * kick_.v),
+                right = std::min(1.0f, spectrum_.band(0.35f, 1.0f) * 1.35f + 0.10f * beat_.v);
     needleL_ += (left - needleL_) * (1.0f - std::exp(-dt / 0.09f));
     needleR_ += (right - needleR_) * (1.0f - std::exp(-dt / 0.09f));
     for (int m = 0; m < 2; ++m) {

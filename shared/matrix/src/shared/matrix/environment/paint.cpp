@@ -105,22 +105,24 @@ void paint_tree(const Surface &s, const Look &l, float x, float base, float h, u
     const float lightSide = l.sun_x < 0.5f ? -1.0f : 1.0f;
     // The crown is a heap of small leaf clumps in three masses: dark ones
     // first, lit ones on top, so light and shade fall inside the crown too.
-    struct Clump { float x, y, r, light; };
+    struct Clump {
+        float x, y, r, light;
+    };
     static constexpr float masses[3][4] = {{-0.55f, 0.20f, 0.66f, 0.50f}, {0.58f, 0.14f, 0.62f, 0.50f}, {0.02f, -0.36f, 0.76f, 0.62f}};
     Clump clumps[72];
     const int count = std::clamp(static_cast<int>(h * 1.9f), 15, 72);
     const float size = std::clamp(h * 0.068f, 1.0f, 3.6f) * std::sqrt(72.0f / count) * 0.92f;
     for (int i = 0; i < count; ++i) {
-        const auto &m = masses[i % 3];
+        const auto& m = masses[i % 3];
         const float a = kTau * hash01(seed * 13u + i * 7u), d = std::sqrt(hash01(seed * 17u + i * 11u));
         const float u = std::cos(a) * d, v = std::sin(a) * d;
         const float gust = sway * (0.6f + 0.25f * std::sin(t * 1.7f + i * 0.9f));
         clumps[i] = {cx + (m[0] + u * m[2]) * R * 1.12f + gust, cy + (m[1] + v * m[3]) * R, size * (0.75f + 0.55f * hash01(seed * 19u + i)),
                      0.50f - 0.30f * v - 0.16f * m[1] + 0.20f * lightSide * u + 0.22f * (hash01(seed * 23u + i) - 0.5f)};
     }
-    std::sort(clumps, clumps + count, [](const Clump &a, const Clump &b) { return a.light < b.light; });
+    std::sort(clumps, clumps + count, [](const Clump& a, const Clump& b) { return a.light < b.light; });
     for (int i = 0; i < count; ++i) {
-        const auto &q = clumps[i];
+        const auto& q = clumps[i];
         Rgb c = q.light < 0.5f ? mix(leafDark, leaf, q.light * 2.0f) : mix(leaf, leafLight, (q.light - 0.5f) * 2.4f);
         if (l.snow_cover > 0.05f)
             c = mix(c, snowC, l.snow_cover * clamp01((q.light - 0.45f) * 3.5f));

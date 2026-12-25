@@ -11,7 +11,7 @@ void AudioRainWindowScene::register_properties()
 }
 
 namespace {
-constexpr int Sill = 108;            // top row of the window sill
+constexpr int Sill = 108;              // top row of the window sill
 constexpr int PostX = 57, RailY = 34;  // the bars between the panes
 constexpr float MugX = 30.0f;
 }  // namespace
@@ -28,8 +28,10 @@ void AudioRainWindowScene::paint_city()
     windows_.clear();
     for (int y = 0; y < 128; ++y)
         for (int x = 0; x < 128; ++x) {
-            const float t = std::min(1.0f, y / 84.0f), n = 0.6f * soft_noise(x * 0.03f, y * 0.10f, 3) + 0.4f * soft_noise(x * 0.09f, y * 0.24f, 4);
-            Rgb c = mix(mix({0.055f, 0.07f, 0.17f}, {0.16f, 0.15f, 0.30f}, t * 1.6f), {0.42f, 0.25f, 0.30f}, Painting::smoothstep(0.45f, 1.0f, t));
+            const float t = std::min(1.0f, y / 84.0f),
+                        n = 0.6f * soft_noise(x * 0.03f, y * 0.10f, 3) + 0.4f * soft_noise(x * 0.09f, y * 0.24f, 4);
+            Rgb c = mix(mix({0.055f, 0.07f, 0.17f}, {0.16f, 0.15f, 0.30f}, t * 1.6f), {0.42f, 0.25f, 0.30f},
+                        Painting::smoothstep(0.45f, 1.0f, t));
             city_.set(x, y, scale(c, 0.78f + 0.48f * n));
         }
     static constexpr Painting::Rgb lights[] = {{1.0f, 0.74f, 0.36f}, {1.0f, 0.84f, 0.56f}, {1.0f, 0.60f, 0.28f}, {0.72f, 0.86f, 1.0f}};
@@ -67,9 +69,10 @@ void AudioRainWindowScene::paint_city()
         Texture kind;
         bool gable;
     };
-    static constexpr House houses[] = {{8, 21, 60, {0.42f, 0.25f, 0.24f}, Texture::Brick, false}, {29, 17, 52, {0.42f, 0.38f, 0.42f}, Texture::Plaster, true},
-                                       {46, 24, 64, {0.28f, 0.32f, 0.42f}, Texture::Plaster, false}, {70, 19, 55, {0.44f, 0.29f, 0.25f}, Texture::Brick, true},
-                                       {89, 18, 66, {0.44f, 0.38f, 0.32f}, Texture::Plaster, false}, {107, 21, 57, {0.36f, 0.24f, 0.29f}, Texture::Brick, false}};
+    static constexpr House houses[] = {
+        {8, 21, 60, {0.42f, 0.25f, 0.24f}, Texture::Brick, false},    {29, 17, 52, {0.42f, 0.38f, 0.42f}, Texture::Plaster, true},
+        {46, 24, 64, {0.28f, 0.32f, 0.42f}, Texture::Plaster, false}, {70, 19, 55, {0.44f, 0.29f, 0.25f}, Texture::Brick, true},
+        {89, 18, 66, {0.44f, 0.38f, 0.32f}, Texture::Plaster, false}, {107, 21, 57, {0.36f, 0.24f, 0.29f}, Texture::Brick, false}};
     int n = 0;
     for (const House& h : houses) {
         const int x1 = h.x + h.w - 1;
@@ -97,10 +100,12 @@ void AudioRainWindowScene::paint_city()
         ++n;
     }
     // Two neon tubes without words: a heart and an arrow.
-    for (const auto& [px, py] : {std::pair{64, 70}, {66, 70}, {63, 71}, {65, 71}, {67, 71}, {63, 72}, {67, 72}, {64, 73}, {66, 73}, {65, 74}})
+    for (const auto& [px, py] :
+         {std::pair{64, 70}, {66, 70}, {63, 71}, {65, 71}, {67, 71}, {63, 72}, {67, 72}, {64, 73}, {66, 73}, {65, 74}})
         windows_.push_back({px, py + 6, 1, 1, RGB{255, 70, 140}, 20, 0.0f});
     for (int i = 0; i < 9; ++i) windows_.push_back({106, 72 + i, 1, 1, RGB{70, 230, 220}, 24, 0.0f});
-    for (const auto& [px, py] : {std::pair{104, 79}, {105, 80}, {107, 80}, {108, 79}}) windows_.push_back({px, py, 1, 1, RGB{70, 230, 220}, 24, 0.0f});
+    for (const auto& [px, py] : {std::pair{104, 79}, {105, 80}, {107, 80}, {108, 79}})
+        windows_.push_back({px, py, 1, 1, RGB{70, 230, 220}, 24, 0.0f});
 }
 
 // The room side: curtains, window bars, the sill and what stands on it, lit by
@@ -122,13 +127,21 @@ void AudioRainWindowScene::paint_room()
             const bool post = std::abs(x - PostX) <= 1, rail = std::abs(y - RailY) <= 1, head = y < 4;
             if (!post && !rail && !head)
                 continue;
-            const float f = (post ? (x < PostX ? 1.35f : x > PostX ? 0.60f : 1.0f) : rail ? (y < RailY ? 1.25f : y > RailY ? 0.55f : 0.95f) : y == 3 ? 0.55f : 1.0f);
+            const float f = (post     ? (x < PostX   ? 1.35f
+                                         : x > PostX ? 0.60f
+                                                     : 1.0f)
+                             : rail   ? (y < RailY   ? 1.25f
+                                         : y > RailY ? 0.55f
+                                                     : 0.95f)
+                             : y == 3 ? 0.55f
+                                      : 1.0f);
             p.dot(x, y, scale(wood, f * (0.9f + 0.15f * grain(x / 2, y / 3, 3))));
         }
     // Linen curtains drawn aside.
     for (int y = 0; y < Sill + 1; ++y)
         for (int side = 0; side < 2; ++side) {
-            const float t = y / static_cast<float>(Sill), wide = 16.0f - 7.0f * std::sin(std::min(1.0f, t * 1.35f) * kPi * 0.5f) + (t > 0.74f ? 6.0f * (t - 0.74f) / 0.26f : 0.0f);
+            const float t = y / static_cast<float>(Sill), wide = 16.0f - 7.0f * std::sin(std::min(1.0f, t * 1.35f) * kPi * 0.5f) +
+                                                                 (t > 0.74f ? 6.0f * (t - 0.74f) / 0.26f : 0.0f);
             for (int i = 0; i < static_cast<int>(wide); ++i) {
                 const float fold = std::sin(i * 16.0f / wide * 1.25f + 0.4f);
                 p.dot(side ? 127 - i : i, y, scale({0.80f, 0.46f, 0.34f}, 0.74f + 0.30f * fold + 0.06f * grain(i, y, 5)));
@@ -140,7 +153,11 @@ void AudioRainWindowScene::paint_room()
     for (int y = Sill; y < 128; ++y)
         for (int x = 0; x < 128; ++x) {
             const float ring = soft_noise(x * 0.05f, y * 0.7f, 9) + 0.4f * soft_noise(x * 0.18f, y * 1.4f, 10);
-            p.dot(x, y, scale({0.66f, 0.43f, 0.26f}, y == Sill ? 1.45f : y == 121 ? 1.25f : y > 121 ? 0.55f + 0.1f * ring : 0.70f + 0.36f * ring));
+            p.dot(x, y,
+                  scale({0.66f, 0.43f, 0.26f}, y == Sill  ? 1.45f
+                                               : y == 121 ? 1.25f
+                                               : y > 121  ? 0.55f + 0.1f * ring
+                                                          : 0.70f + 0.36f * ring));
         }
     // Books, lying, with a pair of glasses' worth of clutter: just two spines.
     for (int i = 0; i < 3; ++i) {
@@ -148,7 +165,11 @@ void AudioRainWindowScene::paint_room()
         const int x0 = 60 + (i * 3) % 5, y0 = 114 - 4 * i;
         for (int y = 0; y < 4; ++y)
             for (int x = 0; x < 24 - 2 * i; ++x)
-                p.dot(x0 + x, y0 + y, y == 0 ? scale(spines[i], 1.3f) : y == 3 ? scale(spines[i], 0.5f) : (x == 3 || x == 19 - 2 * i) ? Rgb{0.95f, 0.85f, 0.62f} : spines[i]);
+                p.dot(x0 + x, y0 + y,
+                      y == 0                        ? scale(spines[i], 1.3f)
+                      : y == 3                      ? scale(spines[i], 0.5f)
+                      : (x == 3 || x == 19 - 2 * i) ? Rgb{0.95f, 0.85f, 0.62f}
+                                                    : spines[i]);
         room_.blend(x0, 117, {0.1f, 0.05f, 0.03f}, 0.3f);
     }
     if (showMug_->get()) {
@@ -174,7 +195,8 @@ void AudioRainWindowScene::paint_room()
         // A fern in a clay pot.
         p.box(8, 106, 19, 108, {0.86f, 0.50f, 0.34f});
         for (int y = 109; y < 119; ++y)
-            for (int x = 9 + (y - 109) / 4; x <= 18 - (y - 109) / 4; ++x) p.dot(x, y, scale({0.76f, 0.40f, 0.26f}, 1.15f - 0.05f * (x - 9)));
+            for (int x = 9 + (y - 109) / 4; x <= 18 - (y - 109) / 4; ++x)
+                p.dot(x, y, scale({0.76f, 0.40f, 0.26f}, 1.15f - 0.05f * (x - 9)));
         for (int i = 0; i < 11; ++i) {
             const float a = kPi * (0.08f + 0.84f * i / 10.0f), len = 13.0f + 7.0f * hash01(i * 5u + 1u);
             float x = 13.5f, y = 105.0f;
@@ -184,7 +206,8 @@ void AudioRainWindowScene::paint_room()
                 const Rgb leaf = scale({0.36f, 0.60f, 0.30f}, 0.62f + 0.6f * grain(i, j / 2, 13));
                 p.dot(static_cast<int>(x), static_cast<int>(y), leaf);
                 if (j > 2 && j % 2)
-                    for (int side : {-1, 1}) p.dot(static_cast<int>(x + side), static_cast<int>(y + 1), scale(leaf, side < 0 ? 1.1f : 0.8f));
+                    for (int side : {-1, 1})
+                        p.dot(static_cast<int>(x + side), static_cast<int>(y + 1), scale(leaf, side < 0 ? 1.1f : 0.8f));
             }
         }
     }
@@ -196,14 +219,16 @@ void AudioRainWindowScene::paint_room()
     room_.ellipse(100, 86, 8.0f, 6.0f, 0, fur);
     for (int side : {-1, 1})
         for (int j = 0; j < 8; ++j)
-            for (int i = -j / 2; i <= j / 2; ++i) p.dot(100 + side * 5 + i, 75 + j, scale(j > 2 && i == 0 ? Rgb{0.60f, 0.32f, 0.24f} : fur, 1.0f - 0.1f * side));
+            for (int i = -j / 2; i <= j / 2; ++i)
+                p.dot(100 + side * 5 + i, 75 + j, scale(j > 2 && i == 0 ? Rgb{0.60f, 0.32f, 0.24f} : fur, 1.0f - 0.1f * side));
     for (int y = 80; y < 118; ++y)
         for (int x = 88; x < 115; ++x) {
             const size_t i = static_cast<size_t>(y * 128 + x) * 3;
             if (room_.px[i] < 0.5f)
                 continue;
             const float curve = 0.05f * (x - 101) * (x - 101);
-            const bool dark = y < 92 ? (std::abs(x - 100) < 4 && x % 3 == 0 && y < 87) : std::fmod(y + curve + 40.0f, 5.0f) < 1.8f && std::abs(x - 101) > 1;
+            const bool dark = y < 92 ? (std::abs(x - 100) < 4 && x % 3 == 0 && y < 87)
+                                     : std::fmod(y + curve + 40.0f, 5.0f) < 1.8f && std::abs(x - 101) > 1;
             const float edge = 1.18f - 0.026f * (x - 90);
             float* c = room_.at(x, y);
             const Rgb tone = dark ? stripe : Rgb{c[0], c[1], c[2]};
@@ -241,7 +266,8 @@ void AudioRainWindowScene::init_world()
         drops_.push_back({rnd() * W, rnd() * 90.0f, 14.0f, 0.9f + rnd() * 0.8f, rnd() * Tau});
         const Drop& d = drops_.back();
         for (int y = 0; y < static_cast<int>(d.y); ++y)
-            trail_[static_cast<size_t>(y * W + std::clamp(static_cast<int>(d.x + 0.13f * std::sin(y * 0.15f + d.wobble)), 0, W - 1))] = std::exp((y - d.y) / 26.0f);
+            trail_[static_cast<size_t>(y * W + std::clamp(static_cast<int>(d.x + 0.13f * std::sin(y * 0.15f + d.wobble)), 0, W - 1))] =
+                std::exp((y - d.y) / 26.0f);
     }
 }
 
@@ -347,13 +373,16 @@ bool AudioRainWindowScene::render(rgb_matrix::FrameCanvas* canvas)
     const float lamp = 1.0f + 0.07f * beat_.v + 0.12f * drop_.v;
     for (int i = 0; i < W * H; ++i)
         if (inRoom_[static_cast<size_t>(i)])
-            buf_.px[static_cast<size_t>(i)] = RGB{room_.px[static_cast<size_t>(i) * 3], room_.px[static_cast<size_t>(i) * 3 + 1], room_.px[static_cast<size_t>(i) * 3 + 2]} * (255.0f * lamp);
+            buf_.px[static_cast<size_t>(i)] = RGB{room_.px[static_cast<size_t>(i) * 3], room_.px[static_cast<size_t>(i) * 3 + 1],
+                                                  room_.px[static_cast<size_t>(i) * 3 + 2]} *
+                                              (255.0f * lamp);
     // Fairy lights along the top of the frame, one per band.
     for (int i = 0; i < 12; ++i) {
         const float x = 12.0f + i * 9.4f, y = 6.0f + 2.6f * std::fabs(std::sin(i * 1.05f + 0.6f));
         const float v = spectrum_.value[static_cast<size_t>(i * 2)];
         const RGB c = i % 3 == 1 ? lerp(RGB{255, 150, 90}, tint, 0.45f) : RGB{255, 196, 104};
-        for (int k = 0; k < 9; ++k) buf_.set(static_cast<int>(x) + k, static_cast<int>(4.6f + 1.8f * std::sin(k * Pi / 9.0f)), RGB{26, 30, 28});
+        for (int k = 0; k < 9; ++k)
+            buf_.set(static_cast<int>(x) + k, static_cast<int>(4.6f + 1.8f * std::sin(k * Pi / 9.0f)), RGB{26, 30, 28});
         buf_.disc(x, y, 3.0f, c * (0.08f + 0.22f * v));
         buf_.set(static_cast<int>(x), static_cast<int>(y), c * (0.55f + 0.45f * v));
         buf_.set(static_cast<int>(x), static_cast<int>(y) + 1, c * (0.45f + 0.45f * v));
@@ -362,7 +391,8 @@ bool AudioRainWindowScene::render(rgb_matrix::FrameCanvas* canvas)
     {
         const float sway = std::sin(time_ * 0.9f) + 0.4f * std::sin(time_ * 2.3f) + 0.5f * beat_.v;
         for (int k = 0; k < 17; ++k) {
-            const float t = k / 16.0f, x = 112.0f + 5.0f * std::sin(t * 2.4f) + sway * 2.4f * t * t, y = 115.0f + 11.0f * t - 5.0f * t * t * t;
+            const float t = k / 16.0f, x = 112.0f + 5.0f * std::sin(t * 2.4f) + sway * 2.4f * t * t,
+                        y = 115.0f + 11.0f * t - 5.0f * t * t * t;
             buf_.disc(x, y, 1.9f - 0.7f * t, (k / 2) % 3 == 2 ? RGB{54, 30, 24} : RGB{82, 50, 34}, false);
         }
     }

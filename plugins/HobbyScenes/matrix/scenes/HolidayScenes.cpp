@@ -28,7 +28,8 @@ void violet_dusk(Canvas& cv, const Environment::Look& look, float horizon, float
 {
     for (int y = 0; y < static_cast<int>(horizon); ++y) {
         const float v = y / horizon;
-        const Rgb tone = v < 0.55f ? mix({0.07f, 0.07f, 0.20f}, {0.20f, 0.15f, 0.36f}, v / 0.55f) : mix({0.20f, 0.15f, 0.36f}, {0.52f, 0.30f, 0.38f}, (v - 0.55f) / 0.45f);
+        const Rgb tone = v < 0.55f ? mix({0.07f, 0.07f, 0.20f}, {0.20f, 0.15f, 0.36f}, v / 0.55f)
+                                   : mix({0.20f, 0.15f, 0.36f}, {0.52f, 0.30f, 0.38f}, (v - 0.55f) / 0.45f);
         for (int x = 0; x < cv.w; ++x) cv.add(x, y, tone, strength * (1.0f - 0.35f * look.overcast));
     }
 }
@@ -63,9 +64,13 @@ struct Stall {
     Rgb a, b;  // awning stripes
     bool wine;
 };
-constexpr Stall kStalls[] = {{2, 39, {0.80f, 0.18f, 0.16f}, {0.96f, 0.88f, 0.76f}, false}, {89, 126, {0.14f, 0.44f, 0.34f}, {0.96f, 0.88f, 0.76f}, true}};
+constexpr Stall kStalls[] = {{2, 39, {0.80f, 0.18f, 0.16f}, {0.96f, 0.88f, 0.76f}, false},
+                             {89, 126, {0.14f, 0.44f, 0.34f}, {0.96f, 0.88f, 0.76f}, true}};
 // Half width of the tree at height v (0 top .. 1 foot), without its ragged edge.
-float tree_half(float v) { return kTreeH * 0.27f * v * 0.80f; }
+float tree_half(float v)
+{
+    return kTreeH * 0.27f * v * 0.80f;
+}
 }  // namespace
 
 ChristmasMarketScene::ChristmasMarketScene()
@@ -84,8 +89,8 @@ void ChristmasMarketScene::initialize(int width, int height)
     steam_.clear();
     people_.clear();
     for (int i = 0; i < 6; ++i)
-        people_.push_back({8.0f + 21.0f * i + 6 * rnd(), 3.4f + 1.6f * rnd(), rnd(), i % 2 ? 1.12f + 0.10f * rnd() : 0.92f + 0.08f * rnd(), i % 2 ? -1.0f : 1.0f, i,
-                           i == 1 || i == 4 ? 7.0f : 0.0f});
+        people_.push_back({8.0f + 21.0f * i + 6 * rnd(), 3.4f + 1.6f * rnd(), rnd(), i % 2 ? 1.12f + 0.10f * rnd() : 0.92f + 0.08f * rnd(),
+                           i % 2 ? -1.0f : 1.0f, i, i == 1 || i == 4 ? 7.0f : 0.0f});
     std::sort(people_.begin(), people_.end(), [](const Stroller& a, const Stroller& b) { return a.scale < b.scale; });
     for (int i = 0; i < 9; ++i) steam_.push_back({104.0f + 9 * (i % 2), 0.3f * i, hash01(i * 3u)});
 }
@@ -106,7 +111,8 @@ void ChristmasMarketScene::build_backdrop()
     // Roofs and the church tower behind the square, soft in the lit haze.
     p.depth = 0.30f;
     p.fill = {0.24f, 0.19f, 0.24f};
-    for (int i = 0; i < 9; ++i) gable(p, i * 15 - 6, i * 15 + 7, 50 - i % 3 * 3, 11, {0.34f, 0.32f, 0.46f}, Texture::Plaster, {0.30f, 0.30f, 0.46f}, 5U + i);
+    for (int i = 0; i < 9; ++i)
+        gable(p, i * 15 - 6, i * 15 + 7, 50 - i % 3 * 3, 11, {0.34f, 0.32f, 0.46f}, Texture::Plaster, {0.30f, 0.30f, 0.46f}, 5U + i);
     const Rgb stone{0.62f, 0.54f, 0.56f};
     p.wall(80, 26, 91, 70, stone, Texture::Stone, 8);
     p.box(79, 25, 92, 25, scale(stone, 1.3f));
@@ -138,14 +144,13 @@ void ChristmasMarketScene::build_backdrop()
         Texture kind;
         bool timber;
     };
-    static constexpr House houses[] = {
-        {-6, 20, 45, 22, {0.66f, 0.30f, 0.26f}, {0.34f, 0.24f, 0.30f}, Texture::Brick, false},
-        {21, 42, 38, 19, {0.86f, 0.66f, 0.40f}, {0.38f, 0.22f, 0.24f}, Texture::Plaster, true},
-        {43, 60, 50, 15, {0.42f, 0.54f, 0.70f}, {0.30f, 0.28f, 0.38f}, Texture::Plaster, false},
-        {61, 78, 47, 16, {0.72f, 0.42f, 0.36f}, {0.32f, 0.24f, 0.30f}, Texture::Brick, false},
-        {92, 111, 40, 18, {0.86f, 0.78f, 0.62f}, {0.40f, 0.22f, 0.22f}, Texture::Plaster, true},
-        {112, 134, 46, 21, {0.50f, 0.62f, 0.52f}, {0.30f, 0.26f, 0.34f}, Texture::Plaster, false},
-        {79, 91, 56, 11, {0.62f, 0.50f, 0.68f}, {0.30f, 0.26f, 0.36f}, Texture::Plaster, false}};
+    static constexpr House houses[] = {{-6, 20, 45, 22, {0.66f, 0.30f, 0.26f}, {0.34f, 0.24f, 0.30f}, Texture::Brick, false},
+                                       {21, 42, 38, 19, {0.86f, 0.66f, 0.40f}, {0.38f, 0.22f, 0.24f}, Texture::Plaster, true},
+                                       {43, 60, 50, 15, {0.42f, 0.54f, 0.70f}, {0.30f, 0.28f, 0.38f}, Texture::Plaster, false},
+                                       {61, 78, 47, 16, {0.72f, 0.42f, 0.36f}, {0.32f, 0.24f, 0.30f}, Texture::Brick, false},
+                                       {92, 111, 40, 18, {0.86f, 0.78f, 0.62f}, {0.40f, 0.22f, 0.22f}, Texture::Plaster, true},
+                                       {112, 134, 46, 21, {0.50f, 0.62f, 0.52f}, {0.30f, 0.26f, 0.34f}, Texture::Plaster, false},
+                                       {79, 91, 56, 11, {0.62f, 0.50f, 0.68f}, {0.30f, 0.26f, 0.36f}, Texture::Plaster, false}};
     for (uint32_t i = 0; i < std::size(houses); ++i) {
         const auto& h = houses[i];
         gable(p, h.x0, h.x1, h.top, h.peak, h.wall, h.kind, h.roof, i + 20);
@@ -170,7 +175,11 @@ void ChristmasMarketScene::build_backdrop()
                 if (y > 74 || (h.timber && std::abs(x + 1 - cx) < 3))
                     continue;
                 const float mood = hash01(i * 31 + row * 7 + c);
-                p.window(x, y, 4, 6, frame, mood < 0.35f ? kPale : mood < 0.9f ? kWarm : Rgb{0.62f, 0.86f, 0.90f}, hash01(i * 17 + row * 5 + c) < 0.22f ? 0.0f : 1.0f);
+                p.window(x, y, 4, 6, frame,
+                         mood < 0.35f  ? kPale
+                         : mood < 0.9f ? kWarm
+                                       : Rgb{0.62f, 0.86f, 0.90f},
+                         hash01(i * 17 + row * 5 + c) < 0.22f ? 0.0f : 1.0f);
             }
     }
     p.mist(66, 96, 0.13f, 9);
@@ -187,9 +196,11 @@ void ChristmasMarketScene::build_backdrop()
             const float across = (x - 64) / size + 40 + 0.5f * (course % 2);
             const bool joint = seam || fract(across) < 0.9f / size;
             const float cobble = joint ? 0.52f : 0.80f + 0.34f * grain(static_cast<int>(across), course, 3);
-            const float trodden = smoothstep(0.42f, 0.66f, soft_noise(x * 0.06f, y * 0.13f, 12)) * (0.45f + 0.55f * smoothstep(0.1f, 0.5f, v));
+            const float trodden =
+                smoothstep(0.42f, 0.66f, soft_noise(x * 0.06f, y * 0.13f, 12)) * (0.45f + 0.55f * smoothstep(0.1f, 0.5f, v));
             const float lies = snow * (1.0f - 0.92f * trodden) * (joint ? 1.0f : 0.90f);
-            Rgb c = mix(scale({0.48f, 0.42f, 0.46f}, cobble), scale({0.84f, 0.87f, 0.98f}, 0.80f + 0.20f * soft_noise(x * 0.3f, y * 0.5f, 6)), lies);
+            Rgb c = mix(scale({0.48f, 0.42f, 0.46f}, cobble),
+                        scale({0.84f, 0.87f, 0.98f}, 0.80f + 0.20f * soft_noise(x * 0.3f, y * 0.5f, 6)), lies);
             p.dot(x, y, c);
         }
     }
@@ -205,7 +216,8 @@ void ChristmasMarketScene::build_backdrop()
     p.box(62, 95, 65, 102, {0.32f, 0.20f, 0.13f});
     p.conifer(kTreeX, kTreeBase, kTreeH, 21, {0.10f, 0.34f, 0.20f});
     for (int i = 0; i < 5; ++i) {  // presents at its foot
-        static constexpr Rgb paper[] = {{0.82f, 0.18f, 0.18f}, {0.22f, 0.46f, 0.80f}, {0.92f, 0.78f, 0.34f}, {0.30f, 0.62f, 0.36f}, {0.84f, 0.84f, 0.90f}};
+        static constexpr Rgb paper[] = {
+            {0.82f, 0.18f, 0.18f}, {0.22f, 0.46f, 0.80f}, {0.92f, 0.78f, 0.34f}, {0.30f, 0.62f, 0.36f}, {0.84f, 0.84f, 0.90f}};
         const int x = 52 + i * 5, y = 101 + i % 2, w = 3 + i % 2;
         p.box(x, y - w + 1, x + w, y + 1, paper[i]);
         p.box(x + w / 2, y - w + 1, x + w / 2, y + 1, paper[(i + 2) % 5]);
@@ -235,7 +247,10 @@ void ChristmasMarketScene::build_backdrop()
             if (std::abs(x - kx) < 4 && y > base - 21)
                 continue;
             for (int j = top + 8; j < y - 1; ++j) bg.set(x, j, {0.80f, 0.24f, 0.20f});
-            const Rgb g = st.wine ? (i % 3 == 0 ? Rgb{0.86f, 0.20f, 0.18f} : i % 3 == 1 ? Rgb{0.96f, 0.86f, 0.46f} : Rgb{0.30f, 0.46f, 0.78f}) : Rgb{0.50f, 0.24f, 0.10f};
+            const Rgb g = st.wine ? (i % 3 == 0   ? Rgb{0.86f, 0.20f, 0.18f}
+                                     : i % 3 == 1 ? Rgb{0.96f, 0.86f, 0.46f}
+                                                  : Rgb{0.30f, 0.46f, 0.78f})
+                                  : Rgb{0.50f, 0.24f, 0.10f};
             if (st.wine) {  // glass baubles
                 bg.ellipse(x + 0.5f, y + 0.5f, 1.6f, 1.6f, 0, g);
                 bg.set(x, y - 0, mix(g, {1, 1, 1}, 0.75f));
@@ -299,7 +314,8 @@ void ChristmasMarketScene::build_backdrop()
         p.box(x - 1, 104, x + 1, 105, {0.14f, 0.14f, 0.20f});
         p.box(x - 2, 66, x + 2, 66, {0.14f, 0.14f, 0.20f});
         for (int y = 67; y < 73; ++y)
-            for (int i = -2; i <= 2; ++i) p.cv.set(x + i, y, std::abs(i) == 2 ? Rgb{0.16f, 0.15f, 0.20f} : i == 0 ? Rgb{1.0f, 0.95f, 0.76f} : kWarm);
+            for (int i = -2; i <= 2; ++i)
+                p.cv.set(x + i, y, std::abs(i) == 2 ? Rgb{0.16f, 0.15f, 0.20f} : i == 0 ? Rgb{1.0f, 0.95f, 0.76f} : kWarm);
         p.box(x - 2, 73, x + 2, 73, {0.14f, 0.14f, 0.20f});
         p.snow_ledge(x - 2, x + 2, 65);
         p.shine(static_cast<float>(x), 70, 22, 22, kWarm, 0.55f);
@@ -324,7 +340,8 @@ bool ChristmasMarketScene::render(rgb_matrix::FrameCanvas* canvas)
     auto strand = [&](Point a, Point b, float sag, int bulbs, int seed) {
         for (int i = 0; i <= static_cast<int>(std::fabs(b.x - a.x)); ++i) {
             const float u = i / std::fabs(b.x - a.x);
-            cv_.blend(static_cast<int>(a.x + (b.x - a.x) * u), static_cast<int>(a.y + (b.y - a.y) * u + sag * 4 * u * (1 - u)), {0.05f, 0.05f, 0.09f}, 0.55f);
+            cv_.blend(static_cast<int>(a.x + (b.x - a.x) * u), static_cast<int>(a.y + (b.y - a.y) * u + sag * 4 * u * (1 - u)),
+                      {0.05f, 0.05f, 0.09f}, 0.55f);
         }
         for (int i = 0; i < bulbs; ++i) {
             const float u = (i + 0.5f) / bulbs, x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u + sag * 4 * u * (1 - u) + 1;
@@ -374,14 +391,16 @@ bool ChristmasMarketScene::render(rgb_matrix::FrameCanvas* canvas)
     }
     for (auto& q : steam_) {
         q.life += rdt;
-        cv_.puff(q.x + std::sin(q.life * 1.6f + q.seed * 6.0f) * 1.4f + L.wind * 1.2f * q.life, 97.0f - 6.5f * q.life, 1.4f + 1.5f * q.life, {0.98f, 0.88f, 0.80f},
-                 0.42f * std::min(1.0f, q.life * 3.0f) * std::max(0.0f, 1.0f - q.life / 3.0f));
+        cv_.puff(q.x + std::sin(q.life * 1.6f + q.seed * 6.0f) * 1.4f + L.wind * 1.2f * q.life, 97.0f - 6.5f * q.life, 1.4f + 1.5f * q.life,
+                 {0.98f, 0.88f, 0.80f}, 0.42f * std::min(1.0f, q.life * 3.0f) * std::max(0.0f, 1.0f - q.life / 3.0f));
     }
     std::erase_if(steam_, [](const Puff& q) { return q.life > 3.0f; });
 
     // People strolling in winter coats; some stop at a stall for a while.
-    static const Rgb coats[] = {{0.78f, 0.18f, 0.18f}, {0.22f, 0.34f, 0.62f}, {0.36f, 0.48f, 0.34f}, {0.80f, 0.60f, 0.36f}, {0.52f, 0.28f, 0.52f}, {0.26f, 0.46f, 0.50f}};
-    static const Rgb hats[] = {{0.94f, 0.92f, 0.86f}, {0.86f, 0.24f, 0.22f}, {0.92f, 0.74f, 0.30f}, {0.40f, 0.26f, 0.20f}, {0.92f, 0.88f, 0.84f}, {0.88f, 0.44f, 0.22f}};
+    static const Rgb coats[] = {{0.78f, 0.18f, 0.18f}, {0.22f, 0.34f, 0.62f}, {0.36f, 0.48f, 0.34f},
+                                {0.80f, 0.60f, 0.36f}, {0.52f, 0.28f, 0.52f}, {0.26f, 0.46f, 0.50f}};
+    static const Rgb hats[] = {{0.94f, 0.92f, 0.86f}, {0.86f, 0.24f, 0.22f}, {0.92f, 0.74f, 0.30f},
+                               {0.40f, 0.26f, 0.20f}, {0.92f, 0.88f, 0.84f}, {0.88f, 0.44f, 0.22f}};
     for (auto& q : people_) {
         const bool stopped = q.pause > 0.0f;
         if (stopped) {
@@ -402,18 +421,22 @@ bool ChristmasMarketScene::render(rgb_matrix::FrameCanvas* canvas)
         // Warm light from the stalls and the tree, cooler towards the viewer.
         const float warm = 0.72f + 0.20f * std::exp(-std::pow((q.x - 20) / 22, 2.0f)) + 0.20f * std::exp(-std::pow((q.x - 107) / 22, 2.0f));
         auto tone = [&](Rgb c, float f = 1.0f) { return tinted(scale(c, f * warm), {1.0f, 0.86f, 0.74f}); };
-        const Rgb coat = tone(coats[q.look]), dark = tone(coats[q.look], 0.58f), hat = tone(hats[q.look]), skin = tone({0.96f, 0.72f, 0.56f});
+        const Rgb coat = tone(coats[q.look]), dark = tone(coats[q.look], 0.58f), hat = tone(hats[q.look]),
+                  skin = tone({0.96f, 0.72f, 0.56f});
         cv_.ellipse(q.x, ground + 0.4f, 5.0f * z, 1.1f * z, 0, {0.03f, 0.03f, 0.06f}, 0.45f);
         const float bob = stopped ? 0.0f : 0.35f * std::fabs(std::sin(q.phase * kTau)) * z;
         const float hip = ground - 5.6f * z - bob, neck = hip - 6.4f * z;
         for (int leg = 0; leg < 2; ++leg) {  // boots under a long coat
             const float a = stopped ? (leg ? 0.10f : -0.10f) : 0.42f * std::sin(kTau * (q.phase + 0.5f * leg));
-            const float fx = q.x + facing * std::sin(a) * 6.0f * z, lift = stopped ? 0.0f : std::max(0.0f, std::cos(kTau * (q.phase + 0.5f * leg))) * 0.9f * z;
+            const float fx = q.x + facing * std::sin(a) * 6.0f * z,
+                        lift = stopped ? 0.0f : std::max(0.0f, std::cos(kTau * (q.phase + 0.5f * leg))) * 0.9f * z;
             cv_.capsule(q.x, hip, 1.1f * z, fx, ground - 0.9f * z - lift, 0.9f * z, tone({0.24f, 0.20f, 0.24f}, leg ? 1.0f : 0.7f));
-            cv_.capsule(fx, ground - 0.7f * z - lift, 0.7f * z, fx + facing * 1.1f * z, ground - 0.6f * z - lift, 0.6f * z, tone({0.34f, 0.22f, 0.16f}, leg ? 1.0f : 0.7f));
+            cv_.capsule(fx, ground - 0.7f * z - lift, 0.7f * z, fx + facing * 1.1f * z, ground - 0.6f * z - lift, 0.6f * z,
+                        tone({0.34f, 0.22f, 0.16f}, leg ? 1.0f : 0.7f));
         }
         cv_.capsule(q.x, neck + 1.0f * z, 1.7f * z, q.x, hip + 1.4f * z, 2.5f * z, dark);  // coat, lit from the stalls' side
-        cv_.capsule(q.x + 0.5f * z * (q.x < 64 ? -1 : 1), neck + 1.0f * z, 1.3f * z, q.x + 0.5f * z * (q.x < 64 ? -1 : 1), hip + 1.0f * z, 1.8f * z, coat);
+        cv_.capsule(q.x + 0.5f * z * (q.x < 64 ? -1 : 1), neck + 1.0f * z, 1.3f * z, q.x + 0.5f * z * (q.x < 64 ? -1 : 1), hip + 1.0f * z,
+                    1.8f * z, coat);
         const float swing = stopped ? 0.9f : 0.5f * std::sin(kTau * (q.phase + 0.5f));
         const Point hand{q.x + facing * std::sin(swing) * 4.6f * z, neck + (stopped ? 3.4f : 1.6f + 4.2f * std::cos(swing)) * z};
         cv_.capsule(q.x, neck + 1.6f * z, 0.9f * z, hand.x, hand.y, 0.8f * z, scale(coat, 0.85f));
@@ -475,10 +498,14 @@ struct SleighHouse {
     int x0, x1, base, tall;
     Rgb wall;
 };
-constexpr SleighHouse kHouses[] = {{2, 18, 90, 9, {0.70f, 0.46f, 0.34f}},   {22, 36, 85, 8, {0.66f, 0.60f, 0.52f}},  {40, 53, 89, 8, {0.58f, 0.40f, 0.32f}},
-                                   {77, 91, 86, 8, {0.70f, 0.58f, 0.42f}}, {95, 108, 91, 9, {0.62f, 0.38f, 0.32f}}, {112, 127, 87, 9, {0.60f, 0.56f, 0.54f}}};
+constexpr SleighHouse kHouses[] = {{2, 18, 90, 9, {0.70f, 0.46f, 0.34f}},   {22, 36, 85, 8, {0.66f, 0.60f, 0.52f}},
+                                   {40, 53, 89, 8, {0.58f, 0.40f, 0.32f}},  {77, 91, 86, 8, {0.70f, 0.58f, 0.42f}},
+                                   {95, 108, 91, 9, {0.62f, 0.38f, 0.32f}}, {112, 127, 87, 9, {0.60f, 0.56f, 0.54f}}};
 constexpr int kLit[] = {0, 2, 3, 4};  // houses with a fire going
-float rise(float x) { return 106.0f - 6.0f * std::sin(x / 128 * 2.6f + 0.3f); }
+float rise(float x)
+{
+    return 106.0f - 6.0f * std::sin(x / 128 * 2.6f + 0.3f);
+}
 }  // namespace
 
 void ChristmasSleighScene::build_backdrop()
@@ -502,7 +529,8 @@ void ChristmasSleighScene::build_backdrop()
     p.depth = 0.55f;
     p.fill = {0.15f, 0.16f, 0.21f};
     for (int x = 0; x < 128; ++x) {
-        const float ridge = 58 - 17 * hill(static_cast<float>(x), 0.6f) - 4 * soft_noise(x * 0.16f, 1, 5) - 2.5f * soft_noise(x * 0.4f, 2, 5);
+        const float ridge =
+            58 - 17 * hill(static_cast<float>(x), 0.6f) - 4 * soft_noise(x * 0.16f, 1, 5) - 2.5f * soft_noise(x * 0.4f, 2, 5);
         const float next = 58 - 17 * hill(x + 1.0f, 0.6f) - 4 * soft_noise((x + 1) * 0.16f, 1, 5);
         for (int y = static_cast<int>(ridge); y < 86; ++y) {
             const float rock = soft_noise(x * 0.22f + y * 0.16f, y * 0.10f - x * 0.06f, 7);
@@ -551,7 +579,8 @@ void ChristmasSleighScene::build_backdrop()
         p.wall(h.x0, eave, h.x1, h.base, h.wall, i % 2 ? Texture::Plaster : Texture::Planks, i);
         p.roof(eave - 8, h.x0 + 4, h.x1 - 4, eave, h.x0 - 2, h.x1 + 2, {0.42f, 0.28f, 0.26f}, false, i + 3);
         p.snow_ledge(h.x0 - 2, h.x1 + 2, eave, true);
-        for (int x : {h.x0 + 2, h.x1 - 5}) p.window(x, eave + 3, 4, 3, {0.50f, 0.36f, 0.28f}, hash01(i * 5 + x) < 0.5f ? kWarm : kPale, 1.0f);
+        for (int x : {h.x0 + 2, h.x1 - 5})
+            p.window(x, eave + 3, 4, 3, {0.50f, 0.36f, 0.28f}, hash01(i * 5 + x) < 0.5f ? kWarm : kPale, 1.0f);
         p.box(cx, h.base - 5, cx + 1, h.base, {0.44f, 0.20f, 0.16f});
         p.shine(static_cast<float>(cx), h.base + 2.0f, 13, 6, kWarm, 0.85f);
     }
@@ -564,7 +593,9 @@ void ChristmasSleighScene::build_backdrop()
         const float top = rise(x + 0.5f);
         for (int y = static_cast<int>(top); y < 128; ++y) {
             const float v = (y - top) / 26, drift = soft_noise(x * 0.045f + y * 0.03f, y * 0.17f, 14);
-            p.dot(x, y, scale(mix({0.92f, 0.95f, 1.0f}, {0.56f, 0.63f, 0.92f}, 0.15f + 0.45f * v + 0.45f * smoothstep(0.45f, 0.75f, drift)), y == static_cast<int>(top) ? 1.15f : 0.97f + 0.05f * grain(x, y)));
+            p.dot(x, y,
+                  scale(mix({0.92f, 0.95f, 1.0f}, {0.56f, 0.63f, 0.92f}, 0.15f + 0.45f * v + 0.45f * smoothstep(0.45f, 0.75f, drift)),
+                        y == static_cast<int>(top) ? 1.15f : 0.97f + 0.05f * grain(x, y)));
         }
     }
     for (int i = 0; i < 26; ++i) {  // footprints lead down to the village
@@ -614,8 +645,8 @@ bool ChristmasSleighScene::render(rgb_matrix::FrameCanvas* canvas)
     }
     for (auto& q : smoke_) {
         q.life += rdt;
-        cv_.puff(q.x + (L.wind * 2.5f + 0.5f) * q.life + 0.8f * std::sin(q.life * 1.3f + q.r * 6), q.y - 3.4f * q.life, 1.3f + 0.8f * q.life, {0.52f, 0.50f, 0.66f},
-                 0.50f * std::min(1.0f, q.life * 2) * std::max(0.0f, 1.0f - q.life / 5.0f));
+        cv_.puff(q.x + (L.wind * 2.5f + 0.5f) * q.life + 0.8f * std::sin(q.life * 1.3f + q.r * 6), q.y - 3.4f * q.life,
+                 1.3f + 0.8f * q.life, {0.52f, 0.50f, 0.66f}, 0.50f * std::min(1.0f, q.life * 2) * std::max(0.0f, 1.0f - q.life / 5.0f));
     }
     std::erase_if(smoke_, [](const Puff& q) { return q.life > 5.0f; });
     // Someone walks past a window now and then.

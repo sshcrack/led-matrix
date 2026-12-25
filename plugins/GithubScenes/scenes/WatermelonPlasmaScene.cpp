@@ -84,7 +84,7 @@ string Scenes::WatermelonPlasmaScene::get_name() const {
 
 Scenes::SceneDescriptor Scenes::WatermelonPlasmaScene::get_descriptor() const {
     auto d = Scene::get_descriptor();
-    d.automatic_eligible = true;
+    d.automatic_eligible = false;
     d.family = "plasma";
     d.tags = {"ambient", "generative", "plasma", "flow", "vivid"};
     d.intensity = 0.58f;

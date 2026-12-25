@@ -108,8 +108,11 @@ void MurmurationScene::build_backdrop()
     const float clear = (1.0f - L.overcast) * (1.0f - 0.8f * L.fog);
     for (int y = 4; y < 84; ++y)
         for (int x = 0; x < 128; ++x) {
-            auto bank = [&](float at) { return 0.62f * soft_noise(x * 0.022f + at * 0.03f, at * 0.12f, 5) + 0.38f * soft_noise(x * 0.075f, at * 0.32f, 6); };
-            const float here = bank(static_cast<float>(y)), cloud = smoothstep(0.50f, 0.66f, here) * (0.30f + 0.70f * smoothstep(4, 44, static_cast<float>(y)));
+            auto bank = [&](float at) {
+                return 0.62f * soft_noise(x * 0.022f + at * 0.03f, at * 0.12f, 5) + 0.38f * soft_noise(x * 0.075f, at * 0.32f, 6);
+            };
+            const float here = bank(static_cast<float>(y)),
+                        cloud = smoothstep(0.50f, 0.66f, here) * (0.30f + 0.70f * smoothstep(4, 44, static_cast<float>(y)));
             if (cloud <= 0.01f)
                 continue;
             const float d = std::hypot(x - sun.x, (y - sun.y) * 1.3f), near_sun = std::exp(-d * d / 2600.0f);
@@ -126,13 +129,15 @@ void MurmurationScene::build_backdrop()
         p.depth = layer ? 0.80f : 1.0f;
         for (int x = 0; x < 128; ++x) {
             const int top = static_cast<int>(ShoreY - (layer ? 3 : 6) - (layer ? 8 : 13) * hill(x * 0.8f + 30 * layer, 1.7f + layer));
-            for (int y = top; y < shoreRow; ++y) p.dot(x, y, scale(p.snowy(p.grass({0.30f, 0.36f, 0.34f}), 0.7f), y == top ? 1.12f : 0.95f));
+            for (int y = top; y < shoreRow; ++y)
+                p.dot(x, y, scale(p.snowy(p.grass({0.30f, 0.36f, 0.34f}), 0.7f), y == top ? 1.12f : 0.95f));
         }
     }
     p.mist(84, 98, 0.42f + 0.3f * L.fog, 4);
     p.depth = 0.42f;
     for (int x = 0; x < 128; ++x)
-        for (int y = static_cast<int>(ShoreY - 1.5f - 2.0f * hill(x * 2.3f, 4.2f)); y < shoreRow; ++y) p.dot(x, y, p.snowy(p.grass({0.24f, 0.31f, 0.15f}), 0.9f));
+        for (int y = static_cast<int>(ShoreY - 1.5f - 2.0f * hill(x * 2.3f, 4.2f)); y < shoreRow; ++y)
+            p.dot(x, y, p.snowy(p.grass({0.24f, 0.31f, 0.15f}), 0.9f));
     for (int i = 0; i < 21; ++i) {
         const uint32_t id = 91u + i;
         const float x = i * 6.3f + 4 * hash01(id);
@@ -146,7 +151,9 @@ void MurmurationScene::build_backdrop()
     const float lamp = p.lamps();
     auto cottage = [&](int x, int w) {
         p.box(x, shoreRow - 5, x + w, shoreRow - 1, {0.62f, 0.52f, 0.44f});
-        for (int j = 0; j < 4; ++j) p.box(x - 1 + j, shoreRow - 6 - j, x + w + 1 - j, shoreRow - 6 - j, p.snowy(scale({0.42f, 0.24f, 0.20f}, 1.2f - 0.1f * j), 0.9f));
+        for (int j = 0; j < 4; ++j)
+            p.box(x - 1 + j, shoreRow - 6 - j, x + w + 1 - j, shoreRow - 6 - j,
+                  p.snowy(scale({0.42f, 0.24f, 0.20f}, 1.2f - 0.1f * j), 0.9f));
         for (int i = x + 1; i < x + w; i += 3) p.lamp(i, shoreRow - 3, {1.0f, 0.74f, 0.38f}, std::max(0.25f, lamp));
     };
     cottage(43, 7);
@@ -156,9 +163,11 @@ void MurmurationScene::build_backdrop()
     for (int y = 73; y < shoreRow; ++y) {
         const int half = 3 + (y - 73) / 7;
         for (int x = MillX - half; x <= MillX + half; ++x)
-            p.dot(x, y, scale({0.52f, 0.36f, 0.30f}, Painter::texture(Texture::Brick, x, y, 4) * (1.0f + 0.35f * p.side * (x - MillX) / half)));
+            p.dot(x, y,
+                  scale({0.52f, 0.36f, 0.30f}, Painter::texture(Texture::Brick, x, y, 4) * (1.0f + 0.35f * p.side * (x - MillX) / half)));
     }
-    for (int j = 0; j < 5; ++j) p.box(MillX - 4 + j * 4 / 5, 72 - j, MillX + 4 - j * 4 / 5, 72 - j, p.snowy(scale({0.30f, 0.22f, 0.22f}, 1.0f + 0.1f * j), 0.8f));
+    for (int j = 0; j < 5; ++j)
+        p.box(MillX - 4 + j * 4 / 5, 72 - j, MillX + 4 - j * 4 / 5, 72 - j, p.snowy(scale({0.30f, 0.22f, 0.22f}, 1.0f + 0.1f * j), 0.8f));
     p.box(MillX - 6, 86, MillX + 6, 86, {0.34f, 0.25f, 0.20f});
     for (int y : {80, 91}) p.lamp(MillX, y, {1.0f, 0.74f, 0.38f}, std::max(0.3f, lamp));
     Painter::TreeStyle willow;
@@ -201,7 +210,8 @@ void MurmurationScene::build_backdrop()
         if (i % 3 == 0)
             bg.capsule(x + 0.6f * p.side, 128, 0.25f, x + lean + 0.5f * p.side, 129 - height, 0.22f, scale(rim, 0.75f), 0.75f);
         if (i % 4 == 1)  // a bent leaf
-            bg.capsule(x + lean * 0.6f, 129 - height * 0.6f, 0.4f, x + lean * 0.6f + (c - 0.5f) * 9, 129 - height * 0.72f, 0.25f, scale(reed, tone * 1.15f));
+            bg.capsule(x + lean * 0.6f, 129 - height * 0.6f, 0.4f, x + lean * 0.6f + (c - 0.5f) * 9, 129 - height * 0.72f, 0.25f,
+                       scale(reed, tone * 1.15f));
         if (c > 0.64f) {
             bg.capsule(x + lean * 0.95f, 129 - height * 0.95f, 0.85f, x + lean * 0.82f, 129 - height * 0.79f, 0.85f, scale(head, 0.8f));
             bg.set(static_cast<int>(x + lean * 0.9f + p.side * 0.7f), static_cast<int>(129 - height * 0.90f), mix(head, rim, 0.55f));
@@ -706,7 +716,8 @@ void MurmurationScene::draw_birds()
         for (int y = 2; y < H - 2; ++y) {
             float* out = pass ? &blur_[static_cast<size_t>(y * W)] : &veil_[static_cast<size_t>(y * W)];
             const float* in = &from[static_cast<size_t>(y * W)];
-            for (int x = 2; x < W - 2; ++x) out[x] = (in[x - 2 * step] + in[x + 2 * step]) * 0.12f + (in[x - step] + in[x + step]) * 0.24f + in[x] * 0.28f;
+            for (int x = 2; x < W - 2; ++x)
+                out[x] = (in[x - 2 * step] + in[x + 2 * step]) * 0.12f + (in[x - step] + in[x + step]) * 0.24f + in[x] * 0.28f;
         }
     }
     for (int y = 2; y < H - 2; ++y)
@@ -788,7 +799,9 @@ bool MurmurationScene::render(rgb_matrix::FrameCanvas* canvas)
         for (int i = 0; i < 4; ++i) {
             const float a = turn + i * kPi / 2, c = std::cos(a), n = std::sin(a);
             cv_.capsule(MillX, 71, 0.5f, MillX + c * 15, 71 + n * 15, 0.35f, wood);
-            for (int j = 4; j < 15; ++j) cv_.capsule(MillX + c * j, 71 + n * j, 0.35f, MillX + c * j - n * 2.6f, 71 + n * j + c * 2.6f, 0.35f, cloth, j % 3 ? 0.80f : 0.35f);
+            for (int j = 4; j < 15; ++j)
+                cv_.capsule(MillX + c * j, 71 + n * j, 0.35f, MillX + c * j - n * 2.6f, 71 + n * j + c * 2.6f, 0.35f, cloth,
+                            j % 3 ? 0.80f : 0.35f);
         }
         const float bx = 58, by = 109 + 0.5f * std::sin(t_ * 0.8f), tilt = 0.4f * std::sin(t_ * 0.8f + 1.0f);
         const Rgb hull = subject({0.40f, 0.20f, 0.14f}), edge = mix(subject({0.72f, 0.46f, 0.30f}), from_env(L.sun_color), 0.3f);

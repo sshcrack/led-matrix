@@ -24,9 +24,15 @@ inline Rgb mix(Rgb a, Rgb b, float t)
     t = std::clamp(t, 0.0f, 1.0f);
     return {a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t};
 }
-inline Rgb scale(Rgb a, float s) { return {a.r * s, a.g * s, a.b * s}; }
+inline Rgb scale(Rgb a, float s)
+{
+    return {a.r * s, a.g * s, a.b * s};
+}
 
-inline float fract(float x) { return x - std::floor(x); }
+inline float fract(float x)
+{
+    return x - std::floor(x);
+}
 inline float smoothstep(float a, float b, float x)
 {
     const float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f);
@@ -181,16 +187,21 @@ public:
 template <typename F>
 void conifer_shape(float x, float base, float height, uint32_t seed, float side, F&& paint)
 {
-    auto noise = [seed](int a, int b) { return hash01(static_cast<uint32_t>(a + 4096) * 73856093U ^ static_cast<uint32_t>(b + 4096) * 19349663U ^ seed * 83492791U); };
+    auto noise = [seed](int a, int b) {
+        return hash01(static_cast<uint32_t>(a + 4096) * 73856093U ^ static_cast<uint32_t>(b + 4096) * 19349663U ^ seed * 83492791U);
+    };
     const int top = static_cast<int>(std::floor(base - height)), foot = static_cast<int>(std::floor(base - 0.07f * height));
     const float tier = std::max(2.5f, height * 0.17f);
     for (int y = top; y <= foot; ++y) {
         const float t = (y - top) / std::max(1.0f, height), in_tier = fract((y - top) / tier);
         const float half = height * 0.27f * (0.06f + t) * (0.62f + 0.46f * in_tier), ragged = std::min(1.2f, height * 0.08f);
-        const int l = static_cast<int>(std::lround(x - half - noise(y, 1) * ragged)), r = static_cast<int>(std::lround(x + half + noise(y, 2) * ragged));
+        const int l = static_cast<int>(std::lround(x - half - noise(y, 1) * ragged)),
+                  r = static_cast<int>(std::lround(x + half + noise(y, 2) * ragged));
         for (int px = l; px <= r; ++px) {
             const float u = (px + 0.5f - x) / std::max(0.6f, half);
-            const float f = (0.86f + 0.36f * side * u + 0.30f * (noise(px, y) - 0.5f)) * (in_tier > 0.72f ? 0.72f : in_tier < 0.25f ? 1.18f : 1.0f);
+            const float f = (0.86f + 0.36f * side * u + 0.30f * (noise(px, y) - 0.5f)) * (in_tier > 0.72f   ? 0.72f
+                                                                                          : in_tier < 0.25f ? 1.18f
+                                                                                                            : 1.0f);
             paint(px, y, std::max(0.4f, f), in_tier);
         }
     }
@@ -199,7 +210,8 @@ void conifer_shape(float x, float base, float height, uint32_t seed, float side,
 // Rolling hill silhouette height (0..1) from layered sines.
 inline float hill(float x, float seed)
 {
-    return 0.5f + 0.28f * std::sin(x * 0.045f + seed) + 0.17f * std::sin(x * 0.11f + seed * 2.3f) + 0.05f * std::sin(x * 0.27f + seed * 4.1f);
+    return 0.5f + 0.28f * std::sin(x * 0.045f + seed) + 0.17f * std::sin(x * 0.11f + seed * 2.3f) +
+           0.05f * std::sin(x * 0.27f + seed * 4.1f);
 }
 inline void hills(Canvas& cv, float scroll, float base_y, float amp, float seed, Rgb col)
 {

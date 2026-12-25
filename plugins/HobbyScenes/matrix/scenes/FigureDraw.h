@@ -137,7 +137,8 @@ inline FigureOut figure(Canvas& cv, float x, float ground, float s, float facing
 // Pine tree (stacked tiers, lit from the right) standing on (x, base).
 inline void pine(Canvas& cv, float x, float base, float height, Rgb col, float alpha = 1.0f)
 {
-    conifer_shape(x, base, height * 1.05f, static_cast<uint32_t>(height * 53.0f), 1.0f, [&](int px, int y, float f, float) { cv.blend(px, y, scale(col, f), alpha); });
+    conifer_shape(x, base, height * 1.05f, static_cast<uint32_t>(height * 53.0f), 1.0f,
+                  [&](int px, int y, float f, float) { cv.blend(px, y, scale(col, f), alpha); });
     cv.capsule(x, base - height * 0.1f, 0.5f, x, base + 1.0f, 0.5f, mix(col, {0.1f, 0.05f, 0.02f}, 0.5f), alpha);
 }
 

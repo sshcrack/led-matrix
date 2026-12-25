@@ -61,7 +61,8 @@ void AudioCampfireScene::paint_camp()
     for (int y = 0; y < 80; ++y)  // a little more blue than the plain night
         for (int x = 0; x < 128; ++x) {
             const float milky = std::exp(-std::pow((y - 30 + (x - 64) * 0.35f) / 15.0f, 2.0f)) * soft_noise(x * 0.09f, y * 0.12f, 4);
-            bg.add(x, y, mix({0.16f, 0.17f, 0.36f}, {0.42f, 0.32f, 0.44f}, y / 80.0f), (0.16f + 0.30f * (y / 80.0f) + 0.42f * milky * (1 - L.clouds)) * (1.0f - 0.6f * L.overcast));
+            bg.add(x, y, mix({0.16f, 0.17f, 0.36f}, {0.42f, 0.32f, 0.44f}, y / 80.0f),
+                   (0.16f + 0.30f * (y / 80.0f) + 0.42f * milky * (1 - L.clouds)) * (1.0f - 0.6f * L.overcast));
         }
     Environment::paint_moon(s, L, {92, 18}, 5.0f);
     Painter far_off(bg, L);
@@ -69,21 +70,30 @@ void AudioCampfireScene::paint_camp()
     for (int layer = 0; layer < 2; ++layer) {
         far_off.depth = layer ? 0.55f : 0.85f;
         for (int x = 0; x < 128; ++x) {
-            const float peak = layer ? 63 - 15 * hill(x * 1.2f, 2.1f) : 55 - 26 * std::max(0.0f, 1 - std::fabs(x - 58.0f) / 34.0f) - 9 * hill(x * 2.4f, 0.8f);
-            const float next = layer ? 63 - 15 * hill((x + 1) * 1.2f, 2.1f) : 55 - 26 * std::max(0.0f, 1 - std::fabs(x - 57.0f) / 34.0f) - 9 * hill((x + 1) * 2.4f, 0.8f);
+            const float peak = layer ? 63 - 15 * hill(x * 1.2f, 2.1f)
+                                     : 55 - 26 * std::max(0.0f, 1 - std::fabs(x - 58.0f) / 34.0f) - 9 * hill(x * 2.4f, 0.8f);
+            const float next = layer ? 63 - 15 * hill((x + 1) * 1.2f, 2.1f)
+                                     : 55 - 26 * std::max(0.0f, 1 - std::fabs(x - 57.0f) / 34.0f) - 9 * hill((x + 1) * 2.4f, 0.8f);
             for (int y = static_cast<int>(peak); y < 80; ++y) {
-                const float facet = 0.80f + 0.35f * soft_noise(x * 0.22f + y * 0.12f, y * 0.10f, 9) + 0.25f * std::clamp(next - peak, -1.0f, 1.0f);
+                const float facet =
+                    0.80f + 0.35f * soft_noise(x * 0.22f + y * 0.12f, y * 0.10f, 9) + 0.25f * std::clamp(next - peak, -1.0f, 1.0f);
                 const float cap = layer ? 0.0f : std::clamp((peak + 7 + 6 * soft_noise(x * 0.35f, 1, 3) - y) / 2.0f, 0.0f, 1.0f);
-                far_off.dot(x, y, scale(mix(layer ? Rgb{0.32f, 0.42f, 0.44f} : Rgb{0.52f, 0.52f, 0.64f}, {1.2f, 1.25f, 1.4f}, std::max(cap, L.snow_cover * 0.6f)), facet));
+                far_off.dot(x, y,
+                            scale(mix(layer ? Rgb{0.32f, 0.42f, 0.44f} : Rgb{0.52f, 0.52f, 0.64f}, {1.2f, 1.25f, 1.4f},
+                                      std::max(cap, L.snow_cover * 0.6f)),
+                                  facet));
             }
         }
     }
     far_off.depth = 0.35f;
-    for (int i = 0; i < 34; ++i) far_off.conifer(i * 4.0f + 2 * hash01(i + 60u), 80, 7 + 9 * hash01(i + 5u) + 0.10f * std::abs(i * 4 - 64), i + 5u, {0.20f, 0.36f, 0.32f});
+    for (int i = 0; i < 34; ++i)
+        far_off.conifer(i * 4.0f + 2 * hash01(i + 60u), 80, 7 + 9 * hash01(i + 5u) + 0.10f * std::abs(i * 4 - 64), i + 5u,
+                        {0.20f, 0.36f, 0.32f});
     // The lake mirrors what stands behind it.
     for (int y = 80; y < 92; ++y)
         for (int x = 0; x < 128; ++x) {
-            const float* m = bg.at(std::clamp(x + static_cast<int>(2 * grain(0, y, 5)) - 1, 0, 127), std::max(0, 79 - static_cast<int>((y - 80) * 3.4f)));
+            const float* m = bg.at(std::clamp(x + static_cast<int>(2 * grain(0, y, 5)) - 1, 0, 127),
+                                   std::max(0, 79 - static_cast<int>((y - 80) * 3.4f)));
             const float ripple = soft_noise(x * 0.12f, y * 1.1f, 6) > 0.64f ? 0.10f : 0.0f;
             bg.set(x, y, {m[0] * 0.75f + 0.02f + ripple * 0.6f, m[1] * 0.78f + 0.03f + ripple * 0.7f, m[2] * 0.85f + 0.05f + ripple});
         }
@@ -93,7 +103,9 @@ void AudioCampfireScene::paint_camp()
     // --- the clearing in plain colours; light is added below ---
     const auto day = studio(L);
     Painter p(bg, day);
-    auto shore = [](float x) { return 90.0f + 1.6f * std::sin(x * 0.10f + 1.0f) - 5.0f * Painting::smoothstep(34, 0, x) - 5.0f * Painting::smoothstep(92, 128, x); };
+    auto shore = [](float x) {
+        return 90.0f + 1.6f * std::sin(x * 0.10f + 1.0f) - 5.0f * Painting::smoothstep(34, 0, x) - 5.0f * Painting::smoothstep(92, 128, x);
+    };
     p.meadow(shore, {0.42f, 0.50f, 0.26f}, {0.34f, 0.38f, 0.20f}, 12, 0.0f);
     for (int y = 92; y < 128; ++y)  // trodden earth round the fire
         for (int x = 0; x < 128; ++x) {
@@ -202,7 +214,8 @@ void AudioCampfireScene::paint_camp()
         }
     }
     bg.ellipse(64, 107.5f, 13, 3, 0, {0.16f, 0.10f, 0.08f});
-    for (const auto& [x0, y0, x1, y1] : {std::array{53.0f, 108.5f, 72.0f, 103.0f}, {75.0f, 108.5f, 56.0f, 103.0f}, {58.0f, 110.0f, 70.0f, 109.0f}}) {
+    for (const auto& [x0, y0, x1, y1] :
+         {std::array{53.0f, 108.5f, 72.0f, 103.0f}, {75.0f, 108.5f, 56.0f, 103.0f}, {58.0f, 110.0f, 70.0f, 109.0f}}) {
         bg.capsule(x0, y0, 1.7f, x1, y1, 1.4f, {0.34f, 0.20f, 0.13f});
         bg.capsule(x0, y0 - 0.8f, 0.5f, x1, y1 - 0.8f, 0.4f, {0.62f, 0.38f, 0.22f}, 0.8f);
     }
@@ -226,7 +239,8 @@ void AudioCampfireScene::paint_camp()
                 moonlit_[i] = RGB{c[0], c[1], c[2]} * 255.0f;
                 // The fire lies on the lake as a shimmer.
                 if (y >= 82 && std::fabs(x - 64.0f) < 13.0f)
-                    firelit_[i] = RGB{255, 130, 40} * (0.42f * (1 - std::fabs(x - 64.0f) / 13.0f) * (soft_noise(x * 0.25f, y * 1.3f, 8) > 0.42f ? 1.0f : 0.25f));
+                    firelit_[i] = RGB{255, 130, 40} * (0.42f * (1 - std::fabs(x - 64.0f) / 13.0f) *
+                                                       (soft_noise(x * 0.25f, y * 1.3f, 8) > 0.42f ? 1.0f : 0.25f));
                 continue;
             }
             moonlit_[i] = RGB{c[0] * 0.15f, c[1] * 0.19f, c[2] * 0.33f} * (255.0f * moon * damp);
@@ -246,7 +260,8 @@ void AudioCampfireScene::paint_camp()
                 continue;
             const float d = std::hypot(x - 28.0f, y - 91.0f);
             const bool inside = c[0] < 0.2f;
-            moonlit_[i] = moonlit_[i] + (inside ? RGB{255, 176, 82} * (0.95f * std::exp(-d / 11.0f)) : RGB{c[0] * 1.0f, c[1] * 0.72f, c[2] * 0.4f} * (150.0f * std::exp(-d / 17.0f)));
+            moonlit_[i] = moonlit_[i] + (inside ? RGB{255, 176, 82} * (0.95f * std::exp(-d / 11.0f))
+                                                : RGB{c[0] * 1.0f, c[1] * 0.72f, c[2] * 0.4f} * (150.0f * std::exp(-d / 17.0f)));
         }
 }
 
@@ -329,13 +344,15 @@ bool AudioCampfireScene::render(rgb_matrix::FrameCanvas* canvas)
 
     // --- the camp in moonlight plus the light of the flames ----------------
     const float grey = std::clamp(L.overcast * 0.9f + L.fog * 0.6f, 0.0f, 1.0f);
-    const float light = std::min(1.45f, 0.42f + 0.95f * glow_ + 0.10f * beat_.v + 0.25f * drop_.v) * (1.0f + 0.05f * std::sin(time_ * 9.0f) * std::sin(time_ * 5.3f));
+    const float light = std::min(1.45f, 0.42f + 0.95f * glow_ + 0.10f * beat_.v + 0.25f * drop_.v) *
+                        (1.0f + 0.05f * std::sin(time_ * 9.0f) * std::sin(time_ * 5.3f));
     for (size_t i = 0; i < buf_.px.size(); ++i) buf_.px[i] = moonlit_[i] + firelit_[i] * light;
     const float treble = spectrum_.band(0.65f, 1.0f);
     const float starsVisible = std::clamp(1.0f - L.clouds * 0.7f - grey * 1.2f, 0.0f, 1.0f);
     for (int i = 0; starsVisible > 0.02f && i < 90; ++i) {
         const int sx = static_cast<int>(hash(i * 3 + 7) * W), sy = static_cast<int>(hash(i * 19 + 1) * 46);
-        if (firelit_[static_cast<size_t>(sy * W + sx)].r > 0.0f || AudioKit::len(sx - 92.0f, sy - 18.0f) < 8.0f || sy > 26 + std::abs(sx - 58) * 0.7f)
+        if (firelit_[static_cast<size_t>(sy * W + sx)].r > 0.0f || AudioKit::len(sx - 92.0f, sy - 18.0f) < 8.0f ||
+            sy > 26 + std::abs(sx - 58) * 0.7f)
             continue;  // behind a tree, the moon or a peak
         const float tw = 0.35f + 0.65f * std::fabs(std::sin(time_ * (0.5f + hash(i) * 1.8f) + i));
         buf_.add(sx, sy, RGB{170, 170, 205} * (tw * (0.35f + 0.5f * hash(i * 31) + treble * 0.6f) * starsVisible));

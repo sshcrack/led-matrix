@@ -226,7 +226,8 @@ std::vector<std::string> MusicDirectorScene::preferred(MusicalState state) const
     // style) decides. Featured visualizers come first in every state.
     switch (state) {
         case MusicalState::Calm:
-            return {"audio_pond", "audio_reef", "audio_planet", "audio_lighthouse", "audio_campfire", "shader:music_celestial_bloom",
+            return {"audio_pond",        "audio_reef",     "audio_planet",
+                    "audio_lighthouse",  "audio_campfire", "shader:music_celestial_bloom",
                     "audio_rain_window", "audio_spectrum"};
         case MusicalState::Build:
             return {"audio_ridgeline", "audio_skyline", "audio_lighthouse", "audio_spectrum", "shader:music_neon_orbit",
@@ -236,14 +237,8 @@ std::vector<std::string> MusicDirectorScene::preferred(MusicalState state) const
                     "shader:music_neon_orbit", "audio_campfire"};
         case MusicalState::Groove:
         default:
-            return {"audio_skyline",
-                    "audio_ridgeline",
-                    "audio_reef",
-                    "audio_planet",
-                    "audio_spectrum",
-                    "audio_campfire",
-                    "audio_cassette",
-                    "shader:music_neon_orbit"};
+            return {"audio_skyline",  "audio_ridgeline", "audio_reef",     "audio_planet",
+                    "audio_spectrum", "audio_campfire",  "audio_cassette", "shader:music_neon_orbit"};
     }
 }
 

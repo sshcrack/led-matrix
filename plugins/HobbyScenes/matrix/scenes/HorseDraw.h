@@ -65,7 +65,7 @@ inline Point walk_hoof(float phase)
 
 struct HorseCoat {
     Rgb body{0.45f, 0.26f, 0.14f}, mane{0.10f, 0.07f, 0.06f};
-    Rgb legs = body;             // below the knee (black on a bay)
+    Rgb legs = body;  // below the knee (black on a bay)
     Rgb hoof{0.14f, 0.11f, 0.10f};
     Rgb light{1.0f, 0.95f, 0.85f};  // colour of the light along the back
     float shine = 0.25f;            // how strong that light is
@@ -88,7 +88,9 @@ inline void fill_outline(Canvas& cv, std::span<const Point> points, const HorseC
         const int j = i / steps;
         const float t = static_cast<float>(i % steps) / steps, t2 = t * t, t3 = t2 * t;
         const Point a = points[(j + n - 1) % n], b = points[j], c = points[(j + 1) % n], d = points[(j + 2) % n];
-        auto spline = [&](float p, float q, float r, float u) { return 0.5f * (2 * q + (r - p) * t + (2 * p - 5 * q + 4 * r - u) * t2 + (3 * q - p - 3 * r + u) * t3); };
+        auto spline = [&](float p, float q, float r, float u) {
+            return 0.5f * (2 * q + (r - p) * t + (2 * p - 5 * q + 4 * r - u) * t2 + (3 * q - p - 3 * r + u) * t3);
+        };
         line[i] = {spline(a.x, b.x, c.x, d.x), spline(a.y, b.y, c.y, d.y)};
         x0 = std::min(x0, line[i].x);
         x1 = std::max(x1, line[i].x);
@@ -184,8 +186,10 @@ inline void horse(Canvas& cv, float x, float y, float s, float flip, float phase
         const float along = (upper * upper - lower * lower + d * d) / (2 * d);
         const float bend = std::sqrt(std::max(0.0f, upper * upper - along * along));
         const float dir = front ? 1.0f : -1.0f;
-        const Point knee{joint.x + dx / distance * along + dir * dy / distance * bend, joint.y + dy / distance * along - dir * dx / distance * bend};
-        const Rgb thigh = scale(coat.body, tone * (1.0f - 0.10f * coat.contrast)), shin = scale(coat.legs, tone * (1.0f - 0.14f * coat.contrast));
+        const Point knee{joint.x + dx / distance * along + dir * dy / distance * bend,
+                         joint.y + dy / distance * along - dir * dx / distance * bend};
+        const Rgb thigh = scale(coat.body, tone * (1.0f - 0.10f * coat.contrast)),
+                  shin = scale(coat.legs, tone * (1.0f - 0.14f * coat.contrast));
         if (gallop) {
             line(hip, front ? 3.0f : 4.3f, between(hip, knee, 0.6f), front ? 2.1f : 2.9f, thigh);
             line(between(hip, knee, 0.6f), front ? 2.1f : 2.9f, knee, front ? 1.3f : 1.5f, thigh);
@@ -204,18 +208,22 @@ inline void horse(Canvas& cv, float x, float y, float s, float flip, float phase
     leg(1);
 
     // Tail: carried high in the gallop, a lazy swish otherwise.
-    const float swish = std::sin(phase * tau * (gallop ? 2 : 1) - 0.8f + coat.clock * 1.3f) * (gallop ? 1.0f : 0.5f + 0.5f * std::sin(coat.clock * 0.37f));
+    const float swish =
+        std::sin(phase * tau * (gallop ? 2 : 1) - 0.8f + coat.clock * 1.3f) * (gallop ? 1.0f : 0.5f + 0.5f * std::sin(coat.clock * 0.37f));
     for (int i = 0; i < 3; ++i) {
         const float spread = (i - 1) * (gallop ? 1.5f : 0.7f);
-        const Point root = torso(-12.6f, -3.2f), mid = gallop ? torso(-18.5f, -4.6f + spread * 0.7f + swish) : torso(-15.2f, 2.0f + spread * 0.4f);
-        const Point end = gallop ? torso(-25.5f + 1.2f * i, -1.0f + spread * 1.6f + swish * 2.0f) : torso(-15.2f + swish * 1.4f + spread * 0.7f, 9.5f - i);
+        const Point root = torso(-12.6f, -3.2f),
+                    mid = gallop ? torso(-18.5f, -4.6f + spread * 0.7f + swish) : torso(-15.2f, 2.0f + spread * 0.4f);
+        const Point end = gallop ? torso(-25.5f + 1.2f * i, -1.0f + spread * 1.6f + swish * 2.0f)
+                                 : torso(-15.2f + swish * 1.4f + spread * 0.7f, 9.5f - i);
         line(root, 1.2f, mid, 1.5f, scale(coat.mane, 1.0f + 0.25f * (1 - i) * coat.contrast));
         line(mid, 1.5f, end, 0.45f, scale(coat.mane, 1.0f + 0.25f * (1 - i) * coat.contrast));
     }
 
     // Body from the withers along the back, round the rump and under the belly.
-    static constexpr Point body[] = {{6.2f, -5.5f}, {1.0f, -4.2f}, {-4.5f, -4.7f}, {-9.0f, -5.2f}, {-12.6f, -3.2f}, {-13.3f, 0.6f}, {-11.0f, 4.0f},
-                                     {-6.0f, 3.1f}, {0.0f, 4.7f},  {6.0f, 5.1f},   {10.6f, 3.6f},  {12.6f, 0.0f},   {11.0f, -3.6f}};
+    static constexpr Point body[] = {{6.2f, -5.5f},  {1.0f, -4.2f},  {-4.5f, -4.7f}, {-9.0f, -5.2f}, {-12.6f, -3.2f},
+                                     {-13.3f, 0.6f}, {-11.0f, 4.0f}, {-6.0f, 3.1f},  {0.0f, 4.7f},   {6.0f, 5.1f},
+                                     {10.6f, 3.6f},  {12.6f, 0.0f},  {11.0f, -3.6f}};
     std::array<Point, std::size(body)> outline;
     const float deep = gallop ? 1.10f : 1.0f;  // the chest works
     for (size_t i = 0; i < outline.size(); ++i) outline[i] = screen(torso(body[i].x * (gallop ? 0.95f : 1.0f), body[i].y * deep));
@@ -225,8 +233,10 @@ inline void horse(Canvas& cv, float x, float y, float s, float flip, float phase
     const float nod = gallop ? 2.0f * std::cos(tau * (phase - 0.55f)) : walk ? 0.7f * std::cos(tau * (phase - 0.25f) * 2) : 0;
     const float nibble = 0.35f * std::sin(phase * tau * 3 + coat.clock * 4.0f);
     const float down = graze ? 1.0f : walk ? std::clamp(coat.graze, 0.0f, 1.0f) : 0.0f;
-    const Point raised = gait == Gait::Stand ? torso(14.2f, -13.2f) : torso(gallop ? 17.0f + 0.5f * nod : 15.6f, (gallop ? -10.2f : -11.0f) + nod);
-    const Point nose_up = gait == Gait::Stand ? torso(21.0f, -9.2f) : torso(gallop ? 23.9f + 0.5f * nod : 21.6f, (gallop ? -5.6f : -6.4f) + 1.2f * nod);
+    const Point raised =
+        gait == Gait::Stand ? torso(14.2f, -13.2f) : torso(gallop ? 17.0f + 0.5f * nod : 15.6f, (gallop ? -10.2f : -11.0f) + nod);
+    const Point nose_up =
+        gait == Gait::Stand ? torso(21.0f, -9.2f) : torso(gallop ? 23.9f + 0.5f * nod : 21.6f, (gallop ? -5.6f : -6.4f) + 1.2f * nod);
     // On its way to the grass the head swings forward on an arc.
     const float reach = 2.6f * std::sin(down * kPi);
     Point poll = between(raised, {17.0f, -6.6f + nibble}, down), muzzle = between(nose_up, {20.6f, -0.9f + nibble}, down);
@@ -238,25 +248,32 @@ inline void horse(Canvas& cv, float x, float y, float s, float flip, float phase
     const Point nd{(poll.x - base.x) / nl, (poll.y - base.y) / nl}, up{nd.y, -nd.x};
     auto off = [](Point p, Point a, float u, Point b, float v) -> Point { return {p.x + a.x * u + b.x * v, p.y + a.y * u + b.y * v}; };
     const Point crest = off(poll, up, 1.7f, nd, 0.4f), throat = off(poll, up, -2.3f, nd, -1.4f);
-    const Point crestMid = off(between(withers, crest, 0.55f), up, 1.1f, nd, 0), throatMid = off(between(breast, throat, 0.55f), up, 0.5f, nd, 0);
-    const std::array<Point, 7> neck{screen(torso(2.0f, -4.2f)), screen(crestMid), screen(crest), screen(throat), screen(throatMid), screen(breast), screen(torso(7.0f, 2.0f))};
+    const Point crestMid = off(between(withers, crest, 0.55f), up, 1.1f, nd, 0),
+                throatMid = off(between(breast, throat, 0.55f), up, 0.5f, nd, 0);
+    const std::array<Point, 7> neck{
+        screen(torso(2.0f, -4.2f)), screen(crestMid), screen(crest), screen(throat), screen(throatMid), screen(breast),
+        screen(torso(7.0f, 2.0f))};
     fill_outline(cv, outline, coat, 1.0f);
     fill_outline(cv, neck, coat, 1.0f);
     // Mane: locks from the crest, streaming back in the gallop.
     for (int i = 0; i < 7; ++i) {
         const float t = i / 6.0f, wave = std::sin(phase * tau * 2 - 0.4f - t * 1.6f);
-        const Point from = t < 0.45f ? off(between(crest, crestMid, t / 0.45f), up, 0.2f, nd, 0) : off(between(crestMid, withers, (t - 0.45f) / 0.55f), up, 0.2f, nd, 0);
-        const Point to = gallop ? Point{from.x - 5.0f - wave, from.y - 0.4f + 1.4f * wave} : off(from, up, -2.8f - 0.4f * (i % 2), nd, -1.2f);
+        const Point from = t < 0.45f ? off(between(crest, crestMid, t / 0.45f), up, 0.2f, nd, 0)
+                                     : off(between(crestMid, withers, (t - 0.45f) / 0.55f), up, 0.2f, nd, 0);
+        const Point to =
+            gallop ? Point{from.x - 5.0f - wave, from.y - 0.4f + 1.4f * wave} : off(from, up, -2.8f - 0.4f * (i % 2), nd, -1.2f);
         line(from, 1.25f, to, 0.60f, scale(coat.mane, 1.0f + (i % 2 ? 0.14f : 0.0f) * coat.contrast));
     }
     const float hl = std::max(0.1f, std::hypot(muzzle.x - poll.x, muzzle.y - poll.y));
     const Point hd{(muzzle.x - poll.x) / hl, (muzzle.y - poll.y) / hl}, brow{hd.y, -hd.x};
     auto face = [&](float along, float high) { return screen(off(poll, hd, along * hl, brow, high)); };
-    const std::array<Point, 8> head{face(-0.10f, 1.5f), face(0.30f, 1.75f), face(0.75f, 1.15f), face(1.03f, 0.75f), face(1.06f, -0.75f), face(0.80f, -1.10f), face(0.38f, -2.15f), face(0.0f, -1.9f)};
+    const std::array<Point, 8> head{face(-0.10f, 1.5f),  face(0.30f, 1.75f),  face(0.75f, 1.15f),  face(1.03f, 0.75f),
+                                    face(1.06f, -0.75f), face(0.80f, -1.10f), face(0.38f, -2.15f), face(0.0f, -1.9f)};
     // Ears behind the brow, pricked or laid back.
     const Point ear = off(poll, hd, 0.2f, brow, 1.4f);
     for (float side : {0.8f, 0.0f})
-        line({ear.x - side, ear.y}, 0.75f, off({ear.x - side, ear.y}, hd, gallop ? -2.2f : -0.7f, brow, gallop ? 1.0f : 2.3f), 0.25f, scale(coat.body, side > 0 ? 0.7f : 1.05f));
+        line({ear.x - side, ear.y}, 0.75f, off({ear.x - side, ear.y}, hd, gallop ? -2.2f : -0.7f, brow, gallop ? 1.0f : 2.3f), 0.25f,
+             scale(coat.body, side > 0 ? 0.7f : 1.05f));
     fill_outline(cv, head, coat, 1.04f);
     if (coat.contrast > 0.3f) {
         const Point nose = off(poll, hd, hl * 0.98f, brow, -0.1f), eye = screen(off(poll, hd, hl * 0.27f, brow, 0.55f));

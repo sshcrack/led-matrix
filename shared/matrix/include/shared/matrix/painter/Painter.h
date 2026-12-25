@@ -16,7 +16,10 @@
 
 namespace Painting {
 
-inline Rgb tinted(Rgb a, Rgb b) { return {a.r * b.r, a.g * b.g, a.b * b.b}; }
+inline Rgb tinted(Rgb a, Rgb b)
+{
+    return {a.r * b.r, a.g * b.g, a.b * b.b};
+}
 
 // Noise per whole pixel, 0..1.
 inline float grain(int x, int y, uint32_t seed = 0)
@@ -47,9 +50,10 @@ inline Environment::Look studio(Environment::Look l)
 // (every frame during a cross-fade, otherwise rarely). Updates `key`.
 inline bool look_changed(const Environment::Look& L, std::array<float, 13>& key)
 {
-    const std::array<float, 13> now{L.sun_elevation * 0.5f, L.sun_x * 40.0f,      L.overcast * 20.0f, L.fog * 20.0f,    L.snow_cover * 20.0f,
-                                    L.winter * 20.0f,       L.autumn * 20.0f,     L.spring * 20.0f,   L.clouds * 10.0f, L.storm * 20.0f,
-                                    L.rain * 10.0f,         L.moon_phase * 30.0f, L.wetness * 20.0f};
+    const std::array<float, 13> now{L.sun_elevation * 0.5f, L.sun_x * 40.0f,  L.overcast * 20.0f, L.fog * 20.0f,
+                                    L.snow_cover * 20.0f,   L.winter * 20.0f, L.autumn * 20.0f,   L.spring * 20.0f,
+                                    L.clouds * 10.0f,       L.storm * 20.0f,  L.rain * 10.0f,     L.moon_phase * 30.0f,
+                                    L.wetness * 20.0f};
     bool changed = false;
     for (size_t i = 0; i < now.size(); ++i) changed |= std::fabs(now[i] - key[i]) > 0.5f;
     if (changed)
@@ -232,7 +236,8 @@ public:
             if (soft_noise(x * 0.4f, static_cast<float>(y), 3) > 0.45f)
                 dot(x, y - 1, snow, look.snow_cover * 0.9f);
             if (icicles && grain(x, y, 11) > 0.72f)
-                for (int j = 1; j <= 1 + static_cast<int>(3 * grain(x, y, 12)); ++j) dot(x, y + j, {0.82f, 0.90f, 1.0f}, look.snow_cover * 0.7f);
+                for (int j = 1; j <= 1 + static_cast<int>(3 * grain(x, y, 12)); ++j)
+                    dot(x, y + j, {0.82f, 0.90f, 1.0f}, look.snow_cover * 0.7f);
         }
     }
 
@@ -280,7 +285,8 @@ public:
             const float u = std::cos(a) * d, v = std::sin(a) * d;
             const float rough = 1.0f + 0.18f * std::sin(a * 5.0f + seed) * d;
             const float light = 0.54f - 0.34f * v + side * 0.20f * u + 0.24f * (hash01(seed * 41U + i) - 0.5f);
-            clumps.push_back({cx + u * rx * rough, cy + v * ry * rough, 1.1f + 1.3f * hash01(seed * 43U + i) * std::min(1.4f, rx / 9.0f), light});
+            clumps.push_back(
+                {cx + u * rx * rough, cy + v * ry * rough, 1.1f + 1.3f * hash01(seed * 43U + i) * std::min(1.4f, rx / 9.0f), light});
         }
         std::sort(clumps.begin(), clumps.end(), [](const Clump& a, const Clump& b) { return a.light < b.light; });
         const float contrast = (0.75f + 0.35f * sun()) * (1.0f - 0.55f * depth);
@@ -309,7 +315,8 @@ public:
         const float x1 = x + std::cos(angle) * length, y1 = y - std::sin(angle) * length;
         cv.capsule(x, y, radius, x1, y1, radius * 0.66f, lit(bark));
         if (radius > 0.9f)  // light along the side facing the sun
-            cv.capsule(x + side * radius * 0.45f, y, radius * 0.25f, x1 + side * radius * 0.3f, y1, radius * 0.2f, lit(scale(bark, 1.6f)), 0.7f);
+            cv.capsule(x + side * radius * 0.45f, y, radius * 0.25f, x1 + side * radius * 0.3f, y1, radius * 0.2f, lit(scale(bark, 1.6f)),
+                       0.7f);
         if (look.snow_cover > 0.05f && std::fabs(std::cos(angle)) > 0.3f)
             cv.capsule(x, y - radius * 0.8f, 0.35f, x1, y1 - radius * 0.7f, 0.3f, lit({0.94f, 0.96f, 1.0f}), look.snow_cover * 0.8f);
         if (split <= 0)
@@ -325,8 +332,8 @@ public:
     struct TreeStyle {
         Rgb crown{0.25f, 0.45f, 0.18f};
         Rgb bark{0.30f, 0.21f, 0.15f};
-        float width = 0.36f;    // crown half width / height
-        float leafage = 1.0f;   // season strength for the crown colour
+        float width = 0.36f;   // crown half width / height
+        float leafage = 1.0f;  // season strength for the crown colour
         bool blossom = false;
     };
     // A broadleaf tree standing on (x, base): boughs in winter, clumps of
@@ -343,12 +350,13 @@ public:
                 for (int i = static_cast<int>(-trunk); i <= static_cast<int>(trunk); ++i)
                     if (grain(static_cast<int>(x) + i, y / 3, seed) > 0.62f)
                         dot(static_cast<int>(x) + i, y, scale(style.bark, 1.35f), 0.6f);
-            cv.capsule(x + side * trunk * 0.8f, base, 0.45f, x + side * trunk * 0.6f, fork, 0.4f, lit(scale(style.bark, 1.7f)), 0.55f + 0.4f * sun());
+            cv.capsule(x + side * trunk * 0.8f, base, 0.45f, x + side * trunk * 0.6f, fork, 0.4f, lit(scale(style.bark, 1.7f)),
+                       0.55f + 0.4f * sun());
         }
         const int split = height > 34 ? 3 : height > 16 ? 2 : 1;
         for (int i = 0; i < 3; ++i)
-            bough(x, fork + height * 0.05f * i, kPi * 0.5f + (i - 1) * 0.55f + 0.15f * (hash01(seed + i) - 0.5f), height * 0.24f, trunk * 0.75f,
-                  style.bark, seed * 17U + i, split);
+            bough(x, fork + height * 0.05f * i, kPi * 0.5f + (i - 1) * 0.55f + 0.15f * (hash01(seed + i) - 0.5f), height * 0.24f,
+                  trunk * 0.75f, style.bark, seed * 17U + i, split);
         if (cover <= 0.02f)
             return;
         Rgb crown = leaves(style.crown, style.leafage);
@@ -368,7 +376,8 @@ public:
         if (look.spring > 0.05f && !style.blossom)
             for (int i = 0; i < static_cast<int>(r * r * 0.12f); ++i) {
                 const float a = kTau * hash01(seed * 61U + i), d = std::sqrt(hash01(seed * 67U + i)) * r * 0.9f;
-                dot(static_cast<int>(x + std::cos(a) * d), static_cast<int>(cy + std::sin(a) * d * 0.7f), {0.85f, 0.95f, 0.55f}, look.spring * 0.7f);
+                dot(static_cast<int>(x + std::cos(a) * d), static_cast<int>(cy + std::sin(a) * d * 0.7f), {0.85f, 0.95f, 0.55f},
+                    look.spring * 0.7f);
             }
     }
     // A conifer drawn row by row: drooping tiers, ragged edges, a lit side.
@@ -379,7 +388,9 @@ public:
             for (int i = 0; i <= static_cast<int>(height * 0.03f); ++i) dot(static_cast<int>(x) + i, y, {0.24f, 0.17f, 0.12f});
         conifer_shape(x, base, height, seed, side, [&](int px, int y, float f, float tier) {
             const float lies = look.snow_cover * (tier < 0.45f ? 0.95f : 0.35f) * (0.6f + 0.4f * grain(px, y, seed + 3));
-            dot(px, y, mix(scale(albedo, f), scale({0.93f, 0.95f, 1.0f}, std::min(1.0f, 0.55f + 0.42f * f)), lies * std::min(1.0f, height / 9.0f)));
+            dot(px, y,
+                mix(scale(albedo, f), scale({0.93f, 0.95f, 1.0f}, std::min(1.0f, 0.55f + 0.42f * f)),
+                    lies * std::min(1.0f, height / 9.0f)));
         });
     }
 

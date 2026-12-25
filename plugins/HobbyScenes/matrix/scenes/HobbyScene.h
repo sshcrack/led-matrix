@@ -3,8 +3,8 @@
 #include <shared/matrix/audio_state.h>
 #include <shared/matrix/environment/look.h>
 #include <shared/matrix/environment/paint.h>
-#include <shared/matrix/painter/Painter.h>
 #include <shared/matrix/music_layer.h>
+#include <shared/matrix/painter/Painter.h>
 
 #include <array>
 #include <memory>

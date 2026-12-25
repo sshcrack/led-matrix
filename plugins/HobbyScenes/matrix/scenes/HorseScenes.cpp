@@ -9,8 +9,8 @@ using namespace Hobbies;
 
 // ---------------------------------------------------------------- sunset gallop
 namespace {
-constexpr float kSea = 66;     // the horizon
-constexpr float kSand = 93;    // where the waves run out
+constexpr float kSea = 66;   // the horizon
+constexpr float kSand = 93;  // where the waves run out
 constexpr float kSunX = 86, kSunY = 55;
 struct Runner {
     float x, ground, size, offset;
@@ -59,16 +59,21 @@ void SunsetGallopScene::build_backdrop()
     Canvas bg;
     bg.resize(128, 128);
     const float grey = std::clamp(L.overcast * 0.85f + L.fog * 0.4f, 0.0f, 1.0f);
-    auto sky = [&](Rgb c, float amount = 1.0f) { return mix(c, scale({0.66f, 0.54f, 0.62f}, 0.22f + 0.55f * (c.r + c.g + c.b) / 3.0f), grey * amount); };
+    auto sky = [&](Rgb c, float amount = 1.0f) {
+        return mix(c, scale({0.66f, 0.54f, 0.62f}, 0.22f + 0.55f * (c.r + c.g + c.b) / 3.0f), grey * amount);
+    };
     const float sun = std::clamp(1.0f - 1.2f * L.overcast + 0.4f * L.fog, 0.0f, 1.0f) * (1.0f - L.rain);
     // Night comes in from above; banks of cloud glow from below.
     for (int y = 0; y < static_cast<int>(kSea); ++y)
         for (int x = 0; x < 128; ++x) {
             const float v = y / kSea;
-            Rgb c = v < 0.45f ? mix({0.13f, 0.11f, 0.34f}, {0.52f, 0.22f, 0.42f}, v / 0.45f) : v < 0.8f ? mix({0.52f, 0.22f, 0.42f}, {0.96f, 0.44f, 0.28f}, (v - 0.45f) / 0.35f) : mix({0.96f, 0.44f, 0.28f}, {1.0f, 0.70f, 0.36f}, (v - 0.8f) / 0.2f);
+            Rgb c = v < 0.45f  ? mix({0.13f, 0.11f, 0.34f}, {0.52f, 0.22f, 0.42f}, v / 0.45f)
+                    : v < 0.8f ? mix({0.52f, 0.22f, 0.42f}, {0.96f, 0.44f, 0.28f}, (v - 0.45f) / 0.35f)
+                               : mix({0.96f, 0.44f, 0.28f}, {1.0f, 0.70f, 0.36f}, (v - 0.8f) / 0.2f);
             c = sky(c, 1.0f - 0.55f * v);
             const float bank = soft_noise(x * 0.030f + y * 0.02f, y * 0.17f, 5) * 0.65f + soft_noise(x * 0.09f, y * 0.40f, 6) * 0.35f;
-            const float under = soft_noise(x * 0.030f + (y + 2) * 0.02f, (y + 2) * 0.17f, 5) * 0.65f + soft_noise(x * 0.09f, (y + 2) * 0.40f, 6) * 0.35f;
+            const float under =
+                soft_noise(x * 0.030f + (y + 2) * 0.02f, (y + 2) * 0.17f, 5) * 0.65f + soft_noise(x * 0.09f, (y + 2) * 0.40f, 6) * 0.35f;
             const float cloud = smoothstep(0.52f - 0.25f * L.overcast, 0.68f, bank) * (0.35f + 0.65f * v);
             const Rgb dark = sky({0.34f, 0.17f, 0.36f}), bright = sky({1.0f, 0.56f, 0.38f}, 0.7f);
             c = mix(c, mix(dark, bright, std::clamp((bank - under) * 7.0f + 0.25f, 0.0f, 1.0f)), cloud * 0.80f);
@@ -96,7 +101,8 @@ void SunsetGallopScene::build_backdrop()
                 const float w = (y - kSand) / (128 - kSand);
                 Rgb c = mix(sky({0.62f, 0.34f, 0.36f}, 0.8f), sky({0.30f, 0.17f, 0.24f}), w);
                 c = mix(c, {1.0f, 0.60f, 0.36f}, 0.40f * light * (1 - w) * sun);
-                c = mix(c, scale(snow, 1.05f - 0.45f * w), L.snow_cover * smoothstep(0.35f, 0.6f, w + 0.4f * soft_noise(x * 0.08f, y * 0.2f, 3)));
+                c = mix(c, scale(snow, 1.05f - 0.45f * w),
+                        L.snow_cover * smoothstep(0.35f, 0.6f, w + 0.4f * soft_noise(x * 0.08f, y * 0.2f, 3)));
                 bg.set(x, y, c);
             }
             water_[static_cast<size_t>(y * 128 + x)] = 1;
@@ -128,7 +134,10 @@ bool SunsetGallopScene::render(rgb_matrix::FrameCanvas* canvas)
         const Rgb rock = dim(layer ? Rgb{0.34f, 0.17f, 0.31f} : Rgb{0.60f, 0.29f, 0.36f});
         for (int x = 0; x < 128; ++x) {
             const float wx = x + shift;
-            const float height = (layer ? 13.0f : 11.0f) * std::max(0.0f, hill(wx * (layer ? 0.8f : 0.6f), layer ? 0.4f : 3.1f) - (layer ? 0.52f : 0.30f)) * 1.7f + 1.4f * soft_noise(wx * 0.35f, 2, 4) - 1.0f;
+            const float height = (layer ? 13.0f : 11.0f) *
+                                     std::max(0.0f, hill(wx * (layer ? 0.8f : 0.6f), layer ? 0.4f : 3.1f) - (layer ? 0.52f : 0.30f)) *
+                                     1.7f +
+                                 1.4f * soft_noise(wx * 0.35f, 2, 4) - 1.0f;
             const int top = static_cast<int>(std::lround(kSea - height));
             for (int y = top; y < static_cast<int>(kSea); ++y) {
                 const float f = 0.86f + 0.30f * soft_noise(wx * 0.45f, y * 0.14f, 9);
@@ -151,7 +160,8 @@ bool SunsetGallopScene::render(rgb_matrix::FrameCanvas* canvas)
         const float shore = kSand - 7 + 12 * run, fade = std::sin(cycle * kPi) * (cycle > 0.5f ? 1.6f - 1.2f * cycle : 1.0f);
         for (int x = 0; x < 128; ++x) {
             const float wx = x + scroll_ * 0.42f;
-            const float edge = shore + 2.2f * std::sin(wx * 0.055f + wave * 2) + 1.3f * std::sin(wx * 0.13f + t_ * 0.3f) + 1.4f * (soft_noise(wx * 0.28f, static_cast<float>(wave), 6) - 0.5f);
+            const float edge = shore + 2.2f * std::sin(wx * 0.055f + wave * 2) + 1.3f * std::sin(wx * 0.13f + t_ * 0.3f) +
+                               1.4f * (soft_noise(wx * 0.28f, static_cast<float>(wave), 6) - 0.5f);
             const int y = static_cast<int>(edge);
             cv_.blend(x, y, dim({1.0f, 0.86f, 0.78f}), 0.85f * fade);
             cv_.blend(x, y - 1, dim({1.0f, 0.78f, 0.70f}), 0.55f * fade);
@@ -187,7 +197,9 @@ bool SunsetGallopScene::render(rgb_matrix::FrameCanvas* canvas)
             const int sway = static_cast<int>(std::lround(1.1f * std::sin(y * 0.9f + t_ * 2.0f)));
             for (int px = 1; px < 127; ++px) {
                 const size_t at = static_cast<size_t>((from * 128 + std::clamp(px + sway, 0, 127)) * 3);
-                if (std::fabs(drawn[at] - before_[at]) + std::fabs(drawn[at + 1] - before_[at + 1]) + std::fabs(drawn[at + 2] - before_[at + 2]) > 0.05f)
+                if (std::fabs(drawn[at] - before_[at]) + std::fabs(drawn[at + 1] - before_[at + 1]) +
+                        std::fabs(drawn[at + 2] - before_[at + 2]) >
+                    0.05f)
                     cv_.blend(px, y, scale({drawn[at], drawn[at + 1], drawn[at + 2]}, 0.62f), a);
             }
         }
@@ -200,7 +212,8 @@ bool SunsetGallopScene::render(rgb_matrix::FrameCanvas* canvas)
             const bool front = hoof % 2 == 1;
             const float hx = x + (front ? 13.3f : -1.0f) * r.size;
             for (int n = 0; n < 9; ++n)
-                spray_.push_back({hx + 2 * rnd(), r.ground - 0.5f, (-26 + 30 * rnd()) * r.size, -(7 + 21 * rnd()) * r.size, 1.0f, r.ground, r.size});
+                spray_.push_back(
+                    {hx + 2 * rnd(), r.ground - 0.5f, (-26 + 30 * rnd()) * r.size, -(7 + 21 * rnd()) * r.size, 1.0f, r.ground, r.size});
         }
     }
     for (auto& d : spray_) {
@@ -241,7 +254,10 @@ namespace {
 constexpr float kPastureHorizon = 72;
 constexpr int kShoreFar = 76, kShoreNear = 89;
 constexpr int kRails[] = {115, 120};  // fence rails at the left end
-float pasture_top(float x) { return kShoreNear - 1.5f + 2.6f * std::sin(x * 0.045f + 0.8f) + 1.2f * std::sin(x * 0.13f); }
+float pasture_top(float x)
+{
+    return kShoreNear - 1.5f + 2.6f * std::sin(x * 0.045f + 0.8f) + 1.2f * std::sin(x * 0.13f);
+}
 }  // namespace
 
 MistyHerdScene::MistyHerdScene()
@@ -291,7 +307,9 @@ void MistyHerdScene::build_backdrop()
             const float top = base - amp * hill(x + 40.0f * layer, 2.0f + layer) - 1.5f * soft_noise(x * 0.3f, 1, 4u + layer);
             for (int y = static_cast<int>(top); y < 80; ++y) {
                 const Rgb c = mix({0.46f, 0.50f, 0.62f}, p.leaves({0.32f, 0.45f, 0.30f}, 0.6f), layer * 0.5f);
-                p.dot(x, y, scale(p.snowy(c, 0.8f), (y == static_cast<int>(top) ? 1.14f : 0.92f + 0.16f * soft_noise(x * 0.12f, y * 0.35f, 6u + layer))));
+                p.dot(x, y,
+                      scale(p.snowy(c, 0.8f),
+                            (y == static_cast<int>(top) ? 1.14f : 0.92f + 0.16f * soft_noise(x * 0.12f, y * 0.35f, 6u + layer))));
             }
         }
         p.mist(base - 12, base + 10, 0.42f * mist, 3u + layer);
@@ -363,7 +381,8 @@ void MistyHerdScene::build_backdrop()
         p.box(p.side < 0 ? x : x + 2, y, p.side < 0 ? x : x + 2, y + 15, scale(wood, 1.4f));
         p.box(p.side < 0 ? x + 2 : x, y, p.side < 0 ? x + 2 : x, y + 15, scale(wood, 0.6f));
         p.snow_ledge(x, x + 2, y - 1);
-        for (int i = -2; i <= 4; ++i) bg.capsule(x + i, y + 17, 0.4f, x + i * 1.3f, y + 11.0f + std::abs(i - 1), 0.25f, p.lit(p.grass({0.26f, 0.44f, 0.15f})), bare);
+        for (int i = -2; i <= 4; ++i)
+            bg.capsule(x + i, y + 17, 0.4f, x + i * 1.3f, y + 11.0f + std::abs(i - 1), 0.25f, p.lit(p.grass({0.26f, 0.44f, 0.15f})), bare);
     }
     sky_ = open_sky(bg, skyStage);
     water_.assign(128 * 128, 0);
@@ -392,8 +411,8 @@ bool MistyHerdScene::render(rgb_matrix::FrameCanvas* canvas)
     water.light_path(t_, lx, kShoreFar, kShoreFar + 1, 4, 9, moon ? Rgb{0.74f, 0.82f, 1.0f} : from_env(L.sun_color),
                      (moon ? 0.7f * L.moon_light : 0.8f * std::min(1.0f, L.daylight * 2)) * (1.0f - 0.9f * L.overcast));
     for (int i = 0; i < 12; ++i)
-        water.streak(10 + 108 * hash01(i * 3u) + 2 * std::sin(t_ * 0.3f + i), kShoreFar + 2 + 11 * hash01(i * 5u), 3 + 6 * hash01(i * 7u), from_env(L.sky(0.6f)),
-                     0.10f + 0.08f * std::sin(t_ * 0.9f + i * 2.0f));
+        water.streak(10 + 108 * hash01(i * 3u) + 2 * std::sin(t_ * 0.3f + i), kShoreFar + 2 + 11 * hash01(i * 5u), 3 + 6 * hash01(i * 7u),
+                     from_env(L.sky(0.6f)), 0.10f + 0.08f * std::sin(t_ * 0.9f + i * 2.0f));
 
     // Bands of mist drift over the water and between the horses.
     const Rgb haze = mix(lit({0.98f, 0.94f, 0.90f}, 0.5f), from_env(L.haze), 0.45f);
@@ -401,7 +420,8 @@ bool MistyHerdScene::render(rgb_matrix::FrameCanvas* canvas)
         for (int py = static_cast<int>(y - half); py < static_cast<int>(y + half); ++py) {
             const float fall = 1.0f - std::fabs(py + 0.5f - y) / half;
             for (int x = 0; x < 128; ++x) {
-                const float n = soft_noise(x * 0.030f - t_ * pace, py * 0.10f, seed) * 0.7f + soft_noise(x * 0.075f - t_ * pace * 1.8f, py * 0.2f, seed + 1) * 0.3f;
+                const float n = soft_noise(x * 0.030f - t_ * pace, py * 0.10f, seed) * 0.7f +
+                                soft_noise(x * 0.075f - t_ * pace * 1.8f, py * 0.2f, seed + 1) * 0.3f;
                 cv_.blend(x, py, haze, amount * fall * smoothstep(0.25f, 0.80f, n) * (1.0f + 0.6f * L.fog));
             }
         }
@@ -409,18 +429,19 @@ bool MistyHerdScene::render(rgb_matrix::FrameCanvas* canvas)
     band(77, 12, 0.80f, 0.045f, 3);
 
     // Mixed coats: bay, chestnut, black mare, her foal, a dapple grey.
-    static const HorseCoat coats[] = {
-        {{0.50f, 0.27f, 0.14f}, {0.10f, 0.07f, 0.06f}, {0.13f, 0.09f, 0.08f}},
-        {{0.66f, 0.36f, 0.16f}, {0.80f, 0.54f, 0.28f}, {0.66f, 0.38f, 0.20f}},
-        {{0.42f, 0.21f, 0.12f}, {0.09f, 0.06f, 0.06f}, {0.11f, 0.07f, 0.07f}},
-        {{0.62f, 0.36f, 0.20f}, {0.28f, 0.16f, 0.10f}, {0.46f, 0.28f, 0.18f}},
-        {{0.80f, 0.78f, 0.76f}, {0.55f, 0.53f, 0.54f}, {0.50f, 0.48f, 0.50f}}};
+    static const HorseCoat coats[] = {{{0.50f, 0.27f, 0.14f}, {0.10f, 0.07f, 0.06f}, {0.13f, 0.09f, 0.08f}},
+                                      {{0.66f, 0.36f, 0.16f}, {0.80f, 0.54f, 0.28f}, {0.66f, 0.38f, 0.20f}},
+                                      {{0.42f, 0.21f, 0.12f}, {0.09f, 0.06f, 0.06f}, {0.11f, 0.07f, 0.07f}},
+                                      {{0.62f, 0.36f, 0.20f}, {0.28f, 0.16f, 0.10f}, {0.46f, 0.28f, 0.18f}},
+                                      {{0.80f, 0.78f, 0.76f}, {0.55f, 0.53f, 0.54f}, {0.50f, 0.48f, 0.50f}}};
     const float dark = std::max(L.night, 0.7f * L.storm);
     for (auto& m : herd_) {
         // Graze for a while, look up, wander on a few steps, graze again.
         m.timer -= dt;
         if (m.timer <= 0.0f) {
-            m.state = m.state == Mood::Graze ? (rnd() < 0.6f ? Mood::Watch : Mood::Walk) : m.state == Mood::Watch ? (rnd() < 0.5f ? Mood::Walk : Mood::Graze) : Mood::Graze;
+            m.state = m.state == Mood::Graze   ? (rnd() < 0.6f ? Mood::Watch : Mood::Walk)
+                      : m.state == Mood::Watch ? (rnd() < 0.5f ? Mood::Walk : Mood::Graze)
+                                               : Mood::Graze;
             m.timer = m.state == Mood::Graze ? 9 + 9 * rnd() : m.state == Mood::Watch ? 4 + 4 * rnd() : 4 + 3 * rnd();
             if (m.state == Mood::Walk && std::fabs(m.x - m.home) > 7)
                 m.dir = m.x > m.home ? -1 : 1;
@@ -448,10 +469,12 @@ bool MistyHerdScene::render(rgb_matrix::FrameCanvas* canvas)
         horse(cv_, m.x, m.y, m.size, static_cast<float>(m.dir), m.phase, Gait::Walk, coat);
         if (m.look == 4)  // dapples on the grey
             for (int i = 0; i < 9; ++i)
-                cv_.blend(static_cast<int>(m.x + m.dir * (-11 + 2.0f * i) * m.size), static_cast<int>(m.y - (17.5f - 3.0f * hash01(i * 3u)) * m.size), scale(coat.body, 0.72f), 0.45f);
+                cv_.blend(static_cast<int>(m.x + m.dir * (-11 + 2.0f * i) * m.size),
+                          static_cast<int>(m.y - (17.5f - 3.0f * hash01(i * 3u)) * m.size), scale(coat.body, 0.72f), 0.45f);
         if (m.y > 100 && L.snow_cover < 0.5f)  // hooves stand in the grass
             for (int i = -6; i <= 6; ++i)
-                cv_.blend(static_cast<int>(m.x + i * 2.0f * m.size), static_cast<int>(m.y), lit(from_env(L.grass({0.30f, 0.48f, 0.18f}))), 0.75f);
+                cv_.blend(static_cast<int>(m.x + i * 2.0f * m.size), static_cast<int>(m.y), lit(from_env(L.grass({0.30f, 0.48f, 0.18f}))),
+                          0.75f);
         if (m.look == 1)
             band(96, 7, 0.55f, 0.06f, 9);
     }
@@ -459,7 +482,10 @@ bool MistyHerdScene::render(rgb_matrix::FrameCanvas* canvas)
     for (int y = 110; y < 128; ++y)
         for (int x = 62; x < 128; ++x) {
             const int slope = (x - 62) / 12, post = (x - 62) % 16;
-            const bool rail = std::any_of(std::begin(kRails), std::end(kRails), [&](int r) { const int top = r + slope + (x / 17 % 2); return y == top || y == top + 1; });
+            const bool rail = std::any_of(std::begin(kRails), std::end(kRails), [&](int r) {
+                const int top = r + slope + (x / 17 % 2);
+                return y == top || y == top + 1;
+            });
             if (rail || (post < 3 && y >= 111 + slope))
                 std::copy_n(&backdrop_[static_cast<size_t>((y * 128 + x) * 3)], 3, cv_.at(x, y));
         }

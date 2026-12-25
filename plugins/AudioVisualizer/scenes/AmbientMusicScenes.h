@@ -263,8 +263,8 @@ class AudioLighthouseScene final : public AmbientMusicScene {
     Environment::Precipitation precip_;
     Environment::Lightning lightningEnv_;
     float spray_ = 0.0f;
-    Painting::Canvas sky_, land_;      // painted once per look
-    std::vector<uint8_t> onLand_;      // where land_ covers sky and sea
+    Painting::Canvas sky_, land_;  // painted once per look
+    std::vector<uint8_t> onLand_;  // where land_ covers sky and sea
     std::array<float, 13> paintedFor_{};
     void paint_coast();
 

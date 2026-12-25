@@ -1,8 +1,8 @@
 #include "SeasonScenes.h"
 
 #include "Backdrop.h"
-#include "FigureDraw.h"
 #include "Draw.h"
+#include "FigureDraw.h"
 #include "SceneryDraw.h"
 
 using namespace Hobbies;
@@ -122,7 +122,8 @@ void ForestPathScene::build_backdrop()
 
     // The forest floor and what lies on it.
     p.depth = 0.0f;
-    p.meadow([](float x) { return 74.0f + 0.03f * std::fabs(x - 64) + 1.2f * std::sin(x * 0.13f); }, {0.32f, 0.44f, 0.22f}, {0.13f, 0.24f, 0.11f}, 5, 0.40f);
+    p.meadow([](float x) { return 74.0f + 0.03f * std::fabs(x - 64) + 1.2f * std::sin(x * 0.13f); }, {0.32f, 0.44f, 0.22f},
+             {0.13f, 0.24f, 0.11f}, 5, 0.40f);
     const float bare = 1.0f - L.snow_cover;
     for (int i = 0; i < static_cast<int>(330 * L.autumn * bare); ++i) {
         const float y = 74 + 54 * std::sqrt(hash01(i * 3u + 7u));
@@ -190,8 +191,8 @@ void ForestPathScene::build_backdrop()
     // Shadows of the near trees stretch across the floor on a clear day.
     if (p.sun() > 0.1f)
         for (int i = 0; i < 3; ++i)
-            bg.capsule(26 + i * 34.0f, 84 + 9.0f * i, 1.2f + i * 0.6f, 26 + i * 34.0f - p.side * 34, 90 + 11.0f * i, 2.4f + i, p.lit({0.06f, 0.14f, 0.08f}),
-                       0.20f * p.sun());
+            bg.capsule(26 + i * 34.0f, 84 + 9.0f * i, 1.2f + i * 0.6f, 26 + i * 34.0f - p.side * 34, 90 + 11.0f * i, 2.4f + i,
+                       p.lit({0.06f, 0.14f, 0.08f}), 0.20f * p.sun());
 
     // Lantern on a post beside the path.
     const Rgb post{0.30f, 0.20f, 0.13f};
@@ -218,8 +219,13 @@ void ForestPathScene::build_backdrop()
                 if (std::fabs(u) > 0.86f && u * p.side > 0)
                     f += 0.35f * p.sun() + 0.12f;
                 Rgb c = scale(bark, std::max(0.32f, f));
-                c = mix(c, {0.24f, 0.36f, 0.14f}, 0.55f * smoothstep(0.55f, 0.8f, soft_noise(px * 0.3f, y * 0.12f, seed + 3)) * smoothstep(-0.2f, 0.6f, t - 0.3f - 0.3f * u * p.side));
-                p.dot(px, y, mix(c, {0.92f, 0.95f, 1.0f}, L.snow_cover * smoothstep(0.62f, 0.76f, soft_noise(px * 0.5f, y * 0.16f, seed + 7)) * 0.75f * smoothstep(0.1f, 0.7f, -u * p.side)));
+                c = mix(c, {0.24f, 0.36f, 0.14f},
+                        0.55f * smoothstep(0.55f, 0.8f, soft_noise(px * 0.3f, y * 0.12f, seed + 3)) *
+                            smoothstep(-0.2f, 0.6f, t - 0.3f - 0.3f * u * p.side));
+                p.dot(px, y,
+                      mix(c, {0.92f, 0.95f, 1.0f},
+                          L.snow_cover * smoothstep(0.62f, 0.76f, soft_noise(px * 0.5f, y * 0.16f, seed + 7)) * 0.75f *
+                              smoothstep(0.1f, 0.7f, -u * p.side)));
             }
         }
     };
@@ -234,15 +240,18 @@ void ForestPathScene::build_backdrop()
     struct Mass {
         float x, y, rx, ry, tone;
     };
-    const Mass canopy[] = {{4, 6, 22, 14, 0.62f},  {26, 3, 17, 9, 0.72f},   {46, -1, 13, 6, 0.85f}, {12, 24, 13, 8, 0.72f}, {30, 14, 9, 5, 0.95f},  {42, 14, 8, 5, 1.0f},  {20, 38, 8, 5, 0.9f}, {33, 27, 7, 4, 1.05f},
-                           {124, 5, 21, 13, 0.62f}, {104, 2, 16, 8, 0.72f}, {85, -1, 12, 5, 0.85f}, {117, 22, 12, 8, 0.72f}, {98, 12, 8, 4, 0.95f},  {88, 12, 7, 4, 1.0f}, {110, 36, 7, 4, 0.9f},  {99, 24, 6, 4, 1.05f}};
+    const Mass canopy[] = {{4, 6, 22, 14, 0.62f},   {26, 3, 17, 9, 0.72f},  {46, -1, 13, 6, 0.85f}, {12, 24, 13, 8, 0.72f},
+                           {30, 14, 9, 5, 0.95f},   {42, 14, 8, 5, 1.0f},   {20, 38, 8, 5, 0.9f},   {33, 27, 7, 4, 1.05f},
+                           {124, 5, 21, 13, 0.62f}, {104, 2, 16, 8, 0.72f}, {85, -1, 12, 5, 0.85f}, {117, 22, 12, 8, 0.72f},
+                           {98, 12, 8, 4, 0.95f},   {88, 12, 7, 4, 1.0f},   {110, 36, 7, 4, 0.9f},  {99, 24, 6, 4, 1.05f}};
     const Rgb leaf = p.leaves({0.25f, 0.46f, 0.17f});
     for (uint32_t i = 0; i < std::size(canopy); ++i) {
         const auto& m = canopy[i];
         p.foliage(m.x, m.y, m.rx, m.ry, scale(leaf, m.tone), 301 + i * 7, cover);
         if (L.spring > 0.3f)
             for (int j = 0; j < 14; ++j)
-                p.dot(static_cast<int>(m.x + (hash01(i * 31u + j) - 0.5f) * 1.7f * m.rx), static_cast<int>(m.y + (hash01(i * 37u + j) - 0.3f) * m.ry),
+                p.dot(static_cast<int>(m.x + (hash01(i * 31u + j) - 0.5f) * 1.7f * m.rx),
+                      static_cast<int>(m.y + (hash01(i * 37u + j) - 0.3f) * m.ry),
                       j % 3 ? Rgb{1.0f, 0.80f, 0.88f} : Rgb{1.0f, 0.95f, 0.97f}, L.spring);
     }
     // Ferns and toadstools at their feet.
@@ -251,10 +260,13 @@ void ForestPathScene::build_backdrop()
         for (int i = -3; i <= 3; ++i) {
             const float tx = x + i * size * 0.42f, ty = y - size * (1.0f - 0.10f * i * i);
             bg.capsule(x, y, 0.5f, tx, ty, 0.35f, p.lit(p.snowy(scale(frond, 0.62f + 0.09f * (i * p.side + 3)), 0.5f)));
-            bg.capsule(tx, ty, 0.5f, tx + i * size * 0.16f, ty + size * 0.18f * std::abs(i), 0.25f, p.lit(p.snowy(scale(frond, 0.85f + 0.09f * (i * p.side + 3)), 0.7f)));
+            bg.capsule(tx, ty, 0.5f, tx + i * size * 0.16f, ty + size * 0.18f * std::abs(i), 0.25f,
+                       p.lit(p.snowy(scale(frond, 0.85f + 0.09f * (i * p.side + 3)), 0.7f)));
         }
     };
-    for (const auto& [x, y, size] : {std::array<float, 3>{17, 124, 12}, {29, 129, 10}, {4, 129, 13}, {112, 125, 12}, {101, 130, 10}, {125, 129, 12}}) fern(x, y, size);
+    for (const auto& [x, y, size] :
+         {std::array<float, 3>{17, 124, 12}, {29, 129, 10}, {4, 129, 13}, {112, 125, 12}, {101, 130, 10}, {125, 129, 12}})
+        fern(x, y, size);
     const float mushrooms = (L.autumn + 0.5f * L.summer) * bare;
     for (const auto& [x, y] : {std::pair{21, 114}, {25, 117}, {107, 115}}) {
         p.dot(x, y, {0.92f, 0.86f, 0.74f}, mushrooms);
@@ -305,8 +317,8 @@ bool ForestPathScene::render(rgb_matrix::FrameCanvas* canvas)
         for (size_t i = 0; i < 9; ++i) {
             const auto& pool = kForestPools[i % kForestPools.size()];
             const float half = path_half(pool.y), shift = (hash01(static_cast<uint32_t>(i * 7)) - 0.5f) * half;
-            rain_ring(cv_, path_center(pool.y) + pool.across * half + shift, pool.y + 6 * hash01(static_cast<uint32_t>(i * 3)), 1.2f + half * 0.11f,
-                      fract(t_ * 0.9f + i * 0.37f), from_env(L.sky(0.6f)), ripple * 0.35f);
+            rain_ring(cv_, path_center(pool.y) + pool.across * half + shift, pool.y + 6 * hash01(static_cast<uint32_t>(i * 3)),
+                      1.2f + half * 0.11f, fract(t_ * 0.9f + i * 0.37f), from_env(L.sky(0.6f)), ripple * 0.35f);
         }
 
     // The lantern flickers a little and lights the path beside it.
@@ -354,8 +366,8 @@ bool ForestPathScene::render(rgb_matrix::FrameCanvas* canvas)
     if (deerState_ != 0) {
         const float walking = deerState_ == 1 || deerState_ == 3 ? 1.0f : 0.0f;
         cv_.ellipse(deerX_, deerY, 7.5f * deerS, 1.1f * deerS, 0, {0.02f, 0.04f, 0.03f}, 0.35f);
-        deer(cv_, deerX_, deerY, deerS, deerDir_, deerPhase_, walking, deerGraze_, subject({0.62f, 0.38f, 0.20f}), subject({0.86f, 0.74f, 0.58f}),
-             subject({0.10f, 0.07f, 0.06f}));
+        deer(cv_, deerX_, deerY, deerS, deerDir_, deerPhase_, walking, deerGraze_, subject({0.62f, 0.38f, 0.20f}),
+             subject({0.86f, 0.74f, 0.58f}), subject({0.10f, 0.07f, 0.06f}));
         // The framing trees stand in front of it.
         for (int y = 66; y < 100; ++y)
             for (int x : {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127})
@@ -437,9 +449,18 @@ constexpr float kHorizon = 70;
 constexpr int kWallL = 34, kWallR = 92, kWallTop = 76, kBase = 100, kRidge = 45, kRidgeL = 46, kRidgeR = 80;
 constexpr int kEaveL = 28, kEaveR = 98, kDoorL = 60, kDoorR = 66, kChimX = 74, kChimTop = 34;
 constexpr float kGateY = 115;
-constexpr float garden_top(float x) { return 91.0f + 0.0009f * (x - 62) * (x - 62); }
-float walk_center(float y) { return 63.5f - 9.0f * smoothstep(100, 128, y) + 3.0f * std::sin((y - 100) * 0.16f); }
-float walk_half(float y) { return 3.2f + 5.5f * std::max(0.0f, y - 100) / 28.0f; }
+constexpr float garden_top(float x)
+{
+    return 91.0f + 0.0009f * (x - 62) * (x - 62);
+}
+float walk_center(float y)
+{
+    return 63.5f - 9.0f * smoothstep(100, 128, y) + 3.0f * std::sin((y - 100) * 0.16f);
+}
+float walk_half(float y)
+{
+    return 3.2f + 5.5f * std::max(0.0f, y - 100) / 28.0f;
+}
 }  // namespace
 
 void CottageScene::build_backdrop()
@@ -464,10 +485,13 @@ void CottageScene::build_backdrop()
     p.depth = 0.72f;
     for (int x = 0; x < 128; ++x)
         for (int y = static_cast<int>(72 - 11 * hill(static_cast<float>(x), 1.1f)), top = y; y < 100; ++y)
-            p.dot(x, y, scale(p.snowy(p.grass({0.34f, 0.47f, 0.30f}), 0.9f), y == top ? 1.18f : 0.90f + 0.20f * soft_noise(x * 0.10f, y * 0.4f, 4)));
+            p.dot(x, y,
+                  scale(p.snowy(p.grass({0.34f, 0.47f, 0.30f}), 0.9f),
+                        y == top ? 1.18f : 0.90f + 0.20f * soft_noise(x * 0.10f, y * 0.4f, 4)));
     auto village_house = [&](int x, int y, int w, Rgb wall, bool lit) {
         p.box(x, y, x + w, y + 4, wall);
-        for (int j = 0; j < 4; ++j) p.box(x - 1 + j, y - 1 - j, x + w + 1 - j, y - 1 - j, p.snowy(scale({0.52f, 0.28f, 0.22f}, 1.1f - 0.08f * j), 0.8f));
+        for (int j = 0; j < 4; ++j)
+            p.box(x - 1 + j, y - 1 - j, x + w + 1 - j, y - 1 - j, p.snowy(scale({0.52f, 0.28f, 0.22f}, 1.1f - 0.08f * j), 0.8f));
         for (int i = 1; i < w; i += 2) p.lamp(x + i, y + 2, {1.0f, 0.74f, 0.36f}, lit || i > 2 ? lamp : 0.0f);
     };
     village_house(4, 72, 5, {0.70f, 0.64f, 0.56f}, true);
@@ -499,7 +523,8 @@ void CottageScene::build_backdrop()
     p.depth = 0.05f;
     for (int side = 0; side < 2; ++side)
         for (int i = 0; i < 6; ++i)
-            p.foliage(side ? 101.0f + i * 5.5f : 2.0f + i * 5.5f, 95 + (i % 2), 4.5f, 3.6f, p.leaves({0.17f, 0.35f, 0.14f}, 0.7f), 160U + side * 20 + i, 1.0f - 0.3f * L.winter);
+            p.foliage(side ? 101.0f + i * 5.5f : 2.0f + i * 5.5f, 95 + (i % 2), 4.5f, 3.6f, p.leaves({0.17f, 0.35f, 0.14f}, 0.7f),
+                      160U + side * 20 + i, 1.0f - 0.3f * L.winter);
     p.depth = 0.0f;
 
     // The house: chimney, thatched roof with a dormer, plastered walls between
@@ -582,7 +607,8 @@ void CottageScene::build_backdrop()
     const float rose = (0.8f * L.spring + L.summer + 0.6f * L.autumn);
     for (int i = 0; i < 64; ++i) {
         const float t = i / 64.0f;
-        const float x = t < 0.55f ? 71 + 1.6f * std::sin(i * 1.3f) : 71 - (t - 0.55f) * 40, y = t < 0.55f ? 100 - t * 38 : 79 - 2.0f * std::sin((t - 0.55f) * 7);
+        const float x = t < 0.55f ? 71 + 1.6f * std::sin(i * 1.3f) : 71 - (t - 0.55f) * 40,
+                    y = t < 0.55f ? 100 - t * 38 : 79 - 2.0f * std::sin((t - 0.55f) * 7);
         const int px = static_cast<int>(x + 2 * hash01(i * 3u)), py = static_cast<int>(y + 2 * hash01(i * 5u));
         p.dot(px, py, p.snowy(p.leaves(scale({0.20f, 0.42f, 0.15f}, 0.8f + 0.5f * hash01(i)), 0.6f), 0.4f), 0.35f + 0.65f * rose);
         if (i % 4 == 1)
@@ -591,7 +617,8 @@ void CottageScene::build_backdrop()
 
     // Lean-to with stacked firewood.
     p.wall(93, 86, 106, 101, {0.46f, 0.33f, 0.22f}, Texture::Planks, 4);
-    for (int j = 0; j < 6; ++j) p.box(92, 81 + j, 97 + j * 2, 81 + j, p.snowy(scale({0.40f, 0.27f, 0.18f}, j == 0 ? 1.4f : j % 2 ? 1.0f : 0.82f), 0.95f));
+    for (int j = 0; j < 6; ++j)
+        p.box(92, 81 + j, 97 + j * 2, 81 + j, p.snowy(scale({0.40f, 0.27f, 0.18f}, j == 0 ? 1.4f : j % 2 ? 1.0f : 0.82f), 0.95f));
     for (int j = 0; j < 4; ++j)
         for (int i = 0; i < 4; ++i) {
             const float x = 96.5f + i * 3 + (j % 2) * 1.2f, y = 99.0f - j * 2.4f;
@@ -651,12 +678,15 @@ void CottageScene::build_backdrop()
             continue;
         const int top = static_cast<int>(kGateY - 1.5f + 1.4f * soft_noise(x * 0.22f, 1, 3));
         for (int y = top; y < top + 9; ++y)
-            p.dot(x, y, scale(p.snowy({0.55f, 0.52f, 0.49f}, y == top ? 1.0f : 0.05f), y == top ? 1.18f : Painter::texture(Texture::Stone, x, y, 9) * (1.02f - 0.03f * (y - top))));
+            p.dot(x, y,
+                  scale(p.snowy({0.55f, 0.52f, 0.49f}, y == top ? 1.0f : 0.05f),
+                        y == top ? 1.18f : Painter::texture(Texture::Stone, x, y, 9) * (1.02f - 0.03f * (y - top))));
         p.dot(x, top + 9, {0.05f, 0.09f, 0.04f}, 0.55f);
         if (L.snow_cover > 0.05f && soft_noise(x * 0.3f, 4, 5) > 0.3f)
             p.dot(x, top - 1, {0.95f, 0.97f, 1.0f}, L.snow_cover);
         if (bare > 0.4f && soft_noise(x * 0.17f, 9, 5) > 0.55f)  // moss and ivy hang over it
-            for (int y = top; y < top + 2 + static_cast<int>(4 * grain(x, 2)); ++y) p.dot(x, y, scale(p.leaves({0.20f, 0.36f, 0.12f}, 0.5f), 0.8f + 0.5f * grain(x, y)), bare);
+            for (int y = top; y < top + 2 + static_cast<int>(4 * grain(x, 2)); ++y)
+                p.dot(x, y, scale(p.leaves({0.20f, 0.36f, 0.12f}, 0.5f), 0.8f + 0.5f * grain(x, y)), bare);
     }
     const int gx = static_cast<int>(walk_center(kGateY));
     for (int post : {gx - 11, gx + 10}) {
@@ -725,7 +755,9 @@ bool CottageScene::render(rgb_matrix::FrameCanvas* canvas)
         }
     }
     static const Rgb fwCols[] = {{1.0f, 0.35f, 0.30f}, {0.40f, 0.90f, 0.50f}, {1.0f, 0.85f, 0.35f}, {0.55f, 0.65f, 1.0f}};
-    auto in_sky = [&](float x, float y) { return x >= 0 && y >= 0 && x < 128 && y < 128 && sky_[static_cast<size_t>(static_cast<int>(y) * 128 + static_cast<int>(x))]; };
+    auto in_sky = [&](float x, float y) {
+        return x >= 0 && y >= 0 && x < 128 && y < 128 && sky_[static_cast<size_t>(static_cast<int>(y) * 128 + static_cast<int>(x))];
+    };
     for (auto& q : sparks_) {
         q.life -= rdt;
         q.vy += 6.0f * rdt;
@@ -757,8 +789,10 @@ bool CottageScene::render(rgb_matrix::FrameCanvas* canvas)
     for (auto& q : smoke_) {
         q.life += rdt;
         const float age = q.life, rise = 5.6f * age - 0.22f * age * age;
-        const float x = kChimX - 1 + (L.wind * 5.0f + 1.2f) * age * (0.4f + 0.06f * age) + (1.2f + 0.25f * age) * std::sin(age * 1.1f + q.seed * 2.0f - t_ * 0.25f);
-        cv_.puff(x, kChimTop - 5 - rise, 2.2f + 0.95f * age, smokeC, 0.62f * cold * std::min(1.0f, age * 2.0f) * std::max(0.0f, 1.0f - age / 6.5f));
+        const float x = kChimX - 1 + (L.wind * 5.0f + 1.2f) * age * (0.4f + 0.06f * age) +
+                        (1.2f + 0.25f * age) * std::sin(age * 1.1f + q.seed * 2.0f - t_ * 0.25f);
+        cv_.puff(x, kChimTop - 5 - rise, 2.2f + 0.95f * age, smokeC,
+                 0.62f * cold * std::min(1.0f, age * 2.0f) * std::max(0.0f, 1.0f - age / 6.5f));
     }
     std::erase_if(smoke_, [](const Puff& q) { return q.life > 6.5f; });
 
@@ -769,8 +803,8 @@ bool CottageScene::render(rgb_matrix::FrameCanvas* canvas)
     const float moths = L.lamp() * (1.0f - L.winter) * (1.0f - L.rain);
     const float lampX = std::floor(walk_center(kGateY)) + 13.5f;
     for (int i = 0; i < 3 && moths > 0.3f; ++i)
-        cv_.add(static_cast<int>(lampX + 5.0f * std::sin(t_ * (1.7f + 0.4f * i) + i * 2.0f)), static_cast<int>(94 + 4.0f * std::sin(t_ * (2.3f + 0.3f * i) + i)),
-                {1.0f, 0.86f, 0.56f}, 0.55f * moths);
+        cv_.add(static_cast<int>(lampX + 5.0f * std::sin(t_ * (1.7f + 0.4f * i) + i * 2.0f)),
+                static_cast<int>(94 + 4.0f * std::sin(t_ * (2.3f + 0.3f * i) + i)), {1.0f, 0.86f, 0.56f}, 0.55f * moths);
     // A cat on the garden wall; its tail swings, now and then it blinks.
     if (L.rain < 0.1f && L.storm < 0.1f) {
         const Rgb fur = subject({0.74f, 0.42f, 0.18f}), pale = subject({0.95f, 0.86f, 0.74f}), dark = subject({0.42f, 0.22f, 0.10f});
@@ -795,14 +829,15 @@ bool CottageScene::render(rgb_matrix::FrameCanvas* canvas)
     if (wet * L.rain > 0.02f)
         for (int i = 0; i < 6; ++i) {
             const float y = 104 + 22 * hash01(i * 5u + 1u);
-            rain_ring(cv_, walk_center(y) + (hash01(i * 7u) - 0.5f) * walk_half(y), y, 1.6f + 0.06f * (y - 100), fract(t_ * 0.9f + i * 0.39f),
-                      from_env(L.sky(0.6f)), wet * L.rain * 0.35f);
+            rain_ring(cv_, walk_center(y) + (hash01(i * 7u) - 0.5f) * walk_half(y), y, 1.6f + 0.06f * (y - 100),
+                      fract(t_ * 0.9f + i * 0.39f), from_env(L.sky(0.6f)), wet * L.rain * 0.35f);
         }
 
     // Snowman once there is enough snow.
     if (L.snow_cover > 0.35f) {
         const float a = std::clamp((L.snow_cover - 0.35f) / 0.3f, 0.0f, 1.0f);
-        const Rgb snowC = subject({0.96f, 0.97f, 1.0f}), shade = subject({0.62f, 0.70f, 0.86f}), stick = subject({0.30f, 0.20f, 0.12f}), scarf = subject({0.84f, 0.16f, 0.16f});
+        const Rgb snowC = subject({0.96f, 0.97f, 1.0f}), shade = subject({0.62f, 0.70f, 0.86f}), stick = subject({0.30f, 0.20f, 0.12f}),
+                  scarf = subject({0.84f, 0.16f, 0.16f});
         const float sx = 17, sb = 113;
         for (const auto& [dy, r] : {std::pair{4.2f, 4.8f}, {10.6f, 3.5f}, {15.6f, 2.6f}}) {
             cv_.ellipse(sx, sb - dy, r, r * 0.92f, 0, shade, a);
@@ -822,13 +857,15 @@ bool CottageScene::render(rgb_matrix::FrameCanvas* canvas)
 
     // Occasions.
     if (decorated("christmas")) {
-        Environment::paint_string_lights(s, L, {static_cast<float>(kEaveL), kWallTop + 1.0f}, {static_cast<float>(kEaveR), kWallTop + 1.0f}, 2.0f, t_, 17);
+        Environment::paint_string_lights(s, L, {static_cast<float>(kEaveL), kWallTop + 1.0f}, {static_cast<float>(kEaveR), kWallTop + 1.0f},
+                                         2.0f, t_, 17);
         Environment::paint_string_lights(s, L, {46, 46}, {static_cast<float>(kEaveL), 76}, -1.0f, t_, 8, 1);
         Environment::paint_string_lights(s, L, {80, 46}, {static_cast<float>(kEaveR), 76}, -1.0f, t_, 8, 2);
         Environment::paint_string_lights(s, L, {0, 113}, {41, 113}, 1.5f, t_, 9, 4);
         Environment::paint_string_lights(s, L, {66, 113}, {128, 113}, 1.5f, t_, 14, 5);
         for (int i = 0; i < 14; ++i)  // wreath on the door
-            cv_.set(static_cast<int>(63.5f + std::cos(kTau * i / 14.0f) * 2.4f), static_cast<int>(88.5f + std::sin(kTau * i / 14.0f) * 2.4f),
+            cv_.set(static_cast<int>(63.5f + std::cos(kTau * i / 14.0f) * 2.4f),
+                    static_cast<int>(88.5f + std::sin(kTau * i / 14.0f) * 2.4f),
                     subject(i % 4 == 0 ? Rgb{0.90f, 0.16f, 0.14f} : Rgb{0.14f, 0.46f, 0.20f}));
         // A little fir in the garden, lit all over.
         p.conifer(110, 112, 24, 5);
@@ -850,7 +887,8 @@ bool CottageScene::render(rgb_matrix::FrameCanvas* canvas)
             const Rgb skin = subject({0.98f, 0.44f, 0.06f}), rib = subject({0.58f, 0.22f, 0.04f});
             cv_.ellipse(px, py + r * 0.8f, r * 1.25f, 0.9f, 0, {0.02f, 0.02f, 0.03f}, 0.45f);
             cv_.ellipse(px, py, r * 1.18f, r * 0.88f, 0, rib);
-            for (float off : {-0.72f, 0.0f, 0.72f}) cv_.ellipse(px + off * r, py, r * 0.40f, r * 0.82f, 0, scale(skin, off == 0.0f ? 1.0f : 0.85f));
+            for (float off : {-0.72f, 0.0f, 0.72f})
+                cv_.ellipse(px + off * r, py, r * 0.40f, r * 0.82f, 0, scale(skin, off == 0.0f ? 1.0f : 0.85f));
             cv_.capsule(px, py - 0.8f * r, 0.6f, px + 0.6f, py - 0.8f * r - 1.8f, 0.4f, subject({0.30f, 0.42f, 0.14f}));
             const float g = (0.55f + 0.45f * L.lamp()) * flick;
             for (float side : {-1.0f, 1.0f}) {  // triangle eyes
@@ -869,14 +907,16 @@ bool CottageScene::render(rgb_matrix::FrameCanvas* canvas)
         // Bats wheeling over the roof.
         for (int i = 0; i < 4; ++i) {
             const float a = t_ * (0.35f + 0.08f * i) + i * 2.1f;
-            const float bx = 62 + 40 * std::cos(a) + 5 * i, by = 24 + 9 * std::sin(a * 1.7f) + 4 * i, flap = std::sin(t_ * 14.0f + i) * 1.6f;
+            const float bx = 62 + 40 * std::cos(a) + 5 * i, by = 24 + 9 * std::sin(a * 1.7f) + 4 * i,
+                        flap = std::sin(t_ * 14.0f + i) * 1.6f;
             const Rgb bat{0.03f, 0.03f, 0.05f};
             cv_.capsule(bx - 3.5f, by - flap, 0.4f, bx, by, 0.7f, bat);
             cv_.capsule(bx, by, 0.7f, bx + 3.5f, by - flap, 0.4f, bat);
         }
     }
     if (decorated("easter")) {
-        static const Rgb eggs[] = {{0.96f, 0.44f, 0.54f}, {0.42f, 0.70f, 0.98f}, {0.99f, 0.84f, 0.28f}, {0.52f, 0.90f, 0.50f}, {0.80f, 0.54f, 0.96f}};
+        static const Rgb eggs[] = {
+            {0.96f, 0.44f, 0.54f}, {0.42f, 0.70f, 0.98f}, {0.99f, 0.84f, 0.28f}, {0.52f, 0.90f, 0.50f}, {0.80f, 0.54f, 0.96f}};
         static constexpr float places[][2] = {{27, 121}, {33, 125}, {78, 123}, {96, 124}, {13, 107}, {104, 107}, {72, 126}};
         for (int i = 0; i < 7; ++i) {
             const float x = places[i][0], y = places[i][1];
@@ -884,7 +924,8 @@ bool CottageScene::render(rgb_matrix::FrameCanvas* canvas)
             cv_.ellipse(x, y + 1.6f, 2.8f, 1.0f, 0, {0.02f, 0.05f, 0.02f}, 0.35f);
             cv_.ellipse(x, y, 2.2f, 2.9f, 0, scale(c, 0.78f));
             cv_.ellipse(x + p.side * 0.4f, y - 0.4f, 1.6f, 2.2f, 0, c);
-            for (int d = -2; d <= 1; ++d) cv_.set(static_cast<int>(x) + d, static_cast<int>(y) + (d & 1), lit({1.0f, 0.98f, 0.92f}));  // zigzag band
+            for (int d = -2; d <= 1; ++d)
+                cv_.set(static_cast<int>(x) + d, static_cast<int>(y) + (d & 1), lit({1.0f, 0.98f, 0.92f}));  // zigzag band
         }
         // A rabbit sits on the lawn, ears up, now and then twitching.
         const Rgb fur = subject({0.60f, 0.52f, 0.46f}), hi = subject({0.80f, 0.72f, 0.66f}), tail = subject({0.98f, 0.95f, 0.90f});

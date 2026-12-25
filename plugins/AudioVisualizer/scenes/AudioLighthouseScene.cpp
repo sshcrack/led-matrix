@@ -54,7 +54,8 @@ void AudioLighthouseScene::paint_coast()
     for (int y = 0; y < Horizon; ++y)
         for (int x = 0; x < 128; ++x) {
             const float t = static_cast<float>(y) / Horizon;
-            Rgb c = mix(mix({0.030f, 0.045f, 0.13f}, {0.19f, 0.24f, 0.40f}, t * t), mix({0.07f, 0.08f, 0.12f}, {0.19f, 0.21f, 0.27f}, t), grey);
+            Rgb c =
+                mix(mix({0.030f, 0.045f, 0.13f}, {0.19f, 0.24f, 0.40f}, t * t), mix({0.07f, 0.08f, 0.12f}, {0.19f, 0.21f, 0.27f}, t), grey);
             const float n = 0.6f * soft_noise(x * 0.026f, y * 0.13f, 41) + 0.4f * soft_noise(x * 0.09f, y * 0.33f, 42);
             const float below = 0.6f * soft_noise(x * 0.026f, (y - 2) * 0.13f, 41) + 0.4f * soft_noise(x * 0.09f, (y - 2) * 0.33f, 42);
             const float cloud = Painting::smoothstep(0.54f - 0.10f * L.clouds, 0.72f, n), d = std::hypot(x - 28.0f, (y - 20.0f) * 1.3f);
@@ -81,8 +82,12 @@ void AudioLighthouseScene::paint_coast()
             const float wander = 9.0f * soft_noise(x * 0.07f, y * 0.09f, 50) + 5.0f * soft_noise(x * 0.18f, y * 0.16f, 49);
             const int lean = static_cast<int>(x + (y - 64) * 0.18f + wander), wide = 7 + static_cast<int>(3.99f * grain(y / 17, 4, 48));
             const int slab = lean / wide, in = lean % wide;
-            const int shifted = static_cast<int>(y + 9 * grain(slab, 1, 51) + 6.0f * soft_noise(x * 0.12f, y * 0.05f, 47)), row = shifted / 12, down = shifted % 12;
-            float f = 0.50f + 0.52f * grain(slab, row, 52) + 0.34f * soft_noise(x * 0.3f, y * 0.22f, 53) + (in < 2 ? 0.26f : in > wide - 3 ? -0.16f : 0.0f);
+            const int shifted = static_cast<int>(y + 9 * grain(slab, 1, 51) + 6.0f * soft_noise(x * 0.12f, y * 0.05f, 47)),
+                      row = shifted / 12, down = shifted % 12;
+            float f = 0.50f + 0.52f * grain(slab, row, 52) + 0.34f * soft_noise(x * 0.3f, y * 0.22f, 53) +
+                      (in < 2          ? 0.26f
+                       : in > wide - 3 ? -0.16f
+                                       : 0.0f);
             if (in == wide - 1 && grain(slab, row, 46) > 0.25f)
                 f *= 0.45f;
             if (down == 11 && grain(slab, row, 54) > 0.45f)
@@ -90,10 +95,12 @@ void AudioLighthouseScene::paint_coast()
             const bool ledge = down == 0 && grain(slab, row, 54) > 0.45f;
             if (ledge)
                 f *= 1.45f;
-            f *= 1.05f - 0.45f * Painting::smoothstep(74, 126, static_cast<float>(x)) - 0.12f * Painting::smoothstep(80, 120, static_cast<float>(y));
+            f *= 1.05f - 0.45f * Painting::smoothstep(74, 126, static_cast<float>(x)) -
+                 0.12f * Painting::smoothstep(80, 120, static_cast<float>(y));
             Rgb rock = scale({0.50f, 0.47f, 0.50f}, f);
             if (y > 112)
-                rock = mix(rock, scale({0.24f, 0.30f, 0.26f}, f), Painting::smoothstep(112, 120, static_cast<float>(y)));  // weed and wet stone
+                rock = mix(rock, scale({0.24f, 0.30f, 0.26f}, f),
+                           Painting::smoothstep(112, 120, static_cast<float>(y)));  // weed and wet stone
             const float lies = std::max(L.snow_cover, 0.5f * L.winter) * (ledge ? 0.9f : in < 3 ? 0.18f : 0.0f);
             p.dot(x, y, mix(rock, {0.92f, 0.94f, 1.0f}, lies));
         }
@@ -102,7 +109,8 @@ void AudioLighthouseScene::paint_coast()
         const int depth = 3 + static_cast<int>(4 * soft_noise(x * 0.3f, 0, 55) + 2 * grain(x, 0, 56));
         for (int y = y0; y < y0 + depth; ++y)
             if (x >= cliff_edge(y) - 1)
-                p.dot(x, y, scale(p.snowy(p.grass({0.34f, 0.44f, 0.22f}), 1.0f), (y == y0 ? 1.35f : 0.90f) * (0.85f + 0.3f * grain(x, y, 57))));
+                p.dot(x, y,
+                      scale(p.snowy(p.grass({0.34f, 0.44f, 0.22f}), 1.0f), (y == y0 ? 1.35f : 0.90f) * (0.85f + 0.3f * grain(x, y, 57))));
         if (grain(x, 3, 58) > 0.6f && x > 82)
             p.dot(x, y0 - 1, p.snowy(p.grass({0.42f, 0.52f, 0.26f}), 0.8f));
     }
@@ -136,7 +144,11 @@ void AudioLighthouseScene::paint_coast()
         for (int x = static_cast<int>(std::lround(LampX - half)); x < static_cast<int>(std::lround(LampX + half)); ++x) {
             const float u = (x + 0.5f - LampX) / half;
             const float round = 0.46f + 0.72f * std::sqrt(std::max(0.0f, 1 - (u + 0.38f) * (u + 0.38f) / 1.95f));
-            p.dot(x, y, scale(red ? Rgb{0.86f, 0.22f, 0.18f} : Rgb{0.96f, 0.94f, 0.90f}, round * (0.94f + 0.10f * grain(x, y, 71)) * (y == 29 ? 0.6f : (y - 29) % 8 == 0 ? 0.86f : 1.0f)));
+            p.dot(x, y,
+                  scale(red ? Rgb{0.86f, 0.22f, 0.18f} : Rgb{0.96f, 0.94f, 0.90f}, round * (0.94f + 0.10f * grain(x, y, 71)) *
+                                                                                       (y == 29             ? 0.6f
+                                                                                        : (y - 29) % 8 == 0 ? 0.86f
+                                                                                                            : 1.0f)));
         }
     }
     for (const auto& [x, y] : {std::pair{96, 40}, {98, 54}}) {
@@ -150,10 +162,13 @@ void AudioLighthouseScene::paint_coast()
     for (int x = 90; x <= 104; x += 2) p.box(x, 23, x, 25, {0.52f, 0.52f, 0.58f});
     p.box(90, 23, 104, 23, {0.66f, 0.66f, 0.72f});
     for (int y = 17; y < 26; ++y)  // lantern room
-        for (int x = 93; x <= 101; ++x) land_.set(x, y, x == 93 || x == 101 || x == 97 ? Rgb{0.40f, 0.32f, 0.26f} : Rgb{1.0f, 0.86f, 0.52f});
+        for (int x = 93; x <= 101; ++x)
+            land_.set(x, y, x == 93 || x == 101 || x == 97 ? Rgb{0.40f, 0.32f, 0.26f} : Rgb{1.0f, 0.86f, 0.52f});
     for (int y = 11; y < 17; ++y) {
         const int half = static_cast<int>(1.0f + 5.0f * std::sqrt((y - 10) / 7.0f));
-        for (int x = 97 - half; x <= 97 + half; ++x) p.dot(x, y, mix(scale({0.74f, 0.20f, 0.17f}, 1.15f - 0.09f * (x - 97 + half)), {0.93f, 0.95f, 1.0f}, y < 14 ? L.snow_cover : 0.0f));
+        for (int x = 97 - half; x <= 97 + half; ++x)
+            p.dot(x, y,
+                  mix(scale({0.74f, 0.20f, 0.17f}, 1.15f - 0.09f * (x - 97 + half)), {0.93f, 0.95f, 1.0f}, y < 14 ? L.snow_cover : 0.0f));
     }
     p.box(97, 8, 97, 10, {0.60f, 0.60f, 0.64f});
     p.snow_ledge(90, 104, 26, true);
@@ -163,7 +178,8 @@ void AudioLighthouseScene::paint_coast()
     for (int x = 80; x < 90; ++x) p.dot(x, static_cast<int>(top(x)) - 3, {0.60f, 0.50f, 0.40f});
 
     onLand_.assign(128 * 128, 0);
-    for (size_t i = 0; i < onLand_.size(); ++i) onLand_[i] = land_.px[i * 3] != empty[i * 3] || land_.px[i * 3 + 1] != empty[i * 3 + 1] || land_.px[i * 3 + 2] != empty[i * 3 + 2];
+    for (size_t i = 0; i < onLand_.size(); ++i)
+        onLand_[i] = land_.px[i * 3] != empty[i * 3] || land_.px[i * 3 + 1] != empty[i * 3 + 1] || land_.px[i * 3 + 2] != empty[i * 3 + 2];
 }
 
 bool AudioLighthouseScene::render(rgb_matrix::FrameCanvas* canvas)
@@ -352,7 +368,8 @@ bool AudioLighthouseScene::render(rgb_matrix::FrameCanvas* canvas)
                 for (int q = 1; q <= jib; ++q) buf_.set(at - q, iy - m, RGB{176, 172, 168} * 0.62f);
             }
             for (int row = 0; row < 4; ++row)
-                for (int i = -7 + row; i <= 7 - row / 2; ++i) buf_.set(ix + i, iy - 3 + row, row == 0 ? RGB{196, 150, 104} * 0.7f : RGB{110, 44, 36} * (1.0f - 0.18f * row));
+                for (int i = -7 + row; i <= 7 - row / 2; ++i)
+                    buf_.set(ix + i, iy - 3 + row, row == 0 ? RGB{196, 150, 104} * 0.7f : RGB{110, 44, 36} * (1.0f - 0.18f * row));
             buf_.add(static_cast<int>(bx) + 5, static_cast<int>(by) - 5, RGB{255, 190, 90});
             buf_.disc(bx + 5.5f, by - 4.5f, 2.6f, RGB{100, 60, 18});
         }
@@ -376,7 +393,9 @@ bool AudioLighthouseScene::render(rgb_matrix::FrameCanvas* canvas)
             const RGB water = lerp(RGB{16, 40, 70}, RGB{26, 34, 44}, grey * 0.8f);
             if (onLand_[static_cast<size_t>(y * W + x)])
                 buf_.mix(x, y, water, std::min(0.9f, 0.45f + d * 0.12f));
-            buf_.mix(x, y, RGB{178, 202, 226}, std::clamp((foam - 0.50f + (d < 1.5f ? 0.30f : 0.0f)) * 3.0f, 0.0f, 1.0f) * (0.75f + 0.25f * beat_.v) * std::exp(-d * 0.12f));
+            buf_.mix(x, y, RGB{178, 202, 226},
+                     std::clamp((foam - 0.50f + (d < 1.5f ? 0.30f : 0.0f)) * 3.0f, 0.0f, 1.0f) * (0.75f + 0.25f * beat_.v) *
+                         std::exp(-d * 0.12f));
         }
     }
 
@@ -447,9 +466,11 @@ bool AudioLighthouseScene::render(rgb_matrix::FrameCanvas* canvas)
             for (int y = horizon + 1; y < H; ++y) {
                 const float v = static_cast<float>(y - horizon) / (H - horizon), at = lampX + across * 150.0f * (1.0f - 0.55f * v);
                 for (int x = std::max(0, static_cast<int>(at - 16)); x < std::min(W, static_cast<int>(at + 16)); ++x) {
-                    if (onLand_[static_cast<size_t>(y * W + x)] || hash(static_cast<uint32_t>((x + y * 2) / 3 * 73 + y * 977) + static_cast<uint32_t>(time_ * 6.0f) * 131) < 0.62f)
+                    if (onLand_[static_cast<size_t>(y * W + x)] ||
+                        hash(static_cast<uint32_t>((x + y * 2) / 3 * 73 + y * 977) + static_cast<uint32_t>(time_ * 6.0f) * 131) < 0.62f)
                         continue;
-                    buf_.add(x, y, RGB{200, 170, 110} * ((1.0f - std::fabs(x - at) / 16.0f) * towards * beamPower * 0.6f * (1.0f - 0.5f * v)));
+                    buf_.add(x, y,
+                             RGB{200, 170, 110} * ((1.0f - std::fabs(x - at) / 16.0f) * towards * beamPower * 0.6f * (1.0f - 0.5f * v)));
                 }
             }
     }

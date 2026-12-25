@@ -66,15 +66,21 @@ bool CyclingScene::render(rgb_matrix::FrameCanvas* canvas)
     // Far headland with a lighthouse, barely moving.
     const float head = std::fmod(scroll_ * 0.03f + W * 0.75f, W * 2.2f);
     const float hx = W * 1.4f - head;
-    const Rgb landFar = terrain({0.36f, 0.44f, 0.42f}, 0.9f, 0.6f);
+    const Rgb landFar = terrain({0.38f, 0.52f, 0.30f}, 0.6f, 0.6f), chalk = lit({0.86f, 0.80f, 0.72f}, 0.6f);
     for (int x = 0; x < cv_.w; ++x) {
         const float u = (x + 0.5f - hx) / (W * 0.45f);
         if (u < -1.0f || u > 1.0f)
             continue;
-        const float top = horizon - (7.0f * k) * std::sqrt(std::max(0.0f, 1.0f - u * u)) * (0.75f + 0.25f * std::sin(u * 5.0f));
-        for (int y = static_cast<int>(top); y < static_cast<int>(horizon); ++y) cv_.blend(x, y, landFar, y == static_cast<int>(top) ? 0.6f : 1.0f);
+        // Chalk cliffs under a green top; the coast bends away to both sides.
+        const float ux = u * W * 0.45f / k;
+        const float top = horizon - (15.0f * k) * std::pow(std::max(0.0f, 1.0f - u * u), 0.7f) * (0.72f + 0.22f * std::sin(u * 5.0f) + 0.16f * soft_noise(ux * 0.14f, 0.0f, 31));
+        for (int y = static_cast<int>(top); y < static_cast<int>(horizon); ++y) {
+            const float d = (y - top) / k, fold = soft_noise(ux * 0.45f, d * 0.12f, 32);
+            const float cliff = smoothstep(3.0f, 5.0f, d + 3.0f * fold);
+            cv_.blend(x, y, scale(mix(landFar, chalk, cliff), 0.80f + 0.38f * fold), y == static_cast<int>(top) ? 0.6f : 1.0f);
+        }
     }
-    const float lhx = hx + W * 0.16f, lhb = horizon - 5.0f * k;
+    const float lhx = hx + W * 0.16f, lhb = horizon - 11.0f * k;
     if (lhx > -10 && lhx < W + 10) {
         cv_.capsule(lhx, lhb, 1.1f * k, lhx, lhb - 8 * k, 0.8f * k, lit({0.92f, 0.90f, 0.86f}, 0.8f));
         cv_.capsule(lhx, lhb - 2.5f * k, 1.15f * k, lhx, lhb - 4 * k, 0.95f * k, lit({0.80f, 0.20f, 0.18f}, 0.8f));
@@ -113,9 +119,20 @@ bool CyclingScene::render(rgb_matrix::FrameCanvas* canvas)
         }
     }
 
+    // Two sails far out, crossing slowly.
+    for (int i = 0; i < 2; ++i) {
+        const float x = W - std::fmod(scroll_ * (0.05f + 0.03f * i) + (i * 71 + 34) * k + t_ * 0.8f, W * 1.25f) + W * 0.12f, y = horizon + (5.0f + 5.0f * i) * k, z = (0.8f + 0.5f * i) * k;
+        const Rgb sail = lit({0.97f, 0.94f, 0.88f}, 0.3f);
+        for (int j = 0; j < static_cast<int>(8 * z); ++j) {
+            const int half = static_cast<int>((8 * z - j) * 0.5f);
+            for (int q = 0; q <= half; ++q) cv_.set(static_cast<int>(x) + q, static_cast<int>(y) - 2 - j, scale(sail, 1.0f - 0.05f * q));
+        }
+        cv_.capsule(x - 3 * z, y - 0.5f, 0.6f * z, x + 4 * z, y - 0.5f, 0.6f * z, lit({0.52f, 0.22f, 0.18f}, 0.2f));
+    }
+
     // Dunes with marram grass, then the road and the verge.
     const Rgb dune = terrain({0.78f, 0.70f, 0.52f}, 0.3f, 0.8f), duneGrass = meadow({0.46f, 0.56f, 0.30f}, 0.3f, 0.8f);
-    cv_.fill_below([&](float x) { return seaBottom - 3.0f * k - hill(x + scroll_ * 0.45f, 3.3f) * 5.0f * k; }, dune);
+    scroll_land(cv_, scroll_ * 0.45f, seaBottom - 3.0f * k, 5.0f * k, 3.3f, cv_.h, dune, scale(dune, 0.72f), L.sun_x < 0.5f ? -1.0f : 1.0f);
     for (int x = 0; x < cv_.w; ++x) {
         const float wx = x + scroll_ * 0.45f;
         const float top = seaBottom - 3.0f * k - hill(wx, 3.3f) * 5.0f * k;
@@ -130,7 +147,7 @@ bool CyclingScene::render(rgb_matrix::FrameCanvas* canvas)
     for (int y = static_cast<int>(seaBottom); y < static_cast<int>(roadTop); ++y)
         for (int x = 0; x < cv_.w; ++x)
             if (y > seaBottom + 2.0f * k - hill(x + scroll_ * 0.45f, 3.3f) * 2.0f * k)
-                cv_.set(x, y, scale(verge, 0.9f + 0.12f * hash01(static_cast<uint32_t>(y * 977 + static_cast<int>(x + scroll_ * 0.8f)))));
+                cv_.set(x, y, scale(verge, 0.66f + 0.50f * soft_noise((x + scroll_ * 0.8f) * 0.11f, y * 0.35f, 33) + 0.24f * hash01(static_cast<uint32_t>(y * 977 + static_cast<int>(x + scroll_ * 0.8f)))));
     // Roadside trees on the verge: they carry the season (blossom, autumn
     // gold, bare winter branches).
     {
@@ -140,7 +157,7 @@ bool CyclingScene::render(rgb_matrix::FrameCanvas* canvas)
             if (hash01(id) < 0.3f)
                 continue;
             const float x = i * spacing + hash01(id + 1) * 14 * k - sc;
-            Environment::paint_tree(surface(), L, x, roadTop - 1.0f * k, (20.0f + 8.0f * hash01(id + 2)) * k, id % 97u, t_, 0.25f);
+            Environment::paint_tree(surface(), L, x, roadTop - 1.0f * k, (30.0f + 12.0f * hash01(id + 2)) * k, id % 97u, t_, 0.25f);
         }
     }
     // Asphalt: wet roads darken and mirror the sky.
@@ -148,7 +165,7 @@ bool CyclingScene::render(rgb_matrix::FrameCanvas* canvas)
     for (int y = static_cast<int>(roadTop); y < static_cast<int>(roadBot); ++y) {
         const float v = (y - roadTop) / (roadBot - roadTop);
         for (int x = 0; x < cv_.w; ++x) {
-            Rgb c = scale(asphalt, 0.92f + 0.12f * hash01(static_cast<uint32_t>(y * 131 + static_cast<int>(x + scroll_))));
+            Rgb c = scale(asphalt, 0.74f + 0.34f * soft_noise((x + scroll_) * 0.05f, v * 3.0f, 34) + 0.24f * hash01(static_cast<uint32_t>(y * 131 + static_cast<int>(x + scroll_))) + (y == static_cast<int>(roadTop) ? 0.35f : 0.0f));
             if (L.wetness > 0.02f)
                 c = mix(scale(c, 0.7f), from_env(L.sky(0.6f + 0.4f * v)), L.wetness * 0.35f);
             cv_.set(x, y, c);
@@ -165,11 +182,18 @@ bool CyclingScene::render(rgb_matrix::FrameCanvas* canvas)
     for (int x = 0; x < cv_.w; ++x)
         if (std::fmod(x + scroll_, 16.0f * k) < 8.0f * k)
             cv_.blend(x, static_cast<int>(dashY), lit({0.92f, 0.90f, 0.80f}), 0.85f);
-    // Fence posts along the far edge.
-    for (float wx = std::floor(scroll_ / (20 * k)) * 20 * k; wx < scroll_ + W + 20 * k; wx += 20 * k) {
-        const float x = wx - scroll_;
-        cv_.capsule(x, roadTop + 0.5f * k, 0.55f * k, x, roadTop - 5 * k, 0.5f * k, lit({0.50f, 0.42f, 0.32f}));
-        cv_.set(static_cast<int>(x), static_cast<int>(roadTop - 4 * k), lit({0.9f, 0.9f, 0.9f}));
+    // A dry-stone wall along the far edge, with gaps grown over.
+    {
+        const int foot = static_cast<int>(roadTop), rows = static_cast<int>(6 * k);
+        const Rgb stone = lit({0.62f, 0.58f, 0.52f}), cap = terrain({0.74f, 0.70f, 0.62f}, 0.0f, 1.0f);
+        for (int x = 0; x < cv_.w; ++x) {
+            const int wx = static_cast<int>(std::floor(x + scroll_));
+            if (soft_noise(wx * 0.03f / k, 3.0f, 35) < 0.30f)
+                continue;
+            for (int j = 0; j < rows; ++j)
+                cv_.set(x, foot - 1 - j, j == rows - 1 ? scale(cap, 0.9f + 0.2f * grain(wx / 3, 1, 36)) : scale(stone, Painter::texture(Texture::Stone, wx, 40 + j, 37)));
+            cv_.blend(x, foot, {0.05f, 0.05f, 0.08f}, 0.35f);
+        }
     }
 
     // Seagulls on clear days.
@@ -271,11 +295,14 @@ bool CyclingScene::render(rgb_matrix::FrameCanvas* canvas)
     for (int y = static_cast<int>(roadBot); y < cv_.h; ++y)
         for (int x = 0; x < cv_.w; ++x) {
             const int wx = static_cast<int>(x + scroll_ * 1.25f);
-            cv_.set(x, y, scale(vergeNear, 0.85f + 0.2f * hash01(static_cast<uint32_t>(y * 733 + wx))));
+            cv_.set(x, y, scale(vergeNear, 0.62f + 0.55f * soft_noise(wx * 0.12f, y * 0.4f, 38) + 0.24f * hash01(static_cast<uint32_t>(y * 733 + wx))));
             const float bloom = (L.spring + L.summer) * (1.0f - L.snow_cover);
             if (bloom > 0.1f && hash01(static_cast<uint32_t>(y * 1931 + wx * 7)) < 0.03f * bloom)
                 cv_.set(x, y, lit(hash01(static_cast<uint32_t>(wx)) < 0.5f ? Rgb{1.0f, 0.85f, 0.3f} : Rgb{0.95f, 0.45f, 0.6f}));
         }
+
+    scroll_grass(cv_, scroll_ * 1.45f, H + 1.0f, 12.0f * k, scale(meadow({0.14f, 0.24f, 0.09f}, 0.0f, 0.4f), 0.8f), meadow({0.58f, 0.68f, 0.28f}, 0.0f, 0.4f),
+                 std::sin(t_ * 1.3f) + 2.0f * L.wind - 0.8f, L.snow_cover);
 
     paint_weather(rdt, horizon, [&](float) { return H * (0.70f + 0.28f * rnd()); });
     present(canvas);
