@@ -44,7 +44,6 @@ All of them react to music and have an idle animation without it. They run on th
 
 - `shader:music_celestial_bloom`: a lotus on a night pond, mirrored in the water between lily pads. Bass opens the petals, beats send rings over the pond.
 - `shader:music_neon_orbit`: a black hole that bends the light of its disc. Each radius of the disc follows one band of the spectrum; a drop fires the jets.
-- `shader:music_spectrum_tunnel`: a glide through a brick vault whose lamp arches light up with the spectrum and mirror in the wet floor.
 - `shader:music_subwoofer`: a speaker stack in a neon-lit alley; kicks throw the cone and shake the puddles.
 
 `plugins/AmbientScenes/` has native Pi scenes for the calm motifs (`tidal_aquarium`, `aurora_lake`, `planetary_vista`); the shader versions of those were retired.

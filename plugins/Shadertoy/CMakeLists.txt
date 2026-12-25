@@ -142,19 +142,5 @@ if(ENABLE_DESKTOP)
                                                 ${SHADERTOY_MATRIX_PREVIEW_WIDTH} ${SHADERTOY_MATRIX_PREVIEW_HEIGHT} 45 none)
                         endif()
                 endforeach()
-
-                # The tunnel is a flight down a lamp-lit vault. A long no-audio
-                # run passes several arches and wall columns; fail
-                # if any adjacent frame changes more than steady flight does
-                # (about 0.021 at 60 fps), which would indicate a pop or seam.
-                set(TUNNEL_SHADER "${CMAKE_CURRENT_SOURCE_DIR}/shaders/music_spectrum_tunnel.frag")
-                if(EXISTS "${TUNNEL_SHADER}")
-                        add_test(NAME shadertoy_shader_music_spectrum_tunnel_temporal_smoke
-                                COMMAND ${SHADERTOY_PREVIEW_RUNNER}
-                                        $<TARGET_FILE:shadertoy_shader_preview>
-                                        "${TUNNEL_SHADER}"
-                                        "${CMAKE_BINARY_DIR}/shader-previews/temporal/music_spectrum_tunnel.png"
-                                        ${SHADERTOY_MATRIX_PREVIEW_WIDTH} ${SHADERTOY_MATRIX_PREVIEW_HEIGHT} 180 none 0.03)
-                endif()
         endif()
 endif()
