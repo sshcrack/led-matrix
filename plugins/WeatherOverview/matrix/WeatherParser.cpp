@@ -190,5 +190,9 @@ std::expected<WeatherData, std::string> WeatherParser::parse_weather_data(const 
 
 std::expected<WeatherData, std::string> WeatherParser::fetch(const std::string& lat, const std::string& lon)
 {
-    return fetch_api(lat, lon).and_then(parse_weather_data);
+    // Not and_then(): the Pi toolchain's library predates it.
+    const auto body = fetch_api(lat, lon);
+    if (!body)
+        return std::unexpected(body.error());
+    return parse_weather_data(*body);
 }
