@@ -2,6 +2,8 @@
 
 Shows the currently playing Spotify album artwork and supplies playback information to music-aware scenes and the director.
 
+The cover-only scene (`spotify`) has a **Listening room** look (`listening_room`): the sleeve stands on a polished sideboard in front of a wooden wall lit by the cover and the music.
+
 ## Setup
 
 Open the matrix web UI. The Spotify setup guide appears automatically when the plugin is installed but not connected. No terminal access or daemon restart is needed. Choose **Dismiss setup** if you do not use Spotify yet; this browser remembers the dismissal. Reopen it any time from **Integrations** in the desktop navigation, or **More → Integrations** on a phone.

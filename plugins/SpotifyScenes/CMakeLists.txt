@@ -3,6 +3,7 @@ register_plugin(SpotifyScenes
         matrix/SpotifyPreviewProvider.h
         matrix/SpotifyScenes.cpp
         matrix/SpotifyScenes.h
+        scenes/CoverOnlyRoom.cpp
         scenes/CoverOnlyScene.cpp
         scenes/CoverOnlyScene.h
         scenes/CoverEqualizerScene.cpp
