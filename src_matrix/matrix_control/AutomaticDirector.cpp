@@ -58,6 +58,8 @@ void AutomaticDirector::record_played(const std::shared_ptr<Scenes::Scene>& scen
     auto& memory = memory_[scene->get_name()];
     memory.last_shown_ms = clock_ms_;
     ++memory.presentations;
+    memory.last_presentation = ++presentation_count_;
+    memory.last_look = look_key(*scene);
 
     if (!track_intro_.track_id.empty()) {
         if (has_tag(profile.tags, "album-art"))
@@ -99,7 +101,10 @@ void AutomaticDirector::reseed(std::uint64_t seed)
     for (auto& [_, memory] : memory_) {
         memory.last_shown_ms.reset();
         memory.presentations = 0;
+        memory.last_presentation.reset();
+        memory.last_look.clear();
     }
+    presentation_count_ = 0;
     last_context_ = {};
     last_scene_.clear();
     last_variant_.clear();
@@ -119,4 +124,43 @@ void AutomaticDirector::reseed(std::uint64_t seed)
     style_at_start_ = MusicStyle::Style::Chill;
     fit_error_at_start_ = 0.0f;
     mismatch_since_ms_ = 0;
+    ambient_scene_.clear();
+    ambient_error_at_start_ = 0.0f;
+}
+
+nlohmann::json AutomaticDirector::save_recent() const
+{
+    std::vector<std::pair<std::uint64_t, std::string>> looks;
+    for (const auto& [name, memory] : memory_)
+        if (memory.last_presentation)
+            looks.emplace_back(*memory.last_presentation, memory.last_look);
+    std::sort(looks.begin(), looks.end());
+    auto recent = nlohmann::json::array();
+    for (const auto& [_, look] : looks) recent.push_back(look);
+    return {{"seed", seed_}, {"count", presentation_count_}, {"recent", std::move(recent)}};
+}
+
+void AutomaticDirector::load_recent(const nlohmann::json& saved)
+{
+    // Another seed asks for a fresh start; anything unreadable is one as well.
+    if (!saved.is_object() || !saved.contains("seed") || saved["seed"] != seed_)
+        return;
+    const auto recent = saved.find("recent");
+    const auto count = saved.find("count");
+    if (recent == saved.end() || !recent->is_array() || count == saved.end() || !count->is_number_unsigned())
+        return;
+    presentation_count_ = std::max<std::uint64_t>(count->get<std::uint64_t>(), recent->size());
+    std::uint64_t presentation = presentation_count_ - recent->size();
+    for (const auto& look : *recent) {
+        ++presentation;
+        if (!look.is_string())
+            continue;
+        const auto key = look.get<std::string>();
+        auto& memory = memory_[key.substr(0, key.find('/'))];
+        memory.last_shown_ms = clock_ms_;
+        memory.last_presentation = presentation;
+        memory.last_look = key;
+    }
+    // The same seed must not draw the same numbers again after every restart.
+    rng_.seed(seed_ ^ (presentation_count_ * 0x9e3779b97f4a7c15ULL));
 }

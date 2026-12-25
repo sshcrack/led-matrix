@@ -116,6 +116,10 @@ public:
     /// not the seeded choice sequence.
     void report_outcome(const std::shared_ptr<Scenes::Scene>& scene, const PresentationOutcome& outcome);
     void reseed(std::uint64_t seed);
+    /// Which looks were shown last, oldest first. Kept across restarts so a new
+    /// process neither repeats the last evening nor replays the same opening.
+    [[nodiscard]] nlohmann::json save_recent() const;
+    void load_recent(const nlohmann::json& recent);
     /// User curation keyed by look_key(): "favorite", "on" or "hidden". Looks
     /// without an entry follow their descriptor's automatic_default.
     void set_preferences(std::map<std::string, std::string> preferences);
@@ -202,6 +206,9 @@ private:
         std::optional<float> render_load;
         std::uint32_t failures = 0;
         std::uint64_t cooldown_until_ms = 0;
+        /// Number of the presentation (see presentation_count_) it was last shown as.
+        std::optional<std::uint64_t> last_presentation;
+        std::string last_look;
     };
 
     /// Per-track introduction sequence. A new Spotify track is first
@@ -256,6 +263,8 @@ private:
     /// reseeds (cooldowns are expressed against it).
     std::uint64_t clock_ms_ = 0;
     std::deque<HistoryEntry> history_;
+    /// Scenes shown since the seed was applied, restarts included.
+    std::uint64_t presentation_count_ = 0;
     std::map<std::string, std::uint64_t> skipped_at_;
     std::unordered_map<std::string, SceneMemory> memory_;
     std::map<std::string, std::string> preferences_;
@@ -283,6 +292,8 @@ private:
     std::string style_scene_;
     MusicStyle::Style style_at_start_ = MusicStyle::Style::Chill;
     float fit_error_at_start_ = 0.0f;
+    std::string ambient_scene_;
+    float ambient_error_at_start_ = 0.0f;
     std::uint64_t mismatch_since_ms_ = 0;
 
     [[nodiscard]] Context observe(const RuntimeInputs::Snapshot& runtime_inputs);
@@ -304,5 +315,8 @@ private:
         const std::string& family,
         const std::string& role) const;
     [[nodiscard]] bool cooling_down(const std::string& scene) const;
+    /// Lets a shown scene rest until a good part of the scenes that suit the
+    /// moment had their turn. `unrested` holds the scores before any history.
+    void apply_rest(std::vector<Candidate>& ranked, const std::vector<float>& unrested, bool explain) const;
     bool sync_track_context(const std::string& track_id);
 };

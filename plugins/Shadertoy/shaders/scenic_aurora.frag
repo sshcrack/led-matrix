@@ -6,7 +6,7 @@
   "motion": 0.25,
   "music_affinity": 0.10,
   "performance_cost": 0.27,
-  "automatic_eligible": true,
+  "automatic_eligible": false,
   "audio_reactive": false
 }
 */

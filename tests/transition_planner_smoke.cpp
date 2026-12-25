@@ -66,5 +66,16 @@ int main()
         std::cerr << "stale audio should preserve configured timing\n";
         return 3;
     }
+    // Calm handoffs take their time and do not repeat one effect.
+    auto quiet = std::make_shared<TestScene>("quiet", "water", .2f, .2f);
+    std::string previous;
+    for (int i = 0; i < 8; ++i) {
+        const auto slow = i % 2 ? planner.plan(calm, quiet, 750, "blend", stale) : planner.plan(quiet, calm, 750, "blend", stale);
+        if (slow.duration_ms != 1500 || slow.name == previous) {
+            std::cerr << "calm handoff was rushed or repeated '" << slow.name << "'\n";
+            return 4;
+        }
+        previous = slow.name;
+    }
     std::cout << "transition planner adapts style and beat timing without requiring user configuration\n";
 }

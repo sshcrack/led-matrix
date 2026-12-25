@@ -35,6 +35,8 @@ public:
                       std::function<void(const std::string &)> broadcast);
     ~CanvasCoordinator();
 
+    /// Where Automatic Mode remembers the recently shown scenes across restarts.
+    void set_recent_scenes_file(std::filesystem::path file) { automatic_.set_recent_file(std::move(file)); }
     /// The next scene appears with the startup animation.
     void arm_startup() { frame_sink_.arm_wake(PowerAnimation::Kind::Boot); }
     void fade_out() { frame_sink_.fade_out(); }

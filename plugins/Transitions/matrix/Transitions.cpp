@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <numeric>
+#include <vector>
 
 #include "shared/common/plugin_macros.h"
 
@@ -149,6 +151,57 @@ void RandomDissolveTransition::apply(uint8_t* dst, const uint8_t* from, const ui
     });
 }
 
+// ─── SoftWipeTransition ──────────────────────────────────────────────────────
+void SoftWipeTransition::apply(uint8_t* dst, const uint8_t* from, const uint8_t* to, float alpha, int width, int height)
+{
+    constexpr float feather = 0.38f;
+    const float front = alpha * (1.0f + feather);
+    const float sx = 0.72f / static_cast<float>(std::max(1, width - 1)), sy = 0.28f / static_cast<float>(std::max(1, height - 1));
+    apply_pixel_loop(dst, from, to, alpha, width, height, [=](int x, int y, const uint8_t*, float) {
+        const float t = std::clamp((front - static_cast<float>(x) * sx - static_cast<float>(y) * sy) / feather, 0.0f, 1.0f);
+        return t * t * (3.0f - 2.0f * t);
+    });
+}
+
+// ─── CloudDissolveTransition ─────────────────────────────────────────────────
+void CloudDissolveTransition::build(int width, int height)
+{
+    width_ = width;
+    height_ = height;
+    const auto noise = [](float x, float y) {
+        const int ix = static_cast<int>(x), iy = static_cast<int>(y);
+        float fx = x - static_cast<float>(ix), fy = y - static_cast<float>(iy);
+        fx = fx * fx * (3.0f - 2.0f * fx);
+        fy = fy * fy * (3.0f - 2.0f * fy);
+        return std::lerp(std::lerp(hash01(ix, iy), hash01(ix + 1, iy), fx), std::lerp(hash01(ix, iy + 1), hash01(ix + 1, iy + 1), fx), fy);
+    };
+    const std::size_t count = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
+    std::vector<float> value(count);
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < width; ++x) {
+            const float u = static_cast<float>(x) * 5.0f / static_cast<float>(height), v = static_cast<float>(y) * 5.0f / static_cast<float>(height);
+            value[px(x, y, width) / 3] = noise(u + 3.0f, v + 7.0f) + 0.35f * noise(u * 2.7f + 11.0f, v * 2.7f + 5.0f);
+        }
+    // By rank instead of value, so the picture changes at an even pace.
+    std::vector<std::size_t> order(count);
+    std::iota(order.begin(), order.end(), std::size_t{0});
+    std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return value[a] < value[b]; });
+    threshold_.resize(count);
+    for (std::size_t rank = 0; rank < count; ++rank)
+        threshold_[order[rank]] = static_cast<float>(rank) / static_cast<float>(count);
+}
+
+void CloudDissolveTransition::apply(uint8_t* dst, const uint8_t* from, const uint8_t* to, float alpha, int width, int height)
+{
+    if (width != width_ || height != height_)
+        build(width, height);
+    constexpr float feather = 0.45f;
+    const float front = alpha * (1.0f + feather);
+    apply_pixel_loop(dst, from, to, alpha, width, height, [&](int x, int y, const uint8_t*, float) {
+        return std::clamp((front - threshold_[px(x, y, width) / 3]) / feather, 0.0f, 1.0f);
+    });
+}
+
 // ─── ZoomBlendTransition ─────────────────────────────────────────────────────
 void ZoomBlendTransition::apply(uint8_t* dst, const uint8_t* from, const uint8_t* to, float alpha, int width, int height)
 {
@@ -267,6 +320,8 @@ namespace Plugins
         add.template operator()<CheckerRevealTransition>();
         add.template operator()<OrderedDissolveTransition>();
         add.template operator()<RandomDissolveTransition>();
+        add.template operator()<SoftWipeTransition>();
+        add.template operator()<CloudDissolveTransition>();
         add.template operator()<ZoomBlendTransition>();
         add.template operator()<GlitchTransition>();
         add.template operator()<CrtCollapseTransition>();

@@ -6,6 +6,7 @@
 #include <limits>
 #include <optional>
 #include <random>
+#include <unordered_set>
 
 #include "shared/matrix/environment/environment.h"
 #include "shared/matrix/input_ids.h"
@@ -88,7 +89,7 @@ float AutomaticDirector::history_multiplier(
         const auto& entry = history_[history_.size() - 1 - index];
         const float scene_recency = index == 0 ? 0.16f : (index == 1 ? 0.34f : (index == 2 ? 0.58f : 0.76f));
         if (entry.scene == scene) {
-            multiplier = std::min(multiplier, scene_recency);
+            multiplier = std::min(multiplier, scene_recency);  // apply_rest() covers the time after this
             continue;
         }
         if (!family.empty() && entry.family == family) {
@@ -153,6 +154,8 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank_impl(const std
 {
     std::vector<Candidate> ranked;
     ranked.reserve(scenes.size());
+    std::vector<float> unrested;
+    unrested.reserve(scenes.size());
     const auto journey = journey_.frame();
     const auto context = music_context(runtime_inputs);
     const bool music_casting = music_led(context);
@@ -230,8 +233,14 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank_impl(const std
                     candidate.reasons.push_back("continues the " + std::string(journey.motif) + " journey motif");
             }
 
-            const float intensity_fit = 1.0f - std::abs(profile.intensity - context.target_intensity);
-            const float motion_fit = 1.0f - std::abs(profile.motion - context.target_motion);
+            // Without music a scene calmer than the journey is only half as wrong
+            // as one that is too lively: most scenery is calm by nature.
+            const auto fit_to = [&](float value, float target) {
+                const float off = value - target;
+                return 1.0f - (off < 0.0f && !music_casting ? -0.5f * off : std::abs(off));
+            };
+            const float intensity_fit = fit_to(profile.intensity, context.target_intensity);
+            const float motion_fit = fit_to(profile.motion, context.target_motion);
             candidate.score += intensity_fit * weight::intensity_fit + motion_fit * weight::motion_fit;
             reason(intensity_fit > 0.82f ? "energy closely fits context" : "energy fits context");
             if (motion_fit > 0.82f)
@@ -524,6 +533,7 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank_impl(const std
                 }
             }
 
+            unrested.push_back(candidate.score);
             const float history = history_multiplier(scene->get_name(), look.family, role);
             candidate.score *= history;
             if (history < 0.9f)
@@ -533,6 +543,8 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank_impl(const std
         }
     }
 
+    apply_rest(ranked, unrested, explain);
+
     std::stable_sort(ranked.begin(), ranked.end(), [](const Candidate& a, const Candidate& b) {
         if (std::abs(a.score - b.score) > 0.0001f)
             return a.score > b.score;
@@ -541,6 +553,38 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank_impl(const std
         return a_key < b_key;
     });
     return ranked;
+}
+
+void AutomaticDirector::apply_rest(std::vector<Candidate>& ranked, const std::vector<float>& unrested, bool explain) const
+{
+    if (ranked.empty())
+        return;
+    // How many different scenes suit this moment decides how long one rests, so
+    // a small collection still cycles and a large one is used in full.
+    const float best = *std::max_element(unrested.begin(), unrested.end());
+    std::unordered_set<std::string> suitable;
+    for (std::size_t i = 0; i < ranked.size(); ++i)
+        if (unrested[i] >= best - rest_suitable_window)
+            suitable.insert(ranked[i].scene->get_name());
+    const float rest = std::floor(std::min(rest_max, rest_share * static_cast<float>(suitable.size())));
+
+    for (auto& candidate : ranked) {
+        const auto memory = memory_.find(candidate.scene->get_name());
+        if (memory == memory_.end() || !memory->second.last_presentation)
+            continue;
+        // Covers and music videos follow the track.
+        if (presentation_role(profile_of(candidate.scene, last_context_.music_layer)) == "media")
+            continue;
+        if (!candidate.scene->get_variant_id().empty() && memory->second.last_look == look_key(*candidate.scene))
+            candidate.score -= rest_same_look;
+        const float since = static_cast<float>(presentation_count_ - *memory->second.last_presentation + 1);
+        const float recovered = since / (rest + 1.0f);
+        if (recovered >= 1.0f)
+            continue;
+        candidate.score -= rest_penalty * (1.0f - recovered * recovered);
+        if (explain)
+            candidate.reasons.emplace_back("resting after a recent showing");
+    }
 }
 
 AutomaticDirector::Decision AutomaticDirector::choose(
@@ -565,14 +609,15 @@ AutomaticDirector::Decision AutomaticDirector::choose(
     }
 
     // Randomness is limited to candidates that are genuinely competitive with
-    // the best score. A fixed top-N pool used to occasionally admit a clearly
-    // worse fourth-place scene just because the catalog was small.
-    constexpr float score_window = 0.92f;
-    constexpr std::size_t max_pool_size = 5;
-    std::size_t pool_size = 1;
-    while (pool_size < decision.ranked.size() && pool_size < max_pool_size
-        && decision.ranked.front().score - decision.ranked[pool_size].score <= score_window) {
-        ++pool_size;
+    // the best score. The draw is between scenes, each entering with its best
+    // look, so a scene with many variants does not crowd out the others.
+    std::vector<std::size_t> pool;
+    for (std::size_t i = 0; i < decision.ranked.size() && pool.size() < selection_pool; ++i) {
+        if (decision.ranked.front().score - decision.ranked[i].score > selection_window)
+            break;
+        const auto name = decision.ranked[i].scene->get_name();
+        if (std::none_of(pool.begin(), pool.end(), [&](std::size_t p) { return decision.ranked[p].scene->get_name() == name; }))
+            pool.push_back(i);
     }
 
     std::size_t selected = decision.ranked.size();
@@ -591,13 +636,21 @@ AutomaticDirector::Decision AutomaticDirector::choose(
     }
 
     if (selected == decision.ranked.size()) {
-        const float best_score = decision.ranked.front().score;
-        std::vector<double> weights(pool_size);
-        constexpr double selection_temperature = 0.30;
-        for (std::size_t i = 0; i < pool_size; ++i)
-            weights[i] = std::exp(static_cast<double>(decision.ranked[i].score - best_score) / selection_temperature);
-        std::discrete_distribution<std::size_t> distribution(weights.begin(), weights.end());
-        selected = distribution(rng_);
+        const auto draw = [&](const std::vector<std::size_t>& options) {
+            std::vector<double> weights;
+            weights.reserve(options.size());
+            for (const auto i : options)
+                weights.push_back(std::exp((decision.ranked[i].score - decision.ranked[options.front()].score) / selection_temperature));
+            return options[std::discrete_distribution<std::size_t>(weights.begin(), weights.end())(rng_)];
+        };
+        selected = draw(pool);
+        // Then one of that scene's looks.
+        const auto name = decision.ranked[selected].scene->get_name();
+        std::vector<std::size_t> looks;
+        for (std::size_t i = selected; i < decision.ranked.size(); ++i)
+            if (decision.ranked[i].scene->get_name() == name && decision.ranked[selected].score - decision.ranked[i].score <= selection_window)
+                looks.push_back(i);
+        selected = draw(looks);
     }
 
     decision.scene = decision.ranked[selected].scene;

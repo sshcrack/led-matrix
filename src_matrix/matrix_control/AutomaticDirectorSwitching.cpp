@@ -229,7 +229,14 @@ AutomaticDirector::SwitchOpportunity AutomaticDirector::consider_switch(
     // Sections change every 15-30 s in most music, so a section alone is not a
     // reason to cut mid-scene. It is only used when the current look clearly
     // stopped fitting; otherwise sections just align the planned handoff above.
-    if (elapsed_ms >= 12000 && current_error > 0.25f && clock_ms_ >= next_fit_check_ms_) {
+    // Scenery is often calmer than the journey asks for from the start; only a
+    // look that fits clearly worse than when it was cast has been left behind.
+    if (ambient_scene_ != look_key(*current_scene)) {
+        ambient_scene_ = look_key(*current_scene);
+        ambient_error_at_start_ = current_error;
+    }
+    if (elapsed_ms >= static_cast<tmillis_t>(ambient_min_dwell_ms) && current_error > std::max(0.25f, ambient_error_at_start_ + 0.12f)
+        && clock_ms_ >= next_fit_check_ms_) {
         next_fit_check_ms_ = clock_ms_ + 2000;
         if (const auto* candidate = better_fit(0.16f)) {
             request(context.spotify ? "Spotify playback energy no longer fits the current scene"

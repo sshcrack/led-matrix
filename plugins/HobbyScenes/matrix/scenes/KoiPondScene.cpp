@@ -706,7 +706,7 @@ Scenes::SceneDescriptor KoiPondScene::get_descriptor() const
 {
     auto d = Scene::get_descriptor();
     d.automatic_eligible = true;
-    d.family = "scenery";
+    d.family = "koi";
     d.tags = {"scenery",  "garden",    "water",       "animals",     "calm",        "nature",     "seasons",
               "fits:day", "fits:dawn", "fits:spring", "fits:summer", "fits:autumn", "fits:clear", "fits:rain"};
     d.intensity = 0.12f;

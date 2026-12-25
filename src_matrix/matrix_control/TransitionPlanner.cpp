@@ -20,9 +20,21 @@ Scenes::EffectiveSceneProfile profile(const std::shared_ptr<Scenes::Scene>& scen
 }
 }  // namespace
 
+std::string TransitionPlanner::vary(std::initializer_list<const char*> names)
+{
+    std::string name;
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        name = names.begin()[turn_++ % names.size()];
+        if (name != last_name_)
+            break;
+    }
+    last_name_ = name;
+    return name;
+}
+
 TransitionPlan TransitionPlanner::plan(const std::shared_ptr<Scenes::Scene>& from, const std::shared_ptr<Scenes::Scene>& to,
                                        tmillis_t fallback_duration, const std::string& fallback_name,
-                                       const AudioState::Snapshot& audio) const
+                                       const AudioState::Snapshot& audio)
 {
     TransitionPlan result;
     result.duration_ms = std::max<tmillis_t>(1, fallback_duration);
@@ -39,23 +51,29 @@ TransitionPlan TransitionPlanner::plan(const std::shared_ptr<Scenes::Scene>& fro
     const float motion = 0.5f * (a.motion + b.motion);
 
     if (from_descriptor.family == to_descriptor.family) {
-        result.name = "morph";
+        result.name = vary({"morph", "cloud_dissolve"});
         result.reason = "same visual family";
     }
     else if (motion > 0.72f) {
-        result.name = "zoom_blend";
+        result.name = vary({"zoom_blend", "soft_wipe", "radial_reveal"});
         result.reason = "high-motion handoff";
     }
     else if (intensity_delta < 0.22f) {
-        result.name = "ordered_dissolve";
+        result.name = vary({"cloud_dissolve", "soft_wipe", "blend", "morph"});
         result.reason = "similar visual energy";
     }
     else {
-        result.name = "radial_reveal";
+        result.name = vary({"radial_reveal", "soft_wipe", "cloud_dissolve"});
         result.reason = "energy-state change";
     }
 
-    if (!audio.fresh()) {
+    // Between two calm places the change may take its time.
+    const bool calm = 0.5f * (a.intensity + b.intensity) < 0.45f && motion < 0.50f;
+    if (!audio.fresh() || audio.event(AudioProtocol::Silent)) {
+        if (calm) {
+            result.duration_ms = std::clamp<tmillis_t>(result.duration_ms * 2, 300, 1800);
+            return result;
+        }
         result.duration_ms = std::clamp<tmillis_t>(result.duration_ms, 300, 1200);
         return result;
     }

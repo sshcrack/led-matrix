@@ -751,7 +751,7 @@ Scenes::SceneDescriptor BonsaiTerrariumScene::get_descriptor() const
 {
     auto d = Scene::get_descriptor();
     d.automatic_eligible = true;
-    d.family = "scenery";
+    d.family = "bonsai";
     d.tags = {"scenery", "calm", "indoor", "plants", "fits:dawn", "fits:day", "fits:dusk", "fits:night"};
     d.intensity = 0.05f;
     d.motion = 0.05f;

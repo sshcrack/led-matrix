@@ -1008,7 +1008,7 @@ Scenes::SceneDescriptor AllotmentScene::get_descriptor() const
 {
     auto d = Scene::get_descriptor();
     d.automatic_eligible = true;
-    d.family = "scenery";
+    d.family = "garden";
     d.tags = {"scenery",  "garden",    "countryside", "farm",        "seasons",     "calm",       "nature",
               "fits:day", "fits:dawn", "fits:spring", "fits:summer", "fits:autumn", "fits:clear", "fits:cloudy"};
     d.intensity = 0.15f;

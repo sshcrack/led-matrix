@@ -486,7 +486,7 @@ Scenes::SceneDescriptor GrowingTownScene::get_descriptor() const
 {
     auto d = Scene::get_descriptor();
     d.automatic_eligible = true;
-    d.family = "scenery";
+    d.family = "town";
     d.tags = {"scenery", "landscape", "calm", "cozy", "home", "fits:day", "fits:dusk", "fits:night", "fits:summer", "fits:autumn"};
     d.intensity = 0.15f;
     d.motion = 0.15f;

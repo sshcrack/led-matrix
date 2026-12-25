@@ -9,6 +9,7 @@
 #include <cmath>
 #include <filesystem>
 #include <iostream>
+#include <map>
 #include <optional>
 
 #include "matrix_control/AutomaticDirector.h"
@@ -776,6 +777,75 @@ int main()
     if (!opportunity.should_switch || opportunity.reason.find("hidden") == std::string::npos) {
         std::cerr << "hiding the visible look did not end it\n";
         return 48;
+    }
+
+    // A shown scene rests until most others had their turn, a scene with many
+    // variants counts once, and a restart continues the rotation.
+    {
+        std::vector<std::shared_ptr<Scenes::Scene>> catalog;
+        for (int i = 0; i < 20; ++i)
+            catalog.push_back(std::make_shared<TestScene>("place_" + std::to_string(i), .20f + .01f * i, .1f, .2f, false, "family_" + std::to_string(i),
+                                                          .25f, std::vector<std::string>{"calm"}));
+        for (int i = 0; i < 6; ++i) {
+            auto scene = std::make_shared<TestScene>("many_looks", .38f, .1f, .2f, false, "many", .38f, std::vector<std::string>{"calm"});
+            for (int v = 0; v < 6; ++v) {
+                auto& variant = scene->variants.emplace_back();
+                variant.id = "look_" + std::to_string(v);
+            }
+            scene->apply_variant("look_" + std::to_string(i));
+            catalog.push_back(scene);
+        }
+        const auto play = [&](AutomaticDirector& d, int count) {
+            std::vector<std::string> order;
+            std::string previous;
+            for (int i = 0; i < count; ++i) {
+                const auto decision = d.choose(catalog, {}, previous);
+                d.record_played(decision.scene);
+                d.advance_journey(45000);
+                previous = decision.scene->get_name();
+                order.push_back(previous);
+            }
+            return order;
+        };
+        for (const std::uint64_t seed : {1, 2, 3, 4, 5}) {
+            AutomaticDirector d(seed);
+            const auto order = play(d, 120);
+            std::map<std::string, int> last, count;
+            for (int i = 0; i < static_cast<int>(order.size()); ++i) {
+                if (last.contains(order[i]) && i - last[order[i]] < 8) {
+                    std::cerr << order[i] << " came back after " << i - last[order[i]] - 1 << " other scenes\n";
+                    return 60;
+                }
+                last[order[i]] = i;
+                ++count[order[i]];
+            }
+            if (count.size() < 20 || std::ranges::any_of(count, [](const auto& c) { return c.second > 12; })) {
+                std::cerr << "the catalog was not used evenly\n";
+                return 61;
+            }
+
+            AutomaticDirector restarted(seed);
+            restarted.load_recent(nlohmann::json::parse(d.save_recent().dump()));
+            const auto resumed = play(restarted, 6);
+            const std::vector<std::string> before(order.end() - 5, order.end());
+            for (const auto& scene : resumed)
+                if (std::ranges::find(before, scene) != before.end()) {
+                    std::cerr << scene << " was repeated right after a restart\n";
+                    return 62;
+                }
+            if (std::equal(resumed.begin(), resumed.end(), order.begin())) {
+                std::cerr << "a restart replayed the same opening\n";
+                return 63;
+            }
+            AutomaticDirector reseeded(seed + 100);
+            reseeded.load_recent(d.save_recent());
+            if (reseeded.save_recent()["count"] != 0) {
+                std::cerr << "another seed did not start fresh\n";
+                return 64;
+            }
+            reseeded.load_recent(nlohmann::json::parse("{broken", nullptr, false));
+            reseeded.load_recent({{"seed", seed + 100}, {"count", "x"}, {"recent", {1, nullptr}}});
+        }
     }
 
     const auto config_path = std::filesystem::temp_directory_path() / "automatic-director-seed-smoke.json";
