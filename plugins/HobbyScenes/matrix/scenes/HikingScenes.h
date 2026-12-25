@@ -1,5 +1,5 @@
 #pragma once
-// Hiking and hills. All three are calm landscapes first; with music playing
+// Hiking and hills. Both are calm landscapes first; with music playing
 // (audio_reactive, on by default) they pick up the beat:
 //
 //   hike_ridge_trail    - golden-hour side-scroller; a hiker walks a ridge path
@@ -10,11 +10,6 @@
 //                         valley. The lantern breathes with the bass, village
 //                         lights twinkle with the treble, aurora follows the
 //                         mids, drops send shooting stars.
-//   hike_alpine_lake    - a hiker rests on a boulder by a still mountain lake;
-//                         snowy peaks and pines mirror in the water, mist
-//                         drifts and now and then a skipped stone leaves rings.
-//                         Treble shimmers the reflection, beats bring fish
-//                         rings, drops make the hiker skip a stone.
 
 #include <array>
 #include <vector>
@@ -62,31 +57,6 @@ public:
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     [[nodiscard]] std::string get_name() const override { return "hike_summit_night"; }
     [[nodiscard]] int remote_contract_version() const override { return 2; }
-    [[nodiscard]] Scenes::SceneDescriptor get_descriptor() const override;
-};
-
-class AlpineLakeScene final : public AudioHobbyScene {
-    struct Ripple {
-        float x, y, r, life;
-    };
-    struct Stone {
-        std::vector<Point> hops;  // touchdown points, first is the hand
-        float t = -1.0f;          // position along hops (segment index + fraction); <0 idle
-    };
-    std::vector<float> backdrop_;  // sky, peaks and far shore above the waterline
-    std::vector<Ripple> ripples_;
-    Stone stone_;
-    float throwT_ = -1.0f, nextThrow_ = 14.0f, mist_ = 0.0f, nextFish_ = 5.0f;
-    float horizon_ = 0.0f;
-    EnvironmentKey backdropKey_{};
-    void build_backdrop();
-    void start_throw();
-
-public:
-    AlpineLakeScene();
-    void initialize(int width, int height) override;
-    bool render(rgb_matrix::FrameCanvas* canvas) override;
-    [[nodiscard]] std::string get_name() const override { return "hike_alpine_lake"; }
     [[nodiscard]] Scenes::SceneDescriptor get_descriptor() const override;
 };
 

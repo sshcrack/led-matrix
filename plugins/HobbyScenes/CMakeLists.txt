@@ -1,6 +1,8 @@
 register_plugin(HobbyScenes
         matrix/HobbyScenes.cpp
         matrix/HobbyScenes.h
+        matrix/scenes/AlpineLakeScene.cpp
+        matrix/scenes/AlpineLakeScene.h
         matrix/scenes/Backdrop.h
         matrix/scenes/BalloonFestivalScene.cpp
         matrix/scenes/BalloonFestivalScene.h
@@ -13,6 +15,11 @@ register_plugin(HobbyScenes
         matrix/scenes/HorseScenes.h
         matrix/scenes/HikingScenes.cpp
         matrix/scenes/HikingScenes.h
+        matrix/scenes/LandscapeKit.h
+        matrix/scenes/SkiingScene.cpp
+        matrix/scenes/SkiingScene.h
+        matrix/scenes/SoccerScene.cpp
+        matrix/scenes/SoccerScene.h
         matrix/scenes/SportScenes.cpp
         matrix/scenes/SportScenes.h
         matrix/scenes/SceneryDraw.h

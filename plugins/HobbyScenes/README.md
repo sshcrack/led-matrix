@@ -72,13 +72,32 @@ quality and remote-contract rules.
 
 ## River Village
 
-`river_village` follows a mountain village along the water. A local train
+`river_village` follows a mountain village along the water, below a volcano.
+People stroll along the quay and over the red bridge (under umbrellas when it
+rains), and a covered boat drifts by. A local train
 passes every three minutes, individual homes settle down for the night, and
 fireflies gather on summer evenings. Lanterns reflect in wet paving, and a meteor crosses clear night skies every eleven minutes. The timetable, lights, and reflections
 are functions of wall time, so they continue across scene changes and
 restarts without simulation in the background. Speed scales the timetable
 as well as the animation. Deterministic renders use the preview timeline,
 starting during a crossing. Pin the time, season or weather for a fixed look.
+
+## Soccer pitch
+
+`soccer_pitch` shows a floodlit match from the side stand; the camera follows
+the ball. The match is simulated: the team in possession spreads and looks for a
+free team mate with an open lane, the other side presses with its nearest player
+and marks, tackles win the ball or knock it loose, and keepers dive for a corner
+they may misjudge. `initialize()` plays ahead until an attack is on, so the scene
+opens mid-match. With music passes wait for a beat and a drop asks for a shot.
+
+## Drawing kit for landscapes and people
+
+`matrix/scenes/LandscapeKit.h` adds to the shared painter: `bake()` paints a
+transparent `Sprite` once (single copy or a layer that repeats sideways),
+`paint_range()` paints craggy snow-capped mountains and `person()` draws an
+outlined figure with real clothes from a `Pose`. `soccer_pitch`,
+`activity_skiing`, `hike_alpine_lake`, `harbour_dawn` and `river_village` use it.
 
 ## Growing Town
 

@@ -34,6 +34,7 @@ class HarbourScene final : public HobbySceneBase {
     void draw_moored();
     void draw_boats(float dt);
     void draw_gulls(float dt);
+    void draw_perched_gull();
     void draw_lighthouse();
 
 public:
@@ -42,6 +43,7 @@ public:
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     void paint_halo(Halo::Layer& layer) const override;
     [[nodiscard]] std::string get_name() const override { return "harbour_dawn"; }
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
     [[nodiscard]] std::string get_category() const override { return "Ambient"; }
     [[nodiscard]] Scenes::SceneDescriptor get_descriptor() const override;
     [[nodiscard]] Previews::SceneSpec get_preview_spec() const override
