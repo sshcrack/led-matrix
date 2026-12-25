@@ -103,15 +103,28 @@ void paint_tree(const Surface &s, const Look &l, float x, float base, float h, u
     const Rgb leafLight = l.lit(l.foliage({0.40f, 0.60f, 0.22f}), depth), leafDark = l.lit(l.foliage({0.12f, 0.26f, 0.10f}), depth);
     const float cx = topX, cy = base - h * 0.70f, R = h * 0.34f;
     const float lightSide = l.sun_x < 0.5f ? -1.0f : 1.0f;
-    for (int i = 0; i < 11; ++i) {
-        const float a = kTau * hash01(seed * 13u + i), r = R * (0.25f + 0.6f * hash01(seed * 17u + i));
-        const float bx = cx + std::cos(a) * r * 1.15f + sway * 0.6f, by = cy + std::sin(a) * r * 0.75f;
-        const float br = R * (0.42f + 0.22f * hash01(seed * 19u + i));
-        soft_ellipse(s, bx, by + br * 0.18f, br, br * 0.85f, leafDark, leaves);
-        soft_ellipse(s, bx, by, br * 0.92f, br * 0.78f, leaf, leaves);
-        soft_ellipse(s, bx + lightSide * br * 0.30f, by - br * 0.28f, br * 0.45f, br * 0.36f, leafLight, leaves * 0.8f);
+    // The crown is a heap of small leaf clumps in three masses: dark ones
+    // first, lit ones on top, so light and shade fall inside the crown too.
+    struct Clump { float x, y, r, light; };
+    static constexpr float masses[3][4] = {{-0.55f, 0.20f, 0.66f, 0.50f}, {0.58f, 0.14f, 0.62f, 0.50f}, {0.02f, -0.36f, 0.76f, 0.62f}};
+    Clump clumps[72];
+    const int count = std::clamp(static_cast<int>(h * 1.9f), 15, 72);
+    const float size = std::clamp(h * 0.068f, 1.0f, 3.6f) * std::sqrt(72.0f / count) * 0.92f;
+    for (int i = 0; i < count; ++i) {
+        const auto &m = masses[i % 3];
+        const float a = kTau * hash01(seed * 13u + i * 7u), d = std::sqrt(hash01(seed * 17u + i * 11u));
+        const float u = std::cos(a) * d, v = std::sin(a) * d;
+        const float gust = sway * (0.6f + 0.25f * std::sin(t * 1.7f + i * 0.9f));
+        clumps[i] = {cx + (m[0] + u * m[2]) * R * 1.12f + gust, cy + (m[1] + v * m[3]) * R, size * (0.75f + 0.55f * hash01(seed * 19u + i)),
+                     0.50f - 0.30f * v - 0.16f * m[1] + 0.20f * lightSide * u + 0.22f * (hash01(seed * 23u + i) - 0.5f)};
+    }
+    std::sort(clumps, clumps + count, [](const Clump &a, const Clump &b) { return a.light < b.light; });
+    for (int i = 0; i < count; ++i) {
+        const auto &q = clumps[i];
+        Rgb c = q.light < 0.5f ? mix(leafDark, leaf, q.light * 2.0f) : mix(leaf, leafLight, (q.light - 0.5f) * 2.4f);
         if (l.snow_cover > 0.05f)
-            soft_ellipse(s, bx, by - br * 0.62f, br * 0.6f, br * 0.22f, snowC, l.snow_cover * 0.75f);
+            c = mix(c, snowC, l.snow_cover * clamp01((q.light - 0.45f) * 3.5f));
+        soft_ellipse(s, q.x, q.y, q.r, q.r * 0.88f, c, leaves);
     }
     // Spring blossom.
     if (l.spring > 0.05f)

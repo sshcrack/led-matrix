@@ -175,6 +175,27 @@ public:
     }
 };
 
+// A conifer row by row: drooping tiers with ragged edges, lit from `side` (-1
+// left, 1 right). Calls paint(x, y, shade, tier) for every pixel of the crown;
+// shade is around 1, tier runs 0..1 from the top of a tier to its hem.
+template <typename F>
+void conifer_shape(float x, float base, float height, uint32_t seed, float side, F&& paint)
+{
+    auto noise = [seed](int a, int b) { return hash01(static_cast<uint32_t>(a + 4096) * 73856093U ^ static_cast<uint32_t>(b + 4096) * 19349663U ^ seed * 83492791U); };
+    const int top = static_cast<int>(std::floor(base - height)), foot = static_cast<int>(std::floor(base - 0.07f * height));
+    const float tier = std::max(2.5f, height * 0.17f);
+    for (int y = top; y <= foot; ++y) {
+        const float t = (y - top) / std::max(1.0f, height), in_tier = fract((y - top) / tier);
+        const float half = height * 0.27f * (0.06f + t) * (0.62f + 0.46f * in_tier), ragged = std::min(1.2f, height * 0.08f);
+        const int l = static_cast<int>(std::lround(x - half - noise(y, 1) * ragged)), r = static_cast<int>(std::lround(x + half + noise(y, 2) * ragged));
+        for (int px = l; px <= r; ++px) {
+            const float u = (px + 0.5f - x) / std::max(0.6f, half);
+            const float f = (0.86f + 0.36f * side * u + 0.30f * (noise(px, y) - 0.5f)) * (in_tier > 0.72f ? 0.72f : in_tier < 0.25f ? 1.18f : 1.0f);
+            paint(px, y, std::max(0.4f, f), in_tier);
+        }
+    }
+}
+
 // Rolling hill silhouette height (0..1) from layered sines.
 inline float hill(float x, float seed)
 {

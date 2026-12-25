@@ -65,7 +65,7 @@ int main()
         if (std::abs(a.x - b.x) + std::abs(a.y - b.y) > 0.001f)
             return 1;
     }
-    for (Gait gait : {Gait::Walk, Gait::Gallop, Gait::Graze, Gait::Fly}) {
+    for (Gait gait : {Gait::Walk, Gait::Gallop, Gait::Graze, Gait::Stand}) {
         for (float facing : {-1.0f, 1.0f}) {
             Canvas before, after;
             before.resize(192, 128);

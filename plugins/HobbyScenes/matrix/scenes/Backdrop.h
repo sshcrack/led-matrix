@@ -33,17 +33,13 @@ struct Artwork {
         canvas.ellipse(x * sx, y * sy, rx * sx, ry * sy, 0.0f, color, alpha);
     }
 
-    // A small conifer: trunk and four tiers of branches, shaded on the left.
+    // A conifer between its shaded and its lit colour, lit from the right.
     void pine(float x, float base, float height, Rgb shade, Rgb lit) const
     {
-        rect(x, base - height, 1.0f, height, shade);
-        for (int branch = 1; branch <= 4; ++branch) {
-            const float width = height * (0.08f + 0.036f * branch);
-            const float y = base - height + height * branch * 0.207f;
-            const float r = std::max(0.48f, height * 0.055f) * sy;
-            canvas.capsule((x - width) * sx, (y + width * 0.4f) * sy, r, x * sx, y * sy, r, shade);
-            canvas.capsule(x * sx, y * sy, r, (x + width) * sx, (y + width * 0.4f) * sy, r, lit);
-        }
+        rect(x, base - height * 0.12f, 1.0f, height * 0.12f, scale(shade, 0.8f));
+        conifer_shape(x * sx, base * sy, height * sy, static_cast<uint32_t>(x * 7.0f + base), 1.0f, [&](int px, int y, float f, float) {
+            canvas.set(px, y, f < 1.0f ? scale(shade, 0.35f + 0.65f * f) : mix(shade, lit, (f - 1.0f) * 3.0f + 0.4f));
+        });
     }
 };
 

@@ -134,21 +134,10 @@ inline FigureOut figure(Canvas& cv, float x, float ground, float s, float facing
     return out;
 }
 
-// Pine tree silhouette (stacked tiers) standing on (x, base).
+// Pine tree (stacked tiers, lit from the right) standing on (x, base).
 inline void pine(Canvas& cv, float x, float base, float height, Rgb col, float alpha = 1.0f)
 {
-    const float w = height * 0.36f;
-    const int y0 = static_cast<int>(base - height);
-    for (int y = std::max(0, y0); y < std::min(cv.h, static_cast<int>(base) + 1); ++y) {
-        const float v = (y + 0.5f - (base - height)) / height;  // 0 top .. 1 base
-        // Three tiers: width grows within each tier, then steps back in.
-        const float tier = fract(v * 3.0f);
-        const float half = w * (0.25f + 0.75f * v) * (0.55f + 0.45f * tier);
-        for (int px = static_cast<int>(x - half - 1); px <= static_cast<int>(x + half + 1); ++px) {
-            const float edge = half - std::fabs(px + 0.5f - x);
-            cv.blend(px, y, col, std::clamp(edge + 0.5f, 0.0f, 1.0f) * alpha);
-        }
-    }
+    conifer_shape(x, base, height * 1.05f, static_cast<uint32_t>(height * 53.0f), 1.0f, [&](int px, int y, float f, float) { cv.blend(px, y, scale(col, f), alpha); });
     cv.capsule(x, base - height * 0.1f, 0.5f, x, base + 1.0f, 0.5f, mix(col, {0.1f, 0.05f, 0.02f}, 0.5f), alpha);
 }
 

@@ -349,25 +349,13 @@ public:
     // A conifer drawn row by row: drooping tiers, ragged edges, a lit side.
     void conifer(float x, float base, float height, uint32_t seed, Rgb albedo = {0.11f, 0.26f, 0.19f})
     {
-        const int top = static_cast<int>(std::floor(base - height)), foot = static_cast<int>(std::floor(base));
-        const float tier = std::max(2.5f, height * 0.17f);
-        for (int y = top; y <= foot; ++y) {
-            const float t = (y - top) / std::max(1.0f, height);
-            if (t > 0.93f) {
-                for (int i = 0; i <= static_cast<int>(height * 0.03f); ++i) dot(static_cast<int>(x) + i, y, {0.24f, 0.17f, 0.12f});
-                continue;
-            }
-            const float in_tier = fract((y - top) / tier);
-            const float half = height * 0.27f * (0.06f + t) * (0.62f + 0.46f * in_tier);
-            const int l = static_cast<int>(std::lround(x - half - grain(y, 1, seed) * 1.2f)), r = static_cast<int>(std::lround(x + half + grain(y, 2, seed) * 1.2f));
-            for (int px = l; px <= r; ++px) {
-                const float u = (px + 0.5f - x) / std::max(0.6f, half);
-                float f = 0.86f + 0.36f * side * u + 0.30f * (grain(px, y, seed) - 0.5f);
-                f *= in_tier > 0.72f ? 0.72f : in_tier < 0.25f ? 1.18f : 1.0f;
-                const float lies = look.snow_cover * (in_tier < 0.45f ? 0.95f : 0.35f) * (0.6f + 0.4f * grain(px, y, seed + 3));
-                dot(px, y, mix(scale(albedo, std::max(0.4f, f)), scale({0.93f, 0.95f, 1.0f}, 0.80f + 0.2f * (1 + side * u) * 0.5f), lies * std::min(1.0f, height / 9.0f)));
-            }
-        }
+        const int foot = static_cast<int>(std::floor(base));
+        for (int y = static_cast<int>(base - 0.12f * height); y <= foot; ++y)
+            for (int i = 0; i <= static_cast<int>(height * 0.03f); ++i) dot(static_cast<int>(x) + i, y, {0.24f, 0.17f, 0.12f});
+        conifer_shape(x, base, height, seed, side, [&](int px, int y, float f, float tier) {
+            const float lies = look.snow_cover * (tier < 0.45f ? 0.95f : 0.35f) * (0.6f + 0.4f * grain(px, y, seed + 3));
+            dot(px, y, mix(scale(albedo, f), scale({0.93f, 0.95f, 1.0f}, std::min(1.0f, 0.55f + 0.42f * f)), lies * std::min(1.0f, height / 9.0f)));
+        });
     }
 
     // Meadow below top(x): lighter far away, in soft patches, with tufts that
