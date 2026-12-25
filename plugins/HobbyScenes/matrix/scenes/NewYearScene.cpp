@@ -125,6 +125,12 @@ void NewYearRooftopScene::initialize(int width, int height)
     rockets_.back().vy = -14.0f;
     launch(1.0f);
     rockets_.back().y = Horizon - 20.0f;
+    if (show_->get().get() == NewYearShow::FINALE)
+        for (int i = 0; i < 2; ++i) {  // a finale is in full swing from the start
+            launch(1.0f);
+            rockets_.back().y = rockets_.back().burstY + 4.0f + 6.0f * static_cast<float>(i);
+            rockets_.back().vy = -16.0f;
+        }
 }
 
 float NewYearRooftopScene::launch_rate() const
@@ -253,9 +259,9 @@ void NewYearRooftopScene::launch(float speedScale)
     // still climbing and the moon, so big shells open in their own space.
     // Candidates keep a margin for the shell's radius from the top and sides.
     float best = -std::numeric_limits<float>::infinity();
-    for (int attempt = 0; attempt < 6; ++attempt) {
+    for (int attempt = 0; attempt < 12; ++attempt) {
         const float x = 22.0f + 84.0f * rnd(), y = 20.0f + 26.0f * rnd();
-        float clear = std::hypot(x - Moon.x, y - Moon.y) - 8.0f;
+        float clear = std::hypot(x - Moon.x, y - Moon.y) - 22.0f;
         for (const auto& b : bursts_)
             if (b.age < 0.9f)
                 clear = std::min(clear, std::hypot(x - b.x, y - b.y) - b.r);

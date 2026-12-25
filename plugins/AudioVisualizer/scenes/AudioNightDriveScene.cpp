@@ -131,7 +131,7 @@ bool AudioNightDriveScene::render(rgb_matrix::FrameCanvas* canvas)
             if (std::fabs(X) < RoadHalf) {
                 const float dash = std::fmod(z + travel_, 4.0f);
                 if (std::fabs(X) < 0.07f + 0.012f * z && dash < 1.8f)
-                    c = lerp(c, RGB{200, 190, 150}, fog);
+                    c = lerp(c, RGB{200, 190, 150}, fog * std::clamp((z - 1.9f) / 1.6f, 0.0f, 1.0f));
                 if (std::fabs(std::fabs(X) - RoadHalf + 0.15f) < 0.06f + 0.012f * z)
                     c = lerp(c, RGB{150, 150, 160}, fog);
             } else {
@@ -185,7 +185,7 @@ bool AudioNightDriveScene::render(rgb_matrix::FrameCanvas* canvas)
                 if (edge > 0.0f)
                     c = edge < 0.26f
                             ? neon * (glowing * (0.4f + 0.6f * fog))
-                            : lerp(RGB{12, 8, 18}, neon, 0.30f * glowing + (std::fmod(up * 1.7f, 1.0f) > 0.45f ? 0.45f * glowing : 0.0f)) *
+                            : lerp(RGB{12, 8, 18}, neon, 0.30f * glowing + 0.30f * glowing * (up - signLow) / (signHigh - signLow)) *
                                   (0.4f + 0.6f * fog);
                 else if (edge > -1.6f)
                     c = c + neon * (0.22f * (1.0f + edge / 1.6f) * (1.0f + edge / 1.6f) * glowing * fog);

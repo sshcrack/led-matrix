@@ -193,7 +193,12 @@ void PlanetaryVistaScene::build()
                 // The planet's light catches the sides facing it.
                 const float lit = clamp01(-slope * 0.22f) + 0.55f * std::exp(-(height - above) * 0.9f);
                 const float strata = 0.75f + 0.35f * noise1(above * 0.8f + dx * 0.12f);
-                stacks_.paint(i, in, p.rock * strata + p.clouds[2] * (0.16f * lit * strata));
+                // A thin rim of light around the opening of the arch.
+                const bool rim = in_arch(dx - 1.1f, above) || in_arch(dx + 1.1f, above) || in_arch(dx, above - 1.1f);
+                if (rim)
+                    stacks_.paint(i, in, p.rock * strata + p.rim * 0.16f);
+                else
+                    stacks_.paint(i, in, p.rock * strata + p.clouds[2] * (0.16f * lit * strata));
             }
 
             const float ground = 128.0f - shore_height(dx);
@@ -306,7 +311,7 @@ void PlanetaryVistaScene::draw_sea(float t)
     // A thin bright line where the sea meets the sky.
     for (int x = 0; x < w_; ++x) {
         const size_t i = static_cast<size_t>(horizon_ * w_ + x);
-        px_[i] += p.rim * (0.05f + 0.10f * static_cast<float>(is_planet_[i - static_cast<size_t>(w_)]));
+        px_[i] += p.rim * (0.03f + 0.02f * static_cast<float>(is_planet_[i - static_cast<size_t>(w_)]));
     }
 }
 

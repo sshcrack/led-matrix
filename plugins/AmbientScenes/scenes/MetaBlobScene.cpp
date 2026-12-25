@@ -220,7 +220,7 @@ void MetaBlobScene::move_blobs()
         // Wax lingers at the bulb and under the cap and passes the middle faster.
         const float wave = sin_(phase), lift = 0.5f + 0.5f * wave * (1.32f - 0.32f * wave * wave);
         b.r = (4.2f + 4.0f * hash(id * 91u + 2u)) * crowd * (1.10f - 0.20f * lift) *
-              (1.0f + strength * (0.20f * bass_ + 0.16f * beat_shown_));
+              (1.0f + strength * (0.09f * bass_ + 0.10f * beat_shown_));
         const float low = GlassBottom - 3.0f, high = GlassTop + 7.0f;
         b.y = low + (high - low) * (0.5f + (lift - 0.5f) * travel + 0.5f * (travel - 1.0f) * 0.35f);
         const float room = std::max(0.0f, glass_half(b.y) - b.r * 0.85f);
@@ -359,7 +359,7 @@ Scenes::SceneDescriptor MetaBlobScene::get_descriptor() const
         {"music",
          "Music lamp",
          "The wax breathes and boils with the track",
-         {{"num_blobs", 11}, {"speed", 0.34f}, {"move_range", 0.9f}, {"audio_reactive", true}, {"audio_strength", 1.15f}},
+         {{"num_blobs", 9}, {"speed", 0.34f}, {"move_range", 0.9f}, {"audio_reactive", true}, {"audio_strength", 1.15f}},
          {"music", "beat-driven"},
          0.58f,
          0.52f,

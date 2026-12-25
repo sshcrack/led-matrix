@@ -102,7 +102,7 @@ bool AudioTeslaCoilScene::render(rgb_matrix::FrameCanvas* canvas)
     // Sustained bass keeps a fizzing arc going.
     if (rnd() < dt * 14.0f * bass * rate) {
         const int c = static_cast<int>(rnd() * nc);
-        spark(coilX(c), topY, W * rnd(), ground, palette_.value + 20.0f);
+        spark(coilX(c), topY, coilX(c) + (rnd() - 0.5f) * W * 0.36f, ground, palette_.value + 20.0f);
     }
     if (events_.dropHit) {
         drop_.hit();
@@ -117,7 +117,7 @@ bool AudioTeslaCoilScene::render(rgb_matrix::FrameCanvas* canvas)
     drop_.decay(dt, 1.6f);
     corona_.v += (treble - corona_.v) * (1.0f - std::exp(-dt / 0.08f));
     palette_.update(dt, 1.0f);
-    for (auto& a : arcs_) a.life -= dt / 0.22f;
+    for (auto& a : arcs_) a.life -= dt / 0.34f;
     std::erase_if(arcs_, [](const Arc& a) { return a.life <= 0.0f; });
 
     const RGB accent = hsv(palette_.value, 0.7f, 1.0f);
@@ -200,7 +200,7 @@ bool AudioTeslaCoilScene::render(rgb_matrix::FrameCanvas* canvas)
     // --- main arcs: jagged midpoint-displaced bolts, re-jittered every frame so they crackle -------------
     for (const auto& a : arcs_) {
         const float fade = std::clamp(a.life, 0.0f, 1.0f);
-        const RGB col = hsv(a.hue, 0.35f, 1.0f) * (1.5f * fade);
+        const RGB col = hsv(a.hue, 0.35f, 1.0f) * (1.5f * fade * fade);
         std::vector<std::pair<float, float>> pts{a.pts.front(), a.pts.back()};
         float disp = len(pts[1].first - pts[0].first, pts[1].second - pts[0].second) * 0.18f;
         for (int pass = 0; pass < 4; ++pass) {

@@ -35,7 +35,7 @@ void AudioDiscoScene::draw_dancers(float dt)
                                                   {88, 117, 1.06f, 2, true},
                                                   {64, 124, 1.20f, 0, false}}};
     Pen pen(buf_);
-    const float dip = beat_.v;
+    const float dip = beat_.v, floor = 84.0f;
     for (size_t i = 0; i < Crowd.size(); ++i) {
         const auto& d = Crowd[i];
         // Everybody swings over to the other side on each beat.
@@ -47,7 +47,12 @@ void AudioDiscoScene::draw_dancers(float dt)
         pen.origin = {d.x, d.foot};
         pen.zoom = d.size;
         const float x = d.x, y = d.foot, drop = 1.6f * dip + 2.0f * drop_.v * dip;
-        pen.pool(x, y + 0.5f, 8.0f, 2.2f, RGB{-14, -12, -16});
+        // The floor is darker around each dancer, so the moving limbs stand out.
+        pen.paint(x - 13.0f, y - 22.0f, x + 13.0f, y + 5.0f, [&](float px, float py, RGB& c) {
+            c = RGB{8, 5, 14};
+            const float u = (px - x) / 13.0f, v = (py - y + 8.0f) / 13.0f, k = 1.0f - u * u - v * v;
+            return py > floor && k > 0.0f ? std::min(0.62f, k * 1.3f) : 0.0f;
+        });
         const Vec hip{x + 2.0f * s, y - 16.0f + drop}, neck{x + 0.6f * s, y - 28.0f + drop}, head{x + 0.2f * s, y - 32.6f + drop};
         for (const float leg : {-1.0f, 1.0f}) {
             const float lift = std::max(0.0f, leg * s) * 1.8f * (1.0f - dip);  // the free foot taps
@@ -149,7 +154,11 @@ bool AudioDiscoScene::render(rgb_matrix::FrameCanvas* canvas)
         const float x0 = W * 0.03f, dx = W * 0.94f / Cols, y1 = floorY - H * 0.015f, dy = H * 0.052f, r = std::min(dx, dy) * 0.40f;
         for (int c = 0; c < Cols; ++c) {
             const int band = static_cast<int>(std::fabs(c - (Cols - 1) * 0.5f) * 3.0f);
-            const float level = spectrum_.value[static_cast<size_t>(std::clamp(band, 0, 31))] * Rows;
+            // The columns glide instead of jumping several rows in a frame.
+            auto& column = wall_[static_cast<size_t>(c)];
+            const float target = spectrum_.value[static_cast<size_t>(std::clamp(band, 0, 31))];
+            column += (target - column) * (1.0f - std::exp(-dt / (target > column ? 0.10f : 0.35f)));
+            const float level = column * Rows;
             for (int row = 0; row < Rows; ++row) {
                 const float on = std::clamp(level - static_cast<float>(row), 0.0f, 1.0f);
                 const RGB lamp = hsv(palette_.value + 14.0f * row - 30.0f, 0.82f, 1.0f);

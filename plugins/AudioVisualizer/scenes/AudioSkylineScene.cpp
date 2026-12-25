@@ -150,7 +150,7 @@ bool AudioSkylineScene::render(rgb_matrix::FrameCanvas* canvas)
     for (size_t i = 0; i < front_.size(); ++i) {
         auto& t = front_[i];
         const float target = spectrum_.value[static_cast<size_t>(t.band)];
-        t.level += (target - t.level) * (1.0f - std::exp(-dt / (target > t.level ? 0.04f : 0.30f)));
+        t.level += (target - t.level) * (1.0f - std::exp(-dt / (target > t.level ? 0.16f : 0.60f)));
         windowFlicker_[i] = std::max(windowFlicker_[i] * std::exp(-dt / 0.15f), onsetFlicker * hash(static_cast<uint32_t>(i) + audio.onset_counter * 31));
         const int height = t.minH + static_cast<int>(t.level * (t.maxH - t.minH));
         const int topY = groundY - height;
