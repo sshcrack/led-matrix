@@ -34,7 +34,7 @@ C mix(C a, C b, float t)
 }
 
 constexpr C Orange{1.0f, 0.36f, 0.06f};
-constexpr C Hot{1.0f, 0.66f, 0.30f};
+constexpr C Hot{1.45f, 0.60f, 0.17f};
 
 float fract(float x)
 {
@@ -262,11 +262,18 @@ struct TubePixel {
     float mesh = 0;  // anode mesh weight
     C glass;         // rim + specular streak
     float rim = 0;   // rim catches the numeral's glow
+    float clear = 0;  // how much of the room shows through the smoked glass
+};
+
+/// The clock's case, painted over the room.
+struct Front {
+    C color;
+    float cover = 0;
 };
 
 struct Baked {
     int w = 0, h = 0, tubes = 0;
-    std::vector<C> bg;        // static frame, linear (before tone mapping)
+    std::vector<Front> front;
     std::vector<int> centre;  // tube centre column (pixel boundary)
     std::vector<std::int8_t> tube_of_col;
     int half = 0, box_y0 = 0, box_y1 = 0;  // tube box: [centre - half, centre + half) x [box_y0, box_y1)
@@ -304,8 +311,8 @@ std::shared_ptr<const Baked> build(int W, int H, int tubes)
     const float hw = six ? 0.060f : 0.092f;  // glass half width
     const float k = hw / 0.092f;             // horizontal scale against the shader
     const float corner = six ? 0.056f : 0.085f;
-    const float gsx = six ? 0.092f : 0.135f;  // numeral scale
-    const float gsy = six ? 0.130f : 0.135f;
+    const float gsx = six ? 0.100f : 0.160f;  // numeral scale
+    const float gsy = six ? 0.165f : 0.215f;
     const float pitch = six ? 18.0f / 128.0f : 30.0f / 128.0f;
     const float extra = six ? 5.0f / 128.0f : 6.0f / 128.0f;
     std::vector<float> offs;
@@ -321,39 +328,49 @@ std::shared_ptr<const Baked> build(int W, int H, int tubes)
     const float plinth_top = -0.30f;
     const float tube_y = 0.02f;
 
-    // --- Static frame ------------------------------------------------------
-    b.bg.resize(static_cast<std::size_t>(W * H));
+    // --- The case in front of the room ----------------------------------------
+    b.front.resize(static_cast<std::size_t>(W * H));
+    const float case_left = uv_of(static_cast<float>(b.centre.front()), 0.0f).x - hw - 0.030f;
+    const float case_right = uv_of(static_cast<float>(b.centre.back()), 0.0f).x + hw + 0.030f;
     for (int y = 0; y < H; ++y)
         for (int x = 0; x < W; ++x) {
             const P uv = uv_of(static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f);
-            C col = mix({0.016f, 0.010f, 0.012f}, {0.045f, 0.024f, 0.018f}, smooth(-0.5f, 0.4f, uv.y));
-            // Out-of-focus lamps far behind the tubes.
-            for (int i = 0; i < 5; ++i) {
-                const float fi = static_cast<float>(i);
-                const P c{-0.46f + fi * 0.23f + 0.02f * std::sin(fi), 0.38f - 0.05f * hash11(fi * 7.1f)};
-                const float bk = smooth(0.075f, 0.055f, len({uv.x - c.x, uv.y - c.y}));
-                col = col +
-                      mix({0.20f, 0.08f, 0.03f}, {0.06f, 0.05f, 0.12f}, hash11(fi + 3.0f)) * (bk * (0.30f + 0.20f * std::sin(fi * 2.0f)));
+            Front& f = b.front[static_cast<std::size_t>(y * W + x)];
+            constexpr float foot = -0.452f;
+            if (uv.y <= plinth_top && uv.y > foot && uv.x > case_left && uv.x < case_right) {
+                // Walnut with flowing grain, a brass strip along the top and foot.
+                const float flow = std::sin(uv.y * 95.0f + 5.0f * std::sin(uv.x * 9.0f + uv.y * 12.0f) + uv.x * 14.0f);
+                const float fine = hash11(std::floor(uv.x * 38.0f) * 3.1f + std::floor(uv.y * 128.0f) * 17.0f);
+                const float round = smooth(foot - 0.03f, plinth_top, uv.y) * 0.65f + 0.45f;
+                f.color =
+                    mix({0.135f, 0.050f, 0.022f}, {0.36f, 0.150f, 0.062f}, clamp01(0.5f + 0.32f * flow + 0.30f * (fine - 0.5f))) * round;
+                const float edge = std::min(uv.x - case_left, case_right - uv.x);
+                f.color = f.color * (0.55f + 0.45f * smooth(0.0f, 0.02f, edge));
+                const float row = (plinth_top - uv.y) / px;
+                if (row < 2.0f || uv.y - foot < 1.6f * px)
+                    f.color =
+                        (row < 1.0f ? C{1.10f, 0.74f, 0.32f} : C{0.52f, 0.31f, 0.12f}) * (0.80f + 0.30f * std::sin(uv.x * 16.0f + 1.0f));
+                f.cover = 1.0f;
             }
-            // Walnut plinth with a lit front edge.
-            if (uv.y < plinth_top) {
-                const float grain = 0.5f + 0.5f * std::sin(uv.x * 40.0f + 6.0f * std::sin(uv.y * 30.0f + uv.x * 3.0f));
-                col = mix({0.075f, 0.034f, 0.016f}, {0.13f, 0.062f, 0.028f}, grain) * (smooth(-0.56f, plinth_top, uv.y) * 0.6f + 0.4f);
-                col = col + C{0.30f, 0.16f, 0.08f} * (smooth(1.5f * px, 0.0f, std::fabs(uv.y - plinth_top + px)) * 0.8f);
-            }
-            // Ceramic-and-steel sockets the pins enter.
+            // Brass sockets the pins enter.
             for (int c : b.centre) {
                 const P p{(static_cast<float>(x) + 0.5f - static_cast<float>(c)) / Hf, uv.y - tube_y};
-                if (std::fabs(p.x) <= 0.095f * k && uv.y >= plinth_top - 0.02f && uv.y <= plinth_top + 0.045f)
-                    col = C{0.09f, 0.08f, 0.075f} + C{0.22f, 0.18f, 0.15f} * (smooth(0.03f * k, 0.0f, std::fabs(p.x + 0.05f * k)) * 0.6f);
+                const float flare = std::fabs(p.x) / (0.100f * k);
+                if (flare <= 1.0f && uv.y >= plinth_top && uv.y <= plinth_top + 0.040f) {
+                    const float turned = 0.30f + 0.95f * smooth(0.55f, 0.0f, std::fabs(flare - 0.45f + (p.x > 0 ? 0.45f : 0.0f)));
+                    const bool groove = static_cast<int>((uv.y - plinth_top) / px) == 2;
+                    f.color = C{0.62f, 0.37f, 0.14f} * (turned * (groove ? 0.5f : 1.0f));
+                    f.cover = 1.0f;
+                }
             }
-            // Two indicator bulbs on the plinth, softly lit.
+            // Two small pilot lamps set in brass.
             for (int j = 0; j < 2; ++j) {
-                const float d = len({uv.x - (j == 0 ? -0.43f : 0.43f), uv.y + 0.41f});
-                const float on = 0.27f;
-                col = col + C{1.0f, 0.30f, 0.08f} * (smooth(0.020f, 0.012f, d) * on + std::exp(-d * 30.0f) * on * 0.25f);
+                const float d = len({uv.x - (j == 0 ? case_left + 0.055f : case_right - 0.055f), uv.y + 0.385f});
+                if (d < 0.024f && d > 0.013f)
+                    f.color = C{0.70f, 0.45f, 0.18f};
+                if (d < 0.060f)
+                    f.color = f.color + C{1.0f, 0.30f, 0.08f} * (smooth(0.016f, 0.008f, d) * 1.1f + std::exp(-d * 42.0f) * 0.30f);
             }
-            b.bg[static_cast<std::size_t>(y * W + x)] = col;
         }
 
     // --- Tube interior (shared by all tubes) ---------------------------------
@@ -399,26 +416,28 @@ std::shared_ptr<const Baked> build(int W, int H, int tubes)
             const P g{gq.x * Hf, gq.y * Hf};  // numeral space in px
             // Unlit cathodes are drawn within ~1 px only.
             const float cath = stack_grid.nearest(g, 2.0f);
-            t.t0 = C{0.020f, 0.014f, 0.014f} + C{0.11f, 0.09f, 0.085f} * (smooth(1.2f, 0.2f, cath) * 0.55f);
+            t.t0 = C{0.022f, 0.013f, 0.014f} + C{0.13f, 0.10f, 0.095f} * (smooth(1.2f, 0.2f, cath) * 0.40f);
             const float leads = std::min(std::fabs(std::fabs(p.x) - 0.045f * k), std::fabs(p.x));
-            const float lead_mask = (p.y <= -0.08f && p.y >= -0.29f) ? 1.0f : 0.0f;
+            const float lead_mask = (p.y <= -0.15f && p.y >= -0.29f) ? 1.0f : 0.0f;
             t.lead = smooth(px, 0.0f, leads) * lead_mask;
             t.t0 = t.t0 + C{0.16f, 0.12f, 0.10f} * (t.lead * 0.5f);
-            t.t0 = t.t0 +
-                   C{0.10f, 0.08f, 0.07f} * (smooth(1.2f * px, 0.0f, std::fabs(p.y + 0.15f)) * (std::fabs(p.x) <= 0.07f * k ? 1.0f : 0.0f));
+            t.t0 = t.t0 + C{0.10f, 0.08f, 0.07f} *
+                              (smooth(1.2f * px, 0.0f, std::fabs(p.y + 0.185f)) * (std::fabs(p.x) <= 0.07f * k ? 1.0f : 0.0f));
 
             t.mesh = 0.55f * hex_mesh({gq.x / (3.0f * px), gq.y / (3.0f * px)}) *
-                     smooth(0.012f, 0.0f, sd_round_box(gq, {0.075f * k, 0.13f}, 0.02f));
+                     smooth(0.012f, 0.0f, sd_round_box(gq, {0.080f * k, 0.18f}, 0.02f));
             t.rim = smooth(1.6f * px, 0.0f, std::fabs(glass_d));
-            t.glass = C{0.30f, 0.22f, 0.18f} * (t.rim * 0.35f) +
+            t.glass = C{0.42f, 0.40f, 0.42f} * (t.rim * 0.45f) +
                       C{0.55f, 0.50f, 0.45f} *
-                          (smooth(1.6f * px, 0.0f, std::fabs(p.x + 0.060f * k)) * smooth(0.24f, 0.05f, std::fabs(p.y - 0.06f)) * 0.30f);
+                          (smooth(1.6f * px, 0.0f, std::fabs(p.x + 0.068f * k)) * smooth(0.25f, 0.12f, std::fabs(p.y - 0.08f)) * 0.42f);
+            // The room shows through the dome above the numerals and, dimly, below them.
+            t.clear = 0.46f * smooth(0.19f, 0.27f, p.y) + 0.06f;
 
             for (int d = 0; d < 10; ++d) {
                 // Past ~3 wide-glow lengths the halo is flat; stop searching there.
                 const float dist = digit_grids[static_cast<std::size_t>(d)].nearest(g, 30.0f * Hf / 128.0f);
-                b.lit[static_cast<std::size_t>(d)][i] = smooth(1.85f, 0.85f, dist);
-                b.glow[static_cast<std::size_t>(d)][i] = std::exp(-dist / 3.2f);
+                b.lit[static_cast<std::size_t>(d)][i] = smooth(2.35f, 1.25f, dist);
+                b.glow[static_cast<std::size_t>(d)][i] = std::exp(-dist / 3.0f);
                 b.wide[static_cast<std::size_t>(d)][i] = std::exp(-dist / 11.0f);
             }
         }
@@ -512,6 +531,27 @@ void Art::bake(int width, int height, int tubes)
         baked_ = cache.emplace(key, std::move(fresh)).first->second;
     }
     rgb_.assign(static_cast<std::size_t>(width * height * 3), 0);
+    room_.assign(static_cast<std::size_t>(width * height * 3), 0.0f);
+}
+
+void Art::set_room(const std::vector<float>& picture, int size, Rect r)
+{
+    if (!baked_)
+        return;
+    // Undo the tone curve of compose(), so the picture shows as it was painted.
+    static const auto undo = [] {
+        std::array<float, 256> t{};
+        for (std::size_t i = 0; i < t.size(); ++i) t[i] = -std::log(1.0f - std::min(0.985f, static_cast<float>(i) / 255.0f)) / 1.5f;
+        return t;
+    }();
+    const int w = baked_->w, h = baked_->h;
+    r = clip(r, w, h);
+    for (int y = r.y0; y < r.y1; ++y)
+        for (int x = r.x0; x < r.x1; ++x) {
+            const float* p = &picture[static_cast<std::size_t>((y * size / h * size + x * size / w) * 3)];
+            float* o = &room_[static_cast<std::size_t>((y * w + x) * 3)];
+            for (int k = 0; k < 3; ++k) o[k] = undo[static_cast<std::size_t>(clamp01(p[k]) * 255.0f)];
+        }
 }
 
 int Art::tubes() const
@@ -566,7 +606,9 @@ void Art::compose(Rect r, const std::vector<TubeLook>& looks, float colon, float
         const bool in_glow_rows = y >= b.glow_y0;
         const bool in_colon_rows = y >= b.colon.y0 && y < b.colon.y1;
         for (int x = r.x0; x < r.x1; ++x) {
-            C c = b.bg[static_cast<std::size_t>(y * b.w + x)];
+            const std::size_t at = static_cast<std::size_t>(y * b.w + x);
+            const Front& front = b.front[at];
+            C c = mix({room_[at * 3], room_[at * 3 + 1], room_[at * 3 + 2]}, front.color, front.cover);
 
             const int t = b.tube_of_col[static_cast<std::size_t>(x)];
             if (t >= 0 && in_box_rows) {
@@ -586,10 +628,10 @@ void Art::compose(Rect r, const std::vector<TubeLook>& looks, float colon, float
                     take(lk.a, 1.0f - lk.mix);
                     take(lk.b, lk.mix);
                     const float heat = lk.heat;
-                    const float L = clamp01(lit * heat);
-                    C tube = tp.t0 + lead_tint * (tp.lead * heat);
+                    const float L = clamp01(lit * heat * 1.35f);
+                    C tube = tp.t0 + c * tp.clear + lead_tint * (tp.lead * heat);
                     tube = tube * (1.0f - L) + Hot * L + Orange * (heat * (0.75f * glow + 0.22f * wide));
-                    tube = tube * (1.0f - 0.45f * tp.mesh) + Orange * (0.10f * heat * wide * tp.mesh);
+                    tube = tube * (1.0f - (0.45f - 0.33f * L) * tp.mesh) + Orange * (0.10f * heat * wide * tp.mesh);
                     tube = tube + tp.glass + Orange * (tp.rim * heat * 0.18f);
                     c = mix(c, tube, tp.ins);
                 }

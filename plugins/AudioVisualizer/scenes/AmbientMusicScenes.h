@@ -4,7 +4,6 @@
 // analysis inside a calm, recognisable place instead of drawing raw meters:
 //   audio_ridgeline - perspective spectral ridgeline under a synthwave sun
 //   audio_pond      - moonlit pond; beats send rings across the water, reeds sway with the mids
-//   audio_reef      - aquarium; kelp heights are the spectrum, jellyfish pulse on beats
 //   audio_skyline   - night city whose towers are an EQ, fireworks on drops
 //   audio_planet    - total solar eclipse; the streamers of the corona are the spectrum
 //   audio_campfire  - campfire whose flames follow the bass, sparks on hi-hats
@@ -110,41 +109,6 @@ public:
     void register_properties() override;
     std::string get_name() const override { return "audio_pond"; }
     [[nodiscard]] int remote_contract_version() const override { return 2; }
-    [[nodiscard]] SceneDescriptor get_descriptor() const override;
-};
-
-// --------------------------------------------------------------------------
-class AudioReefScene final : public AmbientMusicScene {
-    struct Kelp {
-        float x, height, phase, hue;
-        int band;
-        float level;
-    };
-    struct Bubble {
-        float x, y, r, wobble;
-    };
-    struct Fish {
-        float x, y, vx, vy, hue, offset;
-    };
-    struct Jelly {
-        float x, y, vy, size, hue, pulse;
-    };
-    std::vector<Kelp> kelp_;
-    std::vector<Bubble> bubbles_;
-    std::vector<Fish> fish_;
-    std::vector<Jelly> jellies_;
-    std::vector<float> sand_;
-    AudioKit::Envelope kick_, drop_;
-    float scatter_ = 0.0f;
-    PropertyPointer<int> fishCount_ = MAKE_PROPERTY_MINMAX("fish_count", int, 18, 0, 40);
-    PropertyPointer<int> jellyCount_ = MAKE_PROPERTY_MINMAX("jelly_count", int, 3, 0, 6);
-
-    void init_world();
-
-public:
-    bool render(rgb_matrix::FrameCanvas* canvas) override;
-    void register_properties() override;
-    std::string get_name() const override { return "audio_reef"; }
     [[nodiscard]] SceneDescriptor get_descriptor() const override;
 };
 
@@ -363,7 +327,6 @@ public:
     };
 AMBIENT_WRAPPER(AudioRidgelineScene)
 AMBIENT_WRAPPER(AudioPondScene)
-AMBIENT_WRAPPER(AudioReefScene)
 AMBIENT_WRAPPER(AudioSkylineScene)
 AMBIENT_WRAPPER(AudioPlanetScene)
 AMBIENT_WRAPPER(AudioCampfireScene)

@@ -10,7 +10,6 @@ register_plugin(AudioVisualizer
         scenes/AmbientMusicScenes.h
         scenes/AudioRidgelineScene.cpp
         scenes/AudioPondScene.cpp
-        scenes/AudioReefScene.cpp
         scenes/AudioSkylineScene.cpp
         scenes/AudioPlanetScene.cpp
         scenes/AudioCampfireScene.cpp
