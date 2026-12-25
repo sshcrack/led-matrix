@@ -462,9 +462,9 @@ void AudioSpectrumScene::drawLake()
         const float t = time_ * (0.3f + 0.35f * AudioKit::hash(i * 3u)) + 9.0f * AudioKit::hash(i * 5u), age = t - std::floor(t);
         const auto turn = static_cast<uint32_t>(t);
         const float nearness = AudioKit::hash(i * 17u + turn * 31u);
-        const float x =
-            (i % 2 ? 0.80f + 0.16f * (AudioKit::hash(i * 11u + turn * 7u) - 0.5f) * (0.4f + nearness) : AudioKit::hash(i * 11u + turn * 7u)) *
-            frame_.w;
+        const float x = (i % 2 ? 0.80f + 0.16f * (AudioKit::hash(i * 11u + turn * 7u) - 0.5f) * (0.4f + nearness)
+                               : AudioKit::hash(i * 11u + turn * 7u)) *
+                        frame_.w;
         const int wide = 2 + static_cast<int>(3.0f * nearness);
         for (int k = 0; k < wide; ++k)
             frame_.mix(static_cast<int>(x) + k, waterline_ + 1 + static_cast<int>(nearness * rows), RGB{226, 220, 214},

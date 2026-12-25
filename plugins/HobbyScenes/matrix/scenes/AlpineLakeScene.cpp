@@ -132,7 +132,8 @@ void AlpineLakeScene::paint_view()
             c = mix(c, {0.30f, 0.56f, 0.50f}, nearness * nearness);
             const float stone = grain((x + (y / 3 % 2) * 3) / 6, y / 3, 15);
             if (nearness > 0.35f)
-                c = scale(c, 1.0f + (stone - 0.5f) * 0.9f * (nearness - 0.2f) * ((x + (y / 3 % 2) * 3) % 6 == 5 || y % 3 == 2 ? 0.0f : 1.0f));
+                c = scale(c,
+                          1.0f + (stone - 0.5f) * 0.9f * (nearness - 0.2f) * ((x + (y / 3 % 2) * 3) % 6 == 5 || y % 3 == 2 ? 0.0f : 1.0f));
             b.dot(x, y, mix(c, {0.70f, 0.80f, 0.88f}, 0.75f * L.snow_cover * L.winter * nearness));
         }
     bed_ = std::move(bed.px);
