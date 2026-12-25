@@ -6,7 +6,8 @@ namespace Hobbies {
 
 struct Planet;  // procedural planet textures, generated once per process
 
-// The view through a space station window: Earth turns slowly below with
+// The view through a space station window, over a shelf with a laptop, a pot
+// plant and a rubber duck adrift: Earth turns slowly below with
 // continents, oceans and drifting cloud, the day/night terminator follows the
 // local time of day, cities glow on the night side, the thin atmosphere lights
 // the limb, and now and then a satellite passes, an aurora ripples along the
@@ -18,6 +19,7 @@ class SpaceStationWindowScene final : public HobbySceneBase {
         float nx, ny, nz;  // surface normal in view space (z toward the viewer)
         float tx, ty;      // texel position at rotation 0
         float cover;       // anti-aliased coverage of the planet's disc
+        float haze;        // how much air lies in front of it
     };
     // A pixel near the limb: atmosphere glow, airglow and aurora.
     struct LimbPixel {
@@ -25,6 +27,7 @@ class SpaceStationWindowScene final : public HobbySceneBase {
         float nx, ny;  // outward limb direction
         float d;       // signed distance outside the limb, in design pixels
         float angle;   // position along the limb, radians
+        float band, red, airglow;  // cached brightness profiles
     };
     struct Star {
         int index;
@@ -39,9 +42,15 @@ class SpaceStationWindowScene final : public HobbySceneBase {
     std::vector<LimbPixel> limb_;
     std::vector<Star> stars_;
     std::vector<float> glass_;     // window coverage per pixel (1 = see-through)
+    std::vector<size_t> opaque_;   // pixels the cabin covers, wholly or partly
     std::vector<float> frame_;     // frame and cabin wall colour per pixel
     std::vector<float> rimLight_;  // how much earthshine falls on each frame pixel
-    std::vector<Point> leds_;
+    struct WingPixel {
+        int index;
+        Rgb color;
+    };
+    std::vector<float> space_;            // the Milky Way behind the planet
+    std::vector<WingPixel> wing_;         // the station's solar wing
     float cx_ = 0, cy_ = 0, radius_ = 1;  // planet disc on screen, pixels
     float view_[3]{};                     // planet normal at the centre of the view
     float spin_ = 0.0f, cloudDrift_ = 0.0f;
@@ -57,6 +66,11 @@ class SpaceStationWindowScene final : public HobbySceneBase {
     float flashWait_ = 3.0f;
 
     void build_geometry();
+    void paint_cabin();
+    void paint_space();
+    static int track_row(int x);
+    void draw_wing();
+    void draw_duck();
     void draw_stars();
     void draw_earth(const float sun[3]);
     void draw_limb(const float sun[3], float dt);
@@ -71,6 +85,7 @@ public:
     [[nodiscard]] std::string get_name() const override { return "space_station_window"; }
     [[nodiscard]] std::string get_category() const override { return "Ambient"; }
     [[nodiscard]] Scenes::SceneDescriptor get_descriptor() const override;
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
 };
 
 }  // namespace Hobbies

@@ -1,34 +1,99 @@
 #include "KoiPondScene.h"
 
+#include "Backdrop.h"
+
 namespace Hobbies {
 namespace {
 
-// Layout in a 128×128 design space, scaled to the canvas.
-constexpr float CX = 62.0f, CY = 67.0f, Radius = 47.0f;
-constexpr Point Lantern{111.0f, 112.0f};
-constexpr Point Maple{0.0f, 2.0f};
+// The pond in the 128x128 art space: seen from above at a slant, so stones,
+// the lantern and the maple show their fronts while the koi show their backs.
+constexpr float CX = 64.0f, CY = 81.0f, HalfW = 60.0f, HalfH = 47.0f;
+constexpr Point Lantern{109.0f, 41.0f};  // foot of the stone lantern
+constexpr Point Flame{109.0f, 25.5f};    // its light box
+constexpr int FallX0 = 73, FallX1 = 81;  // the little waterfall, inclusive columns
+constexpr int FallTop = 13, FallFoot = 37;
 constexpr float SpineGap = 1.45f;
-constexpr std::array<float, 9> BodyRadius{1.45f, 1.95f, 2.2f, 2.15f, 1.9f, 1.5f, 1.1f, 0.75f, 0.5f};
+constexpr std::array<float, 9> BodyRadius{1.35f, 1.95f, 2.25f, 2.25f, 2.0f, 1.6f, 1.15f, 0.75f, 0.45f};
 
-Rgb koi_color(int pattern, uint32_t id, int segment)
+// Koi markings: `along` runs 0 (nose) .. 8 (tail), `across` -1 .. 1.
+Rgb koi_color(int pattern, uint32_t id, float along, float across)
 {
-    const Rgb white{0.95f, 0.93f, 0.88f}, red{0.92f, 0.22f, 0.10f}, black{0.10f, 0.10f, 0.12f};
-    const float h = hash01(id * 977u + static_cast<uint32_t>(segment) * 131u);
-    const bool patch = hash01(id * 31u + static_cast<uint32_t>(segment / 2) * 7u) > 0.45f;
+    const Rgb white{0.98f, 0.95f, 0.90f}, red{0.95f, 0.20f, 0.08f}, black{0.09f, 0.09f, 0.13f};
+    const float n = soft_noise(along * 0.62f + id * 9.0f, across * 0.8f + id * 5.0f, 71u + id);
+    const float m = soft_noise(along * 0.9f + id * 3.0f, across * 1.1f + 20.0f, 97u + id);
     switch (pattern) {
         case 0:
-            return patch && segment < 7 ? red : white;  // kohaku
+            return std::sin(along * 1.75f + 0.5f) + 1.6f * (n - 0.5f) > 0.0f && along < 7.2f ? red : white;  // kohaku
         case 1:
-            return mix({1.0f, 0.52f, 0.10f}, {1.0f, 0.75f, 0.35f}, segment == 0 ? 0.6f : 0.0f);  // orange ogon
+            return mix({1.0f, 0.46f, 0.06f}, {1.0f, 0.70f, 0.24f}, std::fabs(across) * 0.8f);  // orange ogon
         case 2:
-            return {1.0f, 0.80f, 0.26f};  // yamabuki
+            return m > 0.60f ? black : n > 0.50f ? red : white;  // showa
         case 3:
-            return patch ? (h > 0.5f ? red : white) : black;  // showa
-        case 4:
-            return h > 0.85f ? black : (patch && segment < 7 ? red : white);  // sanke
-        default:
-            return mix({0.74f, 0.50f, 0.28f}, {0.88f, 0.66f, 0.40f}, h * 0.5f);  // chagoi
+            return mix({1.0f, 0.78f, 0.20f}, {1.0f, 0.93f, 0.58f}, std::fabs(across) * 0.7f);  // yamabuki
+        case 4: {  // asagi: a netted blue back over orange flanks
+            if (std::fabs(across) > 0.62f)
+                return {0.95f, 0.42f, 0.16f};
+            const bool net = (static_cast<int>(along * 2.2f) + static_cast<int>((across + 2.0f) * 2.5f)) % 2 == 0;
+            return along < 1.3f ? Rgb{0.80f, 0.86f, 0.92f} : net ? Rgb{0.36f, 0.50f, 0.68f} : Rgb{0.60f, 0.72f, 0.84f};
+        }
+        default: {  // tancho: white with one red disc on the head
+            const float dx = along - 1.9f, dy = across * 1.3f;
+            return dx * dx + dy * dy < 1.0f ? red : white;
+        }
     }
+}
+
+// A repeating pattern of soft bright ridges: two copies sliding over each
+// other give the net of light on the pond floor.
+constexpr int NetSize = 64;
+const std::vector<float>& light_net()
+{
+    static const std::vector<float> net = [] {
+        std::vector<float> t(NetSize * NetSize);
+        const auto wrapped = [](float x, float y, int cells, uint32_t seed) {
+            const int ix = static_cast<int>(x), iy = static_cast<int>(y);
+            const float u = smoothstep(0, 1, x - ix), v = smoothstep(0, 1, y - iy);
+            const auto at = [&](int i, int j) { return grain((ix + i) % cells, (iy + j) % cells, seed); };
+            const float a = at(0, 0) + (at(1, 0) - at(0, 0)) * u, b = at(0, 1) + (at(1, 1) - at(0, 1)) * u;
+            return a + (b - a) * v;
+        };
+        for (int y = 0; y < NetSize; ++y)
+            for (int x = 0; x < NetSize; ++x) {
+                const float n = 0.72f * wrapped(x / 8.0f, y / 6.4f, 8, 3u) + 0.28f * wrapped(x / 4.0f, y / 3.2f, 16, 9u);
+                t[static_cast<size_t>(y * NetSize + x)] = 1.0f - std::min(1.0f, std::fabs(n - 0.5f) * 5.0f);
+            }
+        return t;
+    }();
+    return net;
+}
+float net_at(float x, float y)
+{
+    const int ix = static_cast<int>(std::floor(x)) & (NetSize - 1), iy = static_cast<int>(std::floor(y)) & (NetSize - 1);
+    return light_net()[static_cast<size_t>(iy * NetSize + ix)];
+}
+
+// A rounded boulder: a lit top, a darker front, moss and lying snow.
+void rock(Painter& p, float x, float y, float rx, float ry, uint32_t seed, float moss = 0.5f)
+{
+    const Rgb stone = mix({0.40f, 0.40f, 0.42f}, {0.54f, 0.49f, 0.43f}, hash01(seed * 3u + 1u));
+    for (int py = static_cast<int>(y - ry - 1); py <= static_cast<int>(y + ry + 1); ++py)
+        for (int px = static_cast<int>(x - rx - 1); px <= static_cast<int>(x + rx + 1); ++px) {
+            const float u = (px + 0.5f - x) / rx, v = (py + 0.5f - y) / ry;
+            const float lump = soft_noise(px * 0.42f, py * 0.5f, seed);
+            const float r = u * u + v * v + (lump - 0.5f) * 0.42f;
+            if (r > 1.0f)
+                continue;
+            float f = 0.74f - 0.46f * v + 0.22f * p.side * u + 0.55f * (lump - 0.5f) + 0.12f * (grain(px, py, seed) - 0.5f);
+            if (v < -0.35f && r > 0.62f)
+                f += 0.16f + 0.20f * p.sun();  // the upper edge catches the sky
+            if (v > 0.5f)
+                f *= 0.72f;
+            Rgb c = scale(stone, std::max(0.22f, f));
+            const float green = moss * smoothstep(0.42f, 0.62f, soft_noise(px * 0.3f, py * 0.35f, seed + 7)) * smoothstep(0.65f, -0.2f, v);
+            c = mix(c, scale(p.grass({0.30f, 0.44f, 0.14f}), std::max(0.4f, f)), green);
+            c = mix(c, {0.92f, 0.95f, 1.0f}, p.look.snow_cover * smoothstep(0.25f, -0.25f, v + (lump - 0.5f)));
+            p.dot(px, py, c, std::clamp((1.0f - r) * 5.0f, 0.35f, 1.0f));
+        }
 }
 
 }  // namespace
@@ -42,240 +107,345 @@ KoiPondScene::KoiPondScene()
     use_environment({Environment::TimeOfDay::Day, Environment::Weather::Clear, Environment::Season::Summer, 45.0f, 0.35f}, adapt);
 }
 
-float KoiPondScene::rim(float angle) const
-{
-    return Radius *
-           (1.0f + 0.10f * std::sin(2.0f * angle + 0.7f) + 0.06f * std::sin(3.0f * angle + 2.1f) + 0.03f * std::sin(5.0f * angle + 0.4f));
-}
-
 float KoiPondScene::inside(float x, float y) const
 {
-    const float dx = x - CX, dy = y - CY;
-    return rim(std::atan2(dy, dx)) - std::sqrt(dx * dx + dy * dy);
+    const float dx = (x - CX) / HalfW, dy = (y - CY) / HalfH;
+    const float d2 = dx * dx + dy * dy;
+    // Squarer than an ellipse, so the water fills the picture.
+    const float round = std::sqrt(std::sqrt(dx * dx * dx * dx + dy * dy * dy * dy + 0.9f * dx * dx * dy * dy));
+    const float a = std::atan2(dy, dx);
+    const float wobble = 1.0f + 0.045f * std::sin(3.0f * a + 0.6f) + 0.03f * std::sin(5.0f * a + 2.0f);
+    return (1.0f - round / wobble) * (HalfH + (HalfW - HalfH) * dx * dx / std::max(0.01f, d2));
 }
 
 void KoiPondScene::initialize(int width, int height)
 {
     HobbySceneBase::initialize(width, height);
+    use_art_canvas();
     backdrop_.clear();
     ripples_.clear();
     floaters_.clear();
     floatClock_ = 0.0f;
+    splashClock_ = 0.0f;
     seeded_ = false;
     fly_ = {};
     fly_.wait = 4.0f;
 
     koi_.clear();
-    for (int i = 0; i < 6; ++i) {
+    constexpr std::array<float, 6> sizes{2.05f, 1.75f, 1.9f, 1.45f, 1.6f, 1.3f};
+    for (size_t i = 0; i < sizes.size(); ++i) {
         Koi k{};
-        const float a = kTau * i / 6.0f + rnd(), r = 8.0f + 22.0f * rnd();
-        k.heading = rnd() * kTau;
-        k.speed = 4.5f + 5.0f * rnd();
+        const float a = kTau * (i + 0.5f * rnd()) / sizes.size();
+        k.heading = a + kPi * 0.5f + 0.6f * (rnd() - 0.5f);  // circling, not all facing the bank
+        k.speed = 5.5f + 4.0f * rnd();
         k.turn = 0.0f;
         k.wander = rnd() * 100.0f;
-        k.size = i == 0 ? 1.25f : 0.85f + 0.3f * rnd();
-        k.pattern = i;
-        const Point head{CX + std::cos(a) * r, CY + std::sin(a) * r};
+        k.size = sizes[i];
+        k.pattern = static_cast<int>(i);
+        const Point head{CX + std::cos(a) * 32.0f, CY + 2.0f + std::sin(a) * 24.0f};
         for (size_t s = 0; s < k.spine.size(); ++s)
             k.spine[s] = {head.x - std::cos(k.heading) * SpineGap * k.size * s, head.y - std::sin(k.heading) * SpineGap * k.size * s};
         koi_.push_back(k);
     }
-    pads_.clear();
-    const std::array<std::array<float, 3>, 7> padSpots{
-        {{40, 50, 6.0f}, {48, 44, 4.5f}, {86, 82, 6.5f}, {93, 74, 4.6f}, {78, 90, 4.0f}, {36, 88, 5.2f}, {72, 34, 4.2f}}};
-    for (size_t i = 0; i < padSpots.size(); ++i)
-        pads_.push_back({padSpots[i][0], padSpots[i][1], padSpots[i][2], rnd() * kTau, (rnd() - 0.5f) * 0.04f, i == 0 || i == 2 || i == 5});
 }
 
 void KoiPondScene::build_backdrop()
 {
     const auto& L = env();
-    const int W = cv_.w, H = cv_.h;
-    const float sx = W / 128.0f, sy = H / 128.0f, k = std::min(sx, sy);
     Canvas bg;
-    bg.resize(W, H);
-    depth_.assign(static_cast<size_t>(W * H), 0.0f);
-    ice_.assign(static_cast<size_t>(W * H), 0.0f);
-    canopy_.assign(static_cast<size_t>(W * H) * 4, 0.0f);
-
-    // Lawn and moss around the pond, with a little texture.
-    const Rgb grassA = meadow({0.22f, 0.40f, 0.16f}), grassB = meadow({0.30f, 0.47f, 0.20f}), moss = meadow({0.17f, 0.30f, 0.14f});
-    const Rgb shallow = lit({0.22f, 0.36f, 0.30f}), deep = lit({0.03f, 0.10f, 0.14f});
-    const Rgb skyTint = from_env(L.sky(0.35f));
+    bg.resize(128, 128);
+    Painter p(bg, L);
+    p.fill = scale({0.10f, 0.13f, 0.21f}, L.night);  // a clear summer night's skylight
+    depth_.assign(128 * 128, 0.0f);
     const float freeze = std::clamp((3.0f - L.temperature) / 7.0f, 0.0f, 1.0f) * std::max(L.winter, L.snow_cover);
-    for (int y = 0; y < H; ++y)
-        for (int x = 0; x < W; ++x) {
-            const float dx = x + 0.5f, dy = y + 0.5f;
-            const float in = inside(dx / sx, dy / sy);
-            const size_t i = static_cast<size_t>(y * W + x);
-            if (in > 0.0f) {
-                const float d = std::clamp(in / 26.0f, 0.0f, 1.0f);
-                depth_[i] = std::max(0.02f, d);
-                Rgb c = mix(shallow, deep, std::sqrt(d));
-                c = mix(c, skyTint, 0.16f + 0.10f * (1.0f - d));
-                // Pebbles show through the shallow edge.
-                if (d < 0.25f && hash01(static_cast<uint32_t>(i) * 2654435761u) > 0.8f)
-                    c = mix(c, lit({0.45f, 0.42f, 0.36f}), 0.35f * (1.0f - d * 4.0f));
-                bg.set(x, y, c);
-                // Ice grows inward from the rim, thinner where the water is deep.
-                // Uneven shelves rather than an even band, leaving open water for the koi.
-                const float a = std::atan2(dy / sy - CY, dx / sx - CX);
-                const float shelf =
-                    2.0f +
-                    9.0f * freeze * (0.55f + 0.45f * std::sin(3.0f * a + 1.1f) * std::sin(5.0f * a + 0.3f) + 0.25f * std::sin(11.0f * a));
-                if (freeze > 0.02f)
-                    ice_[i] = std::clamp((shelf - in) / 2.5f, 0.0f, 1.0f) * std::min(1.0f, freeze * 2.0f);
-            }
-            else {
-                const float n = hash01(static_cast<uint32_t>(x * 73 + y * 9973));
-                Rgb c = mix(grassA, grassB, n);
-                if (in > -9.0f)
-                    c = mix(c, moss, 0.6f);
-                bg.set(x, y, c);
-            }
-        }
+    const float green = std::clamp(1.0f - L.winter * 1.3f, 0.0f, 1.0f), bare = 1.0f - L.snow_cover;
 
-    // A ring of rounded stones along the edge, uneven in size and spacing,
-    // snow on their tops.
-    for (int s = 0; s < 44; ++s) {
-        if (hash01(s * 23u + 9u) > 0.9f)
-            continue;  // a gap where the lawn reaches the water
-        const float a = kTau * (s + 0.6f * hash01(s * 17u)) / 44.0f, r = rim(a) + 2.5f;
-        const float x = CX + std::cos(a) * r, y = CY + std::sin(a) * r;
-        const float h = hash01(s * 7u + 1u), size = 2.0f + 2.8f * h * h;
-        Rgb stone = lit(mix({0.38f, 0.37f, 0.36f}, {0.48f, 0.46f, 0.43f}, hash01(s * 3u + 2u)));
-        // The low sun catches the stones on its side of the pond.
-        if (L.twilight > 0.02f) {
-            const float sunA = std::atan2(-22.0f, 22.0f - 44.0f * L.sun_x), facing = std::max(0.0f, std::cos(a - sunA));
-            const Rgb warm = L.morning ? Rgb{1.0f, 0.68f, 0.48f} : Rgb{1.0f, 0.58f, 0.28f};
-            stone = mix(stone, warm, 0.5f * L.twilight * facing * facing);
+    // The mossy garden floor, in soft patches with tufts.
+    for (int y = 0; y < 128; ++y)
+        for (int x = 0; x < 128; ++x) {
+            const float patch = soft_noise(x * 0.10f, y * 0.14f, 5), fine = grain(x, y, 5);
+            Rgb c = mix(p.grass({0.15f, 0.29f, 0.11f}), p.grass({0.36f, 0.48f, 0.17f}), patch * 0.8f + 0.25f * fine);
+            c = scale(c, 0.82f + 0.25f * fine);
+            p.dot(x, y, p.snowy(c, 0.78f + 0.22f * patch));
         }
-        bg.ellipse((x + 0.6f) * sx, (y + 0.8f) * sy, size * k, size * 0.8f * k, a, scale(stone, 0.4f), 0.6f);
-        bg.ellipse(x * sx, y * sy, size * k, size * 0.8f * k, a, stone);
-        bg.ellipse((x - 0.6f) * sx, (y - 0.6f) * sy, size * 0.55f * k, size * 0.4f * k, a,
-                   terrain(mix(stone, {0.8f, 0.78f, 0.74f}, 0.2f), 0.0f, 1.0f), 0.45f);
+    for (int i = 0; i < 240; ++i) {
+        const int x = static_cast<int>(128 * hash01(i * 3u + 1u)), y = static_cast<int>(128 * hash01(i * 5u + 2u));
+        const Rgb blade = p.grass(scale({0.42f, 0.58f, 0.20f}, 0.7f + 0.5f * hash01(i * 7u)));
+        for (int j = 0; j < 2 + i % 2; ++j) p.dot(x, y - j, blade, 0.75f * bare);
+        p.dot(x + 1, y, p.grass({0.10f, 0.20f, 0.08f}), 0.5f * bare);
     }
 
-    // A stone lantern on the lawn (lit at night, see render()).
-    {
-        // Seen from above: a square pyramid roof with a knob, its shadow on the lawn.
-        const Rgb light = terrain({0.62f, 0.60f, 0.56f}, 0.0f, 1.0f), dark = terrain({0.36f, 0.35f, 0.34f}, 0.0f, 0.6f);
-        const float half = 6.5f;
-        for (int y = static_cast<int>((Lantern.y - half) * sy); y <= static_cast<int>((Lantern.y + half + 3) * sy); ++y)
-            for (int x = static_cast<int>((Lantern.x - half) * sx); x <= static_cast<int>((Lantern.x + half + 3) * sx); ++x) {
-                const float dx = (x + 0.5f) / sx - Lantern.x, dy = (y + 0.5f) / sy - Lantern.y;
-                if (std::max(std::fabs(dx - 2.5f), std::fabs(dy - 2.5f)) < half)
-                    bg.blend(x, y, {0.03f, 0.05f, 0.03f}, 0.4f);  // shadow
-            }
-        for (int y = static_cast<int>((Lantern.y - half) * sy); y <= static_cast<int>((Lantern.y + half) * sy); ++y)
-            for (int x = static_cast<int>((Lantern.x - half) * sx); x <= static_cast<int>((Lantern.x + half) * sx); ++x) {
-                const float dx = (x + 0.5f) / sx - Lantern.x, dy = (y + 0.5f) / sy - Lantern.y;
-                if (std::max(std::fabs(dx), std::fabs(dy)) >= half)
-                    continue;
-                // Two tiers of four roof faces each, lit from the upper left and
-                // darker to the lower right; a dark step between the tiers.
-                const float face = std::fabs(dx) > std::fabs(dy) ? (dx < 0 ? 1.0f : 0.45f) : (dy < 0 ? 0.85f : 0.35f);
-                const float m = std::max(std::fabs(dx), std::fabs(dy));
-                const bool ridge = std::fabs(std::fabs(dx) - std::fabs(dy)) < 0.6f;
-                const bool step = m > 3.0f && m < 4.0f, upper = m <= 3.0f;
-                const bool corner = m > half - 1.5f && ridge;  // upturned corners catch the light
-                Rgb c = ridge ? dark : mix(dark, light, face * (upper ? 1.0f : 0.8f));
-                if (step)
-                    c = scale(dark, 0.6f);
-                if (corner)
-                    c = light;
-                bg.set(x, y, c);
-            }
-        bg.ellipse(Lantern.x * sx, Lantern.y * sy, 1.8f * k, 1.8f * k, 0.0f, light);
-    }
-    // Stepping stones across the lawn to the pond, and flowers in the grass
-    // from spring to autumn.
-    for (int i = 0; i < 4; ++i) {
-        const float x = 8.0f + 9.0f * i, y = 122.0f - 5.0f * i;
-        const Rgb flag = terrain(mix({0.50f, 0.48f, 0.44f}, {0.60f, 0.57f, 0.52f}, hash01(i * 5u)), 0.0f, 1.0f);
-        bg.ellipse((x + 0.8f) * sx, (y + 0.9f) * sy, 3.6f * k, 2.6f * k, 0.3f * i, {0.03f, 0.05f, 0.03f}, 0.4f);
-        bg.ellipse(x * sx, y * sy, 3.6f * k, 2.6f * k, 0.3f * i, flag);
-    }
-    const float blooms = std::clamp(L.spring + L.summer - L.snow_cover, 0.0f, 1.0f);
-    if (blooms > 0.05f) {
-        const std::array<Rgb, 4> petals{{{1.0f, 0.95f, 0.6f}, {0.95f, 0.45f, 0.65f}, {0.75f, 0.6f, 1.0f}, {1.0f, 1.0f, 0.95f}}};
-        // A few tufts of flowers, each in one colour.
-        for (uint32_t tuft = 0; tuft < 14; ++tuft) {
-            const float tx = 128.0f * hash01(tuft * 7u + 3u), ty = 128.0f * hash01(tuft * 7u + 4u);
-            if (inside(tx, ty) > -7.0f || std::hypot(tx - Lantern.x, ty - Lantern.y) < 10.0f || tx + ty < 44.0f)
+    // The water: a stony shelf along the edge that sinks into deep green-blue.
+    const Rgb sky = from_env(L.sky(0.45f));
+    for (int y = 0; y < 128; ++y)
+        for (int x = 0; x < 128; ++x) {
+            const float in = inside(x + 0.5f, y + 0.5f) + 2.2f * (soft_noise(x * 0.3f, y * 0.3f, 13) - 0.5f);
+            if (in <= 0.0f)
                 continue;
-            const Rgb c = lit(petals[tuft % petals.size()]);
-            for (uint32_t i = 0; i < 6; ++i) {
-                const float x = tx + 3.0f * (hash01(tuft * 31u + i * 2u) - 0.5f), y = ty + 3.0f * (hash01(tuft * 31u + i * 2u + 1u) - 0.5f);
-                bg.blend(static_cast<int>(x * sx), static_cast<int>(y * sy), c, 0.8f * blooms);
-            }
+            const float d = std::clamp(in / 27.0f, 0.0f, 1.0f), sink = std::sqrt(d);
+            depth_[static_cast<size_t>(y * 128 + x)] = std::max(0.02f, d);
+            Rgb c = mix({0.26f, 0.42f, 0.34f}, {0.035f, 0.20f, 0.27f}, smoothstep(0.05f, 0.95f, sink));
+            // Pebbles on the floor: each one a lit top and a dark foot.
+            const int yy = y + static_cast<int>(5.0f * soft_noise(x * 0.13f, y * 0.10f, 14)), row = yy / 3,
+                      stone = (x + (row % 2) * 2 + static_cast<int>(3 * grain(row, 1, 4))) / 4;
+            const float kind = grain(stone, row, 17);
+            const float pebble = (yy % 3 == 0 ? 1.25f : yy % 3 == 2 ? 0.70f : 1.0f) * (0.75f + 0.5f * kind);
+            c = mix(c, scale(mix({0.42f, 0.44f, 0.36f}, {0.52f, 0.42f, 0.30f}, grain(stone, row, 19)), pebble), 0.62f * (1.0f - sink));
+            c = scale(c, 0.82f + 0.42f * soft_noise(x * 0.07f, y * 0.10f, 23));
+            // The sky lies on the far water, broken into flat patches.
+            const float sheen = smoothstep(0.46f, 0.70f, soft_noise(x * 0.055f, y * 0.17f, 29));
+            Rgb lit_water = mix(lit(c), sky, 0.07f + 0.20f * sheen * (1.0f - 0.5f * y / 128.0f));
+            // At dawn and dusk the water holds the violet of the sky overhead
+            // and burning patches of its horizon.
+            lit_water =
+                mix(lit_water, L.morning ? Rgb{0.36f, 0.36f, 0.58f} : Rgb{0.20f, 0.17f, 0.42f}, 0.55f * L.twilight * (0.4f + 0.6f * sink));
+            lit_water = mix(lit_water, L.morning ? Rgb{0.95f, 0.66f, 0.62f} : Rgb{0.96f, 0.46f, 0.24f},
+                            0.62f * L.twilight * sheen * (1.0f - 0.6f * L.overcast) * (1.1f - y / 128.0f));
+            if (in < 2.4f)
+                lit_water = scale(lit_water, 0.50f + 0.20f * in);  // the bank's shadow
+            bg.set(x, y, lit_water);
+        }
+
+    const std::vector<float> water = bg.px;
+
+    // Azaleas along the back, blossoming in spring.
+    struct Bush {
+        float x, y, rx, ry, tone;
+    };
+    for (const auto& [x, y, rx, ry, tone] : {Bush{52, 5, 14, 9, 0.75f}, Bush{94, 3, 13, 9, 0.7f}, Bush{122, 7, 12, 11, 0.8f},
+                                             Bush{58, 15, 9, 6, 1.0f}, Bush{121, 20, 9, 7, 1.05f}, Bush{95, 13, 8, 6, 1.0f}}) {
+        const auto seed = static_cast<uint32_t>(x * 3 + y);
+        p.foliage(x, y, rx, ry, scale(p.leaves({0.20f, 0.40f, 0.17f}, 0.45f), tone), seed, 1.0f - 0.25f * L.winter);
+        const float bloom = std::min(1.0f, L.spring + 0.35f * L.summer) * bare;
+        for (int i = 0; i < 26; ++i) {
+            const float a = kTau * hash01(seed * 7u + i), r = std::sqrt(hash01(seed * 11u + i)) * 0.95f;
+            const int fx = static_cast<int>(x + std::cos(a) * r * rx), fy = static_cast<int>(y + std::sin(a) * r * ry);
+            p.dot(fx, fy, {0.98f, 0.42f, 0.62f}, bloom);
+            p.dot(fx + 1, fy, {1.0f, 0.72f, 0.82f}, bloom * 0.8f);
         }
     }
 
-    // Lying snow stays a muted blue-grey so the open water and koi lead.
-    if (L.snow_cover > 0.02f || freeze > 0.02f) {
-        const float dim = std::max(L.snow_cover, 0.6f * freeze);
-        for (size_t i = 0; i < depth_.size(); ++i)
-            if (depth_[i] <= 0.0f) {
-                float* c = &bg.px[i * 3];
-                c[0] *= 1.0f - 0.42f * dim;
-                c[1] *= 1.0f - 0.34f * dim;
-                c[2] *= 1.0f - 0.18f * dim;
-            }
+    // The bank's stones. Far ones first; the near ones are added on top of
+    // the fish below, with everything else that stands in front of the water.
+    // The waterfall runs down between the two tallest.
+    p.box(FallX0 - 1, FallTop - 2, FallX1 + 1, FallFoot - 1, {0.13f, 0.17f, 0.18f});
+    for (const auto& [x, y, rx, ry] : {std::array<float, 4>{67, 13, 7, 7},
+                                       {87, 14, 7, 8},
+                                       {77, 8, 7, 4},
+                                       {66, 25, 7, 8},
+                                       {88, 27, 7, 8},
+                                       {69, 34, 5, 5},
+                                       {85, 36, 5, 5}})
+        rock(p, x, y, rx, ry, static_cast<uint32_t>(x * 5 + y), 0.8f);
+    for (int s = 0; s < 34; ++s) {
+        const float a = kPi * 1.02f + kPi * 0.98f * s / 33.0f;  // over the far half
+        const float dx = std::cos(a), dy = std::sin(a);
+        float reach = 30.0f;
+        while (reach < 75.0f && inside(CX + dx * reach, CY + dy * reach) > -1.0f) reach += 0.5f;
+        const float x = CX + dx * reach, y = CY + dy * reach, h = hash01(s * 13u + 5u);
+        if (x > 63 && x < 91 && y < 45)
+            continue;
+        rock(p, x, y, 2.6f + 3.4f * h, 2.2f + 2.5f * h, static_cast<uint32_t>(s * 7 + 300), 0.6f);
     }
 
-    // The maple crown over the top-left corner: clustered blobs of leaves in
-    // the season's colour, bare branches with snow in winter.
+    // A stone lantern on the far bank, looking out over the water.
     {
-        const float bare = std::clamp(L.winter * 1.2f, 0.0f, 1.0f);
-        const Rgb leafA = plant({0.24f, 0.46f, 0.18f}), leafB = plant({0.36f, 0.58f, 0.22f}), bark = lit({0.30f, 0.24f, 0.20f});
-        const Rgb snow = lit({0.92f, 0.94f, 0.98f});
-        auto put = [&](int x, int y, Rgb c, float a) {
-            if (x < 0 || y < 0 || x >= W || y >= H || a <= 0.0f)
-                return;
-            float* p = &canopy_[static_cast<size_t>(y * W + x) * 4];
-            const float na = p[3] + a * (1.0f - p[3]);
-            for (int ch = 0; ch < 3; ++ch) p[ch] = (p[ch] * p[3] * (1.0f - a) + (&c.r)[ch] * a) / std::max(na, 1e-4f);
-            p[3] = na;
+        const int x = static_cast<int>(Lantern.x), y = static_cast<int>(Lantern.y);
+        const Rgb stone{0.56f, 0.54f, 0.50f};
+        const auto slab = [&](int half, int y0, int y1, float tone) {
+            for (int py = y0; py <= y1; ++py)
+                for (int px = x - half; px <= x + half; ++px) {
+                    const float u = (px - x) / (half + 0.5f);
+                    const float f = tone * (0.86f + 0.28f * grain(px, py, 41)) * (1.0f + 0.26f * p.side * u) *
+                                    (py == y0   ? 1.25f
+                                     : py == y1 ? 0.75f
+                                                : 1.0f);
+                    p.dot(px, py, p.snowy(scale(stone, f), py == y0 && py < y - 10 ? 0.6f : 0.0f));
+                }
         };
-        // Branches radiate from the trunk off the corner.
-        for (int b = 0; b < 9; ++b) {
-            const float a = 0.02f + 1.52f * b / 8.0f, len = 30.0f + 12.0f * hash01(b * 11u);
-            for (float t = 0; t < len; t += 0.5f) {
-                const float x = Maple.x + std::cos(a) * t + 2.0f * std::sin(t * 0.3f + b), y = Maple.y + std::sin(a) * t;
-                const float w = 1.3f * (1.0f - t / len) + 0.25f;
-                for (float o = -w; o <= w; o += 0.5f)
-                    put(static_cast<int>((x - std::sin(a) * o) * sx), static_cast<int>((y + std::cos(a) * o) * sy), bark, 0.9f);
-                if (L.snow_cover > 0.05f && hash01(static_cast<uint32_t>(t * 4) + b * 101u) > 0.5f)
-                    put(static_cast<int>(x * sx), static_cast<int>(y * sy), snow, 0.8f * L.snow_cover);
-            }
-        }
-        const float leafy = 1.0f - bare;
-        if (leafy > 0.02f)
-            for (int i = 0; i < 120; ++i) {
-                const float a = 1.57f * hash01(i * 13u + 5u), r = 40.0f * std::sqrt(hash01(i * 29u + 3u));
-                const float bx = Maple.x + std::cos(a) * r, by = Maple.y + std::sin(a) * r, br = 3.0f + 3.5f * hash01(i * 41u);
-                const Rgb c = mix(leafA, leafB, hash01(i * 53u));
-                for (int y = static_cast<int>((by - br) * sy); y <= static_cast<int>((by + br) * sy); ++y)
-                    for (int x = static_cast<int>((bx - br) * sx); x <= static_cast<int>((bx + br) * sx); ++x) {
-                        const float dx = (x + 0.5f) / sx - bx, dy = (y + 0.5f) / sy - by, d = std::sqrt(dx * dx + dy * dy) / br;
-                        if (d >= 1.0f)
-                            continue;
-                        // Sunlit from the upper left, darker underneath; leaves thin out at the edge.
-                        const float shade = 0.75f + 0.35f * std::clamp(-(dx + dy) / (2.0f * br), -0.5f, 0.6f);
-                        const float speck = hash01(static_cast<uint32_t>(x * 7 + y * 1031));
-                        if (d > 0.7f && speck > 0.6f)
-                            continue;
-                        // Spring blossom shows as pink flecks among the leaves.
-                        // In a few clusters, softer than the drifting petals.
-                        const bool blossom = hash01(static_cast<uint32_t>(i) * 61u + 5u) > 1.0f - 0.35f * L.spring && speck > 0.45f;
-                        const Rgb leafC = scale(c, shade * (0.85f + 0.3f * speck));
-                        put(x, y, blossom ? mix(leafC, lit({0.92f, 0.62f, 0.72f}), 0.75f) : leafC,
-                            leafy * std::clamp((1.0f - d) * 3.0f, 0.0f, 1.0f));
-                    }
+        bg.ellipse(Lantern.x + 0.5f, Lantern.y + 0.5f, 8.5f, 2.2f, 0, {0.02f, 0.04f, 0.03f}, 0.45f);
+        slab(6, y - 2, y, 0.85f);
+        slab(4, y - 4, y - 3, 1.0f);
+        slab(2, y - 11, y - 5, 0.9f);
+        slab(5, y - 13, y - 12, 1.05f);
+        slab(4, y - 18, y - 14, 0.85f);
+        slab(7, y - 20, y - 19, 0.80f);  // the roof, flaring to its eaves
+        slab(5, y - 22, y - 21, 1.0f);
+        slab(3, y - 24, y - 23, 1.1f);
+        slab(1, y - 27, y - 25, 1.1f);
+        p.dot(x - 8, y - 21, scale(stone, 1.1f));
+        p.dot(x + 8, y - 21, scale(stone, 1.1f));
+        p.snow_ledge(x - 6, x + 6, y - 21);
+        for (int py = y - 17; py <= y - 15; ++py)
+            for (int px = x - 2; px <= x + 2; ++px) {
+                if (px == x)
+                    continue;
+                p.dot(px, py, {0.10f, 0.09f, 0.09f});
+                p.lamp(px, py, {1.0f, 0.78f, 0.40f}, p.lamps());
             }
     }
-    backdrop_ = std::move(bg.px);
+
+    // Stones and the lantern's foot that stand in the water are no water.
+    for (size_t i = 0; i < depth_.size(); ++i)
+        if (!unchanged(bg, water, i))
+            depth_[i] = 0.0f;
+
+    // The far bank stands on its head in the still water below it.
+    {
+        const std::vector<float> above = bg.px;
+        for (int x = 0; x < 128; ++x) {
+            int shore = 20;
+            while (shore < 90 && depth_[static_cast<size_t>(shore * 128 + x)] <= 0.0f) ++shore;
+            for (int k = 0; k < 24 && shore + k < 128; ++k) {
+                const int from = std::max(0, shore - 1 - k),
+                          sway = static_cast<int>(std::lround(1.3f * (grain(0, shore + k, 77) - 0.5f) * 2.0f));
+                const size_t i = static_cast<size_t>((shore + k) * 128 + x);
+                if (depth_[i] <= 0.0f)
+                    continue;
+                const float* c = &above[static_cast<size_t>((from * 128 + std::clamp(x + sway, 0, 127)) * 3)];
+                bg.blend(x, shore + k, scale({c[0], c[1], c[2]}, 0.75f), 0.42f * (1.0f - k / 24.0f) * (k % 5 == 3 ? 0.4f : 1.0f));
+            }
+        }
+    }
+
+    // Everything the koi swim under: lily pads, the near bank, the maple.
+    const std::vector<float> below = bg.px;
+    const float pads = std::clamp(1.0f - L.winter * 1.3f, 0.0f, 1.0f);
+    struct Pad {
+        float x, y, r, angle;
+        bool flower;
+    };
+    constexpr std::array<Pad, 9> spots{{{26, 66, 7.5f, 0.6f, true},
+                                        {37, 60, 5.0f, 2.4f, false},
+                                        {17, 77, 5.0f, 5.2f, false},
+                                        {103, 88, 8.0f, 3.6f, true},
+                                        {113, 78, 5.5f, 1.2f, false},
+                                        {92, 98, 5.0f, 5.6f, false},
+                                        {112, 99, 4.5f, 0.2f, false},
+                                        {44, 110, 6.5f, 4.4f, true},
+                                        {56, 116, 4.5f, 1.8f, false}}};
+    if (pads > 0.02f) {
+        for (const auto& l : spots) bg.ellipse(l.x + 1.2f, l.y + 2.0f, l.r, l.r * 0.78f, 0, {0.01f, 0.05f, 0.07f}, 0.42f * pads);
+        for (size_t n = 0; n < spots.size(); ++n) {
+            const auto& l = spots[n];
+            const Rgb leaf = p.leaves(mix({0.20f, 0.46f, 0.18f}, {0.36f, 0.56f, 0.20f}, hash01(static_cast<uint32_t>(n) * 7u)), 0.35f);
+            for (int y = static_cast<int>(l.y - l.r); y <= static_cast<int>(l.y + l.r); ++y)
+                for (int x = static_cast<int>(l.x - l.r - 1); x <= static_cast<int>(l.x + l.r + 1); ++x) {
+                    const float dx = x + 0.5f - l.x, dy = (y + 0.5f - l.y) / 0.78f, d = std::sqrt(dx * dx + dy * dy);
+                    if (d > l.r)
+                        continue;
+                    const float a = std::remainder(std::atan2(dy, dx) - l.angle, kTau);
+                    if (std::fabs(a) < 0.30f && d > 0.15f * l.r)
+                        continue;  // the notch
+                    float f = 0.84f + 0.18f * p.side * dx / l.r - 0.16f * dy / l.r + 0.16f * (grain(x, y, 51) - 0.5f);
+                    f *= std::fabs(std::remainder(a, kTau / 9.0f)) * d < 0.55f && d > 1.0f ? 1.24f : 1.0f;  // veins
+                    if (d > l.r - 1.1f)
+                        f *= dy < 0 ? 1.30f : 0.72f;  // a turned-up rim
+                    p.dot(x, y, scale(leaf, f), pads);
+                }
+        }
+        const float bloom = std::clamp((L.summer - 0.2f) * 1.6f + 0.3f * L.spring, 0.0f, 1.0f);
+        if (bloom > 0.05f)
+            for (const auto& l : spots) {
+                if (!l.flower)
+                    continue;
+                const float x = l.x - 0.5f, y = l.y - 1.5f;
+                bg.ellipse(x + 0.6f, y + 2.0f, 4.2f, 1.6f, 0, {0.03f, 0.10f, 0.06f}, 0.45f * bloom);
+                // Back petals, then a cup of paler ones round a golden heart.
+                for (int i = 0; i < 7; ++i) {
+                    const float a = kPi * (1.0f + i / 6.0f);
+                    bg.ellipse(x + std::cos(a) * 2.8f, y + std::sin(a) * 2.2f, 1.9f, 0.95f, a,
+                               p.lit(scale({0.96f, 0.46f, 0.66f}, 0.82f + 0.05f * i)), bloom);
+                }
+                for (int i = 0; i < 5; ++i) {
+                    const float a = kPi * (0.02f + 0.24f * i);
+                    bg.ellipse(x + std::cos(a) * 2.1f, y + std::sin(a) * 1.1f, 1.8f, 0.9f, a, p.lit({1.0f, 0.78f, 0.87f}), bloom);
+                }
+                bg.ellipse(x, y - 0.4f, 1.3f, 0.9f, 0, p.lit({1.0f, 0.86f, 0.34f}), bloom);
+            }
+    }
+
+    // Ice shelves reach in from the rim, leaving open water for the koi.
+    std::vector<float> thin(128 * 128, 1.0f);
+    if (freeze > 0.02f)
+        for (int y = 0; y < 128; ++y)
+            for (int x = 0; x < 128; ++x) {
+                const size_t i = static_cast<size_t>(y * 128 + x);
+                if (depth_[i] <= 0.0f)
+                    continue;
+                const float shelf = freeze * (3.0f + 15.0f * soft_noise(x * 0.06f, y * 0.08f, 61)), in = inside(x + 0.5f, y + 0.5f);
+                const float a = std::clamp((shelf - in) / 1.6f, 0.0f, 1.0f);
+                if (a <= 0.0f)
+                    continue;
+                const bool crack = std::fabs(soft_noise(x * 0.14f, y * 0.18f, 63) - 0.5f) < 0.018f;
+                const float f = 0.80f + 0.22f * soft_noise(x * 0.2f, y * 0.35f, 67) + (shelf - in < 1.8f ? 0.14f : 0.0f);
+                p.dot(x, y, crack ? Rgb{0.42f, 0.56f, 0.66f} : scale({0.70f, 0.82f, 0.90f}, f));
+                thin[i] = 0.80f * a;
+            }
+
+    // The near bank: a rim of boulders, with irises growing between them.
+    for (int s = 0; s < 21; ++s) {
+        const float a = kPi * 0.02f + kPi * 0.96f * s / 20.0f, dx = std::cos(a), dy = std::sin(a);
+        float reach = 25.0f;
+        while (reach < 80.0f && inside(CX + dx * reach, CY + dy * reach) > -1.5f) reach += 0.5f;
+        const float h = hash01(s * 19u + 2u);
+        rock(p, CX + dx * reach, CY + dy * reach + 0.5f, 3.4f + 3.8f * h, 2.8f + 2.8f * h, static_cast<uint32_t>(s * 11 + 500), 0.7f);
+    }
+    const auto iris = [&](float x, float y, float height, uint32_t seed) {
+        const float tall = height * (0.45f + 0.55f * green);
+        for (int i = 0; i < 9; ++i) {
+            const float lean = (i - 4) * 0.13f + 0.12f * (hash01(seed + i) - 0.5f), len = tall * (0.65f + 0.4f * hash01(seed * 3u + i));
+            const float mx = x + (i - 4) * 0.8f + lean * len * 0.45f, my = y - len * 0.6f;
+            const float tone = 0.62f + 0.09f * (p.side * (i - 4) + 4);
+            const Rgb blade = p.snowy(scale(p.leaves({0.26f, 0.50f, 0.22f}, 0.7f), tone), 0.25f);
+            bg.capsule(x + (i - 4) * 0.8f, y, 0.75f, mx, my, 0.65f, p.lit(blade));
+            bg.capsule(mx, my, 0.65f, mx + lean * len * 0.8f, y - len, 0.2f, p.lit(scale(blade, 1.25f)));
+        }
+        const float bloom = std::min(1.0f, L.spring * 0.7f + L.summer) * bare;
+        for (int i = 0; i < 3; ++i) {
+            const float fx = x + (i - 1) * 4.6f, fy = y - tall * (0.92f + 0.14f * hash01(seed * 5u + i));
+            bg.capsule(x + (i - 1), y - 4, 0.4f, fx, fy, 0.35f, p.lit({0.28f, 0.48f, 0.20f}), bloom);
+            bg.ellipse(fx, fy, 1.9f, 1.1f, 0, p.lit({0.40f, 0.26f, 0.86f}), bloom);
+            bg.ellipse(fx, fy - 1.2f, 0.9f, 1.3f, 0, p.lit({0.62f, 0.48f, 0.98f}), bloom);
+            p.dot(static_cast<int>(fx), static_cast<int>(fy), {1.0f, 0.86f, 0.35f}, bloom);
+        }
+    };
+    iris(8, 122, 25, 81);
+    iris(20, 130, 20, 83);
+    iris(120, 125, 27, 85);
+    iris(107, 131, 17, 87);
+
+    // The maple leans in from the top left; a cherry in spring.
+    {
+        const Rgb bark{0.26f, 0.18f, 0.15f};
+        p.bough(-6, 30, 0.42f, 24, 3.0f, bark, 91, 3);
+        p.bough(-5, 44, 0.05f, 15, 1.9f, bark, 95, 2);
+        p.bough(-4, 14, 0.18f, 27, 2.1f, bark, 97, 3);
+        const float cover = 1.0f - std::clamp(L.winter * 1.08f, 0.0f, 1.0f);
+        Rgb crown = p.leaves({0.30f, 0.50f, 0.18f});
+        crown = mix(crown, {0.84f, 0.24f, 0.09f}, 0.80f * L.autumn);
+        crown = mix(crown, {0.96f, 0.62f, 0.74f}, 0.82f * L.spring);
+        struct Mass {
+            float x, y, rx, ry, tone;
+        };
+        for (const auto& [x, y, rx, ry, tone] : {Mass{6, 6, 21, 13, 0.62f},
+                                                 {30, 4, 15, 8, 0.72f},
+                                                 {4, 24, 14, 10, 0.72f},
+                                                 {24, 16, 13, 7, 0.92f},
+                                                 {42, 10, 8, 5, 1.0f},
+                                                 {6, 41, 10, 6, 0.9f},
+                                                 {27, 29, 9, 5, 1.05f},
+                                                 {16, 35, 7, 4, 1.10f},
+                                                 {39, 21, 6, 3.5f, 1.12f},
+                                                 {5, 54, 6, 4, 1.05f}})
+            p.foliage(x, y, rx, ry, scale(crown, tone), static_cast<uint32_t>(x * 7 + y * 3 + 400), cover, 1.3f);
+    }
+
+    cover_.clear();
+    for (size_t i = 0; i < 128 * 128; ++i)
+        if (!unchanged(bg, below, i))
+            cover_.push_back({static_cast<int>(i), {bg.px[i * 3], bg.px[i * 3 + 1], bg.px[i * 3 + 2]}, depth_[i] > 0.0f ? thin[i] : 1.0f});
+    backdrop_ = below;
 }
 
 void KoiPondScene::update_koi(float dt)
@@ -287,7 +457,7 @@ void KoiPondScene::update_koi(float dt)
         k.wander += dt * 0.35f;
         // Gentle wandering, plus a firm turn back towards open water near the edge.
         float steer = 0.6f * std::sin(k.wander * 1.7f + n) + 0.4f * std::sin(k.wander * 0.63f + n * 2.3f);
-        const Point ahead{k.spine[0].x + std::cos(k.heading) * 9.0f, k.spine[0].y + std::sin(k.heading) * 9.0f};
+        const Point ahead{k.spine[0].x + std::cos(k.heading) * 13.0f, k.spine[0].y + std::sin(k.heading) * 13.0f};
         // Keep clear of the other fish: look at their whole body, not only the
         // head, and ease away early, harder the closer they are.
         for (size_t m = 0; m < koi_.size(); ++m) {
@@ -295,14 +465,14 @@ void KoiPondScene::update_koi(float dt)
                 continue;
             for (size_t s : {0u, 3u, 6u}) {
                 const float dx = koi_[m].spine[s].x - ahead.x, dy = koi_[m].spine[s].y - ahead.y, d2 = dx * dx + dy * dy;
-                if (d2 < 220.0f) {
-                    const float push = 1.8f * (1.0f - d2 / 220.0f);
+                if (d2 < 420.0f) {
+                    const float push = 1.8f * (1.0f - d2 / 420.0f);
                     steer += std::remainder(std::atan2(dy, dx) - k.heading, kTau) > 0 ? -push : push;
                 }
             }
         }
         // Near the bank, turning back to open water beats everything else.
-        if (inside(ahead.x, ahead.y) < 9.0f) {
+        if (inside(ahead.x, ahead.y) < 13.0f) {
             const float toCenter = std::atan2(CY - k.spine[0].y, CX - k.spine[0].x);
             const float diff = std::remainder(toCenter - k.heading, kTau);
             steer = diff > 0 ? 2.2f : -2.2f;
@@ -314,11 +484,12 @@ void KoiPondScene::update_koi(float dt)
         const float swing = 0.32f * std::sin(t_ * (2.2f + 0.3f * n) + n);
         k.spine[0].x += std::cos(k.heading + swing) * speed * dt;
         k.spine[0].y += std::sin(k.heading + swing) * speed * dt;
-        // Never let the head cross onto the stones: keep it a body width in.
-        if (const float in = inside(k.spine[0].x, k.spine[0].y); in < 4.0f) {
+        // Never let the head cross onto the stones: ease it back, so a fish at
+        // the bank slides along it instead of jumping.
+        if (const float in = inside(k.spine[0].x, k.spine[0].y); in < 6.0f) {
             const float dx = CX - k.spine[0].x, dy = CY - k.spine[0].y, len = std::max(0.01f, std::sqrt(dx * dx + dy * dy));
-            k.spine[0].x += dx / len * (4.0f - in);
-            k.spine[0].y += dy / len * (4.0f - in);
+            k.spine[0].x += dx / len * std::min(6.0f - in, 14.0f * dt);
+            k.spine[0].y += dy / len * std::min(6.0f - in, 14.0f * dt);
         }
         const float gap = SpineGap * k.size;
         for (size_t s = 1; s < k.spine.size(); ++s) {
@@ -338,185 +509,192 @@ void KoiPondScene::update_koi(float dt)
 void KoiPondScene::draw_water(float dt)
 {
     const auto& L = env();
-    const float sx = cv_.w / 128.0f, sy = cv_.h / 128.0f;
-    const auto wet = [&](int x, int y) {
-        return x >= 0 && y >= 0 && x < cv_.w && y < cv_.h && depth_[static_cast<size_t>(y * cv_.w + x)] > 0.0f;
-    };
-    const Rgb sheen = mix(from_env(L.sky(0.2f)), {0.85f, 0.92f, 1.0f}, 0.4f);
-    const float calm = 1.0f - 0.5f * L.rain;
-    // Slow light ripples drifting across the surface.
-    for (uint32_t i = 0; i < 46; ++i) {
-        const float x = CX - 44 + 88 * hash01(i * 5u) + 3.0f * std::sin(t_ * 0.3f + i), y = CY - 40 + 80 * hash01(i * 5u + 1u);
-        const float pulse = 0.5f + 0.5f * std::sin(t_ * (0.7f + 0.4f * hash01(i * 5u + 2u)) + i * 2.1f);
-        const int row = static_cast<int>(y * sy), len = static_cast<int>((2 + 5 * hash01(i * 5u + 3u)) * sx);
-        for (int c = 0; c < len; ++c)
-            if (wet(static_cast<int>(x * sx) + c, row))
-                cv_.add(static_cast<int>(x * sx) + c, row, sheen, (0.04f + 0.05f * L.daylight) * pulse * calm);
-    }
-    // Sun glitter by day, a soft moon reflection at night.
-    const float sun = std::clamp(L.sun_elevation / 20.0f, 0.0f, 1.0f) * (1.0f - 0.85f * L.overcast) * (1.0f - 0.7f * L.winter);
-    if (sun > 0.02f) {
-        // A few glints where the sun catches the ripples: each one twinkles
-        // slowly on and off at its own spot instead of random sparkle.
-        const Point glint{CX + 18.0f - 30.0f * L.sun_x, CY - 12.0f};
-        for (uint32_t i = 0; i < 9; ++i) {
-            const float gx = glint.x + 20.0f * (hash01(i * 3u) - 0.5f) + 1.5f * std::sin(t_ * 0.4f + i);
-            const float gy = glint.y + 12.0f * (hash01(i * 3u + 1u) - 0.5f);
-            const float on = std::max(0.0f, std::sin(t_ * (0.9f + 0.6f * hash01(i * 3u + 2u)) + i * 2.4f));
-            const int x = static_cast<int>(gx * sx), y = static_cast<int>(gy * sy);
-            if (!wet(x, y) || on < 0.05f)
+    const MaskedLight water(cv_, depth_mask_);
+    const Rgb sheen = mix(from_env(L.sky(0.2f)), {0.85f, 0.95f, 1.0f}, 0.4f);
+
+    // Sunlight nets the pond floor and slides over it; by night only a hint.
+    const float net = (0.05f + 0.34f * L.daylight * (1.0f - 0.75f * L.overcast) + 0.07f * L.moon_light) * (1.0f - 0.5f * L.rain);
+    const Rgb ray = L.daylight > 0.3f ? mix(from_env(L.sun_color), {0.62f, 1.0f, 0.86f}, 0.45f) : Rgb{0.45f, 0.62f, 0.95f};
+    const float ax = t_ * 1.7f, ay = t_ * 0.9f, bx = 31.0f - t_ * 1.3f, by = 17.0f + t_ * 1.1f;
+    const int step = render_quality_scale() < 0.8f ? 2 : 1;  // two pixels at a time when the Pi is short on time
+    for (int y = 26; y < 128; ++y)
+        for (int x = 0; x < 128; x += step) {
+            const float d = depth_[static_cast<size_t>(y * 128 + x)];
+            if (d <= 0.0f)
                 continue;
-            const Rgb c = mix(from_env(L.sun_color), {1, 1, 1}, 0.5f);
-            cv_.add(x, y, c, 0.6f * sun * on);
-            for (const auto& [ox, oy] : {std::pair{1, 0}, std::pair{-1, 0}, std::pair{0, 1}, std::pair{0, -1}})
-                if (wet(x + ox, y + oy))
-                    cv_.add(x + ox, y + oy, c, 0.2f * sun * on * on);
+            const float n = std::min(net_at(x + ax, y * 1.25f + ay), net_at(x * 0.9f + bx, y * 1.15f + by));
+            if (n > 0.25f)
+                for (int k = 0; k < step; ++k)
+                    if (depth_[static_cast<size_t>(y * 128 + x + k)] > 0.0f)
+                        cv_.add(x + k, y, ray, net * (n - 0.25f) * (1.15f - 0.55f * d));
         }
+    // Glints ride the surface where the light comes from.
+    const float bright = std::max(L.daylight * (1.0f - 0.8f * L.overcast), 0.5f * L.moon_light);
+    for (uint32_t i = 0; i < 34; ++i) {
+        const float x = 128.0f * hash01(i * 5u) + 2.0f * std::sin(t_ * 0.3f + i), y = 36.0f + 84.0f * hash01(i * 5u + 1u);
+        const float pulse = std::max(0.0f, std::sin(t_ * (0.6f + 0.5f * hash01(i * 5u + 2u)) + i * 2.1f));
+        water.streak(x, y, 2.0f + 5.0f * hash01(i * 5u + 3u), sheen, (0.05f + 0.20f * bright) * pulse * pulse);
     }
-    // The moon (at night) or the low sun (at dawn and dusk) shows as a few
-    // short, wavering streaks on the water.
-    const float moonA = L.night > 0.3f ? 0.35f * L.moon_light : 0.0f,
-                warmA = (L.morning ? 0.70f : 0.26f) * L.twilight * (1.0f - 0.8f * L.overcast);
+    // The moon, or the low sun, lies on the water as a wavering column.
+    const float moon = 0.55f * L.moon_light * L.night * (1.0f - 0.8f * L.overcast), low = 0.55f * L.twilight * (1.0f - 0.8f * L.overcast);
     for (int pass = 0; pass < 2; ++pass) {
-        const float a = pass == 0 ? moonA : warmA;
-        if (a < 0.01f)
+        const float a = pass == 0 ? moon : low;
+        if (a < 0.02f)
             continue;
-        const Point at = pass == 0 ? Point{CX + 14.0f, CY - 16.0f} : Point{CX + 22.0f - 44.0f * L.sun_x, CY - 22.0f};
-        const Rgb c = pass == 0 ? Rgb{0.82f, 0.88f, 1.0f}
-                                : (L.morning ? Rgb{1.0f, 0.62f, 0.40f} : mix(from_env(L.sun_color), {1.0f, 0.75f, 0.5f}, 0.3f));
-        // A soft, vertically stretched smear: each row fades out to both
-        // sides and sways on its own, brightest in the middle.
-        // The low dawn sun lays a longer, wider band than the moon.
-        const int rows = pass == 1 && L.morning ? 10 : 6;
-        const float wide = pass == 1 && L.morning ? 1.6f : 1.0f;
-        for (int i = -rows; i <= rows; ++i) {
-            const float y = at.y + i * 1.0f, fall = 1.0f - std::fabs(static_cast<float>(i)) / (rows + 1.0f);
-            const float half = (1.5f + 3.0f * fall) * wide, cx = at.x + 0.9f * std::sin(t_ * 0.9f + i * 0.8f);
-            const float shimmer = 0.75f + 0.25f * std::sin(t_ * 1.3f + i * 1.9f);
-            const int row = static_cast<int>(y * sy);
-            for (int c2 = static_cast<int>((cx - half) * sx); c2 <= static_cast<int>((cx + half) * sx); ++c2) {
-                const float u = 1.0f - std::fabs((c2 + 0.5f) / sx - cx) / half;
-                if (u > 0.0f && wet(c2, row))
-                    cv_.add(c2, row, c, a * 0.8f * fall * u * shimmer);
-            }
+        const Rgb c = pass == 0 ? Rgb{0.84f, 0.90f, 1.0f} : L.morning ? Rgb{1.0f, 0.66f, 0.50f} : Rgb{1.0f, 0.60f, 0.26f};
+        const float cx = pass == 0 ? 60.0f : 40.0f + 48.0f * L.sun_x;
+        for (int i = 0; i < 26; ++i) {
+            const float y = 50.0f + i, v = i / 26.0f, half = (pass == 0 ? 4.5f : 7.0f) * std::sin(kPi * std::min(1.0f, 0.15f + v)) + 0.8f;
+            const float shimmer = 0.5f + 0.5f * std::sin(t_ * 1.5f + i * 1.9f), sway = 1.2f * std::sin(t_ * 0.9f + i * 0.35f);
+            for (float o = -half; o <= half; o += 1.0f)
+                water.soft(cx + sway + o, y, c,
+                           a * (0.35f + 0.65f * shimmer) * (1.0f - 0.7f * v) * (1.0f - (o * o) / (half * half + 0.5f)));
         }
     }
 
-    // Rain rings the surface; koi make the odd ring of their own.
-    if (rnd() < dt * 14.0f * L.rain && ripples_.size() < 40) {
-        const float a = rnd() * kTau, r = Radius * std::sqrt(rnd());
-        ripples_.push_back({CX + std::cos(a) * r, CY + std::sin(a) * r, 1.2f, 1.0f, 0.8f});
+    // Rings: rain, the waterfall and koi that nose the surface.
+    if (rnd() < dt * 16.0f * L.rain && ripples_.size() < 40)
+        ripples_.push_back({10.0f + 108.0f * rnd(), 44.0f + 76.0f * rnd(), 0.8f, 1.0f, 1.0f});
+    splashClock_ += dt * (1.0f - frozen());
+    if (splashClock_ > 0.8f && ripples_.size() < 40) {
+        splashClock_ = 0.0f;
+        ripples_.push_back({FallX0 + 8.0f * rnd(), FallFoot + 3.0f, 2.5f, 1.0f, 1.0f});
     }
     for (auto& r : ripples_) {
-        r.r += dt * 4.5f;
-        r.life -= dt * 0.9f;
+        r.r += dt * 5.0f;
+        r.life -= dt * 0.7f;
     }
     std::erase_if(ripples_, [](const Ripple& r) { return r.life <= 0.0f; });
-    const Rgb ring = mix(sheen, {1, 1, 1}, 0.3f);
     for (const auto& r : ripples_) {
-        // Rings fade in, then widen and fade out; each point is spread over
-        // its neighbouring pixels so small rings stay round.
-        const float alpha = 0.26f * r.strength * std::min(1.0f, (1.0f - r.life) * 5.0f) * r.life;
-        const int steps = std::max(10, static_cast<int>(r.r * 5.0f));
+        const float alpha =
+            0.34f * r.strength * std::min(1.0f, (1.0f - r.life) * 5.0f) * r.life * (0.35f + 0.65f * std::max(bright, L.daylight));
+        const int steps = std::max(12, static_cast<int>(r.r * 7.0f));
         for (int i = 0; i < steps; ++i) {
             const float a = kTau * i / steps;
-            const float fx = (r.x + std::cos(a) * r.r) * sx - 0.5f, fy = (r.y + std::sin(a) * r.r) * sy - 0.5f;
-            const int x0 = static_cast<int>(std::floor(fx)), y0 = static_cast<int>(std::floor(fy));
-            const float ux = fx - x0, uy = fy - y0;
-            const float wts[4] = {(1 - ux) * (1 - uy), ux * (1 - uy), (1 - ux) * uy, ux * uy};
-            for (int q = 0; q < 4; ++q)
-                if (wet(x0 + (q & 1), y0 + (q >> 1)))
-                    cv_.add(x0 + (q & 1), y0 + (q >> 1), ring, alpha * wts[q] * 10.0f / steps * r.r);
+            water.soft(r.x + std::cos(a) * r.r, r.y + std::sin(a) * r.r * 0.62f, sheen, alpha * (std::sin(a) < 0 ? 1.0f : 0.6f));
         }
     }
+}
+
+float KoiPondScene::frozen() const
+{
+    const auto& L = env();
+    return std::clamp((3.0f - L.temperature) / 7.0f, 0.0f, 1.0f) * std::max(L.winter, L.snow_cover);
+}
+
+// Water falls between the stones in bright threads and foams at the foot;
+// in hard frost it hangs still as ice.
+void KoiPondScene::draw_waterfall()
+{
+    const auto& L = env();
+    const float ice = frozen(), run = t_ * 26.0f * (1.0f - ice);
+    const Rgb thread = subject({0.88f, 0.96f, 1.0f}), body = subject({0.34f, 0.58f, 0.66f});
+    for (int y = FallTop - 3; y < FallFoot; ++y) {
+        const float down = (y - FallTop) / static_cast<float>(FallFoot - FallTop);
+        const int slip = y < FallTop ? 1 : 0;
+        for (int x = FallX0 + slip; x <= FallX1 - slip; ++x) {
+            const float n = net_at(x * 7.0f + 3.0f, (y - run) * 0.55f + 9.0f * hash01(static_cast<uint32_t>(x)));
+            const float edge = x == FallX0 || x == FallX1 ? 0.55f : 1.0f;
+            cv_.blend(x, y, mix(body, thread, 0.25f + 0.85f * n * edge), (0.80f + 0.15f * down) * edge);
+        }
+    }
+    for (int i = 0; i < 16; ++i) {
+        const float phase = fract(t_ * (0.9f + 0.5f * hash01(i * 3u)) * (1.0f - ice) + hash01(i * 7u));
+        const float x = FallX0 - 2.0f + 13.0f * hash01(i * 11u),
+                    hop = 5.0f * phase * (1.0f - phase) * 4.0f * (0.3f + 0.7f * hash01(i * 13u)) * 0.6f;
+        cv_.puff(x, FallFoot + 1.0f - hop + 1.6f * hash01(i * 5u), 2.1f, thread, 0.75f * (1.0f - 0.6f * phase));
+    }
+    if (L.lamp() < 0.5f)
+        cv_.puff(77.0f, FallFoot - 1.0f, 9.0f, thread, 0.12f);
 }
 
 void KoiPondScene::draw_koi()
 {
     const auto& L = env();
-    const float sx = cv_.w / 128.0f, sy = cv_.h / 128.0f, k = std::min(sx, sy);
-    const Rgb water = lit({0.05f, 0.14f, 0.17f});
+    const Rgb water = lit({0.05f, 0.22f, 0.28f});
     const float chill = std::clamp((6.0f - L.temperature) / 10.0f, 0.0f, 1.0f);  // koi sink deeper in the cold
-    const auto depthAt = [&](Point p) {
-        const int x = std::clamp(static_cast<int>(p.x * sx), 0, cv_.w - 1), y = std::clamp(static_cast<int>(p.y * sy), 0, cv_.h - 1);
-        return depth_[static_cast<size_t>(y * cv_.w + x)];
-    };
     // Shadows on the pond floor first, offset away from the light.
-    const Point off{1.6f + 1.2f * L.sun_x, 2.2f};
+    const Point off{2.6f - 3.0f * L.sun_x, 4.2f};
     for (const auto& f : koi_)
         for (size_t s = 1; s < f.spine.size(); ++s)
-            cv_.capsule((f.spine[s - 1].x + off.x) * sx, (f.spine[s - 1].y + off.y) * sy, BodyRadius[s - 1] * f.size * k,
-                        (f.spine[s].x + off.x) * sx, (f.spine[s].y + off.y) * sy, BodyRadius[s] * f.size * k, {0.0f, 0.03f, 0.04f},
-                        0.22f * (0.4f + 0.6f * L.daylight));
+            cv_.capsule(f.spine[s - 1].x + off.x, f.spine[s - 1].y + off.y, BodyRadius[s - 1] * f.size * 0.95f, f.spine[s].x + off.x,
+                        f.spine[s].y + off.y, BodyRadius[s] * f.size * 0.95f, {0.0f, 0.04f, 0.06f}, 0.20f + 0.12f * L.daylight);
 
     for (size_t n = 0; n < koi_.size(); ++n) {
         const auto& f = koi_[n];
-        const float under = std::clamp(0.18f + 0.22f * depthAt(f.spine[2]) + 0.15f * chill, 0.0f, 0.6f);
+        const auto id = static_cast<uint32_t>(n);
+        const float under = 0.10f + 0.16f * chill;
         const auto tone = [&](Rgb c) { return mix(subject(c), water, under); };
         const auto& sp = f.spine;
-        // Tail fins fan out behind the last spine point and flick as it swims.
-        const float back = std::atan2(sp[8].y - sp[7].y, sp[8].x - sp[7].x), flick = 0.25f * std::sin(t_ * 4.0f + n);
-        const Rgb fin = tone(mix(koi_color(f.pattern, static_cast<uint32_t>(n), 8), {1, 1, 1}, 0.2f));
-        for (float side : {-0.55f, 0.55f}) {
-            const float a = back + side + flick;
-            cv_.capsule(sp[8].x * sx, sp[8].y * sy, 0.5f * k, (sp[8].x + std::cos(a) * 3.2f * f.size) * sx,
-                        (sp[8].y + std::sin(a) * 3.2f * f.size) * sy, 0.9f * f.size * k, fin, 0.75f);
-        }
-        // Pectoral fins.
+        const float beat = t_ * (3.2f + 0.3f * n) + n;
+        // Veil tail: two lobes of rays that trail and flick.
+        const Point tail = sp[8], peduncle = sp[7];
+        const float back = std::atan2(tail.y - peduncle.y, tail.x - peduncle.x), flick = 0.30f * std::sin(beat);
+        const Rgb fin = tone(mix(koi_color(f.pattern == 5 ? 0 : f.pattern, id, 7.6f, 0.9f), {1.0f, 0.96f, 0.90f}, 0.45f));
+        for (int lobe = -1; lobe <= 1; lobe += 2)
+            for (int ray = 0; ray < 3; ++ray) {
+                const float a = back + lobe * (0.18f + 0.24f * ray) + flick, len = (3.0f + 0.9f * ray) * f.size;
+                cv_.capsule(tail.x, tail.y, 0.35f * f.size, tail.x + std::cos(a) * len, tail.y + std::sin(a) * len, 0.32f * f.size, fin,
+                            0.62f - 0.08f * ray);
+            }
+        // Pectoral fins row softly.
         const float body = std::atan2(sp[1].y - sp[3].y, sp[1].x - sp[3].x);
         for (float side : {-1.0f, 1.0f}) {
-            const float a = body + side * (1.9f + 0.25f * std::sin(t_ * 3.0f + n));
-            cv_.ellipse((sp[2].x + std::cos(a) * 2.4f * f.size) * sx, (sp[2].y + std::sin(a) * 2.4f * f.size) * sy, 1.4f * f.size * k,
-                        0.7f * f.size * k, a, fin, 0.6f);
+            const float a = body + side * (2.05f + 0.30f * std::sin(beat * 0.7f + side));
+            for (int ray = 0; ray < 3; ++ray) {
+                const float r = a + side * 0.24f * (ray - 1), len = (3.9f - 0.5f * ray) * f.size;
+                cv_.capsule(sp[2].x, sp[2].y, 0.4f * f.size, sp[2].x + std::cos(r) * len, sp[2].y + std::sin(r) * len, 0.42f * f.size, fin,
+                            0.45f);
+            }
         }
-        for (size_t s = sp.size() - 1; s > 0; --s)
-            cv_.capsule(sp[s].x * sx, sp[s].y * sy, BodyRadius[s] * f.size * k, sp[s - 1].x * sx, sp[s - 1].y * sy,
-                        BodyRadius[s - 1] * f.size * k, tone(koi_color(f.pattern, static_cast<uint32_t>(n), static_cast<int>(s - 1))));
-        // A soft highlight along the back.
-        cv_.capsule(sp[1].x * sx, sp[1].y * sy, 0.5f * k, sp[4].x * sx, sp[4].y * sy, 0.4f * k, {1, 1, 1},
-                    (f.pattern == 5 ? 0.34f : 0.18f) * (1.0f - under));
-    }
-}
-
-void KoiPondScene::draw_pads()
-{
-    const auto& L = env();
-    const float sx = cv_.w / 128.0f, sy = cv_.h / 128.0f, k = std::min(sx, sy);
-    const float present = std::clamp(1.0f - L.winter * 1.3f, 0.0f, 1.0f);
-    if (present <= 0.02f)
-        return;
-    const Rgb padA = plant({0.16f, 0.40f, 0.14f}, 0.0f, 0.0f, 0.3f), padB = plant({0.26f, 0.50f, 0.18f}, 0.0f, 0.0f, 0.3f);
-    const float bloom = std::clamp((L.summer - 0.3f) * 2.0f, 0.0f, 1.0f);
-    for (auto& p : pads_) {
-        const float x0 = (p.x - p.r - 1) * sx, x1 = (p.x + p.r + 1) * sx, y0 = (p.y - p.r - 1) * sy, y1 = (p.y + p.r + 1) * sy;
-        for (int y = std::max(0, static_cast<int>(y0)); y <= std::min(cv_.h - 1, static_cast<int>(y1)); ++y)
-            for (int x = std::max(0, static_cast<int>(x0)); x <= std::min(cv_.w - 1, static_cast<int>(x1)); ++x) {
-                const float dx = (x + 0.5f) / sx - p.x, dy = (y + 0.5f) / sy - p.y, d = std::sqrt(dx * dx + dy * dy);
-                if (d > p.r + 0.5f)
+        // The body, pixel by pixel: find the nearest stretch of spine, then
+        // shade it as a round back with its markings and a wet highlight.
+        float x0 = 128, x1 = 0, y0 = 128, y1 = 0;
+        for (const auto& q : sp) {
+            x0 = std::min(x0, q.x);
+            x1 = std::max(x1, q.x);
+            y0 = std::min(y0, q.y);
+            y1 = std::max(y1, q.y);
+        }
+        const float pad = BodyRadius[2] * f.size + 1.0f;
+        for (int y = std::max(0, static_cast<int>(y0 - pad)); y <= std::min(127, static_cast<int>(y1 + pad)); ++y)
+            for (int x = std::max(0, static_cast<int>(x0 - pad)); x <= std::min(127, static_cast<int>(x1 + pad)); ++x) {
+                float best = 1e9f, along = 0.0f, across = 0.0f, radius = 1.0f;
+                for (size_t s = 1; s < sp.size(); ++s) {
+                    const float dx = sp[s].x - sp[s - 1].x, dy = sp[s].y - sp[s - 1].y, len2 = std::max(1e-4f, dx * dx + dy * dy);
+                    const float qx = x + 0.5f - sp[s - 1].x, qy = y + 0.5f - sp[s - 1].y;
+                    const float u = std::clamp((qx * dx + qy * dy) / len2, 0.0f, 1.0f);
+                    const float ex = qx - dx * u, ey = qy - dy * u, d2 = ex * ex + ey * ey;
+                    const float r = (BodyRadius[s - 1] + (BodyRadius[s] - BodyRadius[s - 1]) * u) * f.size;
+                    if (d2 < best * r * r) {
+                        best = d2 / (r * r);
+                        along = s - 1 + u;
+                        across = (dx * qy - dy * qx > 0 ? 1.0f : -1.0f) * std::sqrt(best);
+                        radius = r;
+                    }
+                }
+                const float edge = std::sqrt(best);
+                const float cover = std::clamp((1.0f - edge) * radius + 0.5f, 0.0f, 1.0f);
+                if (cover <= 0.0f)
                     continue;
-                const float a = std::remainder(std::atan2(dy, dx) - p.angle, kTau);
-                if (std::fabs(a) < 0.32f && d > 0.12f * p.r)
-                    continue;  // the notch
-                const float vein = std::fabs(std::remainder(a * 7.0f / kTau * kTau, kTau / 7.0f)) < 0.12f ? 0.85f : 1.0f;
-                const Rgb c = scale(mix(padA, padB, 0.5f + 0.5f * std::sin(a * 2.0f) * (d / p.r)), vein * (d > p.r - 0.8f ? 1.15f : 1.0f));
-                cv_.blend(x, y, c, present * std::clamp(p.r + 0.5f - d, 0.0f, 1.0f));
+                Rgb c = koi_color(f.pattern, id, along, across);
+                c = scale(c,
+                          1.06f - 0.52f * best + 0.10f * (grain(static_cast<int>(along * 3), static_cast<int>(across * 4 + 8), id) - 0.5f));
+                if (edge < 0.30f && along > 1.0f && along < 5.5f)
+                    c = mix(c, {1, 1, 1}, 0.26f);
+                cv_.blend(x, y, tone(c), cover);
             }
-        if (p.flower && bloom > 0.02f) {
-            const float fx = p.x + 0.45f * p.r * std::cos(p.angle + kPi), fy = p.y + 0.45f * p.r * std::sin(p.angle + kPi);
-            for (int i = 0; i < 6; ++i) {
-                const float a = kTau * i / 6.0f + p.angle;
-                cv_.ellipse((fx + std::cos(a) * 1.6f) * sx, (fy + std::sin(a) * 1.6f) * sy, 1.6f * k, 0.9f * k, a,
-                            subject({1.0f, 0.62f, 0.78f}), bloom);
-            }
-            cv_.ellipse(fx * sx, fy * sy, 1.0f * k, 1.0f * k, 0.0f, subject({1.0f, 0.88f, 0.35f}), bloom);
-        }
+        // Eyes on either side of the head.
+        const Point ahead{std::cos(body), std::sin(body)};
+        for (float side : {-1.0f, 1.0f})
+            cv_.blend(static_cast<int>(sp[0].x - ahead.x * 0.6f - ahead.y * side * 1.15f * f.size),
+                      static_cast<int>(sp[0].y - ahead.y * 0.6f + ahead.x * side * 1.15f * f.size), {0.03f, 0.03f, 0.05f}, 0.85f);
     }
 }
 
 void KoiPondScene::draw_floaters(float dt)
 {
     const auto& L = env();
-    const float sx = cv_.w / 128.0f, sy = cv_.h / 128.0f, k = std::min(sx, sy);
     // Blossom in spring and leaves in autumn land on the water and drift.
     // The first frame starts with some already floating.
     const float rate = 0.7f * L.spring + 0.8f * L.autumn;
@@ -528,10 +706,11 @@ void KoiPondScene::draw_floaters(float dt)
         floatClock_ -= 1.0f;
         const bool leaf = rnd() * (L.spring + L.autumn) < L.autumn;
         // Most fall from the maple, the rest blow in from anywhere.
-        const float a = rnd() * kTau, r = Radius * 0.9f * std::sqrt(rnd());
-        Point p = rnd() < 0.6f ? Point{24.0f + 20.0f * rnd(), 22.0f + 20.0f * rnd()} : Point{CX + std::cos(a) * r, CY + std::sin(a) * r};
+        const float a = rnd() * kTau, r = std::sqrt(rnd());
+        Point p = rnd() < 0.6f ? Point{16.0f + 40.0f * rnd(), 44.0f + 28.0f * rnd()}
+                               : Point{CX + std::cos(a) * r * 54.0f, CY + std::sin(a) * r * 40.0f};
         if (inside(p.x, p.y) > 2.0f) {
-            const std::array<Rgb, 4> leaves{{{0.62f, 0.36f, 0.14f}, {0.78f, 0.62f, 0.22f}, {0.55f, 0.22f, 0.12f}, {0.50f, 0.40f, 0.18f}}};
+            const std::array<Rgb, 4> leaves{{{0.92f, 0.34f, 0.10f}, {0.95f, 0.66f, 0.18f}, {0.78f, 0.16f, 0.08f}, {0.86f, 0.48f, 0.14f}}};
             const Rgb petal = rnd() < 0.6f ? Rgb{1.0f, 0.66f, 0.78f} : Rgb{1.0f, 0.82f, 0.88f};
             floaters_.push_back({p.x, p.y, 0.0f, 0.0f, rnd() * kTau, 60.0f + 40.0f * rnd(),
                                  leaf ? leaves[static_cast<size_t>(rnd() * 3.99f)] : petal, leaf});
@@ -558,12 +737,12 @@ void KoiPondScene::draw_floaters(float dt)
     for (const auto& f : floaters_) {
         const float a = std::min(1.0f, f.life / 4.0f);
         if (f.leaf) {
-            cv_.ellipse(f.x * sx, f.y * sy, 2.0f * k, 1.2f * k, f.angle, subject(f.color), a);
-            cv_.capsule(f.x * sx, f.y * sy, 0.2f * k, (f.x + std::cos(f.angle) * 2.4f) * sx, (f.y + std::sin(f.angle) * 2.4f) * sy,
-                        0.2f * k, subject(scale(f.color, 0.6f)), a);
+            cv_.ellipse(f.x, f.y, 2.0f, 1.2f, f.angle, subject(f.color), a);
+            cv_.capsule(f.x, f.y, 0.2f, (f.x + std::cos(f.angle) * 2.4f), (f.y + std::sin(f.angle) * 2.4f), 0.2f,
+                        subject(scale(f.color, 0.6f)), a);
         }
         else {
-            cv_.ellipse(f.x * sx, f.y * sy, 1.1f * k, 0.75f * k, f.angle, subject(f.color), a);
+            cv_.ellipse(f.x, f.y, 1.1f, 0.75f, f.angle, subject(f.color), a);
         }
     }
 }
@@ -571,7 +750,6 @@ void KoiPondScene::draw_floaters(float dt)
 void KoiPondScene::draw_dragonfly(float dt)
 {
     const auto& L = env();
-    const float sx = cv_.w / 128.0f, sy = cv_.h / 128.0f, k = std::min(sx, sy);
     const bool season = L.summer > 0.5f && L.daylight > 0.5f && L.rain < 0.1f;
     if (fly_.life <= 0.0f) {
         fly_.wait -= dt;
@@ -608,10 +786,10 @@ void KoiPondScene::draw_dragonfly(float dt)
     for (float side : {-1.0f, 1.0f})
         for (float along : {0.6f, -0.4f}) {
             const float wx = fly_.x + ca * along - sa * side * 2.0f, wy = fly_.y + sa * along + ca * side * 2.0f;
-            cv_.ellipse(wx * sx, wy * sy, 1.9f * k, 0.6f * k, a + side * 1.45f, {0.85f, 0.92f, 1.0f}, 0.35f * flutter);
+            cv_.ellipse(wx, wy, 1.9f, 0.6f, a + side * 1.45f, {0.85f, 0.92f, 1.0f}, 0.35f * flutter);
         }
-    cv_.capsule((fly_.x + ca * 1.5f) * sx, (fly_.y + sa * 1.5f) * sy, 0.7f * k, (fly_.x - ca * 3.5f) * sx, (fly_.y - sa * 3.5f) * sy,
-                0.35f * k, subject({0.15f, 0.55f, 0.65f}));
+    cv_.capsule((fly_.x + ca * 1.5f), (fly_.y + sa * 1.5f), 0.7f, (fly_.x - ca * 3.5f), (fly_.y - sa * 3.5f), 0.35f,
+                subject({0.15f, 0.55f, 0.65f}));
 }
 
 bool KoiPondScene::render(rgb_matrix::FrameCanvas* canvas)
@@ -620,83 +798,60 @@ bool KoiPondScene::render(rgb_matrix::FrameCanvas* canvas)
     begin_frame(dt);
     const float raw = std::clamp(static_cast<float>(frame_context().delta_seconds), 0.0f, 0.1f);
     const auto& L = env();
-    const float sx = cv_.w / 128.0f, sy = cv_.h / 128.0f, k = std::min(sx, sy);
-    if (environment_changed(backdropKey_) || backdrop_.empty())
+    if (environment_changed(backdropKey_) || backdrop_.empty()) {
         build_backdrop();
+        depth_mask_.resize(depth_.size());
+        for (size_t i = 0; i < depth_.size(); ++i) depth_mask_[i] = depth_[i] > 0.0f;
+    }
     cv_.px = backdrop_;
 
     update_koi(dt);
     draw_water(dt);
+    draw_waterfall();
     draw_koi();
-    draw_pads();
     draw_floaters(dt);
+    // Pads, ice, the near bank and the maple lie over the water and the fish.
+    for (const auto& c : cover_) cv_.blend(c.index & 127, c.index >> 7, c.color, c.alpha);
 
-    // Ice over the rim covers the fish and pads beneath it.
-    const Rgb ice = lit({0.80f, 0.88f, 0.95f}), iceDark = lit({0.55f, 0.66f, 0.74f});
-    for (size_t i = 0; i < ice_.size(); ++i)
-        if (ice_[i] > 0.0f) {
-            const int x = static_cast<int>(i % static_cast<size_t>(cv_.w)), y = static_cast<int>(i / static_cast<size_t>(cv_.w));
-            cv_.blend(x, y, hash01(static_cast<uint32_t>(i) * 747796405u) > 0.97f ? iceDark : ice, 0.75f * ice_[i]);
+    // The lantern lights the stones around it and a broken path on the water.
+    if (const float lamp = std::min(1.0f, L.lamp() * 1.4f); lamp > 0.02f) {
+        const float flame = lamp * (0.92f + 0.08f * std::sin(t_ * 7.0f) * std::sin(t_ * 3.1f));
+        const Rgb warm{1.0f, 0.64f, 0.28f};
+        Painter p(cv_, L);
+        p.shine(Flame.x, Flame.y + 4, 44, 36, warm, 1.15f * flame);
+        cv_.glow(Flame.x, Flame.y, 11, warm, 0.40f * flame);
+        const MaskedLight water(cv_, depth_mask_);
+        for (int i = 0; i < 22; ++i) {
+            const float half = 1.6f + 1.6f * hash01(i * 3u), shimmer = 0.45f + 0.55f * std::sin(t_ * 1.8f + i * 2.3f);
+            water.streak(Flame.x - half - 0.03f * i + std::sin(t_ + i), 45.0f + i, 2 * half, warm,
+                         0.55f * flame * shimmer * (1.0f - i / 22.0f));
         }
-
-    // The maple crown hangs over everything, swaying a touch in the wind
-    // (sub-pixel, so it glides instead of stepping; bare branches barely move).
-    const float leafy = 1.0f - std::clamp(L.winter * 1.2f, 0.0f, 1.0f);
-    const float shift = (0.15f + 0.85f * leafy) * (0.6f + std::fabs(L.wind)) * std::sin(t_ * 0.5f) * sx;
-    const int whole = static_cast<int>(std::floor(shift));
-    const float frac = shift - static_cast<float>(whole);
-    for (int y = 0; y < cv_.h; ++y)
-        for (int x = 0; x < cv_.w; ++x) {
-            float px[4] = {0, 0, 0, 0};
-            for (int tap = 0; tap < 2; ++tap) {
-                const int src = x - whole - tap;
-                const float w = tap == 0 ? 1.0f - frac : frac;
-                if (src < 0 || src >= cv_.w || w <= 0.0f)
-                    continue;
-                const float* c = &canopy_[static_cast<size_t>(y * cv_.w + src) * 4];
-                for (int ch = 0; ch < 3; ++ch) px[ch] += c[ch] * c[3] * w;
-                px[3] += c[3] * w;
-            }
-            if (px[3] > 0.001f)
-                cv_.blend(x, y, {px[0] / px[3], px[1] / px[3], px[2] / px[3]}, px[3]);
-        }
-
-    // The lantern glows after dusk and its light falls on the water.
-    if (L.lamp() > 0.02f) {
-        const float flicker = 0.9f + 0.1f * std::sin(t_ * 7.0f) * std::sin(t_ * 3.1f);
-        cv_.glow(Lantern.x * sx, Lantern.y * sy, 24.0f * k, {1.0f, 0.62f, 0.28f}, (0.30f + 0.12f * L.twilight) * L.lamp() * flicker);
-        // A brighter pool on the lawn and stones right around it.
-        cv_.glow(Lantern.x * sx, Lantern.y * sy, 11.0f * k, {1.0f, 0.70f, 0.36f}, 0.45f * L.lamp() * flicker);
-        cv_.ellipse(Lantern.x * sx, Lantern.y * sy, 1.5f * k, 1.5f * k, 0.0f, {1.0f, 0.82f, 0.5f}, L.lamp());
     }
     // Fireflies over the water on summer nights.
     if (L.summer > 0.4f && L.night > 0.3f)
-        for (uint32_t i = 0; i < 9; ++i) {
-            const float x = CX + 50.0f * std::sin(t_ * 0.07f * (1 + hash01(i)) + i * 2.0f),
-                        y = CY + 46.0f * std::sin(t_ * 0.05f * (1 + hash01(i + 9u)) + i * 3.7f);
+        for (uint32_t i = 0; i < 10; ++i) {
+            const float x = 64.0f + 56.0f * std::sin(t_ * 0.07f * (1 + hash01(i)) + i * 2.0f),
+                        y = 66.0f + 50.0f * std::sin(t_ * 0.05f * (1 + hash01(i + 9u)) + i * 3.7f);
             const float pulse = std::max(0.0f, std::sin(t_ * (0.8f + 0.5f * hash01(i + 3u)) + i * 1.3f));
-            cv_.glow(x * sx, y * sy, 3.0f * k, {0.85f, 1.0f, 0.4f}, 0.5f * pulse * L.summer * L.night);
+            cv_.glow(x, y, 3.5f, {0.85f, 1.0f, 0.4f}, 0.75f * pulse * L.summer * L.night);
         }
     draw_dragonfly(dt);
 
-    if (L.snow > 0.02f) {
-        precip_.set_max(90);  // a light fall, so the pond stays the focus
+    if (L.snow > 0.02f || L.rain > 0.02f) {
+        precip_.set_max(L.snow > 0.02f ? 90 : 60);  // light, so the koi stay the focus
         paint_weather(raw, 0.0f);
     }
     // Dawn is cool and lilac, dusk warm and amber, so the two read apart.
     if (L.twilight > 0.02f) {
         const float w = L.twilight * (1.0f - 0.6f * L.overcast);
-        const Rgb grade = L.morning ? Rgb{1.0f - 0.10f * w, 1.0f - 0.04f * w, 1.0f + 0.14f * w}
-                                    : Rgb{1.0f + 0.14f * w, 1.0f - 0.04f * w, 1.0f - 0.22f * w};
+        const Rgb grade =
+            L.morning ? Rgb{1.0f - 0.10f * w, 1.0f - 0.04f * w, 1.0f + 0.14f * w} : Rgb{1.0f + 0.14f * w, 1.0f, 1.0f - 0.06f * w};
         for (size_t i = 0; i < cv_.px.size(); i += 3) {
             cv_.px[i] *= grade.r;
             cv_.px[i + 1] *= grade.g;
             cv_.px[i + 2] *= grade.b;
         }
     }
-    if (L.flash > 0.01f)
-        for (int y = 0; y < cv_.h; ++y)
-            for (int x = 0; x < cv_.w; ++x) cv_.add(x, y, {0.8f, 0.85f, 1.0f}, 0.35f * L.flash);
     present(canvas);
     wait_until_next_frame();
     return true;
