@@ -42,6 +42,20 @@ protected:
     int get_default_weight() override { return 1; }
 };
 
+// Stands in for the aquarium that audio_reef was merged into.
+class MergedScene final : public Scenes::Scene {
+    PropertyPointer<int> fish_ = MAKE_PROPERTY("fish_count", int, 18);
+
+public:
+    bool render(rgb_matrix::FrameCanvas*) override { return true; }
+    void register_properties() override { add_property(fish_); }
+    std::string get_name() const override { return "tidal_aquarium"; }
+
+protected:
+    tmillis_t get_default_duration() override { return 1000; }
+    int get_default_weight() override { return 1; }
+};
+
 template<typename T>
 class Wrapper final : public Plugins::SceneWrapper {
 public:
@@ -51,8 +65,12 @@ public:
 
 int main() {
     auto *pm = Plugins::PluginManager::instance();
+    // The first query builds the registry from the loaded plugins (none here) and
+    // would drop scenes that were added before it.
+    pm->get_scenes();
     pm->add_scene(std::make_shared<Wrapper<ThrowingScene>>());
     pm->add_scene(std::make_shared<Wrapper<OkScene>>());
+    pm->add_scene(std::make_shared<Wrapper<MergedScene>>());
 
     const nlohmann::json bad = {
         {"type", "load_failure_throwing"},
@@ -106,6 +124,20 @@ int main() {
             expect(saved.at("scenes").at(1).at("type") == "snake_game", "removed scene keeps its type on save");
             expect(saved.at("scenes").at(1).at("arguments") == removed.at("arguments"), "removed scene keeps its arguments on save");
         }
+    }
+
+    // audio_reef became part of tidal_aquarium: its presets load that scene
+    // with their settings, and the next save writes the new name.
+    {
+        const nlohmann::json merged = {{"type", "audio_reef"}, {"arguments", {{"fish_count", 7}}}, {"uuid", "uuid-merged"}};
+        std::shared_ptr<ConfigData::Preset> old;
+        ConfigData::from_json(nlohmann::json{{"scenes", nlohmann::json::array({merged})}}, old);
+        nlohmann::json saved;
+        ConfigData::to_json(saved, old);
+        const auto& scene = saved.at("scenes").at(0);
+        expect(scene.at("type") == "tidal_aquarium", "audio_reef loads as tidal_aquarium");
+        expect(scene.at("arguments").at("fish_count") == 7, "a merged scene keeps its settings");
+        expect(scene.at("uuid") == "uuid-merged", "a merged scene keeps its uuid");
     }
 
     pm->delete_references();

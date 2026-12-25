@@ -4,9 +4,10 @@
 
 namespace Hobbies {
 
-// An allotment at the edge of the fields through the year: vegetable beds,
-// sunflowers along the fence, a garden shed and a scarecrow, with a field
-// beyond that is ploughed, green, golden and frosted in turn. Crows land now
+// An allotment at the edge of the fields through the year: a green shed with a
+// climbing rose, beds of cabbages, beans, carrots, pumpkins and leeks, tall
+// sunflowers and a scarecrow in a plaid coat, with a field beyond that is
+// ploughed, golden, stubbled and frosted in turn. Crows land now
 // and then and a small tractor crosses the far field. Follows the real time
 // of day, weather and season.
 class AllotmentScene final : public HobbySceneBase {
@@ -28,11 +29,10 @@ class AllotmentScene final : public HobbySceneBase {
     float tractor_ = 0.0f;  // seconds into the tractor's cycle
     std::vector<Puff> smoke_;
     float smokeClock_ = 0.0f;
-    std::vector<float> nearRows_;  // the foreground before the fog, to thin it there
     Environment::SeasonalDrift drift_;
 
     void build_backdrop();
-    void draw_scarecrow(float alpha = 1.0f);
+    void draw_scarecrow();
     void draw_sunflowers();
     void draw_tractor(float dt);
     void update_crows(float dt);
@@ -46,6 +46,7 @@ public:
     [[nodiscard]] std::string get_name() const override { return "allotment"; }
     [[nodiscard]] std::string get_category() const override { return "Ambient"; }
     [[nodiscard]] Scenes::SceneDescriptor get_descriptor() const override;
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
     [[nodiscard]] Previews::SceneSpec get_preview_spec() const override
     {
         return Previews::SceneSpec::with_inputs({Previews::Inputs::Audio});

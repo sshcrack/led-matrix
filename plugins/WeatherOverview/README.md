@@ -4,17 +4,16 @@ This plugin displays current weather information and forecasts on your LED Matri
 
 ## Features
 
-- Shows current temperature, conditions, and weather icons
-- Displays weather forecasts
-- Customizable location settings
-
+- A painted landscape under the real sky: sun, clouds, rain, snow, fog, storms, day, dusk and night
+- Large current temperature, the conditions and the time
+- A row of rotating details: sunrise and sunset, humidity and wind, high and low, and the indoor temperature
+- Three forecast windows, each with its own small weather picture
+- The last report stays up while the weather service cannot be reached (up to three hours)
+- Customizable location, colours and effects
 
 ## Font Configuration
 
-The plugin uses BDF fonts to display text:
-- Header font: 7x13.bdf 
-- Body font: 5x8.bdf
-- Small font: 4x6.bdf
+The large digits are drawn by the scene. The other text uses the BDF fonts installed with the plugin.
 
 You can set a custom directory for fonts by using the environment variable:
 ```

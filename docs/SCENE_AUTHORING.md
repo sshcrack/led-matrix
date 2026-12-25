@@ -171,6 +171,7 @@ Retire a scene that stays weak after a rework attempt rather than keeping it for
 
 - Remove the scene files, its `create_scenes()` registration and `register_plugin()` sources.
 - Saved presets that name it must still load: an unknown scene id becomes a `FallbackScene` (`shared/matrix/include/shared/matrix/FallbackScene.h`) and is skipped. Keep any config migration that reads its old properties.
+- When its idea lives on in another scene, map the old id to that scene in `merged_into()` (`shared/matrix/src/shared/matrix/Scene.cpp`) and keep the property keys, so presets keep their settings (`audio_reef` became the music side of `tidal_aquarium`).
 - Remove it from director pools (`MusicDirectorScene::preferred()`), ambiance packs (`shared/matrix/src/shared/matrix/ambiance_packs.cpp`), plugin web templates (`plugins/<Name>/web/`), `tests/visual_regression_baselines.json`, `scripts/generate_scene_previews.sh` and docs (plugin README, README scene lists).
 - Re-run the coverage tests: a retired `music-showcase` or `fits:*` scene can drop a style or moment below its floor; replace it in the same PR.
 - Delete its GIFs from the scene-previews set when publishing (section 9).

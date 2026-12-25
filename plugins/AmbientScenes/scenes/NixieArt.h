@@ -4,7 +4,8 @@
 //
 // Units: uv = (pixel - size / 2) / height. Tube centres sit on whole pixels,
 // so every tube shares one set of baked fields:
-//   - the static frame (room, bokeh, plinth, ceramic bases, indicator bulbs),
+//   - the walnut case with its brass sockets and pilot lamps, laid over the
+//     room the scene hands in (set_room()),
 //   - the tube interior (unlit cathode stack, leads, spacer, mesh, glass),
 //   - per numeral: lit core, near glow and wide glow,
 //   - the light a tube throws onto its surroundings and the plinth,
@@ -49,6 +50,9 @@ class Art {
 public:
     /// Bakes (or reuses a bake) for a canvas and 4 or 6 tubes.
     void bake(int width, int height, int tubes);
+    /// The room behind the clock: a square RGB picture (0..1) of `size` pixels,
+    /// scaled to the canvas. Only the canvas pixels in r are taken over.
+    void set_room(const std::vector<float>& picture, int size, Rect r);
     [[nodiscard]] bool ready() const { return baked_ != nullptr; }
     [[nodiscard]] int tubes() const;
     [[nodiscard]] int colons() const;
@@ -70,6 +74,7 @@ public:
 
 private:
     std::shared_ptr<const Baked> baked_;
+    std::vector<float> room_;  // linear, before tone mapping
     std::vector<std::uint8_t> rgb_;
     double last_bake_ms_ = 0.0;
 };

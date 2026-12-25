@@ -220,13 +220,27 @@ MusicDirectorScene::MusicalState MusicDirectorScene::classify(const AudioState::
     return MusicalState::Groove;
 }
 
+void MusicDirectorScene::load_properties(const nlohmann::json& j)
+{
+    Scene::load_properties(j);
+    // Saved pools may still name the reef that was merged into the aquarium.
+    auto pool = scene_pool_->get();
+    if (const auto old = std::find(pool.begin(), pool.end(), "audio_reef"); old != pool.end()) {
+        if (std::find(pool.begin(), pool.end(), "tidal_aquarium") == pool.end())
+            *old = "tidal_aquarium";
+        else
+            pool.erase(old);
+        scene_pool_->set_value(pool);
+    }
+}
+
 std::vector<std::string> MusicDirectorScene::preferred(MusicalState state) const
 {
     // Candidate order only; the score below (energy, showcase tier, music
     // style) decides. Featured visualizers come first in every state.
     switch (state) {
         case MusicalState::Calm:
-            return {"audio_pond",        "audio_reef",     "audio_planet",
+            return {"audio_pond",        "tidal_aquarium", "audio_planet",
                     "audio_lighthouse",  "audio_campfire", "shader:music_celestial_bloom",
                     "audio_rain_window", "audio_spectrum"};
         case MusicalState::Build:
@@ -237,7 +251,7 @@ std::vector<std::string> MusicDirectorScene::preferred(MusicalState state) const
                     "shader:music_neon_orbit", "audio_campfire"};
         case MusicalState::Groove:
         default:
-            return {"audio_skyline",  "audio_ridgeline", "audio_reef",     "audio_planet",
+            return {"audio_skyline",  "audio_ridgeline", "tidal_aquarium", "audio_planet",
                     "audio_spectrum", "audio_campfire",  "audio_cassette", "shader:music_neon_orbit"};
     }
 }

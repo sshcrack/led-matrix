@@ -3,6 +3,8 @@ register_plugin(AmbientScenes
         matrix/AmbientScenes.h
         scenes/ClockScene.cpp
         scenes/ClockScene.h
+        scenes/ClockRoom.cpp
+        scenes/ClockRoom.h
         scenes/NixieArt.cpp
         scenes/NixieArt.h
         scenes/MetaBlobScene.cpp
@@ -20,6 +22,8 @@ register_plugin(AmbientScenes
         scenes/AuroraLakeScene.h
         scenes/PlanetaryVistaScene.cpp
         scenes/PlanetaryVistaScene.h
+        scenes/ReefArt.cpp
+        scenes/ReefArt.h
         scenes/TidalAquariumScene.cpp
         scenes/TidalAquariumScene.h
 )

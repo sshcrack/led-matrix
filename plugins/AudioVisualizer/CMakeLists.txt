@@ -10,7 +10,6 @@ register_plugin(AudioVisualizer
         scenes/AmbientMusicScenes.h
         scenes/AudioRidgelineScene.cpp
         scenes/AudioPondScene.cpp
-        scenes/AudioReefScene.cpp
         scenes/AudioSkylineScene.cpp
         scenes/AudioPlanetScene.cpp
         scenes/AudioCampfireScene.cpp
@@ -18,6 +17,7 @@ register_plugin(AudioVisualizer
         scenes/AudioStageScene.cpp
         scenes/AudioNightDriveScene.cpp
         scenes/kit/AmbientMusicScene.h
+        scenes/kit/AudioRest.h
         scenes/MusicVistaScenes.h
         scenes/AudioRainWindowScene.cpp
         scenes/AudioBoomboxScene.cpp
@@ -39,6 +39,7 @@ register_plugin(AudioVisualizer
         scenes/AudioTurntableScene.cpp
         scenes/GenreVistaScenes.h
         scenes/kit/GenreVistaKit.h
+        scenes/kit/StreetKit.h
         DESKTOP
         desktop/config.h
         desktop/AudioVisualizerDesktop.cpp

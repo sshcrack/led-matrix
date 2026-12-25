@@ -22,10 +22,14 @@ void CoverOnlyScene::initialize(int width, int height)
     // Per-pixel backdrop is too much for the Pi next to the artwork worker;
     // start on the (visually equivalent) coarse grid there.
     set_render_quality_hint(0.75f);
+    if (listening_room->get())
+        set_target_fps(30);  // slow ambient motion; 60 fps would double the Pi cost
 }
 
 void CoverOnlyScene::draw(rgb_matrix::FrameCanvas *canvas, float dt)
 {
+    if (listening_room->get())
+        return draw_room(canvas, dt);
     const int W = canvas->width(), H = canvas->height();
     const auto& art = current();
     const Artwork* prev = previous();
@@ -297,6 +301,7 @@ void CoverOnlyScene::register_properties()
     add_property(show_progress);
     add_property(spectrum_aura);
     add_property(beat_sparkles);
+    add_property(listening_room);
     add_property(scene_weight_if_new_song);
 }
 
@@ -351,6 +356,15 @@ Scenes::SceneDescriptor Scenes::CoverOnlyScene::get_descriptor() const {
          0.12f,
          1.0f,
          0.30f},
+        {"listening_room",
+         "Listening room",
+         "The sleeve on a polished sideboard, with its colours and the music lighting a wooden wall",
+         {{"listening_room", true}},
+         {"ambient", "glow", "album-art"},
+         0.40f,
+         0.36f,
+         1.0f,
+         0.40f},
     };
     return d;
 }

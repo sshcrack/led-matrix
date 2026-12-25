@@ -9,9 +9,8 @@ register_plugin(WeatherOverview
     matrix/Constants.h
     scenes/WeatherScene.cpp
     scenes/WeatherScene.h
-    scenes/weather_rendering.cpp
-    scenes/weather_particles.cpp
-    scenes/weather_cache.cpp
+    scenes/WeatherPicture.cpp
+    scenes/WeatherPicture.h
 )
 
 if(NOT ENABLE_DESKTOP)

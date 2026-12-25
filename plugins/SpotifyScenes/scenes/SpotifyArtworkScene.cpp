@@ -361,6 +361,35 @@ void SpotifyArtworkScene::update_music(float dt)
     level_ += (target_level - level_) * (1.0f - std::exp(-dt / 0.35f));
 }
 
+void SpotifyArtworkScene::follow_bands(std::vector<float>& level, std::vector<float>& peak, int count, float dt, float responsiveness) const
+{
+    const auto n = static_cast<size_t>(std::max(1, count));
+    if (level.size() != n) {
+        level.assign(n, 0.3f);
+        peak.assign(n, 0.1f);
+    }
+    for (size_t i = 0; i < n; ++i) {
+        const float b = static_cast<float>(i), low = 1.0f - b / static_cast<float>(n);
+        float target;
+        if (live_ && !spectrum_.empty()) {
+            const size_t bins = spectrum_.size();
+            const auto from = std::min(bins - 1, static_cast<size_t>((0.02f + 0.80f * b / n) * bins));
+            const auto to = std::clamp(static_cast<size_t>((0.02f + 0.80f * (b + 1) / n) * bins), from + 1, bins);
+            float v = 0.0f;
+            for (size_t k = from; k < to; ++k) v += spectrum_[k];
+            v /= static_cast<float>(to - from);
+            peak[i] = std::max({v, peak[i] * std::exp(-dt / 4.0f), 0.04f});
+            target = std::pow(std::clamp(v / peak[i], 0.0f, 1.0f), 1.3f) * (0.55f + 0.45f * std::clamp(level_ * 1.4f, 0.0f, 1.0f));
+        }
+        else {
+            const float wander = 0.30f + 0.20f * std::sin(time_ * 1.9f + b * 0.8f) * std::sin(time_ * 0.55f + b * 1.7f);
+            target = std::clamp((wander + pulse_ * (0.55f * low * low + 0.12f)) * (0.75f + 0.45f * level_), 0.04f, 0.97f);
+        }
+        const float tau = (target > level[i] ? 0.035f : 0.20f) / responsiveness;
+        level[i] += (target - level[i]) * (1.0f - std::exp(-dt / tau));
+    }
+}
+
 void SpotifyArtworkScene::present(rgb_matrix::FrameCanvas* canvas)
 {
     const int W = canvas->width(), H = canvas->height();

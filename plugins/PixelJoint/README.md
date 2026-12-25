@@ -24,7 +24,7 @@ You can configure the plugin with the following settings:
 
 ## How It Works
 
-The plugin fetches pixel art from PixelJoint, processes the images to fit your LED matrix dimensions, and displays them with appropriate scaling. Images are cached locally to reduce bandwidth usage and improve performance.
+The plugin fetches pixel art from PixelJoint and scales it to the panel. Wide pictures keep the panel's height and pan sideways when there is time for it; other pictures and transparent sprites stand on a dark mount in their own colours. One picture fades into the next. Images are cached locally to reduce bandwidth usage and improve performance.
 
 ## Installation
 If this plugin is not deleted from the plugins directory, install is automatic!

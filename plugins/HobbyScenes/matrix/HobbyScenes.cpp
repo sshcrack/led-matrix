@@ -2,6 +2,7 @@
 
 #include "scenes/ActivityScenes.h"
 #include "scenes/AllotmentScene.h"
+#include "scenes/AlpineLakeScene.h"
 #include "scenes/BalloonFestivalScene.h"
 #include "scenes/BonsaiTerrariumScene.h"
 #include "scenes/DesertDunesScene.h"
@@ -17,6 +18,8 @@
 #include "scenes/RailwayViaductScene.h"
 #include "scenes/RiverVillageScene.h"
 #include "scenes/SeasonScenes.h"
+#include "scenes/SkiingScene.h"
+#include "scenes/SoccerScene.h"
 #include "scenes/SpaceStationWindowScene.h"
 #include "scenes/SportScenes.h"
 

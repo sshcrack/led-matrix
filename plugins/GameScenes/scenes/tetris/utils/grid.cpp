@@ -33,8 +33,7 @@ Grid::Grid() {
     clearedLines = 0.0f;
     score = 0;
     isAnimating = false;
-    animationStep = 0;
-    last_anim_time = std::chrono::steady_clock::now();
+    clear_time = 0.0f;
     matrix.assign(24, std::vector<int>(10, 0));
 }
 
@@ -51,27 +50,16 @@ void Grid::clearLine() {
 
     if (!animatingLines.empty()) {
         isAnimating = true;
-        animationStep = 0;
-        last_anim_time = std::chrono::steady_clock::now();
+        clear_time = 0.0f;
     }
 }
 
-void Grid::updateAnimation() {
+void Grid::updateAnimation(float dt)
+{
     if (!isAnimating) return;
-
-    const auto current_time = std::chrono::steady_clock::now();
-    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(current_time - last_anim_time).count();
-    if (elapsed < 75) return;
-
-    last_anim_time = current_time;
-    ++animationStep;
-
-    if (animationStep < 6) {
-        for (int row : animatingLines) {
-            for (int col = 0; col < 10; ++col) matrix[row][col] = (animationStep % 2 == 0) ? 0 : 9;
-        }
+    clear_time += dt;
+    if (clear_time < clear_duration)
         return;
-    }
 
     const int line_count = static_cast<int>(animatingLines.size());
     std::array<bool, 24> remove{};
@@ -88,7 +76,7 @@ void Grid::updateAnimation() {
     score += line_scores[std::clamp(line_count, 0, 4)];
 
     animatingLines.clear();
-    animationStep = 0;
+    clear_time = 0.0f;
     isAnimating = false;
 }
 

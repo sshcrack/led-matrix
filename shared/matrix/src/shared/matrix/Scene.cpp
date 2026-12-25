@@ -98,6 +98,17 @@ std::unique_ptr<Scenes::Scene> make_fallback(const nlohmann::json &j, const std:
 }
 }
 
+namespace {
+// Scenes that were merged into another one: saved presets naming the old scene
+// load the new one, which keeps the old property keys.
+std::string merged_into(const std::string& type)
+{
+    if (type == "audio_reef")
+        return "tidal_aquarium";
+    return type;
+}
+}  // namespace
+
 std::unique_ptr<Scenes::Scene> Scenes::Scene::from_json_impl(const nlohmann::json &j,
                                                           std::optional<int> remote_contract)
 {
@@ -105,12 +116,13 @@ std::unique_ptr<Scenes::Scene> Scenes::Scene::from_json_impl(const nlohmann::jso
         throw std::runtime_error(fmt::format("No scene type given for '{}'", j.dump()));
 
     const std::string t = j["type"].get<std::string>();
+    const std::string wanted = merged_into(t);
     const nlohmann::json &arguments = j.value("arguments", nlohmann::json::object());
 
     const auto pl = Plugins::PluginManager::instance();
     for (const auto &item : pl->get_scenes())
     {
-        if (item->get_name() != t)
+        if (item->get_name() != wanted)
             continue;
 
         auto scene = item->create();
@@ -121,7 +133,7 @@ std::unique_ptr<Scenes::Scene> Scenes::Scene::from_json_impl(const nlohmann::jso
             throw std::runtime_error(fmt::format("Unsupported remote contract {} for scene '{}'",
                                                 *remote_contract, t));
 
-        spdlog::debug("Creating scene '{}'", t);
+        spdlog::debug("Creating scene '{}'", wanted);
         try {
             scene->update_default_properties();
             scene->register_properties();

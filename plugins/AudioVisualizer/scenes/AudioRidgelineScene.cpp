@@ -20,6 +20,19 @@ bool AmbientMusicScene::begin_frame(AudioState::Snapshot& audio, float& dt)
     return true;
 }
 
+bool AmbientMusicScene::begin_or_rest(AudioState::Snapshot& audio, float& dt)
+{
+    if (begin_frame(audio, dt))
+        return rest_.update(audio, dt);
+    const int width = art_canvas_ ? 128 : matrix_width, height = art_canvas_ ? 128 : matrix_height;
+    if (buf_.w != width || buf_.h != height)
+        buf_.resize(width, height);
+    time_ += dt;
+    rest_.update(audio, dt);
+    events_ = {};  // counters start over when the audio returns
+    return rest_.keep;
+}
+
 void AudioRidgelineScene::register_properties()
 {
     add_property(sensitivity_);

@@ -11,27 +11,78 @@ SpotifyArtworkScene::ArtworkOptions HalftoneScene::artwork_options() const
     return {matrix_width, matrix_height, std::max(matrix_width, matrix_height), 16};
 }
 
-void HalftoneScene::sample_cells(const Artwork& art, std::vector<Cell>& out, int W, int H, int cell, int cols, int rows, int x0,
-                                 int y0) const
+void HalftoneScene::build_screen(int W, int H, int dot, bool square)
 {
-    out.assign(static_cast<size_t>(cols * rows), {});
+    screen_w_ = W;
+    screen_h_ = H;
+    screen_dot_ = dot;
+    screen_square_ = square;
+    screen_.resize(static_cast<size_t>(W * H));
+    // Dots sit on a 45 degree lattice of whole pixels, so all of them look the same.
+    const float half = std::max(2.0f, std::round(dot * 0.7071f));
+    pitch_ = square ? static_cast<float>(dot) : half * 1.4142f;
+    const float mx = W * 0.5f, my = H * 0.5f;
+    int rings = 0;
+    for (int y = 0; y < H; ++y)
+        for (int x = 0; x < W; ++x) {
+            const float px = x + 0.5f - mx, py = y + 0.5f - my;
+            float cx, cy, bevel = 0.0f;
+            if (square) {
+                cx = (std::floor(px / dot) + 0.5f) * dot;
+                cy = (std::floor(py / dot) + 0.5f) * dot;
+                const float ex = px - cx, ey = py - cy, edge = dot * 0.5f - 2.0f;
+                if (std::max(std::fabs(ex), std::fabs(ey)) > edge)
+                    bevel = -ex - ey > 0.0f ? 1.0f : -1.0f;
+            }
+            else {
+                const float u = std::round((px + py) / (2.0f * half)), v = std::round((px - py) / (2.0f * half));
+                cx = (u + v) * half;
+                cy = (u - v) * half;
+            }
+            const float qx = px - cx, qy = py - cy;
+            const float dist = square ? std::max(std::fabs(qx), std::fabs(qy)) : std::sqrt(qx * qx + qy * qy);
+            const int ring = static_cast<int>(std::sqrt(cx * cx + cy * cy));
+            rings = std::max(rings, ring + 1);
+            screen_[static_cast<size_t>(y * W + x)] = {dist, bevel, ring};
+        }
+    ripple_.assign(static_cast<size_t>(rings), 0.0f);
+    wave_ = wipe_ = ripple_;
+}
+
+void HalftoneScene::separate(const Artwork& art, std::vector<Ink>& out, int W, int H) const
+{
+    out.resize(static_cast<size_t>(W * H));
     const int S = art.cover_size;
-    const int ox = (S - W) / 2, oy = (S - H) / 2;
-    for (int r = 0; r < rows; ++r)
-        for (int c = 0; c < cols; ++c) {
-            Rgb sum{};
-            int n = 0;
-            for (int y = y0 + r * cell; y < y0 + (r + 1) * cell; ++y)
-                for (int x = x0 + c * cell; x < x0 + (c + 1) * cell; ++x) {
-                    const int sx = std::clamp(x + ox, 0, S - 1), sy = std::clamp(y + oy, 0, S - 1);
-                    sum = sum + art.cover[static_cast<size_t>(sy * S + sx)];
-                    ++n;
-                }
-            const Rgb avg = sum * (1.0f / static_cast<float>(std::max(1, n)));
-            const float value = std::max({avg.r, avg.g, avg.b}) / 255.0f;
-            // Dot size carries the brightness, so the ink itself is printed vivid.
-            const Rgb ink = mix(avg, avg * (1.0f / std::max(value, 0.18f)), 0.65f);
-            out[static_cast<size_t>(r * cols + c)] = {ink, value};
+    float lo = 1.0f, hi = 0.0f;
+    for (const auto& c : art.cover) {
+        lo = std::min(lo, value_of(c));
+        hi = std::max(hi, value_of(c));
+    }
+    const float span = std::max(0.15f, hi - lo);
+    // Shadows are printed in a deep version of the cover's darkest accent instead of black.
+    const Rgb shadow = *std::min_element(art.accent.begin(), art.accent.end(), [](Rgb a, Rgb b) { return luma(a) < luma(b); });
+    const int dot = screen_dot_;
+    for (int y = 0; y < H; ++y)
+        for (int x = 0; x < W; ++x) {
+            const auto at = [&](int px, int py) {
+                return art.cover[static_cast<size_t>(std::clamp(py + (S - H) / 2, 0, S - 1) * S + std::clamp(px + (S - W) / 2, 0, S - 1))];
+            };
+            Rgb c = at(x, y);
+            if (screen_square_) {
+                // A tile is one glaze: mostly its average, with a trace of the picture in it.
+                const int tx = W / 2 + static_cast<int>(std::floor((x + 0.5f - W * 0.5f) / dot)) * dot;
+                const int ty = H / 2 + static_cast<int>(std::floor((y + 0.5f - H * 0.5f) / dot)) * dot;
+                Rgb sum{};
+                for (int j = 0; j < 4; ++j)
+                    for (int i = 0; i < 4; ++i) sum = sum + at(tx + (2 * i + 1) * dot / 8, ty + (2 * j + 1) * dot / 8);
+                c = mix(sum * (1.0f / 16.0f), c, 0.38f);
+            }
+            const float v = std::clamp((value_of(c) - lo) / span, 0.0f, 1.0f);
+            const float l = luma(c) * 255.0f;
+            const Rgb rich{std::max(0.0f, l + (c.r - l) * 1.25f), std::max(0.0f, l + (c.g - l) * 1.25f),
+                           std::max(0.0f, l + (c.b - l) * 1.25f)};
+            const Rgb light = rich * (std::min(1.0f, value_of(c) * 1.14f + 0.07f) / std::max(value_of(rich), 0.04f));
+            out[static_cast<size_t>(y * W + x)] = {light + shadow * (0.10f * (1.0f - v)), rich * 0.40f + shadow * 0.055f, v};
         }
 }
 
@@ -40,15 +91,20 @@ void HalftoneScene::draw(rgb_matrix::FrameCanvas* canvas, float dt)
     const int W = canvas->width(), H = canvas->height();
     const auto& art = current();
     const Artwork* prev = previous();
-    const int cell = std::clamp(dot_size->get(), 3, 12);
-    const int cols = (W + cell - 1) / cell, rows = (H + cell - 1) / cell;
-    const int x0 = (W - cols * cell) / 2, y0 = (H - rows * cell) / 2;  // centre the grid
-    sample_cells(art, cells_, W, H, cell, cols, rows, x0, y0);
-    if (prev)
-        sample_cells(*prev, prev_cells_, W, H, cell, cols, rows, x0, y0);
+    const int dot = std::clamp(dot_size->get(), 3, 12);
+    const bool square = square_dots->get();
+    const bool rebuild = W != screen_w_ || H != screen_h_ || dot != screen_dot_ || square != screen_square_;
+    if (rebuild)
+        build_screen(W, H, dot, square);
+    if (rebuild || ink_track_ != art.track_id) {
+        ink_track_ = art.track_id;
+        std::swap(prev_ink_, ink_);
+        separate(art, ink_, W, H);
+        if (prev && (rebuild || prev_ink_.size() != ink_.size()))
+            separate(*prev, prev_ink_, W, H);
+    }
 
     // Rings from the centre on beats.
-    const float max_d = 0.5f * std::sqrt(static_cast<float>(W * W + H * H));
     if (beat_ && ripple_strength->get() > 0.0f) {
         ripples_.push_back(0.0f);
         if (ripples_.size() > 4)
@@ -56,56 +112,46 @@ void HalftoneScene::draw(rgb_matrix::FrameCanvas* canvas, float dt)
     }
     for (auto& age : ripples_) age += dt;
     std::erase_if(ripples_, [](float age) { return age > 2.5f; });
-    const float speed = max_d / 1.1f;
-    const float ring_w = cell * 1.6f;
-
-    const float cxs = W * 0.5f, cys = H * 0.5f;
-    const float breathe = breathing->get();
-    const float ripple_gain = ripple_strength->get();
-    const float glow = background_glow->get();
-    const bool square = square_dots->get();
-    const float trans = transition();
-    for (int r = 0; r < rows; ++r)
-        for (int c = 0; c < cols; ++c) {
-            const float ccx = x0 + (c + 0.5f) * cell, ccy = y0 + (r + 0.5f) * cell;
-            const float dx = ccx - cxs, dy = ccy - cys;
-            const float d = std::sqrt(dx * dx + dy * dy);
-            float ripple = 0.0f;
-            for (const float age : ripples_) {
-                const float off = (d - age * speed) / ring_w;
-                ripple += std::exp(-off * off) * std::exp(-age / 0.8f);
-            }
-            ripple *= ripple_gain;
-            const float breath = 0.10f * breathe * std::sin(time_ * 0.9f - d * 0.09f) * (0.6f + 0.6f * level_);
-
-            Cell cl = cells_[static_cast<size_t>(r * cols + c)];
-            float grow = 1.0f;
-            if (prev) {
-                // Re-print outwards: old dots shrink away, new dots grow in.
-                const float t = std::clamp(trans * 1.8f - d / max_d * 0.8f, 0.0f, 1.0f);
-                if (t < 0.5f) {
-                    cl = prev_cells_[static_cast<size_t>(r * cols + c)];
-                    grow = 1.0f - 2.0f * t;
-                }
-                else {
-                    grow = 2.0f * t - 1.0f;
-                }
-                grow = smooth01(grow);
-            }
-            const float base = 0.22f + 0.78f * std::sqrt(cl.value);
-            const float radius = std::min(cell * 0.46f * base * (1.0f + breath + 0.45f * ripple) * grow, cell * 0.72f);
-            const Rgb ink = cl.color * (1.0f + 0.35f * ripple);
-            const Rgb bg = cl.color * (glow * (0.6f + 0.4f * level_));
-
-            const int px0 = static_cast<int>(ccx - cell * 0.5f), py0 = static_cast<int>(ccy - cell * 0.5f);
-            for (int y = std::max(0, py0); y < std::min(H, py0 + cell); ++y)
-                for (int x = std::max(0, px0); x < std::min(W, px0 + cell); ++x) {
-                    const float qx = std::fabs(x + 0.5f - ccx), qy = std::fabs(y + 0.5f - ccy);
-                    const float dist = square ? std::max(qx, qy) : std::sqrt(qx * qx + qy * qy);
-                    const float cov = std::clamp(radius - dist + 0.5f, 0.0f, 1.0f);
-                    frame_[static_cast<size_t>(y * W + x)] = mix(bg, ink, cov);
-                }
+    const float max_d = 0.5f * std::sqrt(static_cast<float>(W * W + H * H));
+    const float speed = max_d / 1.3f, ring_w = pitch_ * 1.7f;
+    for (size_t r = 0; r < ripple_.size(); ++r) {
+        const float d = static_cast<float>(r);
+        float ripple = 0.0f;
+        for (const float age : ripples_) {
+            const float off = (d - age * speed) / ring_w;
+            if (std::fabs(off) < 2.5f)
+                ripple += std::exp(-off * off - age / 1.0f);
         }
+        ripple_[r] = ripple * ripple_strength->get();
+        wave_[r] = 1.0f + 0.16f * breathing->get() * std::sin(time_ * 0.9f - d * 0.09f) * (0.6f + 0.6f * level_) + 0.42f * ripple_[r];
+        // A new cover grows out of the dots, from the centre outwards.
+        const float t = std::clamp(transition() * 1.9f - d / max_d * 0.9f, 0.0f, 1.0f);
+        wipe_[r] = smooth01(t) * pitch_ * 0.80f;
+    }
+
+    const float deep_gain = 0.80f + background_glow->get() * (1.4f + 0.8f * level_);
+    const float full = pitch_ * (square ? 0.5f : 0.56f);
+    const auto print = [&](const Ink& ink, const ScreenPixel& s, float ripple, float wave) {
+        if (square) {
+            const float cov = std::clamp(full * std::min(1.0f, 0.86f * wave) - s.dist + 0.35f, 0.0f, 1.0f);
+            const float gain = 0.88f + 0.55f * ripple + (s.bevel > 0.0f ? 0.20f : s.bevel < 0.0f ? -0.26f : 0.0f);
+            return mix(ink.deep * (0.5f * deep_gain), ink.light * gain, cov);
+        }
+        const float radius = full * (0.26f + 0.72f * std::sqrt(ink.tone)) * wave;
+        const float cov = std::clamp(radius - s.dist + 0.5f, 0.0f, 1.0f);
+        return mix(ink.deep * deep_gain, ink.light * (1.0f + 0.45f * ripple), cov);
+    };
+    for (size_t i = 0; i < screen_.size(); ++i) {
+        const auto& s = screen_[i];
+        const auto r = static_cast<size_t>(s.ring);
+        if (prev && wipe_[r] < pitch_ * 0.79f) {
+            const Rgb before = print(prev_ink_[i], s, ripple_[r], wave_[r]);
+            const float in = std::clamp(wipe_[r] - s.dist + 0.5f, 0.0f, 1.0f);
+            frame_[i] = in > 0.0f && wipe_[r] > 0.0f ? mix(before, print(ink_[i], s, 0.3f, 1.0f), in) : before;
+        }
+        else
+            frame_[i] = print(ink_[i], s, ripple_[r], wave_[r]);
+    }
     present(canvas);
 }
 
@@ -141,7 +187,7 @@ SceneDescriptor HalftoneScene::get_descriptor() const
          0.24f},
         {"tiles",
          "Pixel tiles",
-         "Large square tiles that swell with every beat",
+         "A mosaic of large glazed tiles that light up in rings with every beat",
          {{"dot_size", 9}, {"square_dots", true}, {"ripple_strength", 0.8f}, {"breathing", 0.6f}},
          {"pixel-art", "energetic"},
          0.55f,

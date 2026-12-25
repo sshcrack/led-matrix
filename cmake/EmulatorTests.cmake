@@ -70,6 +70,7 @@ if(ENABLE_EMULATOR)
     add_executable(spotify_cover_lifecycle_smoke
         tests/spotify_cover_lifecycle_smoke.cpp
         plugins/SpotifyScenes/scenes/CoverOnlyScene.cpp
+        plugins/SpotifyScenes/scenes/CoverOnlyRoom.cpp
         plugins/SpotifyScenes/scenes/SpotifyArtworkScene.cpp
         plugins/SpotifyScenes/matrix/manager/state.cpp
         plugins/SpotifyScenes/matrix/manager/track.cpp)
@@ -386,6 +387,13 @@ if(ENABLE_EMULATOR)
     )
     add_test(NAME transition_planner_smoke COMMAND $<TARGET_FILE:transition_planner_smoke>)
     set_tests_properties(transition_planner_smoke PROPERTIES ENVIRONMENT "${PREVIEW_TEST_ENV}")
+
+    add_executable(audio_rest_smoke ${CMAKE_CURRENT_SOURCE_DIR}/tests/audio_rest_smoke.cpp)
+    target_compile_features(audio_rest_smoke PRIVATE cxx_std_23)
+    target_include_directories(audio_rest_smoke PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/plugins/AudioVisualizer/scenes)
+    target_link_libraries(audio_rest_smoke PRIVATE SharedToolsCommon SharedToolsMatrix)
+    add_test(NAME audio_rest_smoke COMMAND $<TARGET_FILE:audio_rest_smoke>)
+    set_tests_properties(audio_rest_smoke PROPERTIES ENVIRONMENT "${PREVIEW_TEST_ENV}")
 
     add_executable(section_tracker_smoke ${CMAKE_CURRENT_SOURCE_DIR}/tests/section_tracker_smoke.cpp)
     target_compile_features(section_tracker_smoke PRIVATE cxx_std_23)

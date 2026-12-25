@@ -1,17 +1,23 @@
 #pragma once
 
-// Nixie-tube clock: the local time as glowing orange numerals in glass tubes
-// on a walnut plinth (drawn natively so it runs on the Pi).
+// Nixie-tube clock: the local time as glowing orange numerals in glass tubes on
+// a walnut case, standing at a window that shows the real time of day, weather
+// and season outside (drawn natively so it runs on the Pi).
 //
-// Cost: everything that does not move (room, plinth, glass, mesh, unlit
+// Cost: everything that does not move (room, case, glass, mesh, unlit
 // cathodes) and every numeral's glow are baked once per layout. A frame only
-// recomposes the rectangles of tubes whose digit or glow changed, then blits
-// one cached RGB buffer. See NixieArt.h for the baked layers.
+// recomposes the rectangles of tubes whose digit or glow changed (and the window,
+// ten times a second, while rain or snow falls), then blits one cached RGB buffer. See NixieArt.h for the baked layers.
 
+#include <shared/matrix/environment/look.h>
+#include <shared/matrix/environment/paint.h>
+
+#include <array>
 #include <cstdint>
 #include <ctime>
 #include <vector>
 
+#include "ClockRoom.h"
 #include "NixieArt.h"
 #include "shared/matrix/Scene.h"
 #include "shared/matrix/plugin/main.h"
@@ -43,6 +49,13 @@ class ClockScene : public Scenes::Scene {
     };
 
     Nixie::Art art_;
+    Environment::SceneEnvironment environment_;
+    Environment::Precipitation precipitation_;
+    std::array<float, 13> painted_look_{};
+    Painting::Canvas room_, weather_;  // the room, and the room with rain or snow outside
+    std::vector<std::uint8_t> glass_;
+    float repaint_in_ = 0.0f, weather_in_ = 0.0f;
+    bool falling_ = false;
     std::vector<Tube> tubes_;
     bool baked_seconds_ = false;
     int baked_w_ = 0, baked_h_ = 0;
@@ -63,6 +76,8 @@ class ClockScene : public Scenes::Scene {
     std::size_t beat_index_ = 0;
 
     void rebake();
+    // Repaints what changed around the clock; returns the panel pixels to recompose.
+    Nixie::Rect update_room(float dt);
     [[nodiscard]] std::int64_t wall_ms();
     [[nodiscard]] std::vector<int> wanted_digits(const std::tm& t) const;
     void update_music(float dt);
@@ -81,8 +96,9 @@ public:
     [[nodiscard]] Scenes::SceneDescriptor get_descriptor() const override;
     [[nodiscard]] Scenes::SceneCapabilities get_capabilities() const override;
     [[nodiscard]] bool supports_virtual_time() const override { return true; }
-    // 2: nixie rewrite, new property set.
-    [[nodiscard]] int remote_contract_version() const override { return 2; }
+    // 2: nixie rewrite, new property set. 3: the window follows the environment.
+    [[nodiscard]] int remote_contract_version() const override { return 3; }
+    void set_random_seed(uint32_t seed) override { precipitation_.set_seed(seed); }
 
     tmillis_t get_default_duration() override { return 20000; }
     int get_default_weight() override { return 3; }

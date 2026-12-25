@@ -17,7 +17,7 @@ class MusicDirectorScene final : public Scene {
 
     PropertyPointer<std::vector<std::string>> scene_pool_ = MAKE_STRING_LIST_PROPERTY(
         "scene_pool",
-        std::vector<std::string>({"audio_ridgeline", "audio_pond", "audio_reef", "audio_skyline", "audio_planet", "audio_campfire",
+        std::vector<std::string>({"audio_ridgeline", "audio_pond", "tidal_aquarium", "audio_skyline", "audio_planet", "audio_campfire",
                                   "audio_lighthouse", "audio_stage", "audio_night_drive", "audio_spectrum", "shader:music_celestial_bloom",
                                   "audio_rain_window", "audio_cassette", "shader:music_neon_orbit", "shader:music_spectrum_tunnel"}));
     PropertyPointer<bool> auto_discover_music_scenes_ = MAKE_PROPERTY("auto_discover_music_scenes", bool, true);
@@ -73,6 +73,7 @@ public:
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     void initialize(int width, int height) override;
     void register_properties() override;
+    void load_properties(const nlohmann::json& j) override;
     void after_render_stop() override;
     void before_transition_stop() override;
 

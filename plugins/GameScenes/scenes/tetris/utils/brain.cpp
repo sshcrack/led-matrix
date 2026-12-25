@@ -196,7 +196,8 @@ Brain::Brain() : score(0) {}
 
 Brain::Brain(NeuralNetwork network) : params(std::move(network)), score(0) {}
 
-std::string Brain::getBestMove(Grid grid) {
+std::string Brain::getBestMove(Grid grid, bool look_ahead)
+{
     const Board board = settledBoard(grid);
     const int current_piece = grid.piece.n;
     const int next_piece = grid.piece.next;
@@ -215,7 +216,7 @@ std::string Brain::getBestMove(Grid grid) {
             if (!first.valid) continue;
 
             const double immediate = evaluate(first);
-            const double future = bestFutureScore(first.board, grid.piece, next_piece);
+            const double future = look_ahead ? bestFutureScore(first.board, grid.piece, next_piece) : 0.0;
             const double total = immediate + (std::isfinite(future) ? 0.72 * future : -10000.0);
 
             // Deterministic tie-breaking: fewer rotations, then less travel.

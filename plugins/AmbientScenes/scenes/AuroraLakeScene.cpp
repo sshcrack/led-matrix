@@ -1,329 +1,469 @@
 #include "AuroraLakeScene.h"
 
 #include <shared/matrix/audio_kit.h>
+#include <shared/matrix/painter/Painter.h>
+#include <shared/matrix/utils/rgb_blit.h>
 
 #include <algorithm>
 #include <cmath>
 
 namespace AmbientScenes {
-using namespace ShaderPort;
+using namespace Painting;
 
 namespace {
-constexpr float Horizon = -0.15f;
-constexpr float DMin = -1.2f, DMax = 1.2f;  // curtain-space distance range of the profile tables
-constexpr V3 Green{0.06f, 0.90f, 0.47f};
-constexpr V3 Violet{0.32f, 0.22f, 0.68f};
-constexpr V3 Pink{0.55f, 0.10f, 0.32f};
-constexpr V3 HazeColor{0.09f, 0.12f, 0.28f};
+constexpr float ProfileFrom = -0.16f, ProfileTo = 1.0f;  // heights in curtain lengths
+constexpr float CabinX = 96.0f, CabinBase = 89.0f;
 
-// The shader's hashes and noise, for the static geometry (same stars, ridges, trees).
-float hash21(float x, float y)
+Environment::Adapt season_only()
 {
-    float a = fract(x * 0.1031f), b = fract(y * 0.1031f), c = fract(x * 0.1031f);
-    const float d = a * (b + 33.33f) + b * (c + 33.33f) + c * (a + 33.33f);
-    a += d;
-    b += d;
-    c += d;
-    return fract((a + b) * c);
-}
-float hash11(float n)
-{
-    return fract(std::sin(n * 127.1f) * 43758.5453f);
-}
-float snoise1(float x)
-{
-    const float i = std::floor(x);
-    float f = x - i;
-    f = f * f * (3.0f - 2.0f * f);
-    return mixf(hash11(i), hash11(i + 1.0f), f);
+    Environment::Adapt a;
+    a.time = false;
+    a.weather = false;
+    return a;
 }
 
-// Roughly every 2.6 minutes the curtains brighten, speed up and grow a pink
-// fringe for ~20 s.
+// Roughly every 2.6 minutes the curtains brighten and grow a pink hem for ~20 s.
 float substorm(double t)
 {
     const float age = static_cast<float>(std::fmod(t + 70.0, 157.0));
     return smoothstep(0.0f, 7.0f, age) * (1.0f - smoothstep(14.0f, 30.0f, age));
 }
-// Extra curtain phase gained during substorms; monotonic, so the curtains never reverse.
-float substorm_phase(double t)
+
+float ridge_noise(float x, uint32_t seed)
 {
-    const double cycles = std::floor((t + 70.0) / 157.0);
-    const float age = static_cast<float>(std::fmod(t + 70.0, 157.0));
-    return static_cast<float>(6.0 * (cycles + smoothstep(0.0f, 30.0f, age)));
+    return 0.62f * soft_noise(x * 0.055f, 0.0f, seed) + 0.26f * soft_noise(x * 0.14f, 3.0f, seed) +
+           0.12f * soft_noise(x * 0.37f, 7.0f, seed);
+}
+float far_ridge(float x)
+{
+    const float summit = std::max(0.0f, 1.0f - std::fabs(x - 70.0f) / 34.0f), second = std::max(0.0f, 1.0f - std::fabs(x - 22.0f) / 26.0f);
+    return 80.0f - 26.0f * std::pow(summit, 1.15f) - 15.0f * second - 13.0f * ridge_noise(x, 5);
+}
+float near_ridge(float x)
+{
+    const float right = smoothstep(58.0f, 128.0f, x);
+    return 84.0f - 17.0f * right - 5.0f * smoothstep(40.0f, 0.0f, x) - 9.0f * ridge_noise(x * 1.3f, 9);
+}
+
+/// A snowy rock face: every buttress has a lit and a shaded flank.
+void mountain(Painter& p, float (*top)(float), Rgb rock, float snow_line, uint32_t seed)
+{
+    for (int x = 0; x < p.cv.w; ++x) {
+        const float crest = top(x + 0.5f);
+        for (int y = static_cast<int>(crest); y < 90; ++y) {
+            const float below = y - crest;
+            // Gullies run down and outwards from the crest.
+            const float run = x + 0.55f * below * (soft_noise(x * 0.05f, y * 0.04f, seed + 7) - 0.5f) * 2.0f;
+            const float flank = soft_noise(run * 0.17f, below * 0.035f, seed) - soft_noise((run - 2.4f) * 0.17f, below * 0.035f, seed);
+            const float lit = std::clamp(0.5f + p.side * flank * 2.9f, 0.0f, 1.0f);
+            const float broken = soft_noise(x * 0.24f, y * 0.30f, seed + 2);
+            const float height = (90.0f - y) / 40.0f;
+            float snow = smoothstep(-0.10f, 0.14f, height - snow_line + 0.42f * (broken - 0.5f) + 0.20f * (lit - 0.5f));
+            snow = std::max(snow, p.look.snow_cover * smoothstep(0.30f, 0.62f, broken + 0.35f * lit));
+            const Rgb stone = scale(rock, 0.45f + 0.75f * lit + 0.18f * (p.cv.w ? grain(x, y, seed) - 0.5f : 0.0f));
+            const Rgb white = scale({0.86f, 0.92f, 1.0f}, 0.40f + 0.62f * lit);
+            Rgb c = mix(stone, white, snow);
+            if (below < 1.0f)
+                c = scale(c, 1.25f);
+            p.dot(x, y, c, y == static_cast<int>(crest) ? 1.0f - fract(crest) : 1.0f);
+        }
+    }
+}
+
+/// A spruce made of drooping boughs: dark inside, snow and starlight on top.
+void spruce(Painter& p, float x, float base, float height, uint32_t seed)
+{
+    p.cv.capsule(x, base, height * 0.022f + 0.4f, x, base - height * 0.9f, 0.4f, p.lit({0.20f, 0.14f, 0.12f}));
+    const int rows = static_cast<int>(height / 2.3f);
+    for (int i = rows; i >= 0; --i) {  // from the ground up, so upper boughs lie on lower ones
+        const float t = (i + 0.4f) / rows, y = base - height * 0.05f - height * 0.95f * (1.0f - t);
+        for (int side : {-1, 1}) {
+            const uint32_t id = seed * 131u + static_cast<uint32_t>(i * 2 + (side > 0));
+            const float reach = height * 0.25f * t * (0.72f + 0.45f * hash01(id)) + 0.6f,
+                        droop = 1.2f + reach * (0.30f + 0.18f * hash01(id + 9u));
+            const float r = std::min(1.7f, 0.55f + height * 0.018f * (0.4f + t)), y0 = y + 1.6f * (hash01(id + 5u) - 0.5f);
+            const float tone = (side < 0 ? 1.15f : 0.80f) * (0.80f + 0.4f * hash01(id + 3u));
+            p.cv.capsule(x, y0 + 1.2f, r + 0.7f, x + side * reach, y0 + droop + 1.4f, 0.6f, p.lit({0.035f, 0.085f, 0.085f}));
+            p.cv.capsule(x, y0, r, x + side * reach, y0 + droop, 0.55f, p.lit(scale({0.12f, 0.29f, 0.23f}, tone)));
+            // The tips stick out from under the next row of boughs and keep their snow.
+            if (p.look.snow_cover > 0.05f && reach > 1.5f)
+                p.cv.capsule(x + side * reach * 0.62f, y0 + droop * 0.55f - 0.2f, r * 0.55f, x + side * reach, y0 + droop - 0.3f, 0.5f,
+                             p.lit(scale({0.84f, 0.92f, 1.0f}, 0.78f + 0.25f * tone)),
+                             p.look.snow_cover * (0.65f + 0.45f * hash01(id + 7u)));
+        }
+    }
+}
+
+void cabin(Painter& p)
+{
+    const int x = static_cast<int>(CabinX), base = static_cast<int>(CabinBase);
+    p.box(x + 11, base - 17, x + 13, base - 8, {0.34f, 0.26f, 0.24f});  // chimney
+    p.snow_ledge(x + 11, x + 13, base - 18);
+    for (int y = base - 8; y < base; ++y)  // stacked logs
+        for (int i = 0; i < 17; ++i)
+            p.dot(x + i, y, scale({0.52f, 0.31f, 0.18f}, (y % 2 ? 0.72f : 1.05f) * (0.9f + 0.2f * grain(i / 5, y, 3))));
+    p.roof(base - 15, x + 3, x + 13, base - 8, x - 2, x + 18, {0.36f, 0.20f, 0.20f}, false, 4);
+    p.window(x + 2, base - 6, 4, 4, {0.30f, 0.18f, 0.10f}, {1.0f, 0.76f, 0.36f}, 1.0f, false);
+    p.window(x + 11, base - 6, 4, 4, {0.30f, 0.18f, 0.10f}, {1.0f, 0.70f, 0.32f}, 1.0f, false);
+    p.box(x + 7, base - 6, x + 9, base - 1, {0.30f, 0.14f, 0.10f});
+    p.lamp(x + 9, base - 7, {1.0f, 0.84f, 0.50f}, 1.0f);
+}
+
+void jetty(Painter& p)
+{
+    for (int i = 0; i < 4; ++i) p.box(76 + i * 7, 92, 76 + i * 7, 95, {0.22f, 0.15f, 0.11f});
+    for (int x = 73; x <= 101; ++x) {
+        p.dot(x, 91, scale({0.62f, 0.45f, 0.31f}, 0.85f + 0.3f * grain(x / 3, 0, 8)));
+        p.dot(x, 92, {0.26f, 0.18f, 0.13f});
+    }
+    p.snow_ledge(73, 101, 91);
+    // A rowing boat tied up beside it.
+    for (int x = 0; x < 14; ++x) {
+        const float u = (x - 6.5f) / 7.0f;
+        const int rise = std::fabs(u) > 0.78f ? 1 : 0, deep = static_cast<int>(3.4f * (1.0f - u * u * u * u));
+        for (int y = 0; y <= deep; ++y)
+            p.dot(57 + x, 94 + y - rise, scale(y == 0 ? Rgb{0.95f, 0.80f, 0.56f} : Rgb{0.74f, 0.20f, 0.14f}, 1.0f - 0.14f * y));
+    }
+    p.box(62, 94, 63, 95, {0.50f, 0.34f, 0.22f});
+}
+
+float bank(float x)
+{
+    return 131.0f - 17.0f * smoothstep(52.0f, 0.0f, x) - 11.0f * smoothstep(92.0f, 128.0f, x) - 3.0f * soft_noise(x * 0.12f, 1.0f, 4);
 }
 }  // namespace
 
-V3 AuroraLakeScene::palette(float t) const
+AuroraLakeScene::AuroraLakeScene()
+    : environment_({Environment::TimeOfDay::Night, Environment::Weather::Clear, Environment::Season::Winter}, season_only())
 {
-    return mix(Green, Violet, smoothstep(0.30f, 0.95f, 0.5f + 0.5f * sin_(Tau * t)));
+}
+
+void AuroraLakeScene::register_properties()
+{
+    for (const auto& p : environment_.properties()) add_property(p);
 }
 
 void AuroraLakeScene::initialize(int width, int height)
 {
     Scene::initialize(width, height);
-    w_ = width;
-    h_ = height;
-    build_static();
+    cv_.resize(Size, Size);
+    environment_.snap();
+    environment_.update(0.0f);
+    build_sky();
+    painted_look_.fill(1e9f);
+    look_changed(environment_.look(), painted_look_);
+    paint_land();
 }
 
-void AuroraLakeScene::build_static()
+void AuroraLakeScene::build_sky()
 {
-    const float W = static_cast<float>(w_), H = static_cast<float>(h_);
-    const float aa = 0.65f / H;
-    const auto shader_x = [&](int x) { return (static_cast<float>(x) + 0.5f - 0.5f * W) / H; };
-    const auto shader_y = [&](float y) { return (0.5f * H - y - 0.5f) / H; };
-    const auto curtain_y = [](float y) { return (y - Horizon) * 1.45f - 0.43f; };
-
-    sky_rows_ = 0;
-    while (sky_rows_ < h_ && shader_y(static_cast<float>(sky_rows_)) >= Horizon) ++sky_rows_;
-
-    col_x_.resize(static_cast<size_t>(w_));
-    for (int x = 0; x < w_; ++x) col_x_[static_cast<size_t>(x)] = shader_x(x);
-    sky_y_.resize(static_cast<size_t>(sky_rows_));
-    for (int y = 0; y < sky_rows_; ++y) sky_y_[static_cast<size_t>(y)] = curtain_y(shader_y(static_cast<float>(y)));
-
-    // Vertical profile of each curtain as a function of d = y - centre.
-    profiles_.assign(Layers, {});
-    for (int i = 0; i < Layers; ++i) {
-        const float fi = static_cast<float>(i);
-        const float width = 0.031f + fi * 0.0045f;
-        for (int k = 0; k < ProfileSize; ++k) {
-            const float d = DMin + (DMax - DMin) * (static_cast<float>(k) + 0.5f) / ProfileSize;
-            const float crest = std::exp(-d * d / (width * width * 1.55f));
-            const float halo = std::exp(-std::abs(d) / (0.062f + fi * 0.004f));
-            const float below = std::max(0.0f, -d);
-            const float curtain = std::exp(-below * (3.65f + fi * 0.16f)) * (1.0f - smoothstep(0.0f, 0.032f, d));
-            const float u = (d + width * 1.6f) / width;
-            auto& p = profiles_[static_cast<size_t>(i)][static_cast<size_t>(k)];
-            p.a = crest * (0.16f + 0.035f * fi) + halo * (0.018f + 0.007f * fi);
-            p.b = curtain;
-            p.f = std::exp(-u * u);
-            p.h = halo * 0.020f;
+    base_sky_.resize(static_cast<size_t>(Size * Shore));
+    for (int y = 0; y < Shore; ++y)
+        for (int x = 0; x < Size; ++x) {
+            const float v = static_cast<float>(y) / Shore;
+            Rgb c = mix({0.010f, 0.018f, 0.075f}, {0.030f, 0.115f, 0.200f}, v * v);
+            // The Milky Way, a faint cloudy band from the top left.
+            const float across = (y - 8.0f - x * 0.32f) / 13.0f;
+            const float dust = std::exp(-across * across) * smoothstep(0.35f, 0.85f, soft_noise(x * 0.10f, y * 0.13f, 21));
+            c = {c.r + 0.050f * dust, c.g + 0.050f * dust, c.b + 0.085f * dust};
+            base_sky_[static_cast<size_t>(y * Size + x)] = c;
         }
-    }
-
-    // Static sky: gradient and horizon glow, vignetted; stars as a pixel list.
-    const size_t sky_n = static_cast<size_t>(w_ * sky_rows_);
-    sky_.assign(sky_n, V3{});
-    sky_base_.resize(sky_n);
-    vignette_.resize(sky_n);
     stars_.clear();
-    for (int y = 0; y < sky_rows_; ++y)
-        for (int x = 0; x < w_; ++x) {
-            const size_t i = static_cast<size_t>(y * w_ + x);
-            const float sx = col_x_[static_cast<size_t>(x)], sy = sky_y_[static_cast<size_t>(y)];
-            const float uvy = sy + 0.5f;
-            V3 c = V3{0.003f, 0.007f, 0.026f} + V3{0.012f, 0.020f, 0.060f} * (0.42f + 0.58f * (1.0f - uvy));
-            c += V3{0.018f, 0.075f, 0.115f} * std::exp(-24.0f * std::abs(sy + 0.34f));
-            const float vig = 0.84f + 0.16f * std::exp(-0.75f * (sx * sx + sy * sy));
-            vignette_[i] = vig;
-            sky_base_[i] = c * vig;
+    for (uint32_t i = 0; i < 105; ++i) {
+        const int x = static_cast<int>(hash01(i * 3u + 1u) * Size), y = static_cast<int>(hash01(i * 5u + 2u) * 74.0f);
+        const float size = hash01(i * 7u + 3u), bright = 0.18f + 0.75f * size * size * size;
+        const Rgb tint = mix({0.68f, 0.82f, 1.0f}, {1.0f, 0.88f, 0.72f}, hash01(i * 11u + 4u));
+        const float speed = 0.7f + 1.6f * hash01(i * 13u), phase = kTau * hash01(i * 17u);
+        stars_.push_back({y * Size + x, scale(tint, bright), speed, phase});
+        if (size > 0.93f && x > 0 && x < Size - 1 && y > 0)
+            for (int o : {-1, 1, -Size, Size}) stars_.push_back({y * Size + x + o, scale(tint, bright * 0.25f), speed, phase});
+    }
 
-            const float gx = (sx + 1.08f) * 21.0f, gy = (sy + 0.57f) * 15.0f;
-            const float cx = std::floor(gx), cy = std::floor(gy);
-            const float seed = hash21(cx, cy);
-            if (seed < 0.955f)
+    // One curtain from its hem (0) to where the rays fade out (1).
+    for (int i = 0; i < ProfileSize; ++i) {
+        const float d = ProfileFrom + (ProfileTo - ProfileFrom) * (i + 0.5f) / ProfileSize;
+        const float hem = smoothstep(-0.075f, 0.025f, d), up = std::max(0.0f, d);
+        const float rays = hem * std::exp(-2.1f * up) * (1.0f - up) + 0.42f * hem * std::exp(-up * up * 90.0f);
+        const Rgb low{0.10f, 0.98f, 0.46f}, middle{0.08f, 0.62f, 0.66f}, high{0.62f, 0.20f, 0.88f};
+        const Rgb tone = d < 0.42f ? mix(low, middle, smoothstep(0.08f, 0.42f, d)) : mix(middle, high, smoothstep(0.42f, 0.72f, d));
+        const float air = 0.10f * std::exp(-std::fabs(d) * 5.0f) * smoothstep(-0.16f, -0.02f, d);
+        profile_[static_cast<size_t>(i)] = {tone.r * rays * 1.15f + low.r * air, tone.g * rays + low.g * air,
+                                            tone.b * rays * 1.25f + low.b * air};
+        const float pink = std::exp(-(d + 0.02f) * (d + 0.02f) * 900.0f);
+        fringe_[static_cast<size_t>(i)] = {1.0f * pink, 0.20f * pink, 0.55f * pink};
+    }
+}
+
+void AuroraLakeScene::paint_land()
+{
+    const auto bake = [&](auto&& paint) {
+        Canvas black, white;
+        black.resize(Size, Size);
+        white.resize(Size, Size);
+        std::fill(white.px.begin(), white.px.end(), 1.0f);
+        paint(black);
+        paint(white);
+        std::vector<LandPixel> out;
+        for (int i = 0; i < Size * Size; ++i) {
+            const float *b = &black.px[static_cast<size_t>(i * 3)], *w = &white.px[static_cast<size_t>(i * 3)];
+            const float keep = std::clamp((w[0] - b[0] + w[1] - b[1] + w[2] - b[2]) / 3.0f, 0.0f, 1.0f);
+            if (keep > 0.995f)
                 continue;
-            const float jx = (hash21(cx + 7.31f, cy + 7.31f) - 0.5f) * 0.55f;
-            const float jy = (hash21(cx + 3.77f, cy + 3.77f) - 0.5f) * 0.55f;
-            const float ux = gx - cx - 0.5f - jx, uy = gy - cy - 0.5f - jy;
-            const float star = std::exp(-38.0f * (ux * ux + uy * uy)) * 0.20f;
-            if (star < 0.002f)
-                continue;
-            stars_.push_back({static_cast<int>(i), mix(V3{0.35f, 0.58f, 1.0f}, V3{0.72f, 0.82f, 1.0f}, seed) * (star * vig),
-                              0.34f + seed * 0.45f, seed * Tau});
+            const float light = 0.3f * b[0] + 0.5f * b[1] + 0.2f * b[2];
+            // Lamps and lit windows keep their own colour.
+            const float warm = std::clamp((b[0] - b[2]) * 2.2f, 0.0f, 1.0f);
+            const float dim = 0.66f + 0.34f * warm;
+            out.push_back({i, keep, {b[0] * dim, b[1] * dim, b[2] * dim}, 1.5f * light * light * (1.0f - warm)});
         }
-
-    // Lake: reflected sky row and ripple phases per water pixel.
-    water_.clear();
-    ripple_.clear();
-    for (int y = sky_rows_; y < h_; ++y) {
-        const float py = shader_y(static_cast<float>(y));
-        const float mirrored = 2.0f * Horizon - py;
-        const float fy = std::clamp(0.5f * H - 0.5f - H * mirrored, 0.0f, static_cast<float>(sky_rows_ - 1));
-        const int y0 = std::min(static_cast<int>(fy), sky_rows_ - 2);
-        water_.push_back({py, y0, fy - static_cast<float>(y0)});
-        for (int x = 0; x < w_; ++x) {
-            const float px = col_x_[static_cast<size_t>(x)];
-            const float p1 = py * 230.0f + std::sin(px * 17.0f);
-            const float p2 = py * 71.0f - px * 9.0f;
-            // ripple = .88 + .08 sin(p1 + .5t) + .04 sin(p2 - .3t), times the lake's .48
-            ripple_.push_back(
-                {0.48f * 0.08f * std::sin(p1), 0.48f * 0.08f * std::cos(p1), 0.48f * 0.04f * std::sin(p2), 0.48f * 0.04f * std::cos(p2)});
-        }
-    }
-
-    // Land: two mountain ranges (lit by the aurora), the spruce line and the shore.
-    land_.reset(static_cast<size_t>(w_ * h_), true);
-    for (int y = 0; y < h_; ++y) {
-        const float py = shader_y(static_cast<float>(y));
-        const bool water = py < Horizon;
-        const float ym = water ? 2.0f * Horizon - py : py;
-        const float dim = water ? 0.5f : 1.0f;
-        for (int x = 0; x < w_; ++x) {
-            const size_t i = static_cast<size_t>(y * w_ + x);
-            const float px = col_x_[static_cast<size_t>(x)];
-
-            const float peak =
-                0.085f * std::max(0.0f, 1.0f - std::abs(px - 0.16f) / 0.19f) + 0.045f * std::max(0.0f, 1.0f - std::abs(px + 0.30f) / 0.14f);
-            const float far_ridge = Horizon + 0.030f + peak + 0.040f * snoise1(px * 7.0f + 3.0f) + 0.014f * snoise1(px * 19.0f + 7.0f) +
-                                    0.006f * snoise1(px * 47.0f);
-            float snow = smoothstep(0.075f, 0.115f, far_ridge - Horizon) * smoothstep(far_ridge - 0.035f, far_ridge - 0.004f, ym);
-            snow *= 0.6f + 0.4f * snoise1(px * 90.0f);
-            land_.paint(i, 1.0f - smoothstep(far_ridge - aa, far_ridge + aa, ym),
-                        mix(V3{0.012f, 0.030f, 0.046f}, V3{0.05f, 0.075f, 0.10f}, snow) * dim, mixf(0.018f, 0.07f, snow) * dim);
-
-            const float near_ridge =
-                Horizon + 0.018f + 0.022f * snoise1(px * 9.0f + 11.0f) + 0.010f * snoise1(px * 26.0f + 2.0f) + 0.004f * snoise1(px * 61.0f);
-            land_.paint(i, 1.0f - smoothstep(near_ridge - aa, near_ridge + aa, ym), V3{0.004f, 0.011f, 0.016f} * dim, 0.006f * dim);
-
-            for (int k = 0; k < 30; ++k) {
-                const float fk = static_cast<float>(k);
-                if (hash21(fk, 9.0f) < 0.22f)
-                    continue;
-                const float seed = hash21(fk, 5.0f);
-                const float tx = -0.54f + fk * 0.037f + 0.014f * (hash21(fk, 2.0f) - 0.5f);
-                if (std::abs(px - tx) > 0.04f)
-                    continue;
-                // A little taller than in the shader so the spruces break the ridge line on the panel.
-                const float height = (0.022f + 0.048f * seed * seed + 0.010f * hash21(fk, 4.0f)) * (seed > 0.55f ? 1.45f : 1.1f);
-                const float ty = ym - Horizon;
-                float width = (0.010f + 0.008f * seed) * (1.0f - clamp01(ty / height));
-                width *= 0.74f + 0.26f * std::sin(ty * 520.0f + fk);
-                const float d = std::max(std::abs(px - tx) - width, std::max(-ty, ty - height));
-                land_.paint(i, 1.0f - smoothstep(-aa, aa, d), V3{0.002f, 0.008f, 0.010f});
-            }
-
-            const float s = (px + 0.38f) / 0.25f;
-            const float shore = -0.50f + 0.08f * std::exp(-s * s);
-            land_.paint(i, 1.0f - smoothstep(shore - aa, shore + aa, py), V3{0.002f, 0.006f, 0.008f});
-        }
-    }
-
-    columns_.assign(static_cast<size_t>(w_), {});
-    light_.assign(static_cast<size_t>(w_), V3{});
-    px_.assign(static_cast<size_t>(w_ * h_), V3{});
-}
-
-void AuroraLakeScene::update_columns(float t, float storm, float storm_phase)
-{
-    const float boost = 1.0f + 0.75f * storm;
-    for (int x = 0; x < w_; ++x) {
-        const float px = col_x_[static_cast<size_t>(x)];
-        const float uvx = px + 0.5f;
-        const float wobble = sin_(px * 1.7f);
-        auto& c = columns_[static_cast<size_t>(x)];
-        for (int i = 0; i < Layers; ++i) {
-            const float fi = static_cast<float>(i);
-            const float phase = t * (0.105f + fi * 0.014f) + fi * 1.51f + storm_phase * (0.6f + 0.1f * fi);
-            c.center[static_cast<size_t>(i)] =
-                0.34f - fi * 0.125f + 0.070f * sin_(px * (2.2f + fi * 0.24f) + phase) + 0.026f * sin_(px * 5.8f - phase * 1.55f + fi);
-            float folds = 0.58f + 0.42f * sin_(px * (4.1f + fi * 0.31f) + phase * 1.3f + wobble);
-            folds *= folds;
-            const V3 tint = palette(fract(0.13f * fi + uvx * 0.24f + t * 0.014f)) * boost;
-            c.a[static_cast<size_t>(i)] = tint;
-            c.b[static_cast<size_t>(i)] = tint * (folds * (0.021f + 0.009f * fi));
-            c.f[static_cast<size_t>(i)] = Pink * (folds * storm * 0.38f);
-        }
-        light_[static_cast<size_t>(x)] = palette(fract(0.26f + uvx * 0.24f + t * 0.014f)) * (1.0f + 0.6f * storm);
-    }
-}
-
-V3 AuroraLakeScene::aurora_at(int col, int row) const
-{
-    constexpr float Scale = ProfileSize / (DMax - DMin);
-    const auto& c = columns_[static_cast<size_t>(col)];
-    const float y = sky_y_[static_cast<size_t>(row)];
-    V3 color;
-    float haze = 0.0f;
-    for (size_t i = 0; i < Layers; ++i) {
-        const int k = std::clamp(static_cast<int>((y - c.center[i] - DMin) * Scale), 0, ProfileSize - 1);
-        const Profile& p = profiles_[i][static_cast<size_t>(k)];
-        color += c.a[i] * p.a + c.b[i] * p.b + c.f[i] * p.f;
-        haze += p.h;
-    }
-    return color + HazeColor * haze;
-}
-
-void AuroraLakeScene::render_aurora(int step)
-{
-    if (step <= 1) {
-        for (int y = 0; y < sky_rows_; ++y)
-            for (int x = 0; x < w_; ++x) sky_[static_cast<size_t>(y * w_ + x)] = aurora_at(x, y);
-        return;
-    }
-    // Coarse lattice (always including the last row and column), then bilinear fill.
-    const auto lattice = [step](int n) {
-        std::vector<int> at;
-        for (int v = 0; v < n - 1; v += step) at.push_back(v);
-        at.push_back(n - 1);
-        return at;
+        return out;
     };
-    const auto cols = lattice(w_), rows = lattice(sky_rows_);
-    for (int y : rows) {
-        V3* line = &sky_[static_cast<size_t>(y * w_)];
-        for (int x : cols) line[x] = aurora_at(x, y);
-        for (size_t k = 0; k + 1 < cols.size(); ++k) {
-            const int x0 = cols[k], x1 = cols[k + 1];
-            for (int x = x0 + 1; x < x1; ++x) line[x] = mix(line[x0], line[x1], static_cast<float>(x - x0) / static_cast<float>(x1 - x0));
+
+    const auto look = environment_.look();
+    far_ = bake([&](Canvas& cv) {
+        Painter p(cv, look);
+        p.side = -1.0f;
+        p.depth = 0.24f;
+        mountain(p, far_ridge, {0.34f, 0.38f, 0.52f}, 0.34f, 31);
+        p.depth = 0.12f;
+        mountain(p, near_ridge, {0.20f, 0.26f, 0.32f}, 0.92f, 47);
+        // The wood along the far shore, small firs with a few birches.
+        for (int row = 0; row < 2; ++row)
+            for (int i = 0; i < 46; ++i) {
+                const uint32_t id = static_cast<uint32_t>(i + row * 100);
+                const float x = i * 2.9f - 2.0f + 2.0f * hash01(id * 3u);
+                if (row == 1 && x > CabinX - 5.0f && x < CabinX + 21.0f)
+                    continue;
+                const float base = 86.5f + 1.8f * row, tall = (row ? 7.0f : 9.5f) + 6.0f * hash01(id * 5u + 1u);
+                if (row == 1 && hash01(id * 7u + 2u) > 0.82f)
+                    p.tree(x, base + 1.0f, tall * 1.1f, id + 3u, {{0.36f, 0.50f, 0.20f}, {0.40f, 0.37f, 0.34f}, 0.34f, 1.0f, false});
+                else
+                    spruce(p, x, base + 1.0f, tall, id + 9u);
+            }
+        p.depth = 0.0f;
+        for (int x = 0; x < Size; ++x)  // the shore line
+            for (int y = 86 + static_cast<int>(2.0f * soft_noise(x * 0.16f, 2.0f, 5)); y < 88; ++y)
+                p.dot(x, y, scale(p.snowy({0.26f, 0.28f, 0.20f}, 0.9f), 0.42f + 0.5f * soft_noise(x * 0.3f, y * 1.0f, 6)));
+        cabin(p);
+    });
+    near_ = bake([&](Canvas& cv) {
+        Painter p(cv, look);
+        p.side = -1.0f;
+        jetty(p);
+        p.meadow(bank, {0.24f, 0.34f, 0.18f}, {0.18f, 0.28f, 0.14f}, 13, 0.05f);
+        for (int i = 0; i < 9; ++i) {  // stones at the water's edge
+            const float x = i < 6 ? 18.0f + 6.0f * i + 3.0f * hash01(70u + i) : 88.0f + 7.0f * (i - 6), y = bank(x) + 0.5f,
+                        r = 1.4f + 1.6f * hash01(80u + i);
+            cv.ellipse(x + 0.5f, y + 0.6f, r + 0.6f, r * 0.7f, 0, p.lit({0.12f, 0.13f, 0.16f}));
+            cv.ellipse(x, y, r, r * 0.65f, 0, p.lit(p.snowy({0.40f, 0.42f, 0.46f}, 0.8f)));
+        }
+        spruce(p, 31.0f, 123.0f, 30.0f, 61);
+        spruce(p, 7.0f, 121.0f, 74.0f, 62);
+        spruce(p, 21.0f, 126.0f, 50.0f, 63);
+        spruce(p, 122.0f, 127.0f, 46.0f, 64);
+        spruce(p, 109.0f, 128.0f, 24.0f, 65);
+    });
+}
+
+void AuroraLakeScene::update_columns(float t, float storm)
+{
+    struct Shape {
+        float left, right, wave, fold, height, drift, light;
+    };
+    static constexpr std::array<Shape, Curtains> shapes{{
+        {60.0f, 34.0f, 9.0f, 3.5f, 58.0f, 0.052f, 1.00f},  // the great curtain
+        {30.0f, 62.0f, 10.0f, 4.5f, 46.0f, -0.040f, 0.72f},
+        {76.0f, 70.0f, 5.0f, 2.0f, 30.0f, 0.066f, 0.55f},  // far away, low over the mountains
+    }};
+    for (int x = 0; x < Size; ++x) {
+        const float u = static_cast<float>(x) / Size;
+        auto& c = columns_[static_cast<size_t>(x)];
+        Rgb sum{};
+        for (size_t i = 0; i < Curtains; ++i) {
+            const auto& s = shapes[i];
+            const float fi = static_cast<float>(i), phase = t * s.drift * 2.6f + fi * 2.4f;
+            const float bend = sin_(u * (4.3f + fi * 1.2f) + phase), fold = sin_(u * (13.0f + 3.0f * fi) - phase * 1.7f + 1.5f * bend);
+            c.base[i] = s.left + (s.right - s.left) * u + s.wave * bend + s.fold * fold;
+            // Rays: fine streaks drifting along the curtain, gathered into bright folds.
+            const float along = static_cast<float>(x) + 6.0f * bend;
+            const float ray = 0.55f * ShaderPort::noise1(along * 0.42f + t * (0.55f + 0.1f * fi) + 90.0f * fi) +
+                              0.45f * ShaderPort::noise1(along * 0.17f - t * 0.33f + 40.0f * fi);
+            const float gather = 0.50f + 0.50f * sin_(u * (6.5f - fi) + phase * 1.35f + 2.0f * fold * 0.4f + fi);
+            const float light = s.light * (0.22f + 0.78f * gather) * (0.30f + 1.15f * ray * ray + 0.35f * ray) * (1.0f + 0.55f * storm);
+            c.light[i] = light;
+            c.fringe[i] = light * (0.10f + 0.75f * storm);
+            c.inv_height[i] = 1.0f / (s.height * (0.62f + 0.62f * ray) * (1.0f + 0.18f * storm));
+            sum.r += light * 0.20f;
+            sum.g += light;
+            sum.b += light * 0.72f;
+        }
+        glow_[static_cast<size_t>(x)] = sum;
+    }
+    // Light on the land comes from the whole sky, so it only varies gently.
+    Rgb run = glow_[0];
+    for (auto& g : glow_) g = run = mix(run, g, 0.08f);
+    for (size_t x = Size; x-- > 0;) glow_[x] = run = mix(run, glow_[x], 0.08f);
+}
+
+Rgb AuroraLakeScene::aurora_at(int x, int y) const
+{
+    constexpr float Scale = ProfileSize / (ProfileTo - ProfileFrom);
+    const auto& c = columns_[static_cast<size_t>(x)];
+    Rgb sum{};
+    for (size_t i = 0; i < Curtains; ++i) {
+        const float k = ((c.base[i] - static_cast<float>(y)) * c.inv_height[i] - ProfileFrom) * Scale;
+        if (k < 0.0f || k >= ProfileSize)
+            continue;
+        const auto& p = profile_[static_cast<size_t>(k)];
+        const auto& f = fringe_[static_cast<size_t>(k)];
+        sum.r += p.r * c.light[i] + f.r * c.fringe[i];
+        sum.g += p.g * c.light[i] + f.g * c.fringe[i];
+        sum.b += p.b * c.light[i] + f.b * c.fringe[i];
+    }
+    return sum;
+}
+
+void AuroraLakeScene::draw_sky(float t, int step)
+{
+    // Rays are narrow but tall: at lower quality rows are interpolated, columns not.
+    for (int y = 0; y < Shore; y += step)
+        for (int x = 0; x < Size; ++x) {
+            const Rgb a = aurora_at(x, y);
+            float* p = cv_.at(x, y);
+            p[0] = a.r;
+            p[1] = a.g;
+            p[2] = a.b;
+        }
+    if (step > 1)
+        for (int y = 0; y < Shore; ++y) {
+            const int y0 = y - y % step, y1 = std::min(y0 + step, (Shore - 1) / step * step);
+            if (y == y0)
+                continue;
+            const float f = static_cast<float>(y - y0) / static_cast<float>(step);
+            const float *a = cv_.at(0, y0), *b = cv_.at(0, y1);
+            float* p = cv_.at(0, y);
+            for (int i = 0; i < Size * 3; ++i) p[i] = a[i] + (b[i] - a[i]) * f;
+        }
+    for (const auto& s : stars_) {
+        const float tw = 0.62f + 0.38f * sin_(t * s.speed + s.phase);
+        float* p = &cv_.px[static_cast<size_t>(s.index * 3)];
+        const float dim = tw * std::max(0.0f, 1.0f - 1.1f * p[1]);
+        p[0] += s.color.r * dim;
+        p[1] += s.color.g * dim;
+        p[2] += s.color.b * dim;
+    }
+    for (size_t i = 0; i < base_sky_.size(); ++i) {
+        cv_.px[i * 3] += base_sky_[i].r;
+        cv_.px[i * 3 + 1] += base_sky_[i].g;
+        cv_.px[i * 3 + 2] += base_sky_[i].b;
+    }
+}
+
+void AuroraLakeScene::draw_meteor(float t)
+{
+    // A shooting star about every 40 s, never twice on the same path.
+    const float cycle = std::floor((t + 31.0f) / 41.0f), age = t + 31.0f - cycle * 41.0f;
+    if (age > 0.9f)
+        return;
+    const uint32_t id = static_cast<uint32_t>(cycle);
+    const float x0 = 20.0f + 80.0f * hash01(id * 3u + 5u), y0 = 6.0f + 18.0f * hash01(id * 5u + 7u),
+                dir = hash01(id * 7u) > 0.5f ? 1.0f : -1.0f;
+    for (int i = 0; i < 16; ++i) {
+        const float s = age * 48.0f - static_cast<float>(i);
+        if (s > 0.0f)
+            cv_.add(static_cast<int>(x0 + dir * s), static_cast<int>(y0 + s * 0.42f), {0.9f, 0.97f, 1.0f},
+                    (1.0f - i / 16.0f) * std::min(1.0f, (0.9f - age) * 3.0f));
+    }
+}
+
+void AuroraLakeScene::draw_layer(const std::vector<LandPixel>& layer)
+{
+    for (const auto& l : layer) {
+        const Rgb& g = glow_[static_cast<size_t>(l.index % Size)];
+        float* p = &cv_.px[static_cast<size_t>(l.index * 3)];
+        p[0] = p[0] * l.keep + l.color.r + g.r * l.shine;
+        p[1] = p[1] * l.keep + l.color.g + g.g * l.shine;
+        p[2] = p[2] * l.keep + l.color.b + g.b * l.shine;
+    }
+}
+
+void AuroraLakeScene::draw_smoke(float t)
+{
+    for (int i = 0; i < 9; ++i) {
+        const float age = std::fmod(t * 0.9f + i * 1.3f, 11.7f), u = age / 11.7f;
+        const float x = CabinX + 12.0f + 7.0f * u * u + 1.6f * sin_(t * 0.5f + age * 0.8f), y = CabinBase - 19.0f - 21.0f * u;
+        cv_.puff(x, y, 1.4f + 3.6f * u, {0.46f, 0.58f, 0.66f}, 0.42f * (1.0f - u) * std::min(1.0f, age));
+    }
+}
+
+void AuroraLakeScene::draw_lake(float t)
+{
+    // The water repeats what stands above the shore, darker, bluer and torn
+    // sideways by ripples that grow towards the viewer.
+    for (int y = Shore; y < Size; ++y) {
+        const float d = static_cast<float>(y - Shore), nearness = d / (Size - Shore);
+        const float swell = sin_(d * 1.15f - t * 0.9f) + 0.6f * sin_(d * 2.3f + t * 0.6f);
+        const float from = static_cast<float>(Shore - 1) - d * 1.75f - swell * (0.4f + 1.5f * nearness);
+        const int row = std::clamp(static_cast<int>(from), 0, Shore - 1);
+        const float shift = (sin_(d * 0.9f + t * 0.8f) + 0.7f * sin_(d * 1.9f - t * 0.5f)) * (0.3f + 1.7f * nearness);
+        const float keep = 0.80f - 0.22f * nearness + 0.09f * swell * nearness;
+        const float* line = cv_.at(0, row);
+        float* p = cv_.at(0, y);
+        for (int x = 0; x < Size; ++x, p += 3) {
+            const float sx = std::clamp(static_cast<float>(x) + shift, 0.0f, Size - 1.001f);
+            const int x0 = static_cast<int>(sx);
+            const float f = sx - static_cast<float>(x0);
+            const float *a = line + x0 * 3, *b = a + 3;
+            p[0] = (a[0] + (b[0] - a[0]) * f) * keep * 0.92f + 0.006f;
+            p[1] = (a[1] + (b[1] - a[1]) * f) * keep + 0.018f;
+            p[2] = (a[2] + (b[2] - a[2]) * f) * keep * 1.04f + 0.045f;
         }
     }
-    for (size_t k = 0; k + 1 < rows.size(); ++k) {
-        const int y0 = rows[k], y1 = rows[k + 1];
-        const V3* a = &sky_[static_cast<size_t>(y0 * w_)];
-        const V3* b = &sky_[static_cast<size_t>(y1 * w_)];
-        for (int y = y0 + 1; y < y1; ++y) {
-            const float u = static_cast<float>(y - y0) / static_cast<float>(y1 - y0);
-            V3* line = &sky_[static_cast<size_t>(y * w_)];
-            for (int x = 0; x < w_; ++x) line[x] = mix(a[x], b[x], u);
-        }
+    // Short glints where a ripple tilts towards the sky.
+    for (uint32_t i = 0; i < 34; ++i) {
+        const float beat = sin_(t * (0.5f + 0.6f * hash01(i * 3u)) + kTau * hash01(i * 5u));
+        if (beat < 0.35f)
+            continue;
+        const int y = Shore + 4 + static_cast<int>(34.0f * hash01(i * 7u)),
+                  x = static_cast<int>(Size * hash01(i * 11u) + 2.0f * sin_(t * 0.3f + i));
+        const Rgb& g = glow_[static_cast<size_t>(std::clamp(x, 0, Size - 1))];
+        const int half = 1 + (y - Shore) / 14;
+        for (int k = -half; k <= half; ++k) cv_.add(x + k, y, g, 0.20f * (beat - 0.35f) * (k == 0 ? 1.5f : 1.0f));
     }
 }
 
 bool AuroraLakeScene::render(rgb_matrix::FrameCanvas* canvas)
 {
-    if (w_ <= 0 || sky_rows_ < 2)
+    if (cv_.w == 0)
         return false;
-    time_ += std::clamp(frame_context().delta_seconds, 0.0, 0.1);
+    const float dt = static_cast<float>(std::clamp(frame_context().delta_seconds, 0.0, 0.1));
+    time_ += dt;
     const float t = static_cast<float>(time_);
-    const float storm = substorm(time_);
-    update_columns(t, storm, substorm_phase(time_));
-    render_aurora(AudioKit::field_step(render_quality_scale()));
 
-    // Finish the sky: vignette, static base, twinkling stars.
-    for (size_t i = 0; i < sky_.size(); ++i) sky_[i] = sky_[i] * vignette_[i] + sky_base_[i];
-    for (const auto& s : stars_) {
-        float tw = 0.35f + 0.65f * sin_(t * s.speed + s.phase);
-        tw *= tw;
-        sky_[static_cast<size_t>(s.index)] += s.color * tw;
+    // A change of season cross-fades; repainting twice a second is enough.
+    environment_.update(dt);
+    repaint_in_ -= dt;
+    if (repaint_in_ <= 0.0f && look_changed(environment_.look(), painted_look_)) {
+        paint_land();
+        repaint_in_ = 0.5f;
     }
 
-    for (size_t i = 0; i < sky_.size(); ++i) px_[i] = land_.apply(i, sky_[i], light_[i % static_cast<size_t>(w_)]);
+    update_columns(t, substorm(time_));
+    draw_sky(t, AudioKit::field_step(render_quality_scale()));
+    draw_meteor(t);
+    draw_layer(far_);
+    draw_smoke(t);
+    const float fire = 0.24f + 0.03f * sin_(t * 2.3f) + 0.02f * sin_(t * 5.1f);
+    cv_.glow(CabinX + 4.0f, CabinBase - 3.0f, 13.0f, {1.0f, 0.55f, 0.20f}, fire);
+    cv_.glow(CabinX + 13.0f, CabinBase - 3.0f, 13.0f, {1.0f, 0.50f, 0.18f}, fire);
+    draw_lake(t);
+    draw_layer(near_);
 
-    // Lake: the sky mirrored at the horizon with a slight sideways wobble and ripples.
-    const float c1 = sin_.cos(0.5f * t), s1 = sin_(0.5f * t), c2 = sin_.cos(0.3f * t), s2 = sin_(0.3f * t);
-    const V3 lake_add{0.003f, 0.011f, 0.021f};
-    size_t r = 0;
-    for (size_t row = 0; row < water_.size(); ++row) {
-        const WaterRow& wr = water_[row];
-        const float shift = static_cast<float>(h_) * (0.006f * sin_(wr.py * 170.0f + t * 0.7f) + 0.003f * sin_(wr.py * 390.0f - t * 0.4f));
-        const int ix = static_cast<int>(std::floor(shift));
-        const float fx = shift - static_cast<float>(ix);
-        const V3* a = &sky_[static_cast<size_t>(wr.y0 * w_)];
-        const V3* b = a + w_;
-        const int y = sky_rows_ + static_cast<int>(row);
-        for (int x = 0; x < w_; ++x, ++r) {
-            const int x0 = std::clamp(x + ix, 0, w_ - 1), x1 = std::clamp(x + ix + 1, 0, w_ - 1);
-            const V3 top = mix(a[x0], a[x1], fx), bottom = mix(b[x0], b[x1], fx);
-            const auto& q = ripple_[r];
-            const float ripple = 0.48f * 0.88f + q[0] * c1 + q[1] * s1 + q[2] * c2 - q[3] * s2;
-            const size_t i = static_cast<size_t>(y * w_ + x);
-            px_[i] = land_.apply(i, mix(top, bottom, wr.fy) * ripple + lake_add, light_[static_cast<size_t>(x)]);
-        }
-    }
-
-    out_.blit(px_, w_, h_, canvas);
+    RgbBlit::present(canvas, matrix_width, matrix_height, rgb_, [this](int x, int y, uint8_t* out) {
+        const float* p = cv_.at(x * Size / matrix_width, y * Size / matrix_height);
+        out[0] = RgbBlit::from_unit(p[0]);
+        out[1] = RgbBlit::from_unit(p[1]);
+        out[2] = RgbBlit::from_unit(p[2]);
+    });
     return true;
 }
 
@@ -338,6 +478,7 @@ Scenes::SceneDescriptor AuroraLakeScene::get_descriptor() const
     d.motion = 0.25f;
     d.music_affinity = 0.10f;
     d.performance_cost = 0.30f;
+    environment_.add_variants(d);
     return d;
 }
 

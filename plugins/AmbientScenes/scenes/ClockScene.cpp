@@ -2,6 +2,7 @@
 
 #include <shared/matrix/audio_kit.h>
 #include <shared/matrix/audio_state.h>
+#include <shared/matrix/painter/Painter.h>
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
@@ -39,7 +40,7 @@ constexpr double CycleSettle = 0.2;
 
 }  // namespace
 
-ClockScene::ClockScene() : Scene()
+ClockScene::ClockScene() : Scene(), environment_({Environment::TimeOfDay::Dusk, Environment::Weather::Clear, Environment::Season::Autumn})
 {
     set_target_fps(30);
 }
@@ -47,6 +48,8 @@ ClockScene::ClockScene() : Scene()
 void ClockScene::initialize(int width, int height)
 {
     Scene::initialize(width, height);
+    environment_.snap();
+    precipitation_.reset();
     rebake();
 }
 
@@ -59,11 +62,51 @@ void ClockScene::rebake()
     if (art_.last_bake_ms() > 0.0)
         spdlog::debug("clock: baked {}x{} with {} tubes in {:.1f} ms", matrix_width, matrix_height, art_.tubes(), art_.last_bake_ms());
     tubes_.assign(static_cast<std::size_t>(art_.tubes()), Tube{});
+    painted_look_.fill(1e9f);
+    repaint_in_ = 0.0f;
     shown_colon_ = -1.0f;
     force_full_ = true;
     cycle_from_dark_ = true;
     // A tube clock that is switched on warms up through all its cathodes.
     cycle_start_ = cathode_cycle_->get() ? scene_time_ : -1e9;
+}
+
+Nixie::Rect ClockScene::update_room(float dt)
+{
+    constexpr int S = ClockRoom::Size;
+    const auto& look = environment_.update(dt);
+    Nixie::Rect dirty;
+    // Dusk creeps in and a change of weather cross-fades: repaint at most twice a second.
+    repaint_in_ -= dt;
+    if (repaint_in_ <= 0.0f && Painting::look_changed(look, painted_look_)) {
+        ClockRoom::paint(room_, glass_, look);
+        art_.set_room(room_.px, S, art_.full());
+        dirty = art_.full();
+        repaint_in_ = 0.5f;
+    }
+
+    const bool falls = look.rain > 0.02f || look.snow > 0.02f;
+    weather_in_ -= dt;
+    if ((falls || falling_) && weather_in_ <= 0.0f) {
+        const float step = 0.1f;
+        weather_in_ = step;
+        falling_ = falls;
+        weather_ = room_;
+        if (falls) {
+            precipitation_.set_max(static_cast<int>(200 * render_quality_scale()));
+            precipitation_.update(step, look, S, S);
+            // Seen small through a window, so the drops are drawn twice as strong.
+            for (int i = 0; i < 2; ++i) precipitation_.draw({weather_.px.data(), S, S, 1.0f}, look);
+            for (std::size_t i = 0; i < glass_.size(); ++i)
+                if (!glass_[i])
+                    std::copy_n(&room_.px[i * 3], 3, &weather_.px[i * 3]);
+        }
+        const Nixie::Rect window{ClockRoom::GlassX0 * matrix_width / S, 0, (ClockRoom::GlassX1 + 1) * matrix_width / S,
+                                 (ClockRoom::GlassY1 + 1) * matrix_height / S};
+        art_.set_room(weather_.px, S, window);
+        dirty.unite(window);
+    }
+    return dirty;
 }
 
 std::int64_t ClockScene::wall_ms()
@@ -229,7 +272,7 @@ bool ClockScene::render(rgb_matrix::FrameCanvas* canvas)
     const float quality = render_quality_scale();
     const float heat_step = quality >= 0.9f ? 0.004f : (quality >= 0.7f ? 0.010f : 0.020f);
 
-    Nixie::Rect dirty;
+    Nixie::Rect dirty = update_room(dt);
     if (force_full_) {
         dirty = art_.full();
         force_full_ = false;
@@ -304,6 +347,7 @@ void ClockScene::register_properties()
     add_property(digit_change_);
     add_property(cathode_cycle_);
     add_property(music_glow_);
+    for (const auto& p : environment_.properties()) add_property(p);
 }
 
 Scenes::SceneDescriptor ClockScene::get_descriptor() const
@@ -330,6 +374,7 @@ Scenes::SceneDescriptor ClockScene::get_descriptor() const
          {},
          false},
     };
+    environment_.add_variants(d);
     return d;
 }
 

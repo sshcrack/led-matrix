@@ -1,5 +1,5 @@
 #include <vector>
-#include <chrono>
+
 #include "piece.hpp"
 
 using namespace std;
@@ -16,8 +16,7 @@ class Grid {
         int score;
         bool isAnimating;
         vector<int> animatingLines;
-        std::chrono::steady_clock::time_point last_anim_time;
-        int animationStep;
+        float clear_time;
 
         Grid(); 
         void clearLine(); 
@@ -26,7 +25,10 @@ class Grid {
         void gravity(int val);
         void fixPiece();
         void update();
-        void updateAnimation();
+        /// Runs the line clear; `progress` tells the renderer how far it is.
+        void updateAnimation(float dt);
+        float clearProgress() const { return clear_time / clear_duration; }
+        static constexpr float clear_duration = 0.45f;
 };
 
 #endif

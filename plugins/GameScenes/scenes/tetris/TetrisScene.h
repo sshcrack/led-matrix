@@ -1,13 +1,15 @@
 #pragma once
 
-#include "shared/matrix/Scene.h"
-#include "shared/matrix/plugin/main.h"
-#include "utils/neuralNetwork.hpp"
-#include "utils/grid.hpp"
-#include "utils/brain.hpp"
-#include "utils/piece.hpp"
 #include <vector>
-#include <chrono>
+
+#include "shared/matrix/Scene.h"
+#include "shared/matrix/painter/Draw.h"
+#include "shared/matrix/painter/Lettering.h"
+#include "shared/matrix/plugin/main.h"
+#include "utils/brain.hpp"
+#include "utils/grid.hpp"
+#include "utils/neuralNetwork.hpp"
+#include "utils/piece.hpp"
 
 namespace Scenes {
     class TetrisScene : public Scene {
@@ -15,7 +17,6 @@ namespace Scenes {
         Grid grid;
         Brain brain;
         NeuralNetwork bestParams;
-        bool gameOver = false;
         bool fixed = false;
         bool rotated = false;
         std::string bestMove;
@@ -28,37 +29,23 @@ namespace Scenes {
         void update_high_score();
         void persist_high_score();
 
-        struct RGB {
-            uint8_t r, g, b;
-        };
-
-        // Replace Color array with RGB values
-        const RGB colorList[8] = {
-                {255, 255, 0},   // YELLOW
-                {255, 165, 0},   // ORANGE
-                {148, 0,   211},   // VIOLET
-                {255, 0,   0},     // RED
-                {0,   255, 0},     // GREEN
-                {255, 192, 203}, // PINK
-                {0,   0,   139},      // DARKBLUE
-                {255, 255, 255}      // DARKBLUE
-        };
-
-        int offsets[7][2] = {{35,  -30},
-                             {5,   15},
-                             {20,  0},
-                             {-10, 0},
-                             {15,  -15},
-                             {20,  0},
-                             {20,  5}};
-        int pixel_width = 32;
-        int pixel_height = 64;
-        int block_size = 3; // Size of each Tetris block
-        int offset_x = 0;   // Horizontal centering offset
-        int offset_y = 0;   // Vertical centering offset
+        // ---- picture, painted in 128x128 ----
+        static constexpr int kSize = 128, kCell = 6, kBoardX = 34, kBoardY = 4;
+        void start_game();
+        void plan_move();
+        void step_game(float dt);
+        void draw_block(float x, float y, int kind, float light = 1.0f, float alpha = 1.0f);
+        void draw_piece(const std::string& shape, float x, float y, int kind, float light = 1.0f, float alpha = 1.0f);
+        void draw_board();
+        void draw_panels();
+        Painting::Canvas cv_, backdrop_;
+        std::vector<uint8_t> rgb_;
+        Painting::Numerals numerals_;
+        float over_ = 0.0f;   // seconds since the stack reached the top
+        float cheer_ = 0.0f;  // 1..0 after cleared lines
+        int lines_ = 0;
 
         PropertyPointer<int> fall_speed_ms = MAKE_PROPERTY("fall_speed_ms", int, 100);
-        std::chrono::steady_clock::time_point last_update_time;
         float fall_accumulator_ms = 0.0f;
         float move_accumulator = 0.0f;
         static constexpr float move_interval = 1.0f / 30.0f;
@@ -71,6 +58,10 @@ namespace Scenes {
         void initialize(int width, int height) override;
 
         void after_render_stop() override;
+
+        // Everything runs on the frame clock.
+        [[nodiscard]] bool supports_virtual_time() const override { return true; }
+        void set_random_seed(uint32_t seed) override { piece_random().seed(seed); }
 
         [[nodiscard]] nlohmann::json snapshot_runtime_state() const override;
         void restore_runtime_state(const nlohmann::json &state) override;

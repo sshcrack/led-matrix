@@ -1,41 +1,33 @@
 #include "WeatherPreviewFixture.h"
 
-#include <Magick++.h>
-#include <spdlog/spdlog.h>
-
-#include <atomic>
 #include <cstdlib>
-#include <functional>
 #include <mutex>
 #include <nlohmann/json.hpp>
-#include <random>
 #include <string>
 #include <string_view>
-#include <system_error>
-
-namespace fs = std::filesystem;
 
 namespace {
 std::mutex fixture_mutex;
-std::optional<fs::path> fixture_icon_dir;
+std::optional<std::string> fixture_response;
 
-nlohmann::json make_response()
+nlohmann::json make_response(const nlohmann::json& options)
 {
+    const auto forecast = options.value("forecast", nlohmann::json::array({3, 0, 71}));
     return {
-        {"current_units", {{"temperature_2m", "°C"}, {"wind_speed_10m", "km/h"}}},
+        {"utc_offset_seconds", 3600},
         {"current",
-         {{"time", "2026-11-14T12:00"},
-          {"temperature_2m", 11.4},
-          {"relative_humidity_2m", 72},
-          {"is_day", 1},
-          {"precipitation", 0.3},
-          {"weather_code", 61},
-          {"cloud_cover", 78},
-          {"wind_speed_10m", 14.0}}},
-        {"daily_units", {{"temperature_2m_max", "°C"}}},
+         {{"time", options.value("time", "2026-11-14T12:00")},
+          {"temperature_2m", options.value("temperature", 11.4)},
+          {"relative_humidity_2m", options.value("humidity", 72)},
+          {"is_day", options.value("is_day", 1)},
+          {"weather_code", options.value("code", 61)},
+          {"cloud_cover", options.value("clouds", 78)},
+          {"wind_speed_10m", options.value("wind", 14.0)},
+          {"wind_direction_10m", 250},
+          {"snow_depth", 0.0}}},
         {"daily",
          {{"time", {"2026-11-14", "2026-11-15", "2026-11-16", "2026-11-17"}},
-          {"weather_code", {61, 3, 0, 71}},
+          {"weather_code", {61, forecast.at(0), forecast.at(1), forecast.at(2)}},
           {"temperature_2m_max", {12.0, 10.0, 13.0, 2.0}},
           {"temperature_2m_min", {6.0, 5.0, 4.0, -2.0}},
           {"precipitation_probability_max", {80, 40, 5, 65}},
@@ -48,39 +40,22 @@ class Provider final : public Previews::DataProvider {
 public:
     [[nodiscard]] std::string_view id() const override { return WeatherPreviewFixture::InputId; }
 
-    void begin(const Previews::RunContext&) override
+    void begin(const Previews::RunContext& context) override
     {
-        if (!WeatherPreviewFixture::enabled())
+        const auto options = context.options_for(id());
+        if (!WeatherPreviewFixture::enabled() && options.empty())
             return;
-        std::error_code ec;
-        // Unique per provider session: concurrent preview runs must not delete
-        // each other's icons.
-        static std::atomic<unsigned> session{0};
-        const auto dir = fs::temp_directory_path(ec) / ("led-matrix-weather-preview-" + std::to_string(std::random_device{}()) + "-" +
-                                                        std::to_string(session.fetch_add(1)));
-        fs::remove_all(dir, ec);
-        fs::create_directories(dir, ec);
-        if (ec)
-            throw std::runtime_error("Could not create the weather preview icon directory: " + ec.message());
+        auto response = make_response(options).dump();
         std::lock_guard lock(fixture_mutex);
-        fixture_icon_dir = dir;
+        fixture_response = std::move(response);
     }
 
     void update(const Scenes::SceneFrameContext&) override {}
 
     void end() noexcept override
     {
-        try {
-            std::lock_guard lock(fixture_mutex);
-            if (fixture_icon_dir) {
-                std::error_code ec;
-                fs::remove_all(*fixture_icon_dir, ec);
-            }
-            fixture_icon_dir.reset();
-        }
-        catch (...) {
-            // Cleanup must never mask a scene-rendering result.
-        }
+        std::lock_guard lock(fixture_mutex);
+        fixture_response.reset();
     }
 };
 }  // namespace
@@ -95,34 +70,7 @@ bool enabled()
 std::optional<std::string> api_response()
 {
     std::lock_guard lock(fixture_mutex);
-    if (!fixture_icon_dir)
-        return std::nullopt;
-    return make_response().dump();
-}
-
-std::optional<fs::path> icon_dir()
-{
-    std::lock_guard lock(fixture_mutex);
-    return fixture_icon_dir;
-}
-
-bool write_icon(const fs::path& path, const std::string& url)
-{
-    try {
-        constexpr size_t size = 64;
-        const auto h = std::hash<std::string>{}(url);
-        const double hue = static_cast<double>(h % 360) / 360.0;
-        Magick::Image image(Magick::Geometry(size, size), Magick::Color(0, 0, 0, MaxRGB));
-        image.matte(true);
-        image.fillColor(Magick::ColorHSL(hue, 0.55, 0.62));
-        image.draw(Magick::DrawableCircle(size / 2.0, size / 2.0, size / 2.0, size * 0.12));
-        image.write(path.string());
-        return true;
-    }
-    catch (const std::exception& e) {
-        spdlog::warn("Could not write the weather preview icon: {}", e.what());
-        return false;
-    }
+    return fixture_response;
 }
 
 std::unique_ptr<Previews::DataProvider> make_provider()

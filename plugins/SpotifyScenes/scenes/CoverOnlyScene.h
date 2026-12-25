@@ -5,11 +5,13 @@
 #include "SpotifyArtworkScene.h"
 
 namespace Scenes {
-    /// "spotify": the current album cover, staged in a living backdrop that is
-    /// derived from the artwork itself. The backdrop is a slowly flowing, blurred
-    /// copy of the cover; a spectrum aura, beat sparkles and the progress bar all
-    /// take their colours from the cover palette. With live music analysis the
-    /// cover reacts to real beats, otherwise to a beat simulated from the BPM.
+/// "spotify": the current album cover, staged in a living backdrop that is
+/// derived from the artwork itself. The backdrop is a slowly flowing, blurred
+/// copy of the cover; a spectrum aura, beat sparkles and the progress bar all
+/// take their colours from the cover palette. With live music analysis the
+/// cover reacts to real beats, otherwise to a beat simulated from the BPM.
+/// With `listening_room` the sleeve instead stands on a polished sideboard in
+/// front of a slatted wood wall that its colours and the music light up.
 class CoverOnlyScene final : public SpotifyArtworkScene {
     PropertyPointer<float> cover_border_glow_intensity = MAKE_PROPERTY_MINMAX("cover_border_glow_intensity", float, 0.35f, 0.0f, 1.0f);
     PropertyPointer<int> cover_size_percent = MAKE_PROPERTY_MINMAX("cover_size_percent", int, 66, 45, 94);
@@ -21,6 +23,7 @@ class CoverOnlyScene final : public SpotifyArtworkScene {
     PropertyPointer<bool> show_progress = MAKE_PROPERTY("show_progress", bool, true);
     PropertyPointer<bool> spectrum_aura = MAKE_PROPERTY("spectrum_aura", bool, true);
     PropertyPointer<bool> beat_sparkles = MAKE_PROPERTY("beat_sparkles", bool, true);
+    PropertyPointer<bool> listening_room = MAKE_PROPERTY("listening_room", bool, false);
 
     std::vector<float> aura_;       // smoothed per-segment aura length
     std::vector<float> aura_peak_;  // per-segment auto-gain
@@ -30,11 +33,17 @@ class CoverOnlyScene final : public SpotifyArtworkScene {
     };
     std::vector<Sparkle> sparkles_;
     std::vector<Rgb> grid_;  // backdrop samples (coarse on the Pi)
+    std::vector<Rgb> room_;  // unlit wall and sideboard, 0..1
+    int room_w_ = 0, room_h_ = 0, horizon_ = 0, lip_ = 0;
+
+    void build_room(int W, int H, int horizon, int lip);
+    void draw_room(rgb_matrix::FrameCanvas* canvas, float dt);
 
 protected:
     [[nodiscard]] ArtworkOptions artwork_options() const override;
     void draw(rgb_matrix::FrameCanvas* canvas, float dt) override;
     void on_track_changed() override;
+    float transition_seconds() const override { return listening_room->get() ? 1.5f : SpotifyArtworkScene::transition_seconds(); }
 
 public:
     void initialize(int width, int height) override;
@@ -43,6 +52,8 @@ public:
     [[nodiscard]] SceneDescriptor get_descriptor() const override;
     void register_properties() override;
     tmillis_t get_default_duration() override { return 25000; }
+    // 2: added the listening room look.
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
 };
 
     class CoverOnlySceneWrapper : public Plugins::SceneWrapper {

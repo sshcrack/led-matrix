@@ -35,7 +35,6 @@ std::vector<std::unique_ptr<SceneWrapper>> AudioVisualizer::create_scenes()
     created.push_back(std::make_unique<MusicDirectorSceneWrapper>());
     created.push_back(std::make_unique<AudioRidgelineSceneWrapper>());
     created.push_back(std::make_unique<AudioPondSceneWrapper>());
-    created.push_back(std::make_unique<AudioReefSceneWrapper>());
     created.push_back(std::make_unique<AudioSkylineSceneWrapper>());
     created.push_back(std::make_unique<AudioPlanetSceneWrapper>());
     created.push_back(std::make_unique<AudioCampfireSceneWrapper>());
