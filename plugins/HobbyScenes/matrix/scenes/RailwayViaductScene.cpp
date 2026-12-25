@@ -287,7 +287,7 @@ Scenes::SceneDescriptor RailwayViaductScene::get_descriptor() const
 {
     auto d = Scene::get_descriptor();
     d.automatic_eligible = true;
-    d.family = "scenery";
+    d.family = "railway";
     d.tags = {"scenery", "landscape", "calm", "fits:dusk", "fits:night", "fits:fog", "fits:snow"};
     d.intensity = 0.16f;
     d.motion = 0.16f;

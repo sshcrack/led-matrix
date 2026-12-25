@@ -732,7 +732,7 @@ Scenes::SceneDescriptor MurmurationScene::get_descriptor() const
 {
     auto d = Scene::get_descriptor();
     d.automatic_eligible = true;
-    d.family = "scenery";
+    d.family = "birds";
     d.tags = {"scenery",   "landscape",   "wildlife",    "birds",      "water",       "calm",
               "fits:dusk", "fits:autumn", "fits:winter", "fits:clear", "fits:cloudy", "fits:fog"};
     d.intensity = 0.22f;

@@ -7,14 +7,20 @@
 // can be judged against real songs.
 //
 //   director_music_sim <song.audr> [--desktop] [--seed N] [--genre "Electro,Dance"]
+//   director_music_sim --ambient <minutes> [--desktop] [--seed N]      (no music)
+//
+// `--moment night,cloudy,winter,christmas` fixes the time, weather, season and occasion outside.
+// `--loop N` plays the song N times. Every run ends with how often scenes repeated.
 #include <spdlog/spdlog.h>
 
+#include <array>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <map>
 #include <random>
+#include <sstream>
 #include <utility>
 
 #include "matrix_control/Programme.h"
@@ -68,12 +74,16 @@ public:
 int main(int argc, char** argv)
 {
     if (argc < 2) {
-        std::cerr << "usage: director_music_sim song.audr [--desktop] [--seed N] [--genre \"a,b\"] [--title T --artist A]\n";
+        std::cerr << "usage: director_music_sim song.audr|--ambient minutes [--desktop] [--seed N] [--loop N] [--moment t,w,s,o] [--genre "
+                     "\"a,b\"] [--title T --artist A]\n";
         return 2;
     }
     spdlog::set_level(spdlog::level::warn);
     bool desktop = false, spotify = false;
     uint64_t seed = 7;
+    int loops = 1;
+    const bool ambient = std::string(argv[1]) == "--ambient";
+    std::array<std::string, 4> moment;
     std::string genre, title = "Simulated", artist = "Simulated";
     for (int i = 2; i < argc; ++i) {
         const std::string a = argv[i];
@@ -83,6 +93,12 @@ int main(int argc, char** argv)
             spotify = true;
         else if (a == "--seed" && i + 1 < argc)
             seed = std::stoull(argv[++i]);
+        else if (a == "--loop" && i + 1 < argc)
+            loops = std::max(1, std::atoi(argv[++i]));
+        else if (a == "--moment" && i + 1 < argc) {
+            std::stringstream parts(argv[++i]);
+            for (auto& part : moment) std::getline(parts, part, ',');
+        }
         else if (a == "--genre" && i + 1 < argc)
             genre = argv[++i];
         else if (a == "--title" && i + 1 < argc)
@@ -92,7 +108,16 @@ int main(int argc, char** argv)
     }
 
     int fps = 30;
-    const auto frames = load_audr(argv[1], fps);
+    std::vector<AudioProtocol::Frame> frames;
+    if (ambient) {
+        fps = 5;
+        frames.resize(static_cast<size_t>((argc > 2 ? std::max(1, std::atoi(argv[2])) : 60) * 60 * fps));
+    }
+    else {
+        const auto song = load_audr(argv[1], fps);
+        for (int i = 0; i < loops; ++i) frames.insert(frames.end(), song.begin(), song.end());
+        for (size_t i = 0; i < frames.size(); ++i) frames[i].sequence = static_cast<uint32_t>(i + 1);
+    }
     if (frames.empty()) {
         std::cerr << "could not read " << argv[1] << '\n';
         return 1;
@@ -116,10 +141,17 @@ int main(int argc, char** argv)
     auto publish = [&](size_t index) {
         // Feed every analysis frame on the audio timeline (as the UDP stream would).
         index = std::min(index, frames.size() - 1);
-        for (; fed <= index; ++fed)
+        for (; !ambient && fed <= index; ++fed)
             AudioState::update(frames[fed], t0 + std::chrono::microseconds(static_cast<int64_t>(fed * 1e6 / fps)));
         if (desktop)
             RuntimeInputs::set_available(RuntimeInputIds::Desktop, true, {{"connected", true}});
+        if (!moment[0].empty())
+            RuntimeInputs::publish(RuntimeInputIds::Environment,
+                                   {{"time_override", moment[0]},
+                                    {"weather_override", moment[1].empty() ? "auto" : moment[1]},
+                                    {"season_override", moment[2].empty() ? "auto" : moment[2]},
+                                    {"occasions", moment[3].empty() ? "none" : moment[3]}},
+                                   std::chrono::hours(1));
         if (!genre.empty())
             RuntimeInputs::publish(RuntimeInputIds::MusicGenre,
                                    {{"track_id", std::string("sim")}, {"genres", genre}, {"source", std::string("sim")}},
@@ -135,6 +167,7 @@ int main(int argc, char** argv)
     size_t frame = 0;
     publish(0);
     std::map<std::string, double> screen_time;
+    std::vector<std::string> order;
     int presentations = 0;
     programme->begin_run();
     std::shared_ptr<Scenes::Scene> successor;
@@ -172,6 +205,7 @@ int main(int argc, char** argv)
         const double end = std::min(static_cast<double>(frame), static_cast<double>(frames.size())) / fps;
         const auto key = AutomaticDirector::look_key(*scene);
         screen_time[key] += end - start;
+        order.push_back(scene->get_name());
         ++presentations;
         const auto style = MusicStyle::describe(RuntimeInputs::snapshot());
         std::printf("%6.1fs %-34s planned %4.1fs shown %5.1fs  [%s %.0f%% %s] -> %s\n", start, key.c_str(), planned / 1000.0,
@@ -188,6 +222,22 @@ int main(int argc, char** argv)
     for (const auto& [k, v] : screen_time) sorted.emplace_back(v, k);
     std::sort(sorted.rbegin(), sorted.rend());
     for (const auto& [v, k] : sorted) std::printf("  %5.1fs  %s\n", v, k.c_str());
+
+    // Repetition: how many different scenes, how often the most frequent one came
+    // back, and how many other scenes ran between two showings of the same one.
+    std::map<std::string, std::vector<size_t>> shown;
+    for (size_t i = 0; i < order.size(); ++i) shown[order[i]].push_back(i);
+    size_t most = 0, closest = order.size();
+    std::string favourite;
+    for (const auto& [name, at] : shown) {
+        if (at.size() > most) {
+            most = at.size();
+            favourite = name;
+        }
+        for (size_t i = 1; i < at.size(); ++i) closest = std::min(closest, at[i] - at[i - 1] - 1);
+    }
+    std::printf("\nvariety: %zu scenes in %zu presentations, most shown %s x%zu, closest repeat after %zu others\n", shown.size(),
+                order.size(), favourite.c_str(), most, closest);
 
     programme.reset();
     pl->delete_references();

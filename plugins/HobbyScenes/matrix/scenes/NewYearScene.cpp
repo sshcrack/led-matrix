@@ -113,6 +113,7 @@ void NewYearRooftopScene::initialize(int width, int height)
     sparks_.clear();
     smoke_.clear();
     bursts_.clear();
+    trail_.clear();
     flash_ = lull_ = 0.0f;
     salvoLeft_ = 0.0f;
     launchClock_ = 0.0f;
@@ -124,6 +125,12 @@ void NewYearRooftopScene::initialize(int width, int height)
     rockets_.back().vy = -14.0f;
     launch(1.0f);
     rockets_.back().y = Horizon - 20.0f;
+    if (show_->get().get() == NewYearShow::FINALE)
+        for (int i = 0; i < 2; ++i) {  // a finale is in full swing from the start
+            launch(1.0f);
+            rockets_.back().y = rockets_.back().burstY + 4.0f + 6.0f * static_cast<float>(i);
+            rockets_.back().vy = -16.0f;
+        }
 }
 
 float NewYearRooftopScene::launch_rate() const
@@ -132,12 +139,12 @@ float NewYearRooftopScene::launch_rate() const
         case NewYearShow::FINALE:
             return 2.6f;
         case NewYearShow::STEADY:
-            return 0.95f;
+            return 1.25f;
         case NewYearShow::AUTO:
             break;
     }
     if (frame_context().deterministic)
-        return 0.95f;
+        return 1.25f;
     const Clock c = local_clock();
     const float m = static_cast<float>(c.minutes);
     if (c.eve) {
@@ -154,7 +161,7 @@ float NewYearRooftopScene::launch_rate() const
             return ramp(m, 25, 90, 3.6f, 0.8f);
         return ramp(m, 90, 180, 0.8f, 0.2f);
     }
-    return 0.95f;
+    return 1.25f;
 }
 
 void NewYearRooftopScene::build_backdrop()
@@ -252,9 +259,9 @@ void NewYearRooftopScene::launch(float speedScale)
     // still climbing and the moon, so big shells open in their own space.
     // Candidates keep a margin for the shell's radius from the top and sides.
     float best = -std::numeric_limits<float>::infinity();
-    for (int attempt = 0; attempt < 6; ++attempt) {
+    for (int attempt = 0; attempt < 12; ++attempt) {
         const float x = 22.0f + 84.0f * rnd(), y = 20.0f + 26.0f * rnd();
-        float clear = std::hypot(x - Moon.x, y - Moon.y) - 8.0f;
+        float clear = std::hypot(x - Moon.x, y - Moon.y) - 22.0f;
         for (const auto& b : bursts_)
             if (b.age < 0.9f)
                 clear = std::min(clear, std::hypot(x - b.x, y - b.y) - b.r);
@@ -284,6 +291,8 @@ void NewYearRooftopScene::burst(const Rocket& r)
 {
     const float q = render_quality_scale();
     const float size = 0.75f + 0.45f * hash01(static_cast<uint32_t>(r.x * 97 + r.burstY * 13));
+    // A finale fills more of the sky with the same number of sparks.
+    const float spread = show_->get().get() == NewYearShow::FINALE ? 1.40f : 1.25f;
     const auto add = [&](float vx, float vy, float life, Rgb c, float drag, float gravity, uint8_t kind) {
         if (sparks_.size() < static_cast<size_t>(1400 * q))
             sparks_.push_back({r.x, r.y, vx, vy, life, life, c, drag, gravity, kind, 0.0f});
@@ -294,7 +303,7 @@ void NewYearRooftopScene::burst(const Rocket& r)
         // Shells burst as a sphere: project a random 3D direction, so the
         // disc is filled and densest at its rim, like a real peony.
         const float z = 2.0f * rnd() - 1.0f, a = kTau * rnd(), planar = std::sqrt(1.0f - z * z);
-        const float v = 30.0f * size * (0.92f + 0.08f * rnd());
+        const float v = 30.0f * spread * size * (0.92f + 0.08f * rnd());
         float vx = std::cos(a) * planar * v, vy = std::sin(a) * planar * v;
         switch (r.kind) {
             case 0:
@@ -321,7 +330,7 @@ void NewYearRooftopScene::burst(const Rocket& r)
                 break;  // glitter
         }
     }
-    bursts_.push_back({r.x, r.y, 0.0f, 14.0f * size, r.kind == 5 ? Rgb{1.0f, 0.95f, 0.85f} : r.color, 0.45f + 0.4f * size});
+    bursts_.push_back({r.x, r.y, 0.0f, 14.0f * spread * size, r.kind == 5 ? Rgb{1.0f, 0.95f, 0.85f} : r.color, 0.45f + 0.4f * size});
     if (smoke_.size() < 40)
         smoke_.push_back({r.x, r.y, 9.0f * size, 18.0f, 18.0f, mix(r.color, {0.55f, 0.52f, 0.5f}, 0.8f)});
 }
@@ -337,7 +346,7 @@ void NewYearRooftopScene::update_fireworks(float dt)
             salvoLeft_ -= 1.0f;
             launchClock_ = 0.22f + 0.25f * rnd();
             if (salvoLeft_ <= 0.0f)
-                lull_ = 1.2f + 1.0f * rnd();  // a breath after each volley
+                lull_ = 0.6f + 0.6f * rnd();  // a breath after each volley
         }
     }
     else if (lull_ > 0.0f) {
@@ -465,7 +474,7 @@ void NewYearRooftopScene::draw_sky_effects()
     }
 }
 
-void NewYearRooftopScene::draw_fireworks()
+void NewYearRooftopScene::draw_fireworks(float dt)
 {
     const float sx = cv_.w / 128.0f, sy = cv_.h / 128.0f;
     const auto plot = [&](float x, float y, Rgb c, float a) {
@@ -474,6 +483,26 @@ void NewYearRooftopScene::draw_fireworks()
             return;
         cv_.add(px, py, c, a);
     };
+    // Between pixels a spark shares its light, so streaks stay smooth lines.
+    const auto splat = [&](std::vector<float>& to, float x, float y, Rgb c, float a) {
+        const float fx = x * sx - 0.5f, fy = y * sy - 0.5f, x0 = std::floor(fx), y0 = std::floor(fy), u = fx - x0, v = fy - y0;
+        for (int k = 0; k < 4; ++k) {
+            const int px = static_cast<int>(x0) + (k & 1), py = static_cast<int>(y0) + (k >> 1);
+            const size_t i = static_cast<size_t>(py * cv_.w + px);
+            if (px < 0 || py < 0 || px >= cv_.w || py >= cv_.h || !sky_[i])
+                continue;
+            const float part = a * ((k & 1) != 0 ? u : 1.0f - u) * ((k >> 1) != 0 ? v : 1.0f - v);
+            to[i * 3] += c.r * part;
+            to[i * 3 + 1] += c.g * part;
+            to[i * 3 + 2] += c.b * part;
+        }
+    };
+    trail_.resize(cv_.px.size(), 0.0f);
+    const float keep = std::exp(-dt / 0.42f), exposure = 11.0f * dt;
+    for (size_t i = 0; i < trail_.size(); ++i) {
+        trail_[i] *= keep;
+        cv_.px[i] += trail_[i];
+    }
     const uint32_t frame = static_cast<uint32_t>(t_ * 12.0f);
     // In a busy sky the white crackle is shorter and dimmer, so overlapping
     // shells keep their shapes.
@@ -482,7 +511,7 @@ void NewYearRooftopScene::draw_fireworks()
         const auto& p = sparks_[idx];
         const float u = p.life / p.maxLife;  // 1 fresh .. 0 gone
         float a = std::min(1.0f, u * 3.0f);
-        Rgb c = mix(p.color, {1.0f, 0.97f, 0.9f}, std::max(0.0f, u - 0.75f) * 3.0f);
+        Rgb c = mix(p.color, {1.0f, 0.97f, 0.9f}, std::max(0.0f, u - 0.80f) * 3.0f);
         if (p.kind == 3) {  // trail embers
             a = u * 0.55f;
         }
@@ -495,9 +524,13 @@ void NewYearRooftopScene::draw_fireworks()
         else if (p.kind == 4) {  // glitter twinkles all the way
             a *= hash01(static_cast<uint32_t>(idx) * 40503u + frame * 7u) > 0.45f ? 1.0f : 0.15f;
         }
-        plot(p.x, p.y, c, a);
-        if (p.kind != 3)
-            plot(p.x - p.vx * 0.035f, p.y - p.vy * 0.035f, c, a * 0.45f);
+        if (p.kind == 3) {
+            plot(p.x, p.y, c, a);
+            continue;
+        }
+        splat(cv_.px, p.x, p.y, c, a * 1.2f);
+        // Its light stays in the trail for a moment, like on a long exposure.
+        splat(trail_, p.x, p.y, p.color, a * exposure * (p.kind == 4 ? 0.5f : 1.0f));
     }
     for (const auto& r : rockets_) {
         plot(r.x, r.y, {1.0f, 0.88f, 0.6f}, 1.0f);
@@ -603,7 +636,7 @@ bool NewYearRooftopScene::render(rgb_matrix::FrameCanvas* canvas)
 
     update_fireworks(dt);
     draw_sky_effects();
-    draw_fireworks();
+    draw_fireworks(dt);
     draw_rooftop(dt);
     paint_weather(raw, Horizon * cv_.h / 128.0f, [&](float) { return static_cast<float>(cv_.h); });
     present(canvas);

@@ -4,9 +4,17 @@ Automatic Mode now follows a repeating 24–36 minute composition. The configure
 
 Journeys influence ranking rather than excluding scenes. Existing runtime eligibility, render-budget penalties, recent-scene penalties, Spotify track introductions, and prepared-video handoffs still apply. Active music retains 82% of the intensity/motion target; without music the journey has more influence. Detected silence keeps the display restrained. Album art and music-video dwell times retain their track-aware timing.
 
-Only time spent running Automatic Mode advances the journey. Manual playback, pinned scenes, and Scene Lab do not advance it. Applying a Director seed resets the journey and selection history. A process restart starts at the beginning; journey position is not persisted. Reproducible playback requires the same seed, input timeline, elapsed playback time, and eligible catalog.
+Only time spent running Automatic Mode advances the journey. Manual playback, pinned scenes, and Scene Lab do not advance it. Applying a Director seed resets the journey and selection history. A process restart starts at the beginning; journey position is not persisted. Reproducible playback requires the same seed, selection history, input timeline, elapsed playback time, and eligible catalog.
 
 The web Diagnostics page shows the current phase, motif, elapsed time, and progress. `/diagnostics` exposes these under `director.journey`, alongside the composed targets in `director.context` and explanations on ranked candidates.
+
+## Rotation
+
+A scene that was shown rests: its score starts low and recovers with every other scene that follows, until most of the catalogue had a turn (at most 32 presentations). When only a few scenes suit the moment, such as December evenings or one music style, the rest shrinks to fit. Another look of the same scene counts as the scene itself, and the very same look costs a little extra.
+
+The director then draws between scenes first and between the looks of the chosen scene second, so a scene with many variants is not more likely than one without. The last presentations are saved to `automatic_recent.json` in the data directory (at most every five minutes), so a restart continues the rotation instead of opening with the same favourites. Applying a Director seed clears them.
+
+Without music, a scene that no longer fits the target is cut only after 20 seconds. `director_music_sim --ambient <minutes>` prints how many scenes a run used and how soon they came back.
 
 ## Musical sections
 
@@ -27,6 +35,10 @@ The style picker also offers Cozy (warm interiors and scenery), Cinema
 (landscapes and space), Focus (steady, minimal motion) and Sleep (low activity).
 These styles give scenes more time, up to 210 seconds. Sleep does not change
 panel brightness. Media timing and the render-cost cap still apply.
+
+Without music, handoffs last longer (up to 1.8 s) and the planner avoids
+repeating the effect it used last; `soft_wipe` and `cloud_dissolve` exist for
+these calm moments.
 
 For ordinary transitions the director uses tags such as garden, desert and
 night to estimate palette continuity. Repeating the same subject costs more

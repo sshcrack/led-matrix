@@ -1,6 +1,7 @@
 #include "Programme.h"
 
 #include <algorithm>
+#include <fstream>
 #include <utility>
 
 #include "shared/matrix/audio_state.h"
@@ -88,6 +89,36 @@ void AutomaticProgramme::begin_run()
     sync_seed();
     publish_state();
     journey_updated_ms_ = time_source_->now_ms();
+}
+
+void AutomaticProgramme::set_recent_file(std::filesystem::path file)
+{
+    recent_file_ = std::move(file);
+    std::ifstream in(recent_file_);
+    if (!in)
+        return;
+    sync_seed();
+    director_.load_recent(nlohmann::json::parse(in, nullptr, false));
+}
+
+void AutomaticProgramme::save_recent()
+{
+    // Losing the last few minutes in a power cut is fine; writing the card for every scene is not.
+    constexpr tmillis_t save_interval_ms = 5 * 60000;
+    const auto now = time_source_->now_ms();
+    if (recent_file_.empty() || (recent_saved_ms_ && now - *recent_saved_ms_ < save_interval_ms))
+        return;
+    recent_saved_ms_ = now;
+    auto temporary = recent_file_;
+    temporary += ".tmp";
+    std::ofstream out(temporary, std::ios::trunc);
+    out << director_.save_recent().dump();
+    out.close();
+    std::error_code error;
+    if (out)
+        std::filesystem::rename(temporary, recent_file_, error);
+    if (!out || error)
+        spdlog::warn("Could not save the recently shown scenes");
 }
 
 void AutomaticProgramme::ensure_catalog()
@@ -204,6 +235,7 @@ Programme::Presentation AutomaticProgramme::begin(const ScenePtr& scene, const R
 {
     duration_ms_ = director_.presentation_duration(scene, inputs);
     director_.record_played(scene);
+    save_recent();
     transition_ = {.duration_ms = scheduler_.resolve_transition_duration(preset_, scene),
                    .name = scheduler_.resolve_transition_name(preset_, scene)};
     // The Director ends scenes, so a handoff can wait briefly for a musical

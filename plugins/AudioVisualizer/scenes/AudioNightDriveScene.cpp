@@ -7,7 +7,7 @@ namespace {
 constexpr float Focal = 62.0f;      // projection focal length (pixels)
 constexpr float CamHeight = 1.4f;   // eye height above the road
 constexpr float RoadHalf = 2.4f;    // half road width
-constexpr float LampX = 3.6f;       // lateral lamp position
+constexpr float LampX = 3.4f;       // lateral lamp position
 constexpr float LampHeight = 5.2f;
 constexpr float LampSpacing = 7.0f; // world units between consecutive lamps (alternating sides)
 constexpr float FarZ = 95.0f;
@@ -99,8 +99,8 @@ bool AudioNightDriveScene::render(rgb_matrix::FrameCanvas* canvas)
         const int sx = static_cast<int>(hash(i * 5 + 3) * W), sy = static_cast<int>(hash(i * 11 + 7) * hy * 0.6f);
         buf_.add(sx, sy, RGB{140, 140, 170} * (0.3f + 0.4f * std::fabs(std::sin(time_ * 0.8f + i))));
     }
-    buf_.disc(W * 0.80f, hy * 0.30f, 5.0f, RGB{235, 225, 205}, false);
-    buf_.disc(W * 0.80f + 2.0f, hy * 0.30f - 1.5f, 4.2f, skyTop, false);  // crescent
+    buf_.disc(W * 0.60f, hy * 0.22f, 5.0f, RGB{235, 225, 205}, false);
+    buf_.disc(W * 0.60f + 2.0f, hy * 0.22f - 1.5f, 4.2f, skyTop, false);  // crescent
 
     // --- skyline on the horizon; lit windows follow the spectrum ------------
     for (const auto& t : towers_) {
@@ -131,13 +131,82 @@ bool AudioNightDriveScene::render(rgb_matrix::FrameCanvas* canvas)
             if (std::fabs(X) < RoadHalf) {
                 const float dash = std::fmod(z + travel_, 4.0f);
                 if (std::fabs(X) < 0.07f + 0.012f * z && dash < 1.8f)
-                    c = lerp(c, RGB{200, 190, 150}, fog);
+                    c = lerp(c, RGB{200, 190, 150}, fog * std::clamp((z - 1.9f) / 1.6f, 0.0f, 1.0f));
                 if (std::fabs(std::fabs(X) - RoadHalf + 0.15f) < 0.06f + 0.012f * z)
                     c = lerp(c, RGB{150, 150, 160}, fog);
             } else {
                 c = lerp(skyLow * 0.4f, RGB{4, 9, 6}, fog);  // verge
             }
             buf_.at(x, y) = c;
+        }
+    }
+    // --- street canyon: house fronts on both sides, one ray per column --------------------------
+    constexpr float Front = 6.0f, Block = 9.0f;
+    for (int x = 0; x < W; ++x) {
+        const float side = x + 0.5f - cx;
+        const float z = Front * Focal / std::max(1.0f, std::fabs(side));
+        if (z > 72.0f)
+            continue;
+        const float along = z + travel_, s = Focal / z;
+        const float lot = std::floor(along / Block), u = along - lot * Block;
+        const uint32_t id = static_cast<uint32_t>(static_cast<int>(lot)) * 2u + (side > 0.0f ? 1u : 0u);
+        if (u < 0.5f)
+            continue;  // an alley between the houses
+        const float tall = 7.0f + 11.0f * hash(id * 71u + 5u);
+        const float fog = std::exp(-z / 34.0f), detail = std::clamp((s - 1.6f) * 0.7f, 0.0f, 1.0f);
+        const float level = spectrum_.value[static_cast<size_t>(id * 5u % 26u)];
+        const RGB wall = lerp(skyLow * 0.45f, lerp(RGB{26, 20, 38}, RGB{40, 24, 30}, hash(id * 3u)), fog);
+        const RGB neon = hsv(hash(id * 131u + 7u) * 360.0f, 0.88f, 1.0f);
+        const bool sign = hash(id * 17u + 3u) < 0.75f;
+        const float signAt = 1.6f + 4.5f * hash(id * 23u), signLow = 3.4f + 1.5f * hash(id * 29u),
+                    signHigh = signLow + 2.6f + 2.4f * hash(id * 37u);
+        const float glowing = 0.55f + 0.35f * level + 0.35f * beat_.v * ((id >> 1) % 2 == 0 ? 1.0f : 0.3f);
+        const int y0 = std::max(0, static_cast<int>(hy - (tall - CamHeight) * s)), y1 = std::min(H, static_cast<int>(hy + CamHeight * s));
+        for (int y = y0; y < y1; ++y) {
+            const float up = CamHeight - (y + 0.5f - hy) / s;  // height above the street
+            RGB c = wall * (1.0f - 0.25f * std::clamp(up / 16.0f, 0.0f, 1.0f));
+            if (up < 2.6f) {  // shop windows
+                const bool glass = u > 1.0f && u < Block - 0.5f && up > 0.4f && up < 2.2f && std::fmod(u, 2.6f) > 0.25f;
+                if (glass)
+                    c = lerp(c, lerp(RGB{255, 196, 120}, neon, 0.45f), (0.42f + 0.25f * level) * fog);
+            }
+            else {
+                const float wu = std::fmod(u, 1.5f), wv = std::fmod(up - 2.6f, 1.9f);
+                const bool pane = wu > 0.4f && wu < 1.2f && wv > 0.5f && wv < 1.5f && up < tall - 0.6f;
+                const uint32_t w = id * 977u + static_cast<uint32_t>(u / 1.5f) * 13u + static_cast<uint32_t>((up - 2.6f) / 1.9f) * 101u;
+                const float h = hash(w);
+                const RGB tint = h < 0.5f ? RGB{255, 188, 104} : RGB{150, 190, 255};
+                // Far windows are smaller than a pixel: show their average instead of flicker.
+                const float lit = (pane && h < 0.26f + 0.45f * level ? 0.60f : 0.0f) * detail + 0.08f * (1.0f - detail);
+                c = lerp(c, tint, lit * fog);
+            }
+            if (sign) {
+                const float du = std::fabs(u - signAt), edge = std::min(0.62f - du, std::min(up - signLow, signHigh - up));
+                if (edge > 0.0f)
+                    c = edge < 0.26f
+                            ? neon * (glowing * (0.4f + 0.6f * fog))
+                            : lerp(RGB{12, 8, 18}, neon, 0.30f * glowing + 0.30f * glowing * (up - signLow) / (signHigh - signLow)) *
+                                  (0.4f + 0.6f * fog);
+                else if (edge > -1.6f)
+                    c = c + neon * (0.22f * (1.0f + edge / 1.6f) * (1.0f + edge / 1.6f) * glowing * fog);
+            }
+            buf_.at(x, y) = c;
+        }
+    }
+    // --- the wet road mirrors signs, windows and sky, stretched downwards --------------------------
+    for (int y = static_cast<int>(std::ceil(hy)) + 1; y < H; ++y) {
+        const float dy = y + 0.5f - hy, z = CamHeight * Focal / dy;
+        const float ripple = std::sin(y * 1.7f + travel_ * 2.1f) * 0.012f * dy;
+        for (int x = 0; x < W; ++x) {
+            const float X = std::fabs((x + 0.5f - cx) * z / Focal);
+            if (X > Front - 0.1f)
+                continue;
+            const int from = std::clamp(static_cast<int>(x + ripple), 0, W - 1);
+            RGB sum{};
+            for (int k = 0; k < 3; ++k) sum = sum + buf_.at(from, std::clamp(static_cast<int>(hy - dy * (0.45f + 0.75f * k)), 0, H - 1));
+            buf_.at(x, y) = buf_.at(x, y) + sum * ((X < RoadHalf ? 0.17f : 0.10f) *
+                                                   (0.8f + 0.4f * hash(static_cast<uint32_t>(static_cast<int>((z + travel_) * 2.0f)) * 31u +
+                                                                       static_cast<uint32_t>(x / 3))));
         }
     }
     // Lamp light pools on the road, then the lamps themselves.
@@ -229,7 +298,7 @@ SceneDescriptor AudioNightDriveScene::get_descriptor() const
     d.intensity = 0.55f;
     d.motion = 0.62f;
     d.music_affinity = 1.0f;
-    d.performance_cost = 0.35f;
+    d.performance_cost = 0.42f;
     return d;
 }
 }  // namespace Scenes

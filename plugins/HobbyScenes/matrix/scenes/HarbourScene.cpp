@@ -612,7 +612,7 @@ Scenes::SceneDescriptor HarbourScene::get_descriptor() const
 {
     auto d = Scene::get_descriptor();
     d.automatic_eligible = true;
-    d.family = "scenery";
+    d.family = "coast";
     d.tags = {"scenery",   "coast",    "sea",      "harbour",     "boats",     "calm",
               "fits:dawn", "fits:day", "fits:fog", "fits:cloudy", "fits:rain", "fits:storm"};
     d.intensity = 0.15f;

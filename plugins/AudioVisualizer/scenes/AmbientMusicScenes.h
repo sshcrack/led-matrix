@@ -6,7 +6,7 @@
 //   audio_pond      - moonlit pond; beats send rings across the water, reeds sway with the mids
 //   audio_reef      - aquarium; kelp heights are the spectrum, jellyfish pulse on beats
 //   audio_skyline   - night city whose towers are an EQ, fireworks on drops
-//   audio_planet    - ringed gas giant; each ring is a spectrum band
+//   audio_planet    - total solar eclipse; the streamers of the corona are the spectrum
 //   audio_campfire  - campfire whose flames follow the bass, sparks on hi-hats
 //   audio_lighthouse - coast at night; wave layers are bands, beam sweeps on tempo
 //   audio_stage      - concert stage; moving-head beams are bands, crowd jumps on kicks
@@ -17,6 +17,7 @@
 
 #include <shared/matrix/environment/look.h>
 #include <shared/matrix/environment/paint.h>
+#include <shared/matrix/halo/layer.h>
 
 #include <array>
 #include <memory>
@@ -159,6 +160,8 @@ class AudioSkylineScene final : public AmbientMusicScene {
     };
     std::vector<Tower> back_, front_;
     std::vector<Spark> sparks_;
+    AudioKit::Buffer trail_;  // fading light behind the sparks
+    float trailLife_ = 0.0f;
     std::vector<float> windowFlicker_;
     AudioKit::Envelope beat_, drop_;
     AudioKit::HueCycle palette_{{235.0f, 270.0f, 205.0f, 300.0f}};
@@ -177,28 +180,32 @@ public:
 
 // --------------------------------------------------------------------------
 class AudioPlanetScene final : public AmbientMusicScene {
-    struct Meteor {
-        float x, y, vx, vy, life;
+    static constexpr int Angles = 256;
+    struct Flame {  // a prominence at the edge of the sun
+        float angle, size, life;
     };
-    std::vector<Meteor> meteors_;
-    std::vector<float> ringLevel_;
-    std::vector<float> nebula_;  // static per-pixel nebula density (cached)
-    // Static per-pixel geometry (cached per ring tilt): ring grain angle and
-    // the planet sphere's shading/latitude/longitude at rest radius.
-    struct PlanetTexel {
-        float ringAngle = 0, diffuse = 0, lat = 0, lon = 0, warp = 0, rim = 0;
+    struct Ray {  // polar position of a sky pixel around the sun
+        float angle, dist;
     };
-    std::vector<PlanetTexel> geometry_;
-    float geometryTilt_ = -1.0f;
-    AudioKit::Envelope beat_, drop_;
-    float spin_ = 0.0f, moonAngle_ = 0.6f;
-    AudioKit::HueCycle palette_{{28.0f, 200.0f, 330.0f, 265.0f}};
-    PropertyPointer<float> ringTilt_ = MAKE_PROPERTY_MINMAX("ring_tilt", float, 0.30f, 0.12f, 0.6f);
+    std::vector<Ray> rays_;                 // cached per pixel
+    std::vector<AudioKit::RGB> landscape_;  // cached twilight, hills and onlookers
+    std::vector<uint8_t> land_;
+    std::array<float, Angles> streamer_{}, filament_{};
+    std::vector<Flame> flames_;
+    AudioKit::Envelope beat_, drop_, diamond_;
+    float diamondAngle_ = -0.9f, turn_ = 0.0f;
+    AudioKit::HueCycle palette_{{38.0f, 205.0f, 318.0f, 262.0f}};
+    PropertyPointer<float> corona_ = MAKE_PROPERTY_MINMAX("corona_size", float, 1.0f, 0.5f, 1.6f);
+
+    void build();
 
 public:
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     void register_properties() override;
+    void paint_halo(Halo::Layer& layer) const override;
     std::string get_name() const override { return "audio_planet"; }
+    // 2: the ringed planet became a total eclipse; ring_tilt is gone.
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
     [[nodiscard]] SceneDescriptor get_descriptor() const override;
 };
 

@@ -170,6 +170,9 @@ class AudioTeslaCoilScene final : public AmbientMusicScene {
 
     void spark(float x0, float y0, float x1, float y1, float hue);
 
+    AudioKit::Buffer lab_;  // the unlit room
+    void build_lab();
+
 public:
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     void register_properties() override;

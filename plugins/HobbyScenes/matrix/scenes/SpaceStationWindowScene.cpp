@@ -600,7 +600,7 @@ Scenes::SceneDescriptor SpaceStationWindowScene::get_descriptor() const
 {
     auto d = Scene::get_descriptor();
     d.automatic_eligible = true;
-    d.family = "scenery";
+    d.family = "orbit";
     d.tags = {"scenery", "space", "earth", "calm", "fits:dawn", "fits:day", "fits:dusk", "fits:night"};
     d.intensity = 0.12f;
     d.motion = 0.12f;

@@ -148,7 +148,7 @@ Scenes::SceneDescriptor RiverVillageScene::get_descriptor() const
 {
     auto d = Scene::get_descriptor();
     d.automatic_eligible = true;
-    d.family = "scenery";
+    d.family = "village";
     d.tags = {"scenery", "landscape", "calm", "cozy", "home", "fits:dusk", "fits:night", "fits:spring", "fits:snow"};
     d.intensity = 0.16f;
     d.motion = 0.12f;

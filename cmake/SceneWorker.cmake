@@ -99,9 +99,15 @@ if(ENABLE_DESKTOP AND ENABLE_SCENE_WORKER)
 
     add_test(NAME scene_worker_contract_smoke
         COMMAND $<TARGET_FILE:led-matrix-scene-worker>
-            --self-test --contract-fixture ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/remote_metablob_contract_v1.json
+            --self-test --contract-fixture ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/remote_metablob_contract_v2.json
             --plugin-dir ${CMAKE_BINARY_DIR}/scene_plugins)
     set_tests_properties(scene_worker_contract_smoke PROPERTIES PASS_REGULAR_EXPRESSION "\"ok\":true")
+    # A payload saved for an older contract of the scene must be refused.
+    add_test(NAME scene_worker_outdated_contract_smoke
+        COMMAND $<TARGET_FILE:led-matrix-scene-worker>
+            --self-test --contract-fixture ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/remote_metablob_contract_v1.json
+            --plugin-dir ${CMAKE_BINARY_DIR}/scene_plugins)
+    set_tests_properties(scene_worker_outdated_contract_smoke PROPERTIES WILL_FAIL TRUE)
 
     # Parallel workers share one temp config; a save must never expose a
     # truncated file to another process reading it (#180).

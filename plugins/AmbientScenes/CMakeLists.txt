@@ -7,8 +7,6 @@ register_plugin(AmbientScenes
         scenes/NixieArt.h
         scenes/MetaBlobScene.cpp
         scenes/MetaBlobScene.h
-        scenes/MetaballRenderer.cpp
-        scenes/MetaballRenderer.h
         scenes/StarFieldScene.cpp
         scenes/StarFieldScene.h
         scenes/RainScene.cpp

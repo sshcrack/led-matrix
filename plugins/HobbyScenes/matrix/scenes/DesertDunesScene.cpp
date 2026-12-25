@@ -728,7 +728,7 @@ Scenes::SceneDescriptor DesertDunesScene::get_descriptor() const
 {
     auto d = Scene::get_descriptor();
     d.automatic_eligible = true;
-    d.family = "scenery";
+    d.family = "desert";
     d.tags = {"scenery", "landscape", "desert", "calm", "fits:clear", "fits:day", "fits:dusk", "fits:night"};
     d.intensity = 0.15f;
     d.motion = 0.18f;

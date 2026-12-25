@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -124,6 +125,9 @@ public:
     /// Picks up a changed seed and publishes the Director's state. Called for
     /// every playback run, whatever its mode.
     void begin_run();
+    /// Keeps the recently shown scenes in this file, so a restart continues the
+    /// rotation. Without one they are only remembered in memory.
+    void set_recent_file(std::filesystem::path file);
     /// Creates the scenes of Automatic Mode from the loaded plugins, once.
     void ensure_catalog();
 
@@ -146,6 +150,7 @@ private:
     void prepare_scenes(const RuntimeInputs::Snapshot& inputs);
     void advance_journey();
     void publish_state();
+    void save_recent();
     ScenePtr choose(const RuntimeInputs::Snapshot& inputs, const std::string& exclude, const ScenePtr& preferred = nullptr);
     bool switch_requested(const ScenePtr& scene);
 
@@ -157,6 +162,8 @@ private:
     SceneScheduler scheduler_;
     std::vector<ScenePtr> scenes_;
     std::shared_ptr<ConfigData::Preset> preset_;
+    std::filesystem::path recent_file_;
+    std::optional<tmillis_t> recent_saved_ms_;
     std::uint64_t generation_ = 0;
     std::optional<std::uint64_t> preferences_version_;
     tmillis_t journey_updated_ms_ = 0;

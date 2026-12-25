@@ -1,4 +1,5 @@
 #include <csignal>
+#include <filesystem>
 #include <functional>
 #include <iostream>
 #include <memory>
@@ -19,6 +20,10 @@
 #include "shared/matrix/server/server_utils.h"
 #include "shared/matrix/utils/shared.h"  // PlaybackControl
 #include "spdlog/spdlog.h"
+
+#ifndef LED_MATRIX_DATA_DIR
+#define LED_MATRIX_DATA_DIR "."
+#endif
 
 using namespace rgb_matrix;
 using namespace spdlog;
@@ -58,6 +63,7 @@ void hardware_mainloop(rgb_matrix::RGBMatrixBase* matrix, PostProcessor* post_pr
 #endif
     const PlaybackWatchdog::Guard watchdog(PlaybackWatchdog::limits_from_env(watchdog_seconds));
 
+    coordinator.set_recent_scenes_file(std::filesystem::path(LED_MATRIX_DATA_DIR) / "automatic_recent.json");
     coordinator.arm_startup();
     string last_scheduled_preset = "";
 

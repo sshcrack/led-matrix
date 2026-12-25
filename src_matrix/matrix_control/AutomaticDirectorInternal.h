@@ -94,6 +94,19 @@ inline constexpr std::uint64_t music_min_dwell_ms = 18000;
 inline constexpr std::uint64_t mismatch_hold_ms = 10000;
 inline constexpr float phrase_tau_s = 10.0f;
 
+// Rest after a showing, counted in presentations rather than minutes: a scene
+// comes back once this share of the scenes that suit the moment has been shown.
+inline constexpr float rest_share = 0.65f;
+inline constexpr float rest_max = 32.0f;
+inline constexpr float rest_penalty = 1.80f;
+inline constexpr float rest_suitable_window = 1.70f;  // score distance that still suits the moment
+inline constexpr float rest_same_look = 0.30f;        // the variant shown last time, when the scene has others
+// Selection: how far from the best score a scene may be, and how sharply better scores win.
+inline constexpr float selection_window = 0.95f;
+inline constexpr float selection_temperature = 0.40f;
+inline constexpr std::size_t selection_pool = 12;  // scenes, not looks
+inline constexpr std::uint64_t ambient_min_dwell_ms = 20000;
+
 inline constexpr std::uint64_t freshness_delay_ms = 6 * 60000;
 inline constexpr std::uint64_t freshness_ramp_ms = 24 * 60000;
 inline constexpr std::uint64_t failure_cooldown_base_ms = 2 * 60000;

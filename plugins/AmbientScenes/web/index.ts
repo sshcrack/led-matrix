@@ -9,7 +9,7 @@ import { definePluginUi } from '~/plugin-sdk'
 export default definePluginUi({
   plugin: 'AmbientScenes',
   presetTemplates: [
-    { id: 'night-sky', name: 'Night sky', description: 'Slow starfield with a drifting blob', scenes: ['starfield', 'metablob'], variants: { starfield: 'calm' } },
+    { id: 'night-sky', name: 'Night sky', description: 'Slow starfield and an alien sea', scenes: ['starfield', 'planetary_vista'], variants: { starfield: 'calm' } },
     { id: 'rainy-tunnel', name: 'Rain and neon', description: 'Soft rain and a neon tunnel', scenes: ['rain', 'neontunnel'] },
     { id: 'desk-clock', name: 'Desk clock', description: 'Clock, with a quiet starfield between', scenes: ['clock', 'starfield'] },
   ],
