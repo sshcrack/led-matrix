@@ -2,7 +2,7 @@
 
 #include "Backdrop.h"
 #include "FigureDraw.h"
-#include "Painter.h"
+#include "Draw.h"
 #include "SceneryDraw.h"
 
 using namespace Hobbies;

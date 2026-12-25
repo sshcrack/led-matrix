@@ -1,7 +1,7 @@
 #include "HorseScenes.h"
 
 #include "Backdrop.h"
-#include "Painter.h"
+#include "Draw.h"
 
 using namespace Hobbies;
 
@@ -436,15 +436,15 @@ bool MistyHerdScene::render(rgb_matrix::FrameCanvas* canvas)
         }
         m.graze += ((m.state == Mood::Graze ? 1.0f : 0.0f) - m.graze) * (1.0f - std::exp(-dt * 1.9f));
         HorseCoat coat = coats[m.look];
-        const float far = std::clamp((112 - m.y) / 22.0f, 0.0f, 1.0f) * (1.0f - 0.45f * dark) * 0.50f;
+        const float fade = std::clamp((112 - m.y) / 22.0f, 0.0f, 1.0f) * (1.0f - 0.45f * dark) * 0.50f;
         // Moonlight lifts each coat in its own colour.
-        for (Rgb* c : {&coat.body, &coat.mane, &coat.legs, &coat.hoof}) *c = mix(subject(scale(*c, 1.0f + 0.7f * dark)), haze, far);
+        for (Rgb* c : {&coat.body, &coat.mane, &coat.legs, &coat.hoof}) *c = mix(subject(scale(*c, 1.0f + 0.7f * dark)), haze, fade);
         coat.light = mix(from_env(L.sun_color), {0.70f, 0.78f, 1.0f}, dark);
         coat.shine = 0.18f + 0.40f * L.twilight * (1 - L.overcast) + 0.15f * dark;
         coat.blaze = m.look == 2 || m.look == 1;
         coat.graze = m.graze;
         coat.clock = t_ + m.home;
-        cv_.ellipse(m.x, m.y + 0.2f, 14 * m.size, 1.9f * m.size, 0, lit({0.05f, 0.10f, 0.05f}), 0.42f * (1 - far));
+        cv_.ellipse(m.x, m.y + 0.2f, 14 * m.size, 1.9f * m.size, 0, lit({0.05f, 0.10f, 0.05f}), 0.42f * (1 - fade));
         horse(cv_, m.x, m.y, m.size, static_cast<float>(m.dir), m.phase, Gait::Walk, coat);
         if (m.look == 4)  // dapples on the grey
             for (int i = 0; i < 9; ++i)

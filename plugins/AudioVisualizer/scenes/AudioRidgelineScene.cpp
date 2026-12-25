@@ -9,8 +9,9 @@ bool AmbientMusicScene::begin_frame(AudioState::Snapshot& audio, float& dt)
     audio = AudioState::snapshot();
     if (!audio.fresh())
         return false;
-    if (buf_.w != matrix_width || buf_.h != matrix_height)
-        buf_.resize(matrix_width, matrix_height);
+    const int width = art_canvas_ ? 128 : matrix_width, height = art_canvas_ ? 128 : matrix_height;
+    if (buf_.w != width || buf_.h != height)
+        buf_.resize(width, height);
     time_ += dt;
     events_.update(audio);
     // Sensitivity scales the incoming spectrum before auto-gain.

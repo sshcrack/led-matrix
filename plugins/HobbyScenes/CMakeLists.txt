@@ -5,7 +5,6 @@ register_plugin(HobbyScenes
         matrix/scenes/Draw.h
         matrix/scenes/FigureDraw.h
         matrix/scenes/HorseDraw.h
-        matrix/scenes/Painter.h
         matrix/scenes/HobbyScene.cpp
         matrix/scenes/HobbyScene.h
         matrix/scenes/HorseScenes.cpp
@@ -50,7 +49,9 @@ register_plugin(HobbyScenes
 
 if(ENABLE_EMULATOR)
     add_executable(horse_gait_loop_test tests/gait_loop.cpp)
+    target_include_directories(horse_gait_loop_test PRIVATE ${CMAKE_SOURCE_DIR}/shared/matrix/include)
     add_test(NAME horse_gait_loop COMMAND horse_gait_loop_test)
     add_executable(town_plan_test tests/town_plan.cpp)
+    target_include_directories(town_plan_test PRIVATE ${CMAKE_SOURCE_DIR}/shared/matrix/include)
     add_test(NAME town_plan COMMAND town_plan_test)
 endif()

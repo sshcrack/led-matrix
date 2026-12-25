@@ -5,15 +5,16 @@
 //
 // Everything is painted in a fixed 128x128 design space with whole pixels, so
 // brick joints and window bars stay crisp. A scene calls use_art_canvas() (see
-// HobbyScene.h) and present() scales the picture to the panel.
+// HobbyScene.h and AmbientMusicScene.h) and present() scales the picture to the panel.
 #include <shared/matrix/environment/look.h>
 #include <shared/matrix/environment/paint.h>
 
+#include <array>
 #include <vector>
 
 #include "Draw.h"
 
-namespace Hobbies {
+namespace Painting {
 
 inline Rgb tinted(Rgb a, Rgb b) { return {a.r * b.r, a.g * b.g, a.b * b.b}; }
 
@@ -30,6 +31,30 @@ inline float soft_noise(float x, float y, uint32_t seed = 0)
     const float ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
     const float a = grain(ix, iy, seed), b = grain(ix + 1, iy, seed), c = grain(ix, iy + 1, seed), d = grain(ix + 1, iy + 1, seed);
     return (a + (b - a) * ux) + ((c + (d - c) * ux) - (a + (b - a) * ux)) * uy;
+}
+
+// Neutral daylight for painting plain surface colours: a scene that lights its
+// picture itself (a fire, a desk lamp) multiplies them afterwards. Season and
+// lying snow stay as they are.
+inline Environment::Look studio(Environment::Look l)
+{
+    l.daylight = 1.0f;
+    l.twilight = l.night = l.moon_light = l.lights = l.overcast = l.fog = l.storm = l.flash = 0.0f;
+    l.ambient = {1.0f, 1.0f, 1.0f};
+    return l;
+}
+// True when the look moved enough that a cached picture must be painted again
+// (every frame during a cross-fade, otherwise rarely). Updates `key`.
+inline bool look_changed(const Environment::Look& L, std::array<float, 13>& key)
+{
+    const std::array<float, 13> now{L.sun_elevation * 0.5f, L.sun_x * 40.0f,      L.overcast * 20.0f, L.fog * 20.0f,    L.snow_cover * 20.0f,
+                                    L.winter * 20.0f,       L.autumn * 20.0f,     L.spring * 20.0f,   L.clouds * 10.0f, L.storm * 20.0f,
+                                    L.rain * 10.0f,         L.moon_phase * 30.0f, L.wetness * 20.0f};
+    bool changed = false;
+    for (size_t i = 0; i < now.size(); ++i) changed |= std::fabs(now[i] - key[i]) > 0.5f;
+    if (changed)
+        key = now;
+    return changed;
 }
 
 enum class Texture { Plaster, Brick, Stone, Planks };
@@ -53,11 +78,11 @@ public:
     [[nodiscard]] Rgb lit(Rgb albedo) const
     {
         const Environment::Rgb a{albedo.r, albedo.g, albedo.b};
-        const auto far = look.lit(a, depth);
+        const auto away = look.lit(a, depth);
         const auto close = look.subject(a);
         const float t = std::clamp(depth * 3.0f, 0.0f, 1.0f);
-        return {close.r + (far.r - close.r) * t + albedo.r * fill.r, close.g + (far.g - close.g) * t + albedo.g * fill.g,
-                close.b + (far.b - close.b) * t + albedo.b * fill.b};
+        return {close.r + (away.r - close.r) * t + albedo.r * fill.r, close.g + (away.g - close.g) * t + albedo.g * fill.g,
+                close.b + (away.b - close.b) * t + albedo.b * fill.b};
     }
     [[nodiscard]] Rgb snowy(Rgb albedo, float exposure) const
     {
@@ -361,10 +386,10 @@ public:
     // Meadow below top(x): lighter far away, in soft patches, with tufts that
     // grow towards the viewer. `flowers` 0..1 scatters blooms.
     template <typename F>
-    void meadow(F&& top, Rgb far, Rgb close, uint32_t seed, float far_depth = 0.3f)
+    void meadow(F&& top, Rgb distant, Rgb close, uint32_t seed, float far_depth = 0.3f)
     {
         const float keep = depth;
-        const Rgb f = grass(far), c = grass(close);
+        const Rgb f = grass(distant), c = grass(close);
         for (int x = 0; x < cv.w; ++x) {
             const int y0 = std::max(0, static_cast<int>(top(x + 0.5f)));
             for (int y = y0; y < cv.h; ++y) {
@@ -428,4 +453,4 @@ public:
     }
 };
 
-}  // namespace Hobbies
+}  // namespace Painting

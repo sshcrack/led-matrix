@@ -296,8 +296,13 @@ class AudioCassetteScene final : public AmbientMusicScene {
     float reelA_ = 0.0f, reelB_ = 0.0f, tape_ = 0.0f, wobble_ = 0.0f;
     PropertyPointer<float> spoolSpeed_ = MAKE_PROPERTY_MINMAX("spool_speed", float, 1.0f, 0.3f, 3.0f);
     PropertyPointer<bool> ledBars_ = MAKE_PROPERTY("led_bars", bool, true);
+    Painting::Canvas deck_;            // the still tape deck, painted once
+    float needleL_ = 0.3f, needleR_ = 0.3f;
+    void paint_deck();
 
 public:
+    AudioCassetteScene() { art_canvas_ = true; }
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     void register_properties() override;
     std::string get_name() const override { return "audio_cassette"; }

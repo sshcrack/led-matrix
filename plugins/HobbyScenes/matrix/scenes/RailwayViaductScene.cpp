@@ -1,7 +1,7 @@
 #include "RailwayViaductScene.h"
 
 #include "Backdrop.h"
-#include "Painter.h"
+#include "Draw.h"
 
 namespace Hobbies {
 namespace {
@@ -98,10 +98,10 @@ void RailwayViaductScene::build_backdrop()
     for (int j = 0; j < 7; ++j) p.box(87 + j / 3, 83 - j, 91 - j / 3, 83 - j, p.snowy({0.30f, 0.36f, 0.44f}, 0.5f));
     p.lamp(89, 87, {1.0f, 0.80f, 0.46f}, lamp);
     house(92, 98, 7, {0.76f, 0.72f, 0.68f}, {0.42f, 0.30f, 0.28f});
-    Painter::TreeStyle small;
-    small.crown = {0.26f, 0.42f, 0.17f};
+    Painter::TreeStyle sapling;
+    sapling.crown = {0.26f, 0.42f, 0.17f};
     for (const auto& [x, height] : {std::pair{61.0f, 13.0f}, {80.0f, 11.0f}, {103.0f, 14.0f}, {123.0f, 12.0f}})
-        p.tree(x, 99, height, static_cast<uint32_t>(x), small);
+        p.tree(x, 99, height, static_cast<uint32_t>(x), sapling);
     p.mist(84, 104, 0.14f + 0.25f * L.fog, 11);
 
     // The viaduct: rusticated stone, arches lit on one side of the opening.
