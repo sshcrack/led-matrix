@@ -38,21 +38,22 @@ For best results, it is **recommended** to set the `SHADERTOY_API_KEY` environme
 ## License
 See the repository license files and dependency licenses installed by vcpkg for details.
 
-## Atmospheric scenes
+## Built-in shaders
 
-- `shader:scenic_tidal_aquarium`: a planted aquarium beneath a shimmering water surface, with moss-topped rocks in a sand bed. Cichlids and an angelfish wander, slow down and turn around; a neon-tetra school turns as a ripple. A larger fish visits roughly every 73 seconds and the school parts around it; roughly every 3.5 minutes food flakes sink from the surface and the foreground fish rise to feed.
-- `shader:scenic_planetary_vista`: a shaded ringed planet with drifting cloud bands and ring shadows, distant stars, and layered hills rim-lit by planetshine. A small moon orbits roughly every 2.5 minutes, passing behind the planet and then in front of it, and a meteor crosses the sky roughly every 23 seconds.
-- `shader:scenic_aurora`: northern lights above a snow-dusted mountain range and an irregular spruce shoreline, reflected in gently rippling water. Roughly every 2.6 minutes a substorm brightens the curtains, speeds them up and adds a pink lower fringe for about 20 seconds.
+All of them react to music and have an idle animation without it. They run on the connected desktop GPU and stream pixels to the Pi; no Shadertoy API key is required.
 
-`plugins/AmbientScenes/` has native Pi versions of the aquarium and the aurora (`tidal_aquarium`, `aurora_lake`) with the same look; change both when changing one. Its `planetary_vista` shows a different world. Automatic Mode uses only the native scenes, so the same picture does not come up twice; the shaders stay available for presets.
+- `shader:music_celestial_bloom`: a lotus on a night pond, mirrored in the water between lily pads. Bass opens the petals, beats send rings over the pond.
+- `shader:music_neon_orbit`: a black hole that bends the light of its disc. Each radius of the disc follows one band of the spectrum; a drop fires the jets.
+- `shader:music_spectrum_tunnel`: a glide through a brick vault whose lamp arches light up with the spectrum and mirror in the wet floor.
+- `shader:music_subwoofer`: a speaker stack in a neon-lit alley; kicks throw the cone and shake the puddles.
 
-These scenes favor slow, calm motion. The aquarium and planetary vista respond subtly to music without depending on it. All three run on the connected desktop GPU and stream pixels to the Pi; no Shadertoy API key is required.
+`plugins/AmbientScenes/` has native Pi scenes for the calm motifs (`tidal_aquarium`, `aurora_lake`, `planetary_vista`); the shader versions of those were retired.
 
 Built-in `shader:` scenes and local `custom_shader:` scenes also opt into the normal emulator `preview_gen` pipeline. The generator uses an isolated hidden-OpenGL helper, so it renders the real shader code without a running desktop client or Shadertoy network request. Audio-reactive shaders automatically use the same deterministic preview audio options (`--audio-bpm`, `--audio-profile`) as the other audio scenes. The network-backed random `shadertoy` scene remains excluded because it has no deterministic local shader source. On headless Linux, install `xvfb` so the helper can create its OpenGL context.
 
 ```bash
 ./scripts/generate_scene_previews.sh \
-  --scenes 'shader:scenic_aurora,shader:music_neon_orbit' \
+  --scenes 'shader:music_celestial_bloom,shader:music_neon_orbit' \
   --audio-bpm 132 --audio-profile percussion
 ```
 
@@ -60,6 +61,6 @@ Render a review set with `scripts/preview_shadertoy_shader.sh <shader.frag>`. Th
 
 ```bash
 xvfb-run -a desktop_build/tools/shadertoy_shader_preview \
-  plugins/Shadertoy/shaders/scenic_tidal_aquarium.frag /tmp/aquarium.png \
-  128 128 900 none -1 /tmp/aquarium-frames
+  plugins/Shadertoy/shaders/music_celestial_bloom.frag /tmp/lotus.png \
+  128 128 900 none -1 /tmp/lotus-frames
 ```

@@ -9,10 +9,9 @@
 
 namespace AmbientScenes {
 
-/// Native version of `shader:scenic_aurora`: aurora curtains over a mountain
+/// Aurora curtains over a mountain
 /// lake, mirrored in the water, with a spruce shore and an occasional
-/// substorm. Runs on the Pi without the desktop app; the shader stays
-/// available as well.
+/// substorm. Runs on the Pi without the desktop app.
 ///
 /// Each curtain's vertical profile (crest, halo, hanging curtain, fringe) is
 /// one table, so a sky pixel costs a lookup and a few multiply-adds per

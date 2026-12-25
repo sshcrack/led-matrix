@@ -1,7 +1,7 @@
 /* led-matrix-shader
 {
   "family": "speaker",
-  "tags": ["music", "speaker", "bass", "neon", "night", "audio-reactive", "beat-driven", "style:hiphop", "style:party", "style:edm", "drop-reactive"],
+  "tags": ["music", "speaker", "bass", "neon", "night", "street", "audio-reactive", "beat-driven", "style:hiphop", "style:party", "style:edm", "drop-reactive"],
   "intensity": 0.72,
   "motion": 0.62,
   "music_affinity": 1.0,
@@ -11,158 +11,182 @@
 }
 */
 
-// A big car-audio subwoofer seen head-on, lit by a hard white key light from
-// the upper left and a neon LED ring. Every kick throws the cone forward: the
-// dust cap swells, the cone's highlight slides outward, the rubber surround
-// rolls over, the cabinet shakes a pixel and the air ripples. Bass holds the
-// cone out; drops shake dust off the cone and flood the LED ring.
+// A sound system set up in a brick alley at night: one big cabinet with a horn
+// and a fifteen-inch woofer, two smaller boxes behind it, a tube of pink neon
+// on the left and a cyan one on the right, and a wet street that mirrors it
+// all. Kicks throw the cone forward and shake the puddles; the horn and the
+// side boxes follow mids and highs, a drop floods the wall with light.
 
 #define TAU 6.28318530718
+const float GROUND = -0.355;
 
-float hash21(vec2 p) {
-    p = fract(p * vec2(123.34, 345.45));
-    p += dot(p, p + 34.345);
-    return fract(p.x * p.y);
+float hash21(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash21(i), hash21(i + vec2(1, 0)), f.x), mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), f.x), f.y);
+}
+float boxd(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
+
+const vec3 PINK = vec3(1.0, 0.16, 0.48), CYAN = vec3(0.10, 0.74, 0.92), WARM = vec3(1.0, 0.86, 0.70);
+float live, kick, bass, mid, treble, beat, drop, px;
+
+// Light on a surface with normal n at p: neon from both sides, a street lamp above.
+vec3 lit(vec3 albedo, vec3 n, vec2 p, float gloss) {
+    vec3 a = normalize(vec3(-0.62, 0.10, 0.42) - vec3(p, 0.0)), b = normalize(vec3(0.62, 0.10, 0.42) - vec3(p, 0.0)), c = normalize(vec3(-0.25, 0.75, 0.85));
+    float neon = 0.80 + 0.45 * beat + 0.6 * drop;
+    vec3 col = albedo * (0.07 + PINK * 1.05 * neon * max(dot(n, a), 0.0) + CYAN * 1.0 * neon * max(dot(n, b), 0.0) + WARM * 0.78 * max(dot(n, c), 0.0));
+    vec3 e = vec3(0, 0, 1);
+    col += gloss * (PINK * neon * pow(max(dot(n, normalize(a + e)), 0.0), 26.0) + CYAN * neon * pow(max(dot(n, normalize(b + e)), 0.0), 26.0) + WARM * 0.9 * pow(max(dot(n, normalize(c + e)), 0.0), 34.0));
+    return col;
+}
+
+// A driver of radius 1 (unit space q); exc pushes the cone out.
+vec3 driver(vec2 q, float exc, vec3 cone, vec2 at) {
+    float r = length(q);
+    vec2 dir = q / max(r, 1e-4);
+    vec3 albedo, n;
+    float gloss = 0.25;
+    if (r > 0.90) {                                  // metal basket with bolts
+        float slope = (r - 0.95) * 9.0;
+        n = normalize(vec3(dir * slope, 1.0));
+        albedo = vec3(0.46, 0.46, 0.50);
+        gloss = 0.7;
+        float a = (atan(q.y, q.x) / TAU + 0.0625) * 8.0;
+        vec2 bolt = vec2((fract(a) - 0.5) * TAU * 0.95 / 8.0, r - 0.95);
+        float d = length(bolt);
+        if (d < 0.035) { albedo = vec3(0.08); n = vec3(0, 0, 1); }
+    } else if (r > 0.70) {                           // rubber roll
+        float t = (r - 0.80) / 0.10;
+        n = normalize(vec3(dir * t * (1.35 - 0.6 * exc), 0.75));
+        albedo = vec3(0.12, 0.115, 0.13);
+        gloss = 0.45;
+    } else if (r > 0.27 + 0.03 * exc) {              // paper cone, falling inwards
+        float ribs = 0.10 * sin((r - 0.05 * exc) * 62.0) * smoothstep(0.012, 0.004, px);
+        n = normalize(vec3(-dir * (1.05 - 0.62 * exc + ribs), 1.0));
+        albedo = cone * (0.80 + 0.30 * r) * (0.92 + 0.10 * noise(q * 16.0));
+        gloss = 0.22 + 0.25 * exc;
+        albedo *= smoothstep(0.24, 0.36, r) * 0.45 + 0.55;
+    } else {                                         // dust cap
+        float c = r / (0.27 + 0.03 * exc);
+        n = normalize(vec3(dir * c * 1.1, 1.0));
+        albedo = vec3(0.17, 0.165, 0.19);
+        gloss = 1.0;
+    }
+    vec3 col = lit(albedo, n, at, gloss);
+    return col * (r > 0.86 && r < 0.915 ? 0.45 : 1.0);
+}
+
+// Cabinet of half size b around the origin, with its edges and corners.
+vec3 cabinet(vec2 p, vec2 b, vec2 at) {
+    float d = boxd(p, b, 0.018);
+    vec2 q = abs(p) - b;
+    vec3 n = vec3(0, 0, 1);
+    if (d > -0.014) n = normalize(vec3(sign(p) * vec2(q.x > q.y ? 1.0 : 0.0, q.y >= q.x ? 1.0 : 0.0) * 1.1, 1.0));
+    vec3 col = lit(vec3(0.17, 0.165, 0.185) * (0.86 + 0.28 * hash21(floor(p * 128.0))), n, at, d > -0.014 ? 0.35 : 0.04);
+    vec2 corner = b - abs(p);                        // steel corners
+    if (corner.x + corner.y < 0.055) col = lit(vec3(0.52, 0.52, 0.56), normalize(vec3(sign(p) * 0.5, 1.0)), at, 0.9);
+    return col;
+}
+
+vec3 brickWall(vec2 p) {
+    vec2 b = vec2(p.x * 9.5, p.y * 22.0);
+    float row = floor(b.y);
+    b.x += 0.5 * mod(row, 2.0);
+    vec2 id = vec2(floor(b.x), row), f = fract(b);
+    float joint = max(step(0.90, f.x), step(0.80, f.y));
+    vec3 brick = mix(vec3(0.50, 0.27, 0.22), vec3(0.36, 0.22, 0.24), hash21(id)) * (0.72 + 0.50 * hash21(id + 5.0));
+    brick = mix(brick, vec3(0.17, 0.14, 0.16), joint) * (0.65 + 0.6 * noise(p * 5.0 + 3.0));
+    float neon = 0.75 + 0.55 * beat + 0.9 * drop;
+    float dl = length((p - vec2(-0.415, clamp(p.y, -0.06, 0.36))) * vec2(1.0, 0.8)), dr = length((p - vec2(0.415, clamp(p.y, -0.06, 0.36))) * vec2(1.0, 0.8));
+    vec3 light = vec3(0.040, 0.045, 0.085) + PINK * neon * 0.95 * exp(-dl * 5.8) + CYAN * neon * 0.85 * exp(-dr * 5.8);
+    light += WARM * 0.32 * exp(-length((p - vec2(0.0, 0.52)) * vec2(1.0, 0.75)) * 4.2);
+    return brick * light * 1.6;
+}
+
+vec3 tube(vec3 col, vec2 p, float x, vec3 hue) {
+    // An upright neon tube bent into a long loop.
+    float d = abs(boxd(p - vec2(x, 0.15), vec2(0.030, 0.215), 0.030));
+    float on = 0.86 + 0.30 * beat + 0.25 * drop;
+    col += hue * exp(-d * 48.0) * 0.55 * on;
+    return mix(col, mix(hue, vec3(1.0), 0.55) * on, smoothstep(0.008, 0.003, d));
+}
+
+vec3 street(vec2 p) {
+    vec3 col = brickWall(p);
+    col = tube(col, p, -0.415, PINK);
+    col = tube(col, p, 0.415, CYAN);
+    // Small boxes behind, left and right.
+    for (int i = 0; i < 2; ++i) {
+        float side = i == 0 ? -1.0 : 1.0;
+        for (int k = 0; k < 2; ++k) {
+            vec2 c = vec2(side * 0.345, GROUND + 0.125 + 0.232 * float(k)), q = p - c;
+            if (boxd(q, vec2(0.125, 0.114), 0.012) < 0.0) {
+                float v = k == 0 ? mid : treble;
+                col = cabinet(q, vec2(0.125, 0.114), p);
+                vec2 u = q / 0.092;
+                if (length(u) < 1.0) col = driver(u, 0.15 + 0.75 * v, vec3(0.30, 0.27, 0.28), p);
+                col *= 0.72;
+            }
+        }
+    }
+    col *= 1.0 - 0.55 * smoothstep(0.07, -0.01, boxd(p - vec2(0.0, GROUND + 0.395), vec2(0.265, 0.395), 0.02));
+    // The main cabinet; it jumps a hair on a kick.
+    vec2 m = p - vec2(0.0, GROUND + 0.390 + 0.004 * kick);
+    vec2 size = vec2(0.255, 0.390);
+    if (boxd(m, size, 0.018) < 0.0) {
+        col = cabinet(m, size, p);
+        // Horn on top: a flared mouth with a dark throat.
+        vec2 h = m - vec2(0.0, 0.262);
+        float hd = boxd(h, vec2(0.205, 0.088), 0.02);
+        if (hd < 0.0) {
+            float in_ = clamp(-hd / 0.075, 0.0, 1.0);
+            vec2 g = vec2(h.x / 0.205, h.y / 0.088);
+            vec3 n = normalize(vec3(-g * vec2(0.9, 0.9), 0.9));
+            col = lit(vec3(0.34, 0.33, 0.37) * (1.0 - 0.80 * in_ * in_), n, p, 0.5 * (1.0 - in_));
+            col += WARM * 0.75 * treble * smoothstep(0.7, 1.0, in_);
+            if (hd > -0.010) col = lit(vec3(0.56, 0.56, 0.60), normalize(vec3(sign(h) * 0.4, 1.0)), p, 0.9);
+            if (abs(abs(h.x) - 0.072) < 0.006) col = lit(vec3(0.40, 0.39, 0.43), vec3(0, 0, 1), p, 0.4);
+        }
+        // The woofer.
+        vec2 w = (m - vec2(0.0, -0.125)) / 0.236;
+        if (length(w) < 1.0) col = driver(w, clamp(0.85 * kick + 0.35 * bass, 0.0, 1.15), vec3(0.64, 0.50, 0.36), p);
+        else col *= 1.0 - 0.5 * smoothstep(1.12, 1.0, length(w));
+        float led = length(m - vec2(0.222, 0.155));
+        col += vec3(0.30, 1.0, 0.45) * (smoothstep(0.010, 0.005, led) + 0.25 * exp(-led * 60.0)) * (0.55 + 0.45 * beat);
+    }
+    return col;
 }
 
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     vec2 uv = (fragCoord - 0.5 * iResolution.xy) / iResolution.y;
-    float px = 1.0 / iResolution.y;
-    float live = step(0.5, iAudioAvailable) * (1.0 - step(0.5, iAudioSilence));
-
-    // Idle: a slow double heartbeat so the cone still moves without music.
+    px = 1.0 / iResolution.y;
+    live = step(0.5, iAudioAvailable) * (1.0 - step(0.5, iAudioSilence));
+    // Idle: a slow double heartbeat, eased in, so the cone still moves without music.
     float hb = fract(iTime * 0.55);
-    // Each beat eases in over a few frames instead of snapping on.
-    float idleKick = smoothstep(0.0, 0.05, hb) * exp(-hb * 9.0)
-                   + 0.6 * smoothstep(0.22, 0.27, hb) * exp(-max(hb - 0.22, 0.0) * 10.0);
-    float kick = mix(idleKick * 0.75, clamp(max(iAudioKick, iAudioBass * 0.75), 0.0, 1.0), live);
-    float bass = mix(0.20, iAudioBass, live);
-    float beat = mix(0.25, iAudioBeatStrength, live);
-    float drop = live * iAudioDrop;
-    // Cone excursion 0..1: forward on the kick, held by the sustained bass.
-    float exc = clamp(0.80 * kick + 0.35 * bass, 0.0, 1.2);
+    float idle = smoothstep(0.0, 0.05, hb) * exp(-hb * 9.0) + 0.6 * smoothstep(0.22, 0.27, hb) * exp(-max(hb - 0.22, 0.0) * 10.0);
+    kick = mix(idle * 0.75, clamp(max(iAudioKick, iAudioBass * 0.75), 0.0, 1.0), live);
+    bass = mix(0.20, iAudioBass, live);
+    mid = mix(0.20 + 0.10 * sin(iTime * 1.7), iAudioMid, live);
+    treble = mix(0.15 + 0.08 * sin(iTime * 2.3), iAudioTreble, live);
+    beat = mix(0.28 + 0.25 * idle, iAudioBeatStrength, live);
+    drop = live * iAudioDrop;
 
-    // Curated neon pairs, slowly alternating.
-    float pick = smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(iTime * 0.05));
-    vec3 neonA = mix(vec3(0.85, 0.15, 1.00), vec3(1.00, 0.12, 0.45), pick);
-    vec3 neonB = mix(vec3(0.10, 0.75, 1.00), vec3(0.20, 1.00, 0.70), pick);
-
-    // Shake on hard kicks.
-    vec2 shake = vec2(sin(iTime * 71.0), cos(iTime * 63.0)) * px * 0.9 * smoothstep(0.55, 1.0, kick);
-    vec2 c = uv - vec2(0.0, -0.01) + shake;
-
-    // Wall: neon wash from both sides.
-    vec3 col = vec3(0.03, 0.02, 0.05);
-    col += neonA * 0.30 * exp(-abs(uv.x + 0.75) * 3.0) * (0.6 + 0.6 * beat);
-    col += neonB * 0.30 * exp(-abs(uv.x - 0.75) * 3.0) * (0.6 + 0.6 * beat);
-
-    // Cabinet: carpeted box, lit from the upper left.
-    vec2 box = abs(c) - vec2(0.45, 0.45);
-    float cab = max(box.x, box.y);
-    float carpet = 0.85 + 0.15 * hash21(floor(fragCoord * 0.5));
-    vec3 cabCol = vec3(0.10, 0.10, 0.12) * carpet * (1.0 + 0.6 * dot(normalize(c + 1e-4), vec2(-0.6, 0.8)) * smoothstep(0.2, 0.6, length(c)));
-    col = mix(col, cabCol, smoothstep(px, -px, cab));
-    // Neon edge light.
-    float edge = smoothstep(2.0 * px, 0.0, abs(cab));
-    col += mix(neonA, neonB, step(0.0, c.x)) * edge * (0.22 + 0.10 * beat);
-
-    float r = length(c);
-    vec2 n = c / max(r, 1e-4);
-    vec2 keyDir = normalize(vec2(-0.6, 0.8));
-    float facing = dot(n, keyDir);  // +1 toward the light
-
-    float R = 0.385;        // frame (basket) radius
-    float Rs = 0.355;       // surround outer edge
-    float Rc = 0.300;       // cone outer edge
-    // LED ring between basket and cabinet.
-    float ledRing = smoothstep(3.0 * px, 0.0, abs(r - (R + 0.020)));
-    float ledAng = 0.5 - 0.5 * cos(atan(c.y, c.x) * 2.0 + iTime * 0.8 + 1.5 * beat);
-    vec3 ledCol = mix(neonA, neonB, ledAng);
-    col += ledCol * ledRing * (0.35 + 0.6 * bass + 0.3 * drop);
-    col += ledCol * exp(-abs(r - (R + 0.02)) * 45.0) * (0.08 + 0.18 * bass + 0.15 * drop);
-
-    if (r < R + 0.004) {
-        // Steel basket rim.
-        vec3 steel = vec3(0.30, 0.31, 0.34) * (0.55 + 0.55 * facing);
-        steel += vec3(0.9) * pow(max(facing, 0.0), 12.0) * 0.6;
-
-        // Rubber surround: a half-roll. Pushed out, the roll stretches and its
-        // highlight rolls toward the cone.
-        float s = clamp((r - Rc) / (Rs - Rc), 0.0, 1.0);
-        float rollPeak = mix(0.55, 0.25, clamp(exc, 0.0, 1.0));
-        float slope = (s < rollPeak) ? (s / rollPeak) : -((s - rollPeak) / (1.0 - rollPeak));
-        float surroundLight = 0.5 + 0.45 * slope * facing;
-        vec3 rubber = vec3(0.07, 0.07, 0.08) + vec3(0.32) * pow(max(surroundLight, 0.0), 3.0) * (0.6 + 0.6 * exc);
-
-        // Cone: a shallow funnel. Shading follows the slope toward the light;
-        // excursion steepens it and pushes the specular band outward.
-        float conePos = r / Rc;  // 0 at the centre, 1 at the edge
-        float depthSlope = 0.55 + 0.45 * exc;
-        float lambert = 0.38 - 0.35 * facing * depthSlope;
-        float specR = mix(0.48, 0.86, clamp(exc, 0.0, 1.0));
-        float spec = exp(-pow((conePos - specR) / 0.10, 2.0)) * pow(max(-facing * 0.5 + 0.5, 0.0), 2.0);
-        float grooves = 0.92 + 0.08 * sin(r * 260.0);
-        vec3 coneCol = vec3(0.16, 0.16, 0.18) * (0.35 + lambert) * grooves;
-        coneCol += vec3(0.85, 0.88, 1.0) * spec * (0.40 + 0.45 * exc);
-        // Neon reflections on the cone from the side lights.
-        coneCol += neonA * 0.20 * smoothstep(0.0, -0.9, n.x) * conePos;
-        coneCol += neonB * 0.20 * smoothstep(0.0, 0.9, n.x) * conePos;
-        // Mirrored spectrum shimmer across the cone (seam-safe angle mapping).
-        float a = 0.5 - 0.5 * cos(atan(c.y, c.x));
-        float specBand = live * sampleAudioSpectrum(iChannel0, 0.03 + a * 0.35);
-        coneCol += mix(neonA, neonB, a) * specBand * 0.35 * smoothstep(1.0, 0.45, conePos) * smoothstep(0.30, 0.55, conePos);
-
-        // Dust cap: a glossy dome that swells forward with the cone.
-        float capR = 0.105 + 0.045 * exc;
-        float capT = r / capR;
-        vec2 m = c / capR;
-        vec3 dome = vec3(m, sqrt(max(0.0, 1.0 - dot(m, m))));
-        vec3 L = normalize(vec3(-0.5, 0.6, 0.65));
-        float capDiff = max(dot(dome, L), 0.0);
-        float capSpec = pow(max(dot(reflect(-L, dome), vec3(0.0, 0.0, 1.0)), 0.0), 24.0);
-        vec3 capCol = vec3(0.05, 0.05, 0.06) + vec3(0.42, 0.42, 0.46) * capDiff * capDiff;
-        capCol += vec3(1.0) * capSpec * (0.7 + 0.5 * exc);
-        capCol += neonB * 0.25 * smoothstep(0.4, 1.0, capT) * smoothstep(0.0, 0.6, n.x);
-        capCol += neonA * 0.25 * smoothstep(0.4, 1.0, capT) * smoothstep(0.0, 0.6, -n.x);
-
-        vec3 driver = coneCol;
-        driver = mix(driver, rubber, smoothstep(Rc - px, Rc + px, r));
-        driver = mix(driver, steel, smoothstep(Rs - px, Rs + px, r));
-        // Dark shadow ring where the cone meets the surround.
-        driver *= 1.0 - 0.6 * exp(-pow((r - Rc) / (2.0 * px), 2.0));
-        driver = mix(driver, capCol, smoothstep(capR + px, capR - px, r));
-        // Soft shadow of the cap on the cone, opposite the light.
-        driver *= 1.0 - 0.35 * smoothstep(capR + 0.04, capR, length(c + keyDir * 0.02)) * step(capR, r);
-
-        col = mix(col, driver, smoothstep(R + px, R - px, r));
+    vec3 col;
+    if (uv.y > GROUND) {
+        col = street(uv);
+    } else {
+        // Wet asphalt: a rippled mirror with dry, grainy patches.
+        float depth = (GROUND - uv.y) / 0.145;
+        float shake = sin(depth * 30.0 - iTime * 16.0) * 0.012 * kick;
+        float wave = (noise(vec2(uv.x * 14.0, depth * 9.0 + iTime * 0.5)) - 0.5) * 0.03 * (0.4 + depth) + shake;
+        vec3 mir = vec3(0.0);
+        for (int i = 0; i < 3; ++i) mir += street(vec2(uv.x + wave, GROUND + (GROUND - uv.y) * (1.55 + 0.35 * float(i)) + 0.004));
+        float puddle = smoothstep(0.34, 0.60, noise(vec2(uv.x * 5.0 + 2.0, depth * 2.2)));
+        vec3 dry = vec3(0.10, 0.10, 0.125) * (0.65 + 0.7 * hash21(floor(uv * 128.0)));
+        dry *= vec3(0.55) + PINK * 1.3 * exp(-abs(uv.x + 0.45) * 5.0) + CYAN * 1.2 * exp(-abs(uv.x - 0.45) * 5.0);
+        col = mix(dry + mir * 0.10, mir * 0.27 * vec3(0.92, 0.95, 1.10), 0.30 + 0.62 * puddle);
+        col *= 0.55 + 0.45 * smoothstep(0.0, 0.14, depth);
     }
-
-    // Basket bolts.
-    for (int i = 0; i < 8; ++i) {
-        float ang = float(i) * TAU / 8.0 + 0.39;
-        vec2 bp = vec2(cos(ang), sin(ang)) * (R - 0.014);
-        float b = smoothstep(2.2 * px, 1.0 * px, length(c - bp));
-        col = mix(col, vec3(0.55, 0.56, 0.60) * (0.6 + 0.6 * dot(vec2(cos(ang), sin(ang)), keyDir)), b);
-    }
-
-    // Pressure ripple in the air on each kick, travelling outward.
-    // As the kick envelope decays the ripple travels outward and fades.
-    float rippleR = R + 0.04 + 0.12 * clamp(1.0 - kick, 0.0, 1.0);
-    float ripple = exp(-pow((r - rippleR) / (2.0 * px), 2.0)) * kick * 0.45 * step(R + 0.03, r) * smoothstep(0.50, 0.44, rippleR);
-    col += mix(neonA, neonB, 0.5 + 0.5 * n.x) * ripple;
-
-    // Dust thrown off the cone on drops.
-    float motes = 0.0;
-    for (int i = 0; i < 8; ++i) {
-        float fi = float(i);
-        float t = fract(iTime * 0.45 + hash21(vec2(fi, 3.1)));
-        float ang = hash21(vec2(fi, 7.7)) * TAU;
-        float dist = 0.10 + t * (0.18 + 0.30 * drop + 0.12 * kick);
-        vec2 p = vec2(cos(ang), sin(ang)) * dist;
-        motes += smoothstep(2.0 * px, 0.5 * px, length(c - p)) * (1.0 - t) * drop * step(0.3, drop);
-    }
-    col += vec3(0.9, 0.95, 1.0) * motes * 0.7;
-
-    col = 1.0 - exp(-col * 1.6);
-    fragColor = vec4(col, 1.0);
+    fragColor = vec4(1.0 - exp(-col * 1.55), 1.0);
 }

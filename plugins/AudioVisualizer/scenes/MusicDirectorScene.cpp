@@ -227,7 +227,7 @@ std::vector<std::string> MusicDirectorScene::preferred(MusicalState state) const
     switch (state) {
         case MusicalState::Calm:
             return {"audio_pond", "audio_reef", "audio_planet", "audio_lighthouse", "audio_campfire", "shader:music_celestial_bloom",
-                    "shader:music_liquid_ribbons", "audio_spectrum"};
+                    "audio_rain_window", "audio_spectrum"};
         case MusicalState::Build:
             return {"audio_ridgeline", "audio_skyline", "audio_lighthouse", "audio_spectrum", "shader:music_neon_orbit",
                     "shader:music_spectrum_tunnel", "audio_planet"};
@@ -242,7 +242,7 @@ std::vector<std::string> MusicDirectorScene::preferred(MusicalState state) const
                     "audio_planet",
                     "audio_spectrum",
                     "audio_campfire",
-                    "shader:music_liquid_ribbons",
+                    "audio_cassette",
                     "shader:music_neon_orbit"};
     }
 }

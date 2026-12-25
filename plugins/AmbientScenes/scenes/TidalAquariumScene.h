@@ -8,11 +8,10 @@
 
 namespace AmbientScenes {
 
-/// Native version of `shader:scenic_tidal_aquarium`: a planted aquarium seen
+/// A planted aquarium seen
 /// through the front glass, with light shafts, rocks in a sand bed, cichlids,
 /// an angelfish, a school of neon tetras, a large visitor every 73 s and a
-/// feeding every 3.5 min. Runs on the Pi without the desktop app; the shader
-/// stays available.
+/// feeding every 3.5 min. Runs on the Pi without the desktop app.
 ///
 /// The water gradient, rocks, front sand and vignette are cached per pixel;
 /// sand caustics are computed per frame only on the bottom rows (one table
