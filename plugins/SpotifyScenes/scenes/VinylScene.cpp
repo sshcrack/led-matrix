@@ -47,6 +47,8 @@ void VinylScene::build_geometry(int W, int H)
     // A little left and down, which leaves the upper right corner to the tonearm.
     cx_ = W * 0.5f - (W > H ? std::min(radius_ * 0.25f, (W - H) * 0.5f) : 3.0f * unit_);
     cy_ = H * 0.5f + 2.5f * unit_;
+    pivot_x_ = W > H ? std::min(cx_ + radius_ * 1.05f, W - 13.0f * unit_) : W - 13.0f * unit_;
+    pivot_y_ = 14.0f * unit_;
     disc_.clear();
     rim_.clear();
     inside_.assign(static_cast<size_t>(W * H), 0);
@@ -124,8 +126,8 @@ void VinylScene::paint_deck(int W, int H)
         art.ellipse(x - 0.5f * s, y - 0.6f * s, r - 0.9f * s, r - 0.9f * s, 0, top);
     };
     // Tonearm base, 45 adapter puck, lamp housing and the start button's plate.
-    disc(W - 13.0f * s, 14.0f * s, 9.5f * s, {0.34f, 0.35f, 0.38f}, {0.72f, 0.73f, 0.78f});
-    disc(W - 13.0f * s, 14.0f * s, 6.4f * s, {0.13f, 0.13f, 0.15f}, {0.50f, 0.51f, 0.55f});
+    disc(pivot_x_, pivot_y_, 9.5f * s, {0.34f, 0.35f, 0.38f}, {0.72f, 0.73f, 0.78f});
+    disc(pivot_x_, pivot_y_, 6.4f * s, {0.13f, 0.13f, 0.15f}, {0.50f, 0.51f, 0.55f});
     disc(9.5f * s, H - 9.5f * s, 6.0f * s, {0.70f, 0.68f, 0.64f}, {0.36f, 0.34f, 0.33f});
     art.ellipse(9.5f * s, H - 9.5f * s, 3.2f * s, 3.2f * s, 0, {0.40f, 0.38f, 0.37f});
     art.ellipse(9.5f * s, H - 9.5f * s, 1.4f * s, 1.4f * s, 0, {0.05f, 0.05f, 0.05f});
@@ -254,7 +256,8 @@ void VinylScene::draw_record(const Artwork& art, float angle, int ox, int oy, in
         float shine = p.sheen * sheen_gain;
         if (p.r < SpindleR) {
             const float facing = -(p.dx + p.dy) / SpindleR;
-            col = Rgb{168, 170, 180} * (0.75f + 0.45f * facing);
+            // The spindle; a record still in the hand only has its hole.
+            col = moving ? Rgb{12, 12, 14} : Rgb{168, 170, 180} * (0.75f + 0.45f * facing);
             shine = 0.0f;
         }
         else if (p.r < label) {
@@ -319,7 +322,7 @@ void VinylScene::draw_tonearm(int W, int H, float needle_r, float lifted)
 {
     // The needle is where the arm (fixed length) meets the requested groove radius.
     const float s = unit_, R = radius_;
-    const float px = W > H ? std::min(cx_ + R * 1.05f, W - 13.0f * s) : W - 13.0f * s, py = 14.0f * s;
+    const float px = pivot_x_, py = pivot_y_;
     const float dxp = px - cx_, dyp = py - cy_;
     const float d = std::sqrt(dxp * dxp + dyp * dyp);
     // Tiny panels have no room for an arm.
