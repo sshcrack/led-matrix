@@ -7,7 +7,6 @@
 #include <string>
 
 #include "shared/matrix/config/MainConfig.h"
-#include "shared/matrix/environment/look.h"
 #include "shared/matrix/execution_mode.h"
 #include "shared/matrix/painter/Painter.h"
 #include "shared/matrix/utils/rgb_blit.h"
@@ -46,15 +45,15 @@ void publish_high_score(int score) {
 
 using namespace Painting;
 
-// Rich colours that stay apart on LEDs: O, I, Z, S, L, J, T, cleared.
-constexpr std::array<Rgb, 8> kPieces{{{0.98f, 0.80f, 0.20f},
-                                      {0.24f, 0.82f, 0.90f},
-                                      {0.92f, 0.24f, 0.22f},
-                                      {0.38f, 0.80f, 0.30f},
-                                      {0.96f, 0.52f, 0.14f},
-                                      {0.26f, 0.44f, 0.96f},
-                                      {0.74f, 0.34f, 0.88f},
-                                      {1.0f, 0.96f, 0.86f}}};
+// The game's classic block colours, by piece; the last one is for the curtain.
+constexpr std::array<Rgb, 8> kPieces{{{1.0f, 1.0f, 0.0f},
+                                      {1.0f, 0.65f, 0.0f},
+                                      {0.58f, 0.0f, 0.83f},
+                                      {1.0f, 0.0f, 0.0f},
+                                      {0.0f, 1.0f, 0.0f},
+                                      {1.0f, 0.75f, 0.80f},
+                                      {0.0f, 0.0f, 0.55f},
+                                      {1.0f, 1.0f, 1.0f}}};
 
 // Capitals 5x7 for the panel captions.
 const char* const* letter(char c)
@@ -108,118 +107,18 @@ void caption(Canvas& cv, int centre, int y, const std::string& text)
                                  shadow ? 0.8f : 1.0f);
 }
 
-// ---------------------------------------------------------------- backdrop
-struct Dome {
-    float x, y, r;  // centre and radius of the bulb
-    Rgb a, b;       // the two colours of its pattern
-    int pattern;    // 0 swirl, 1 chevrons, 2 scales
-};
-
-// An onion dome with its drum and gilded cross.
-void paint_dome(Painter& p, const Dome& d, int foot)
+// A thin grey line around the board; everything else stays black.
+void draw_outline(Canvas& cv, int x0, int y0, int x1, int y1)
 {
-    const int half = static_cast<int>(d.r * 0.62f), drum = static_cast<int>(d.y + d.r * 0.8f);
-    p.wall(static_cast<int>(d.x) - half, drum, static_cast<int>(d.x) + half, foot, {0.70f, 0.30f, 0.24f}, Texture::Brick,
-           static_cast<uint32_t>(d.x));
-    for (int band = drum; band < foot; band += 13) {
-        p.box(static_cast<int>(d.x) - half, band, static_cast<int>(d.x) + half, band + 1, {0.92f, 0.86f, 0.74f});
-        for (int x = static_cast<int>(d.x) - half + 1; x + 1 < static_cast<int>(d.x) + half; x += 4)
-            p.window(x + 1, band + 5, 2, 4, {0.88f, 0.80f, 0.66f}, {1.0f, 0.74f, 0.36f},
-                     hash01(static_cast<uint32_t>(x * 7 + band)) > 0.3f ? 1.0f : 0.2f, false);
+    constexpr Rgb grey{0.20f, 0.20f, 0.20f};
+    for (int x = x0; x <= x1; ++x) {
+        cv.set(x, y0, grey);
+        cv.set(x, y1, grey);
     }
-    const int top = static_cast<int>(d.y - d.r * 1.75f);
-    for (int y = top; y <= drum; ++y) {
-        const float v = (y + 0.5f - d.y) / d.r;  // -1.75 tip .. 0.8 drum
-        // Round below, drawn out into a tip above.
-        const float width =
-            v > -0.55f ? std::sqrt(std::max(0.0f, 1.0f - v * v * 0.95f)) : 0.845f * std::pow(std::max(0.0f, (v + 1.75f) / 1.2f), 1.7f);
-        const float reach = std::max(0.5f, width * d.r);
-        for (int x = static_cast<int>(std::floor(d.x - reach)); x < static_cast<int>(std::ceil(d.x + reach)); ++x) {
-            const float u = std::clamp((x + 0.5f - d.x) / reach, -1.0f, 1.0f), around = std::asin(u);
-            bool second = false;
-            if (d.pattern == 0)
-                second = fract(around * 0.95f + v * 0.85f) < 0.5f;
-            else if (d.pattern == 1)
-                second = fract(v * 1.7f + std::fabs(fract(around * 1.1f) - 0.5f) * 1.3f) < 0.5f;
-            else
-                second = fract(around * 1.6f + (static_cast<int>(std::floor(v * 4.0f)) % 2 ? 0.5f : 0.0f)) < 0.45f;
-            const float round =
-                0.62f + 0.55f * std::sqrt(std::max(0.0f, 1.0f - (u + 0.35f) * (u + 0.35f) * 0.6f)) - 0.25f * std::max(0.0f, u);
-            p.dot(x, y, scale(second ? d.b : d.a, round * (0.92f + 0.14f * grain(x, y, 3))));
-        }
+    for (int y = y0; y <= y1; ++y) {
+        cv.set(x0, y, grey);
+        cv.set(x1, y, grey);
     }
-    const int cx = static_cast<int>(d.x);
-    for (int y = top - 5; y < top; ++y) p.lamp(cx, y, {1.0f, 0.84f, 0.42f}, 1.0f);
-    p.lamp(cx - 1, top - 4, {1.0f, 0.84f, 0.42f}, 1.0f);
-    p.lamp(cx + 1, top - 4, {1.0f, 0.84f, 0.42f}, 1.0f);
-}
-
-// Onion domes at nightfall, the picture that has always belonged to the game.
-void paint_backdrop(Canvas& cv)
-{
-    Environment::Conditions c;
-    c.forced_time = Environment::TimeOfDay::Dusk;
-    c.forced_season = Environment::Season::Autumn;
-    const auto look = Environment::target_look(c, {}, {}, Environment::TimeChoice::AUTO, Environment::WeatherChoice::AUTO,
-                                               Environment::SeasonChoice::AUTO);
-    for (int y = 0; y < cv.h; ++y) {
-        const float v = y / 127.0f;
-        const Rgb sky = v < 0.5f ? mix({0.07f, 0.08f, 0.26f}, {0.34f, 0.17f, 0.40f}, v * 2.0f)
-                                 : mix({0.34f, 0.17f, 0.40f}, {0.95f, 0.48f, 0.30f}, v * 2.0f - 1.0f);
-        for (int x = 0; x < cv.w; ++x) {
-            const float cloud = smoothstep(0.52f, 0.80f, soft_noise(x * 0.045f + y * 0.05f, y * 0.13f, 9)) * (0.25f + 0.75f * v);
-            cv.set(x, y, mix(scale(sky, 0.92f + 0.16f * soft_noise(x * 0.09f, y * 0.24f, 4)), {0.92f, 0.46f, 0.42f}, 0.45f * cloud));
-        }
-    }
-    for (uint32_t i = 0; i < 46; ++i)
-        cv.blend(static_cast<int>(hash01(i * 3U) * 128), static_cast<int>(hash01(i * 5U + 1U) * 50), {0.9f, 0.9f, 1.0f},
-                 0.25f + 0.6f * hash01(i * 7U));
-    Painter p(cv, look);
-    p.side = -1.0f;
-    p.depth = 0.05f;
-    p.fill = {0.18f, 0.12f, 0.16f};
-    static constexpr Rgb gold{0.96f, 0.74f, 0.26f}, red{0.80f, 0.22f, 0.20f}, green{0.18f, 0.56f, 0.40f}, blue{0.20f, 0.42f, 0.78f},
-        cream{0.96f, 0.90f, 0.78f};
-    // Back row first; the middle ones shimmer through the board.
-    for (const Dome& d : {Dome{24, 84, 8, green, gold, 1}, Dome{103, 82, 8, red, cream, 0},
-                          Dome{64, 58, 11, gold, {0.86f, 0.56f, 0.18f}, 2}, Dome{46, 88, 8, blue, cream, 0},
-                          Dome{83, 90, 8, green, cream, 1}, Dome{9, 96, 9, blue, cream, 0}, Dome{118, 95, 9, green, gold, 0}})
-        paint_dome(p, d, 121);
-    p.meadow([](float x) { return 120.0f + std::sin(x * 0.09f); }, {0.30f, 0.40f, 0.22f}, {0.20f, 0.32f, 0.16f}, 4);
-
-    // The board: a dark glass pane in a carved wooden frame.
-    constexpr int x0 = 34, y0 = 4, x1 = 93, y1 = 123;
-    for (int y = y0; y <= y1; ++y)
-        for (int x = x0; x <= x1; ++x) {
-            const bool joint = (x - x0) % 6 == 5 || (y - y0) % 6 == 5;
-            cv.blend(x, y, joint ? Rgb{0.075f, 0.070f, 0.150f} : Rgb{0.030f, 0.030f, 0.085f}, joint ? 0.66f : 0.76f);
-        }
-    for (int i = 1; i <= 3; ++i) {
-        const Rgb wood = i == 1 ? Rgb{0.24f, 0.13f, 0.09f} : i == 2 ? Rgb{0.66f, 0.42f, 0.22f} : Rgb{0.40f, 0.23f, 0.13f};
-        const auto put = [&](int x, int y) { cv.set(x, y, scale(wood, 0.80f + 0.40f * soft_noise(x * 0.5f, y * 0.5f, 6))); };
-        for (int x = x0 - i; x <= x1 + i; ++x) {
-            put(x, y0 - i);
-            put(x, y1 + i);
-        }
-        for (int y = y0 - i; y <= y1 + i; ++y) {
-            put(x0 - i, y);
-            put(x1 + i, y);
-        }
-    }
-}
-
-void plaque(Canvas& cv, int x0, int y0, int x1, int y1)
-{
-    for (int y = y0; y <= y1; ++y)
-        for (int x = x0; x <= x1; ++x) {
-            if ((x == x0 || x == x1) && (y == y0 || y == y1))
-                continue;
-            const bool edge = x == x0 || x == x1 || y == y0 || y == y1;
-            if (edge)
-                cv.set(x, y, scale({0.62f, 0.40f, 0.22f}, (y == y0 || x == x0 ? 1.15f : 0.62f) * (0.85f + 0.3f * grain(x, y, 2))));
-            else
-                cv.blend(x, y, {0.060f, 0.045f, 0.115f}, 0.86f);
-        }
 }
 }  // namespace
 
@@ -237,11 +136,8 @@ TetrisScene::TetrisScene(const Plugins::BasicPlugin& owner_plugin) : Scene(), ow
         set_target_fps(30);
         cv_.resize(kSize, kSize);
         backdrop_.resize(kSize, kSize);
-        paint_backdrop(backdrop_);
-        plaque(backdrop_, 1, 6, 29, 38);     // next piece
-        plaque(backdrop_, 1, 44, 29, 73);    // lines
-        plaque(backdrop_, 98, 6, 126, 38);   // score
-        plaque(backdrop_, 98, 44, 126, 76);  // best
+        std::fill(backdrop_.px.begin(), backdrop_.px.end(), 0.0f);
+        draw_outline(backdrop_, kBoardX - 1, kBoardY - 1, kBoardX + 10 * kCell, kBoardY + 20 * kCell);
         caption(backdrop_, 15, 9, "NEXT");
         caption(backdrop_, 15, 47, "ROWS");
         caption(backdrop_, 112, 9, "SCORE");
@@ -257,38 +153,12 @@ TetrisScene::TetrisScene(const Plugins::BasicPlugin& owner_plugin) : Scene(), ow
         rotated = false;
     }
 
-    // A new game opens on a few broken rows with pieces on top: the board never
-    // starts empty, and there is something to dig out.
     void TetrisScene::start_game()
     {
         grid = Grid();
-        auto& rng = piece_random();
-        int gap = static_cast<int>(rng() % 10U);
-        for (int row = 23; row > 16; --row) {
-            gap = std::clamp(gap + static_cast<int>(rng() % 5U) - 2, 0, 9);
-            const int second = row < 20 ? static_cast<int>(rng() % 10U) : gap;
-            int kind = static_cast<int>(rng() % 7U);
-            for (int col = 0; col < 10; ++col) {
-                if (rng() % 5U < 2U)
-                    kind = static_cast<int>(rng() % 7U);
-                grid.matrix[row][col] = col == gap || col == second ? 0 : kind + 2;
-            }
-        }
-        for (int i = 0; i < 6 && !grid.gameOver; ++i) {
-            const std::string move = brain.getBestMove(grid, false);
-            for (int turn = move.back() - '0'; turn > 0; --turn) grid.rotatePiece();
-            for (size_t step = 0; step + 1 < move.size(); ++step) grid.movePiece(move[step] == 'r' ? 1 : -1, 0);
-            grid.gravity(3);
-            grid.clearLine();
-            grid.updateAnimation(1.0f);
-            grid.piece.newShape();
-            grid.piece.newNext();
-        }
-        grid.score = 0;
-        grid.clearedLines = 0.0f;
         fixed = false;
         fall_accumulator_ms = move_accumulator = 0.0f;
-        over_ = bump_ = cheer_ = 0.0f;
+        over_ = cheer_ = 0.0f;
         lines_ = 0;
         plan_move();
     }
@@ -371,7 +241,6 @@ TetrisScene::TetrisScene(const Plugins::BasicPlugin& owner_plugin) : Scene(), ow
             grid.gravity(1);
             fall_accumulator_ms -= fall_step_ms;
             if (grid.piece.fixed) {
-                bump_ = 1.0f;
                 fixed = true;
                 grid.clearLine();
                 break;
@@ -380,28 +249,16 @@ TetrisScene::TetrisScene(const Plugins::BasicPlugin& owner_plugin) : Scene(), ow
         fall_accumulator_ms = std::min(fall_accumulator_ms, fall_step_ms);
     }
 
-    // One bevelled stone block with grain and a glint; `light` above 1 whitens it.
+    // One flat block; `light` above 1 whitens it.
     void TetrisScene::draw_block(float x, float y, int kind, float light, float alpha)
     {
         const int px = static_cast<int>(std::lround(x)), py = static_cast<int>(std::lround(y));
         const Rgb base = kPieces[static_cast<size_t>(std::clamp(kind, 0, 7))];
+        const Rgb c = light > 1.0f ? mix(base, {1.0f, 1.0f, 1.0f}, light - 1.0f) : scale(base, light);
         for (int j = 0; j < kCell; ++j)
-            for (int i = 0; i < kCell; ++i) {
-                if (py + j < kBoardY)
-                    continue;
-                float f = 0.86f + 0.10f * grain(i, j, static_cast<uint32_t>(kind));
-                if (j == 0 || i == 0)
-                    f = 1.28f;
-                if (j == kCell - 1 || i == kCell - 1)
-                    f = 0.46f;
-                if (i + j == 0)
-                    f = 1.45f;
-                Rgb c = scale(base, f);
-                if (j == 0 || i == 0 || (i == 1 && j == 1))
-                    c = mix(c, {1.0f, 1.0f, 1.0f}, i == 1 && j == 1 ? 0.62f : 0.22f);
-                c = light > 1.0f ? mix(c, {1.0f, 0.97f, 0.88f}, light - 1.0f) : scale(c, light);
-                cv_.blend(px + i, py + j, {std::min(1.0f, c.r), std::min(1.0f, c.g), std::min(1.0f, c.b)}, alpha);
-            }
+            for (int i = 0; i < kCell; ++i)
+                if (py + j >= kBoardY)
+                    cv_.blend(px + i, py + j, c, alpha);
     }
 
     void TetrisScene::draw_piece(const std::string& shape, float x, float y, int kind, float light, float alpha)
@@ -413,13 +270,6 @@ TetrisScene::TetrisScene(const Plugins::BasicPlugin& owner_plugin) : Scene(), ow
 
     void TetrisScene::draw_board()
     {
-        const auto settled = [&](int row, int col) { return row < 24 && col >= 0 && col < 10 && (row < 0 || grid.matrix[row][col] < 2); };
-        const auto fits = [&](int row) {
-            for (int index = 0; index < 16; ++index)
-                if (grid.piece.shape[index] == 'o' && !settled(row + index / 4, grid.piece.position[1] + index % 4))
-                    return false;
-            return true;
-        };
         for (int row = 4; row < 24; ++row)
             for (int col = 0; col < 10; ++col) {
                 const int cell = grid.matrix[row][col];
@@ -439,24 +289,8 @@ TetrisScene::TetrisScene(const Plugins::BasicPlugin& owner_plugin) : Scene(), ow
         if (grid.piece.fixed || grid.gameOver)
             return;
 
-        const int left = kBoardX + grid.piece.position[1] * kCell;
-        int landing = grid.piece.position[0];
-        while (fits(landing + 1)) ++landing;
-        for (int index = 0; index < 16; ++index) {  // where it will land
-            if (grid.piece.shape[index] != 'o')
-                continue;
-            const int x = left + index % 4 * kCell, y = kBoardY + (landing - 4 + index / 4) * kCell;
-            for (int j = 0; j < kCell; ++j)
-                for (int i = 0; i < kCell; ++i)
-                    if (y + j >= kBoardY)
-                        cv_.blend(x + i, y + j, kPieces[static_cast<size_t>(grid.piece.n)],
-                                  i == 0 || j == 0 || i == kCell - 1 || j == kCell - 1 ? 0.42f : 0.12f);
-        }
-        // Glides between two rows instead of jumping six pixels.
-        const float glide =
-            landing > grid.piece.position[0] ? fall_accumulator_ms / static_cast<float>(std::max(1, fall_speed_ms->get())) : 0.0f;
-        draw_piece(grid.piece.shape, static_cast<float>(left),
-                   kBoardY + (grid.piece.position[0] - 4 + std::clamp(glide, 0.0f, 1.0f)) * kCell, grid.piece.n);
+        draw_piece(grid.piece.shape, static_cast<float>(kBoardX + grid.piece.position[1] * kCell),
+                   static_cast<float>(kBoardY + (grid.piece.position[0] - 4) * kCell), grid.piece.n);
     }
 
     void TetrisScene::draw_panels()
@@ -510,8 +344,6 @@ TetrisScene::TetrisScene(const Plugins::BasicPlugin& owner_plugin) : Scene(), ow
     bool TetrisScene::render(rgb_matrix::FrameCanvas* canvas)
     {
         const float dt = std::clamp(static_cast<float>(frame_context().delta_seconds), 0.0f, 0.25f);
-        t_ += dt;
-        bump_ = std::max(0.0f, bump_ - dt * 6.0f);
         cheer_ = std::max(0.0f, cheer_ - dt * 1.4f);
         step_game(dt);
         update_high_score();
@@ -519,17 +351,13 @@ TetrisScene::TetrisScene(const Plugins::BasicPlugin& owner_plugin) : Scene(), ow
         cv_.px = backdrop_.px;
         draw_board();
         draw_panels();
-        if (cheer_ > 0.0f)  // the frame lights up with a cleared line
-            for (int y = kBoardY - 3; y <= kBoardY + 122; ++y)
-                for (const int x : {kBoardX - 3, kBoardX - 2, kBoardX - 1, kBoardX + 60, kBoardX + 61, kBoardX + 62})
-                    cv_.add(x, y, {1.0f, 0.72f, 0.32f}, 0.55f * cheer_);
         if (over_ > 0.0f) {
-            // Rows of grey stone rise over the lost game.
+            // Grey rows rise over the lost game.
             const int covered = static_cast<int>(std::clamp((over_ - 0.4f) / 1.4f, 0.0f, 1.0f) * 20.0f);
             for (int row = 20 - covered; row < 20; ++row)
                 for (int col = 0; col < 10; ++col)
                     draw_block(static_cast<float>(kBoardX + col * kCell), static_cast<float>(kBoardY + row * kCell), 7,
-                               0.34f + 0.10f * grain(col, row, 5));
+                               0.34f);
         }
 
         RgbBlit::present(canvas, matrix_width, matrix_height, rgb_, [this](int x, int y, uint8_t* out) {

@@ -41,9 +41,7 @@ namespace Scenes {
         Painting::Canvas cv_, backdrop_;
         std::vector<uint8_t> rgb_;
         Painting::Numerals numerals_;
-        float t_ = 0.0f;
         float over_ = 0.0f;   // seconds since the stack reached the top
-        float bump_ = 0.0f;   // 1..0 after a piece has landed
         float cheer_ = 0.0f;  // 1..0 after cleared lines
         int lines_ = 0;
 
