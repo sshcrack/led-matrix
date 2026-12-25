@@ -76,7 +76,8 @@ void CoverOnlyScene::draw(rgb_matrix::FrameCanvas *canvas, float dt)
     const int bar_h = show_progress->get() ? std::clamp(progress_bar_height->get(), 1, std::max(1, H / 8)) : 0;
     const int foot = H - std::max(bar_h > 0 ? std::min(free, bar_h + 1) : 0, static_cast<int>(std::round(free * 0.62f)));
     const int top = foot - size, left = (W - size) / 2;
-    const int face = free < 12 * s ? bar_h : std::max(bar_h + static_cast<int>(3 * s), static_cast<int>(std::round(std::min(9.0f * s, free * 0.24f))));
+    const int face =
+        free < 12 * s ? bar_h : std::max(bar_h + static_cast<int>(3 * s), static_cast<int>(std::round(std::min(9.0f * s, free * 0.24f))));
     const int lip = std::max(foot, H - face);
     const int horizon = std::min(lip, foot - static_cast<int>(std::round(std::min(4.0f * s, free * 0.15f))));
     if (W != room_w_ || H != room_h_ || horizon != horizon_ || lip != lip_)
@@ -142,7 +143,8 @@ void CoverOnlyScene::draw(rgb_matrix::FrameCanvas *canvas, float dt)
                 const float up = horizon - y;
                 if (up > -2.0f && spectrum_aura->get()) {
                     const float over = std::max(0.0f, up - rise);
-                    light = light + column * ((0.16f + 0.42f * level) * std::exp(-over / (9.0f * s)) * (0.55f + 0.45f * std::exp(-up / (40.0f * s))));
+                    light = light + column * ((0.16f + 0.42f * level) * std::exp(-over / (9.0f * s)) *
+                                              (0.55f + 0.45f * std::exp(-up / (40.0f * s))));
                 }
                 else if (up <= -2.0f)
                     light = light * 0.80f + column * 0.12f + Rgb{34, 28, 22};

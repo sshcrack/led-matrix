@@ -35,8 +35,8 @@ class VinylScene final : public SpotifyArtworkScene {
     };
     std::vector<DiscPixel> disc_;
     std::vector<RimPixel> rim_;
-    std::vector<Rgb> deck_;      // the lit turntable without record, arm and lamps
-    std::vector<float> spill_;   // how much cover-coloured light a deck pixel gets
+    std::vector<Rgb> deck_;     // the lit turntable without record, arm and lamps
+    std::vector<float> spill_;  // how much cover-coloured light a deck pixel gets
     int disc_w_ = 0, disc_h_ = 0;
     float radius_ = 0, cx_ = 0, cy_ = 0, unit_ = 1;
     float pivot_x_ = 0, pivot_y_ = 0;  // of the tonearm

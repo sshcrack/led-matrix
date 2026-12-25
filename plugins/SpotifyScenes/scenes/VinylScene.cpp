@@ -111,7 +111,8 @@ void VinylScene::paint_deck(int W, int H)
         }
     }
     // --- platter: shadow in the wood, dark well, slipmat -----------------------------
-    for (int i = 5; i > 0; --i) art.ellipse(cx_ + 1.6f * s, cy_ + 2.2f * s, radius_ + (3.0f + i) * s, radius_ + (3.0f + i) * s, 0, {0, 0, 0}, 0.17f);
+    for (int i = 5; i > 0; --i)
+        art.ellipse(cx_ + 1.6f * s, cy_ + 2.2f * s, radius_ + (3.0f + i) * s, radius_ + (3.0f + i) * s, 0, {0, 0, 0}, 0.17f);
     art.ellipse(cx_, cy_, radius_ + 4.6f * s, radius_ + 4.6f * s, 0, {0.02f, 0.02f, 0.025f});
     art.ellipse(cx_, cy_, radius_, radius_, 0, {0.105f, 0.10f, 0.115f});
     for (const float r : {0.93f, 0.66f, 0.36f}) {
@@ -348,8 +349,10 @@ void VinylScene::draw_tonearm(int W, int H, float needle_r, float lifted)
     ny = py + uy * arm;
 
     const auto segment = [&](float x0, float y0, float x1, float y1, float width, Rgb col, float alpha) {
-        const int bx0 = std::max(0, static_cast<int>(std::min(x0, x1) - width - 2)), bx1 = std::min(W - 1, static_cast<int>(std::max(x0, x1) + width + 2));
-        const int by0 = std::max(0, static_cast<int>(std::min(y0, y1) - width - 2)), by1 = std::min(H - 1, static_cast<int>(std::max(y0, y1) + width + 2));
+        const int bx0 = std::max(0, static_cast<int>(std::min(x0, x1) - width - 2)),
+                  bx1 = std::min(W - 1, static_cast<int>(std::max(x0, x1) + width + 2));
+        const int by0 = std::max(0, static_cast<int>(std::min(y0, y1) - width - 2)),
+                  by1 = std::min(H - 1, static_cast<int>(std::max(y0, y1) + width + 2));
         const float sx = x1 - x0, sy = y1 - y0, sl = std::max(1e-4f, sx * sx + sy * sy);
         for (int y = by0; y <= by1; ++y)
             for (int x = bx0; x <= bx1; ++x) {
@@ -377,7 +380,8 @@ void VinylScene::draw_tonearm(int W, int H, float needle_r, float lifted)
     segment(ex + hx * s, ey + hy * s, nx - hx * 1.5f * s, ny - hy * 1.5f * s, 2.0f * s, {206, 208, 216}, 1.0f);
     // Counterweight behind the pivot, and the bearing.
     segment(px - ux * 5.0f * s, py - uy * 5.0f * s, px - ux * 9.0f * s, py - uy * 9.0f * s, 7.0f * s, {52, 52, 60}, 1.0f);
-    segment(px - ux * 5.0f * s + lx, py - uy * 5.0f * s + ly, px - ux * 9.0f * s + lx, py - uy * 9.0f * s + ly, 2.4f * s, {150, 152, 162}, 1.0f);
+    segment(px - ux * 5.0f * s + lx, py - uy * 5.0f * s + ly, px - ux * 9.0f * s + lx, py - uy * 9.0f * s + ly, 2.4f * s, {150, 152, 162},
+            1.0f);
     spot(px, py, 4.2f * s, {92, 94, 104}, 1.0f, W, H);
     spot(px - 0.6f * s, py - 0.6f * s, 2.0f * s, {226, 228, 236}, 1.0f, W, H);
 }

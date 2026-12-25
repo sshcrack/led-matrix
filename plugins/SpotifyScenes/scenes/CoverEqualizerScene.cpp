@@ -25,8 +25,7 @@ void CoverEqualizerScene::on_track_changed()
         hi = std::max(hi, luma(c));
     }
     const float span = std::max(0.12f, hi - lo);
-    const auto [deep, bright] =
-        std::minmax_element(art.accent.begin(), art.accent.end(), [](Rgb a, Rgb b) { return luma(a) < luma(b); });
+    const auto [deep, bright] = std::minmax_element(art.accent.begin(), art.accent.end(), [](Rgb a, Rgb b) { return luma(a) < luma(b); });
     for (size_t i = 0; i < night_.size(); ++i) {
         const float l = std::clamp((luma(art.cover[i]) - lo) / span, 0.0f, 1.0f);
         night_[i] = multiply(mix(mix(*deep * 0.16f, *bright, l), art.cover[i], 0.72f), Rgb{0.80f, 0.82f, 1.15f});

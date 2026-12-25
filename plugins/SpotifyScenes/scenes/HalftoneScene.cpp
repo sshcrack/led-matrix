@@ -79,7 +79,8 @@ void HalftoneScene::separate(const Artwork& art, std::vector<Ink>& out, int W, i
             }
             const float v = std::clamp((value_of(c) - lo) / span, 0.0f, 1.0f);
             const float l = luma(c) * 255.0f;
-            const Rgb rich{std::max(0.0f, l + (c.r - l) * 1.25f), std::max(0.0f, l + (c.g - l) * 1.25f), std::max(0.0f, l + (c.b - l) * 1.25f)};
+            const Rgb rich{std::max(0.0f, l + (c.r - l) * 1.25f), std::max(0.0f, l + (c.g - l) * 1.25f),
+                           std::max(0.0f, l + (c.b - l) * 1.25f)};
             const Rgb light = rich * (std::min(1.0f, value_of(c) * 1.14f + 0.07f) / std::max(value_of(rich), 0.04f));
             out[static_cast<size_t>(y * W + x)] = {light + shadow * (0.10f * (1.0f - v)), rich * 0.40f + shadow * 0.055f, v};
         }
