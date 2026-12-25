@@ -158,7 +158,8 @@ bool AudioNightDriveScene::render(rgb_matrix::FrameCanvas* canvas)
         const RGB wall = lerp(skyLow * 0.45f, lerp(RGB{26, 20, 38}, RGB{40, 24, 30}, hash(id * 3u)), fog);
         const RGB neon = hsv(hash(id * 131u + 7u) * 360.0f, 0.88f, 1.0f);
         const bool sign = hash(id * 17u + 3u) < 0.75f;
-        const float signAt = 1.6f + 4.5f * hash(id * 23u), signLow = 3.4f + 1.5f * hash(id * 29u), signHigh = signLow + 2.6f + 2.4f * hash(id * 37u);
+        const float signAt = 1.6f + 4.5f * hash(id * 23u), signLow = 3.4f + 1.5f * hash(id * 29u),
+                    signHigh = signLow + 2.6f + 2.4f * hash(id * 37u);
         const float glowing = 0.55f + 0.35f * level + 0.35f * beat_.v * ((id >> 1) % 2 == 0 ? 1.0f : 0.3f);
         const int y0 = std::max(0, static_cast<int>(hy - (tall - CamHeight) * s)), y1 = std::min(H, static_cast<int>(hy + CamHeight * s));
         for (int y = y0; y < y1; ++y) {
@@ -182,7 +183,10 @@ bool AudioNightDriveScene::render(rgb_matrix::FrameCanvas* canvas)
             if (sign) {
                 const float du = std::fabs(u - signAt), edge = std::min(0.62f - du, std::min(up - signLow, signHigh - up));
                 if (edge > 0.0f)
-                    c = edge < 0.26f ? neon * (glowing * (0.4f + 0.6f * fog)) : lerp(RGB{12, 8, 18}, neon, 0.30f * glowing + (std::fmod(up * 1.7f, 1.0f) > 0.45f ? 0.45f * glowing : 0.0f)) * (0.4f + 0.6f * fog);
+                    c = edge < 0.26f
+                            ? neon * (glowing * (0.4f + 0.6f * fog))
+                            : lerp(RGB{12, 8, 18}, neon, 0.30f * glowing + (std::fmod(up * 1.7f, 1.0f) > 0.45f ? 0.45f * glowing : 0.0f)) *
+                                  (0.4f + 0.6f * fog);
                 else if (edge > -1.6f)
                     c = c + neon * (0.22f * (1.0f + edge / 1.6f) * (1.0f + edge / 1.6f) * glowing * fog);
             }
@@ -200,7 +204,9 @@ bool AudioNightDriveScene::render(rgb_matrix::FrameCanvas* canvas)
             const int from = std::clamp(static_cast<int>(x + ripple), 0, W - 1);
             RGB sum{};
             for (int k = 0; k < 3; ++k) sum = sum + buf_.at(from, std::clamp(static_cast<int>(hy - dy * (0.45f + 0.75f * k)), 0, H - 1));
-            buf_.at(x, y) = buf_.at(x, y) + sum * ((X < RoadHalf ? 0.17f : 0.10f) * (0.8f + 0.4f * hash(static_cast<uint32_t>(static_cast<int>((z + travel_) * 2.0f)) * 31u + static_cast<uint32_t>(x / 3))));
+            buf_.at(x, y) = buf_.at(x, y) + sum * ((X < RoadHalf ? 0.17f : 0.10f) *
+                                                   (0.8f + 0.4f * hash(static_cast<uint32_t>(static_cast<int>((z + travel_) * 2.0f)) * 31u +
+                                                                       static_cast<uint32_t>(x / 3))));
         }
     }
     // Lamp light pools on the road, then the lamps themselves.

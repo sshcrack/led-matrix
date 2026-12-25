@@ -16,9 +16,9 @@ namespace AmbientScenes {
 /// the light colour changes on them, and the wax field runs inside the glass.
 class MetaBlobScene : public Scenes::Scene {
     struct Blob {
-        float x, y;            // centre in the 128×128 design space
-        float r, inv_reach2;   // radius and 1 / (support radius)^2
-        float stretch;         // taller than wide while it moves
+        float x, y;           // centre in the 128×128 design space
+        float r, inv_reach2;  // radius and 1 / (support radius)^2
+        float stretch;        // taller than wide while it moves
     };
     struct GlassPixel {
         int index;

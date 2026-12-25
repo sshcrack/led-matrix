@@ -19,33 +19,36 @@ struct Palette {
 
 const Palette& palette(VistaWorld world)
 {
-    static const Palette violet{{{{0.13f, 0.05f, 0.30f}, {0.34f, 0.12f, 0.52f}, {0.72f, 0.28f, 0.60f}, {0.98f, 0.56f, 0.50f}, {1.00f, 0.84f, 0.66f}}},
-                                {1.00f, 0.46f, 0.34f},
-                                {0.55f, 0.50f, 1.00f},
-                                {0.008f, 0.008f, 0.035f},
-                                {0.22f, 0.10f, 0.26f},
-                                {0.16f, 0.05f, 0.20f},
-                                {0.010f, 0.020f, 0.060f},
-                                {0.10f, 0.85f, 0.95f},
-                                {0.030f, 0.018f, 0.050f}};
-    static const Palette ember{{{{0.16f, 0.02f, 0.02f}, {0.42f, 0.07f, 0.03f}, {0.80f, 0.22f, 0.05f}, {1.00f, 0.52f, 0.14f}, {1.00f, 0.84f, 0.46f}}},
-                               {1.00f, 0.90f, 0.60f},
-                               {1.00f, 0.42f, 0.16f},
-                               {0.018f, 0.006f, 0.016f},
-                               {0.30f, 0.09f, 0.05f},
-                               {0.18f, 0.04f, 0.04f},
-                               {0.040f, 0.012f, 0.014f},
-                               {1.00f, 0.42f, 0.10f},
-                               {0.036f, 0.014f, 0.014f}};
-    static const Palette ice{{{{0.02f, 0.14f, 0.30f}, {0.04f, 0.30f, 0.50f}, {0.12f, 0.55f, 0.68f}, {0.42f, 0.82f, 0.84f}, {0.88f, 1.00f, 0.98f}}},
-                             {1.00f, 1.00f, 1.00f},
-                             {0.36f, 0.85f, 1.00f},
-                             {0.004f, 0.010f, 0.034f},
-                             {0.05f, 0.18f, 0.28f},
-                             {0.02f, 0.14f, 0.16f},
-                             {0.006f, 0.026f, 0.050f},
-                             {0.45f, 1.00f, 0.70f},
-                             {0.014f, 0.026f, 0.044f}};
+    static const Palette violet{
+        {{{0.13f, 0.05f, 0.30f}, {0.34f, 0.12f, 0.52f}, {0.72f, 0.28f, 0.60f}, {0.98f, 0.56f, 0.50f}, {1.00f, 0.84f, 0.66f}}},
+        {1.00f, 0.46f, 0.34f},
+        {0.55f, 0.50f, 1.00f},
+        {0.008f, 0.008f, 0.035f},
+        {0.22f, 0.10f, 0.26f},
+        {0.16f, 0.05f, 0.20f},
+        {0.010f, 0.020f, 0.060f},
+        {0.10f, 0.85f, 0.95f},
+        {0.030f, 0.018f, 0.050f}};
+    static const Palette ember{
+        {{{0.16f, 0.02f, 0.02f}, {0.42f, 0.07f, 0.03f}, {0.80f, 0.22f, 0.05f}, {1.00f, 0.52f, 0.14f}, {1.00f, 0.84f, 0.46f}}},
+        {1.00f, 0.90f, 0.60f},
+        {1.00f, 0.42f, 0.16f},
+        {0.018f, 0.006f, 0.016f},
+        {0.30f, 0.09f, 0.05f},
+        {0.18f, 0.04f, 0.04f},
+        {0.040f, 0.012f, 0.014f},
+        {1.00f, 0.42f, 0.10f},
+        {0.036f, 0.014f, 0.014f}};
+    static const Palette ice{
+        {{{0.02f, 0.14f, 0.30f}, {0.04f, 0.30f, 0.50f}, {0.12f, 0.55f, 0.68f}, {0.42f, 0.82f, 0.84f}, {0.88f, 1.00f, 0.98f}}},
+        {1.00f, 1.00f, 1.00f},
+        {0.36f, 0.85f, 1.00f},
+        {0.004f, 0.010f, 0.034f},
+        {0.05f, 0.18f, 0.28f},
+        {0.02f, 0.14f, 0.16f},
+        {0.006f, 0.026f, 0.050f},
+        {0.45f, 1.00f, 0.70f},
+        {0.014f, 0.026f, 0.044f}};
     return world == VistaWorld::EMBER ? ember : world == VistaWorld::ICE ? ice : violet;
 }
 
@@ -176,11 +179,11 @@ void PlanetaryVistaScene::build()
                 float lon = std::atan2(ux, uz);
                 if (lon < 0.0f)
                     lon += Tau;
-                planet_.push_back({static_cast<int>(i), lon / Tau * TexW,
-                                   std::clamp((uy + 1.0f) * 0.5f * TexH - 0.5f, 0.0f, static_cast<float>(TexH) - 1.001f),
-                                   (0.015f + 0.95f * day) * (1.0f - haze) * cover,
-                                   p.rim * (limb * (0.05f + 0.75f * day) * cover) + p.low * (haze * (0.5f + 0.8f * day) * cover) +
-                                       c * (1.0f - cover)});
+                planet_.push_back(
+                    {static_cast<int>(i), lon / Tau * TexW,
+                     std::clamp((uy + 1.0f) * 0.5f * TexH - 0.5f, 0.0f, static_cast<float>(TexH) - 1.001f),
+                     (0.015f + 0.95f * day) * (1.0f - haze) * cover,
+                     p.rim * (limb * (0.05f + 0.75f * day) * cover) + p.low * (haze * (0.5f + 0.8f * day) * cover) + c * (1.0f - cover)});
             }
 
             const float height = stack_height(dx), above = Horizon - dy;
@@ -219,8 +222,10 @@ void PlanetaryVistaScene::draw_moon(const Moon& m, bool shadow_on_planet)
 {
     const float sx = static_cast<float>(w_) / 128.0f, sy = static_cast<float>(h_) / 128.0f;
     const auto each = [&](float cx, float cy, float reach, auto&& f) {
-        for (int y = std::max(0, static_cast<int>((cy - reach) * sy)); y <= std::min(horizon_ - 1, static_cast<int>((cy + reach) * sy)); ++y)
-            for (int x = std::max(0, static_cast<int>((cx - reach) * sx)); x <= std::min(w_ - 1, static_cast<int>((cx + reach) * sx)); ++x) {
+        for (int y = std::max(0, static_cast<int>((cy - reach) * sy)); y <= std::min(horizon_ - 1, static_cast<int>((cy + reach) * sy));
+             ++y)
+            for (int x = std::max(0, static_cast<int>((cx - reach) * sx)); x <= std::min(w_ - 1, static_cast<int>((cx + reach) * sx));
+                 ++x) {
                 const float dx = (static_cast<float>(x) + 0.5f) / sx - cx, dy = (static_cast<float>(y) + 0.5f) / sy - cy;
                 f(static_cast<size_t>(y * w_ + x), dx, dy);
             }

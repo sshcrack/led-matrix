@@ -57,7 +57,8 @@ void AudioDiscoScene::draw_dancers(float dt)
             pen.limb(knee, foot, 1.7f, 1.2f, body, rim);
         }
         if (d.dress)
-            pen.quad({hip.x - 2.2f, hip.y - 5.0f}, {hip.x + 2.2f, hip.y - 5.0f}, {hip.x + 5.2f - s, hip.y + 5.0f}, {hip.x - 5.2f - s, hip.y + 5.0f}, cloth, rim);
+            pen.quad({hip.x - 2.2f, hip.y - 5.0f}, {hip.x + 2.2f, hip.y - 5.0f}, {hip.x + 5.2f - s, hip.y + 5.0f},
+                     {hip.x - 5.2f - s, hip.y + 5.0f}, cloth, rim);
         pen.limb(hip, neck, 2.6f, 3.3f, cloth, rim);
         for (const float arm : {-1.0f, 1.0f}) {
             const Vec shoulder{neck.x + arm * 3.2f, neck.y + 0.6f};

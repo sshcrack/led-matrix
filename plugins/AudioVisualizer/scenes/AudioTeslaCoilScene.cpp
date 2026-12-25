@@ -40,17 +40,20 @@ void AudioTeslaCoilScene::build_lab()
     pen.paint(0, ground, 128, 128, [&](float x, float y, RGB& c) {
         const float d = (y - ground) / 18.0f, u = (x - 64.0f) / (0.55f + 0.8f * d);
         const bool seam = std::fabs(std::remainder(u, 26.0f)) < 0.6f || std::fabs(d - 0.38f) < 0.03f;
-        c = (seam ? RGB{34, 34, 42} : RGB{78, 76, 88}) * (0.85f + 0.25f * hash(static_cast<uint32_t>(static_cast<int>(y) * 313 + static_cast<int>(x))));
+        c = (seam ? RGB{34, 34, 42} : RGB{78, 76, 88}) *
+            (0.85f + 0.25f * hash(static_cast<uint32_t>(static_cast<int>(y) * 313 + static_cast<int>(x))));
         return 1.0f;
     });
     // Arched factory windows with the night outside.
     for (const float cx : {30.0f, 98.0f})
         pen.paint(cx - 15, 8, cx + 15, 62, [&](float x, float y, RGB& c) {
-            const float ex = std::fabs(x - cx), top = y < 22.0f ? std::sqrt(std::max(0.0f, 1.0f - (22.0f - y) * (22.0f - y) / 169.0f)) * 13.0f : 13.0f;
+            const float ex = std::fabs(x - cx),
+                        top = y < 22.0f ? std::sqrt(std::max(0.0f, 1.0f - (22.0f - y) * (22.0f - y) / 169.0f)) * 13.0f : 13.0f;
             const float in = std::min(top - ex, 60.0f - y);
             if (in < -1.8f)
                 return 0.0f;
-            const bool bar = in < 0.6f || std::fabs(std::remainder(x - cx, 8.6f)) < 0.6f || std::fabs(std::remainder(y - 22.0f, 12.6f)) < 0.6f;
+            const bool bar =
+                in < 0.6f || std::fabs(std::remainder(x - cx, 8.6f)) < 0.6f || std::fabs(std::remainder(y - 22.0f, 12.6f)) < 0.6f;
             c = bar ? RGB{30, 30, 38} : lerp(RGB{26, 38, 92}, RGB{92, 84, 140}, y / 62.0f);
             return 1.0f;
         });
@@ -63,7 +66,9 @@ void AudioTeslaCoilScene::build_lab()
         pen.disc({x, 75.0f}, 4.2f, RGB{30, 32, 36});
         pen.disc({x, 75.0f}, 3.3f, RGB{216, 206, 170});
     }
-    for (int i = 0; i < 12; ++i) pen.rect(50.0f + 5.2f * static_cast<float>(i % 6), i < 6 ? 84.0f : 90.0f, 52.0f + 5.2f * static_cast<float>(i % 6), i < 6 ? 86.0f : 92.0f, RGB{24, 26, 30});
+    for (int i = 0; i < 12; ++i)
+        pen.rect(50.0f + 5.2f * static_cast<float>(i % 6), i < 6 ? 84.0f : 90.0f, 52.0f + 5.2f * static_cast<float>(i % 6),
+                 i < 6 ? 86.0f : 92.0f, RGB{24, 26, 30});
 }
 
 bool AudioTeslaCoilScene::render(rgb_matrix::FrameCanvas* canvas)

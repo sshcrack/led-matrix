@@ -44,7 +44,8 @@ void AudioPlanetScene::build()
             rays_[static_cast<size_t>(y * W + x)] = {std::min(a * Angles, Angles - 0.001f), len(dx, dy)};
         }
     for (int i = 0; i < Angles; ++i)
-        filament_[static_cast<size_t>(i)] = 0.45f * hash(static_cast<uint32_t>(i) * 91u) + 0.35f * hash(static_cast<uint32_t>(i / 3) * 57u + 9u) + 0.2f;
+        filament_[static_cast<size_t>(i)] =
+            0.45f * hash(static_cast<uint32_t>(i) * 91u) + 0.35f * hash(static_cast<uint32_t>(i / 3) * 57u + 9u) + 0.2f;
 
     // During totality the horizon glows like a sunset all around.
     Buffer art;
@@ -232,7 +233,8 @@ bool AudioPlanetScene::render(rgb_matrix::FrameCanvas* canvas)
 void AudioPlanetScene::paint_halo(Halo::Layer& layer) const
 {
     const auto c = hsv(palette_.value, 0.5f, 1.0f);
-    layer.glow({static_cast<uint8_t>(c.r), static_cast<uint8_t>(c.g), static_cast<uint8_t>(c.b)}, 0.05f + 0.10f * beat_.v + 0.30f * drop_.v);
+    layer.glow({static_cast<uint8_t>(c.r), static_cast<uint8_t>(c.g), static_cast<uint8_t>(c.b)},
+               0.05f + 0.10f * beat_.v + 0.30f * drop_.v);
     layer.light_near({(SunX + std::cos(diamondAngle_) * SunR) / 128.0f, (SunY + std::sin(diamondAngle_) * SunR) / 128.0f}, 0.7f,
                      {255, 240, 215}, 0.45f * diamond_.v);
 }

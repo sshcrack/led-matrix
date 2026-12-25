@@ -137,7 +137,8 @@ void MetaBlobScene::build()
                     put(1.0f, pages ? V3{0.55f, 0.50f, 0.42f} : band ? V3{0.95f, 0.85f, 0.6f} : spines[b], 0.25f + 0.80f * right);
                 }
                 if (dy > 84.0f && dy < 94.6f) {
-                    put(cover(1.7f - std::abs(std::hypot(dx - 115.8f, dy - 89.0f) - 3.2f)) * (dx > 114.0f ? 1.0f : 0.0f), {0.80f, 0.78f, 0.72f}, 0.4f);
+                    put(cover(1.7f - std::abs(std::hypot(dx - 115.8f, dy - 89.0f) - 3.2f)) * (dx > 114.0f ? 1.0f : 0.0f),
+                        {0.80f, 0.78f, 0.72f}, 0.4f);
                     put(cover(5.0f - std::abs(dx - 109.5f)), {0.88f, 0.86f, 0.80f}, 0.35f + 0.75f * clamp01((116.0f - dx) / 10.0f));
                 }
             }
@@ -157,7 +158,8 @@ void MetaBlobScene::build()
             if (m > 0.0f) {
                 const float u = (dx - LampX) / half;
                 // Brushed metal: two soft highlights and a dark core.
-                const float shine = 0.16f + 0.75f * std::exp(-std::pow((u + 0.52f) / 0.17f, 2.0f)) + 0.32f * std::exp(-std::pow((u - 0.62f) / 0.12f, 2.0f));
+                const float shine =
+                    0.16f + 0.75f * std::exp(-std::pow((u + 0.52f) / 0.17f, 2.0f)) + 0.32f * std::exp(-std::pow((u - 0.62f) / 0.12f, 2.0f));
                 const bool lip = std::abs(dy - GlassTop) < 1.0f || std::abs(dy - GlassBottom) < 1.0f || std::abs(dy - 7.5f) < 0.6f;
                 metal_[i] = mix(metal_[i], V3{0.30f, 0.30f, 0.36f} * (shine * (lip ? 1.4f : 0.8f)), m);
                 room_[i] = mix(c, {0.80f, 0.78f, 0.78f}, m);
@@ -179,9 +181,11 @@ void MetaBlobScene::listen(float dt)
     const auto feature = [&](AudioProtocol::Feature f) { return fresh ? audio.feature(f) : 0.0f; };
     const float response = 1.0f - std::exp(-dt * 8.0f);
     bass_ += (0.5f * (feature(AudioProtocol::Feature::SubBass) + feature(AudioProtocol::Feature::Bass)) - bass_) * response;
-    energy_ += ((feature(AudioProtocol::Feature::LowMid) + feature(AudioProtocol::Feature::Mid) + feature(AudioProtocol::Feature::HighMid)) / 3.0f -
-                energy_) *
-               response;
+    energy_ +=
+        ((feature(AudioProtocol::Feature::LowMid) + feature(AudioProtocol::Feature::Mid) + feature(AudioProtocol::Feature::HighMid)) /
+             3.0f -
+         energy_) *
+        response;
     if (fresh) {
         if (audio.beat_counter != last_beat_)
             beat_ = std::max(beat_, 0.55f + 0.45f * feature(AudioProtocol::Feature::Kick));
@@ -215,7 +219,8 @@ void MetaBlobScene::move_blobs()
                             Tau * fract(static_cast<float>(i) * 0.618f + 0.1f);
         // Wax lingers at the bulb and under the cap and passes the middle faster.
         const float wave = sin_(phase), lift = 0.5f + 0.5f * wave * (1.32f - 0.32f * wave * wave);
-        b.r = (4.2f + 4.0f * hash(id * 91u + 2u)) * crowd * (1.10f - 0.20f * lift) * (1.0f + strength * (0.20f * bass_ + 0.16f * beat_shown_));
+        b.r = (4.2f + 4.0f * hash(id * 91u + 2u)) * crowd * (1.10f - 0.20f * lift) *
+              (1.0f + strength * (0.20f * bass_ + 0.16f * beat_shown_));
         const float low = GlassBottom - 3.0f, high = GlassTop + 7.0f;
         b.y = low + (high - low) * (0.5f + (lift - 0.5f) * travel + 0.5f * (travel - 1.0f) * 0.35f);
         const float room = std::max(0.0f, glass_half(b.y) - b.r * 0.85f);
@@ -276,8 +281,8 @@ bool MetaBlobScene::render(rgb_matrix::FrameCanvas* canvas)
         if (in > 0.0f) {
             const float depth = std::sqrt(clamp01((field - iso) * 1.5f));
             const float inv = 1.0f / std::sqrt(nx * nx + ny * ny + 0.0016f + 0.02f * depth);
-            const float ux = nx * inv, uy = ny * inv;                   // surface normal in the picture plane
-            const float below = 0.5f + 0.5f * uy;                       // facing the bulb
+            const float ux = nx * inv, uy = ny * inv;  // surface normal in the picture plane
+            const float below = 0.5f + 0.5f * uy;      // facing the bulb
             const float spec = std::max(0.0f, -0.55f * ux - 0.75f * uy) * depth;
             V3 wax = mix(mood.cool, mood.hot, clamp01(heat * 0.75f + 0.35f * below * depth - 0.05f));
             wax = wax * ((0.42f + 0.40f * heat + 0.42f * below) * (0.70f + 0.30f * depth) * lamp);
@@ -304,7 +309,9 @@ void MetaBlobScene::register_properties()
     speed->label("Motion speed").description("How fast the wax rises and sinks.").group("Motion").step(0.01);
     move_range->label("Travel range").description("How far up the glass the blobs travel.").group("Motion").step(0.05);
     color_speed->label("Color drift").description("How fast the lamp moves through its colours.").group("Appearance").step(0.005);
-    audio_reactive->label("Audio reactive").description("Bass swells the wax, the music sets its pace and drops change the colour.").group("Audio");
+    audio_reactive->label("Audio reactive")
+        .description("Bass swells the wax, the music sets its pace and drops change the colour.")
+        .group("Audio");
     audio_strength->label("Audio strength")
         .description("Overall amount of music-driven modulation.")
         .group("Audio")
