@@ -4,35 +4,30 @@
 #include "HipHopScenes.h"
 
 namespace Scenes {
-using namespace AudioKit;
+using namespace Painting;
+using AudioKit::feature;
+using Painting::Rgb;
 
 namespace {
-// Design space 128x128, seen from straight above.
-constexpr float PlatterX = 45.0f, PlatterY = 50.0f;
-constexpr float PlatterR = 39.0f, RecordR = 36.5f, LabelR = 11.0f;
-constexpr float PivotX = 81.0f, PivotY = 12.0f;
-constexpr float MixerX0 = 91.0f, MixerX1 = 125.0f, DeckY0 = 4.0f, DeckY1 = 97.0f;
-constexpr float ChannelX[] = {99.0f, 117.0f};
-constexpr float Rpm = 33.333f;
-constexpr float ScratchRadius = 29.0f;  // where the hand rests on the record
-constexpr float LightAngle = -2.3f;     // the room light comes from the upper left
+constexpr float DiscX = 55.0f, DiscY = 86.5f, DiscRX = 44.0f, DiscRY = 17.5f;
+constexpr float LabelR = 0.30f, RecordR = 0.95f;
+constexpr int DeckBack = 66, DeckFront = 109, DeckFoot = 119;
+constexpr int ShelfY = 37;            // the records stand on this board
+constexpr int ShelfEnd = 92;          // beyond it stands the lamp
+constexpr float CatX = 41.0f;         // middle of the cat
+constexpr float LampX = 109.0f, LampY = 44.0f;
+constexpr int MarbleA = 128, MarbleR = 24;
+constexpr float ScratchRadius = 31.0f;
 
-// Anti-aliased opaque capsule.
-void capsule(Buffer& b, float sx, float sy, float ax, float ay, float bx, float by, float r, const RGB& c, float alpha = 1.0f)
+float deck_left(float y)
 {
-    const float vx = bx - ax, vy = by - ay;
-    const float l2 = std::max(1e-4f, vx * vx + vy * vy);
-    const int x0 = static_cast<int>((std::min(ax, bx) - r - 1.0f) * sx), x1 = static_cast<int>((std::max(ax, bx) + r + 1.0f) * sx);
-    const int y0 = static_cast<int>((std::min(ay, by) - r - 1.0f) * sy), y1 = static_cast<int>((std::max(ay, by) + r + 1.0f) * sy);
-    for (int y = y0; y <= y1; ++y)
-        for (int x = x0; x <= x1; ++x) {
-            const float px = (x + 0.5f) / sx, py = (y + 0.5f) / sy;
-            const float t = std::clamp(((px - ax) * vx + (py - ay) * vy) / l2, 0.0f, 1.0f);
-            const float d = len(px - ax - vx * t, py - ay - vy * t);
-            const float a = std::clamp(r + 0.5f - d, 0.0f, 1.0f) * alpha;
-            if (a > 0.0f)
-                b.mix(x, y, c, a);
-        }
+    return 13.0f - 9.0f * (y - DeckBack) / (DeckFront - DeckBack);
+}
+// Lamp light in the room: 1 beside the shade, dusky in the far corner.
+Rgb lamplight(float x, float y)
+{
+    const float dx = x - LampX, dy = (y - LampY - 6.0f) * 1.05f, pool = std::exp(-(dx * dx + dy * dy) / 5200.0f);
+    return {0.46f + 0.86f * pool, 0.42f + 0.62f * pool, 0.60f + 0.26f * pool};
 }
 }  // namespace
 
@@ -42,113 +37,302 @@ void AudioTurntableScene::register_properties()
     add_property(scratching_);
 }
 
-void AudioTurntableScene::init_world()
+void AudioTurntableScene::paint_room()
 {
-    const int W = matrix_width, H = matrix_height;
-    const float sx = W / 128.0f, sy = H / 128.0f;
-    const size_t n = static_cast<size_t>(W * H);
-    booth_.assign(n, {});
-    radius_.assign(n, 1e3f);
-    angle_.assign(n, 0.0f);
-    sheen_.assign(n, 0.0f);
-    for (int y = 0; y < H; ++y)
-        for (int x = 0; x < W; ++x) {
-            const size_t i = static_cast<size_t>(y * W + x);
-            const float gx = (x + 0.5f) / sx, gy = (y + 0.5f) / sy;
-            radius_[i] = len(gx - PlatterX, gy - PlatterY);
-            angle_[i] = std::atan2(gy - PlatterY, gx - PlatterX);
-            // The sheen on the vinyl stays put while the record turns, so it is static.
-            sheen_[i] = std::pow(std::fabs(std::cos(angle_[i] - LightAngle)), 18.0f);
-            // Booth top: dark laminate with a faint grain.
-            const float grain = 0.9f + 0.2f * hash(static_cast<uint32_t>(y * 31 + (x / 3) * 7));
-            RGB c = RGB{20, 18, 24} * grain;
-            const bool deck = gx >= 3.0f && gx < 88.0f && gy >= DeckY0 && gy < DeckY1;
-            const bool mixer = gx >= MixerX0 && gx < MixerX1 && gy >= DeckY0 && gy < DeckY1;
-            if (deck || mixer) {
-                c = deck ? RGB{46, 44, 50} : RGB{38, 38, 46};
-                const float ex = deck ? std::min(gx - 3.0f, 88.0f - gx) : std::min(gx - MixerX0, MixerX1 - gx);
-                const float ey = std::min(gy - DeckY0, DeckY1 - gy);
-                if (std::min(ex, ey) < 1.0f)
-                    c = (gx - (deck ? 3.0f : MixerX0) < 1.0f || gy - DeckY0 < 1.0f) ? RGB{90, 88, 96} : RGB{14, 14, 18};
-                // Brushed finish on the deck.
-                if (deck)
-                    c = c * (0.94f + 0.08f * std::sin(gy * 3.1f));
-            }
-            // Soft shadow of the gear on the booth.
-            if (!deck && !mixer &&
-                ((gx >= 88.0f && gx < 90.0f && gy > DeckY0 + 2.0f && gy < DeckY1 + 2.0f) ||
-                 (gy >= DeckY1 && gy < DeckY1 + 2.0f && gx > 5.0f && gx < MixerX1 + 2.0f)))
-                c = c * 0.5f;
-            booth_[i] = c;
+    Canvas& cv = room_;
+    cv.resize(128, 128);
+    // --- plum wallpaper with a faint pattern of moons ---
+    for (int y = 0; y < DeckBack; ++y)
+        for (int x = 0; x < 128; ++x) {
+            const int u = (x + (y / 11 % 2) * 6) % 12, v = y % 11;
+            const float d = std::hypot(u - 5.5f, v - 5.0f), e = std::hypot(u - 7.0f, v - 4.4f);
+            const bool moon = d < 2.7f && e > 2.4f;
+            const float f = 0.92f + 0.14f * grain(x, y, 3) + 0.10f * soft_noise(x * 0.08f, y * 0.08f, 4);
+            cv.set(x, y, tinted(scale(moon ? Rgb{0.56f, 0.34f, 0.48f} : Rgb{0.40f, 0.21f, 0.38f}, f), lamplight(x, y)));
         }
-    auto R = [&](float x0, float y0, float x1, float y1, const RGB& c) {
-        for (int y = static_cast<int>(y0 * sy); y < static_cast<int>(y1 * sy); ++y)
-            for (int x = static_cast<int>(x0 * sx); x < static_cast<int>(x1 * sx); ++x)
-                if (x >= 0 && y >= 0 && x < W && y < H)
-                    booth_[static_cast<size_t>(y * W + x)] = c;
-    };
-    // Pitch fader slot, start button, the target light.
-    R(83.0f, 58.0f, 85.0f, 92.0f, RGB{10, 10, 12});
-    R(6.0f, 87.0f, 15.0f, 94.0f, RGB{70, 70, 78});
-    R(7.0f, 88.0f, 14.0f, 93.0f, RGB{110, 110, 118});
-    // Mixer: fader slots, crossfader slot.
-    for (float cx : ChannelX) R(cx - 0.5f, 58.0f, cx + 1.0f, 86.0f, RGB{8, 8, 10});
-    R(94.0f, 90.0f, 123.0f, 92.5f, RGB{8, 8, 10});
-    R(94.0f, 92.5f, 123.0f, 93.0f, RGB{70, 70, 80});  // lit lower lip of the slot
-    // Headphones lying on the booth: a band and two cups.
-    for (float a = 0.0f; a <= Pi; a += 0.05f) {
-        const float hx = 34.0f + std::cos(a) * 15.0f, hy = 116.0f - std::sin(a) * 11.0f;
-        R(hx - 1.0f, hy - 1.0f, hx + 1.0f, hy + 1.0f, RGB{40, 40, 46});
+    // The shelf: dark back, side wall, a thick board.
+    for (int y = 3; y < ShelfY; ++y)
+        for (int x = 0; x < ShelfEnd; ++x) cv.set(x, y, scale({0.16f, 0.08f, 0.15f}, 0.8f + 0.3f * grain(x, y, 5)));
+    for (int y = 0; y < ShelfY + 4; ++y)
+        for (int x = 0; x < ShelfEnd + 3; ++x) {
+            const bool board = y >= ShelfY, top = y < 3, wall = x >= ShelfEnd;
+            if (!board && !top && !wall)
+                continue;
+            const float wood = 0.74f + 0.40f * soft_noise(wall ? x * 0.9f : x * 0.07f, wall ? y * 0.07f : y * 0.9f, 6);
+            const float edge = y == ShelfY || (wall && x == ShelfEnd + 2) ? 1.45f : y == ShelfY + 3 || y == 2 ? 0.55f : 1.0f;
+            cv.set(x, y, tinted(scale({0.62f, 0.36f, 0.20f}, wood * edge), lamplight(x, y)));
+        }
+    for (int y = ShelfY + 4; y < ShelfY + 9; ++y)
+        for (int x = 0; x < ShelfEnd + 2; ++x) cv.blend(x, y, {0.10f, 0.04f, 0.12f}, 0.55f * (1.0f - (y - ShelfY - 4) / 5.0f));
+
+    // The records, taller and shorter ones, some sleeves with bands.
+    static constexpr Rgb sleeves[] = {{0.86f, 0.32f, 0.26f}, {0.95f, 0.70f, 0.30f}, {0.24f, 0.56f, 0.58f}, {0.90f, 0.84f, 0.72f}, {0.42f, 0.36f, 0.66f},
+                                      {0.86f, 0.46f, 0.56f}, {0.40f, 0.60f, 0.36f}, {0.94f, 0.52f, 0.24f}, {0.26f, 0.32f, 0.52f}};
+    spines_.clear();
+    for (int x = 1, i = 0; x < ShelfEnd - 1; ++i) {
+        const int width = std::min(ShelfEnd - x, 1 + static_cast<int>(2.5f * hash01(i * 7u + 1u)));
+        const size_t tone = static_cast<size_t>(hash01(i * 13u + 5u) * 8.99f);
+        spines_.push_back({x, width, 22 + static_cast<int>(1.9f * hash01(i * 3u + 9u)), sleeves[tone], static_cast<uint8_t>(hash01(i * 5u + 2u) * 4)});
+        x += width;
     }
-    for (float cx : {19.0f, 49.0f})
-        for (int y = static_cast<int>(110.0f * sy); y < static_cast<int>(124.0f * sy); ++y)
-            for (int x = static_cast<int>((cx - 5.0f) * sx); x < static_cast<int>((cx + 5.0f) * sx); ++x) {
-                const float d = len(((x + 0.5f) / sx - cx) / 4.5f, ((y + 0.5f) / sy - 117.0f) / 6.0f);
-                if (d < 1.0f && x >= 0 && y >= 0 && x < W && y < H)
-                    booth_[static_cast<size_t>(y * W + x)] = d > 0.75f ? RGB{70, 70, 78} : RGB{26, 26, 30};
+    pulled_.assign(spines_.size(), 0.0f);
+
+    // --- sideboard: its top behind the deck, the front edge below ---
+    for (int y = 58; y < 128; ++y)
+        for (int x = 0; x < 128; ++x) {
+            const float g = soft_noise(x * 0.05f, y * 0.7f, 8) + 0.4f * soft_noise(x * 0.15f, y * 1.4f, 9);
+            const float edge = y == 58 ? 1.30f : y == 125 ? 1.4f : y > 125 ? 0.55f : 1.0f;
+            cv.set(x, y, tinted(scale({0.56f, 0.32f, 0.19f}, edge * (0.62f + 0.36f * g)), lamplight(x, y)));
+        }
+    // Mug on the left.
+    for (int y = 49; y <= 60; ++y)
+        for (int x = 3; x <= 12; ++x)
+            if (!((x == 3 || x == 12) && y == 60))
+                cv.set(x, y, scale(y == 53 || y == 54 ? Rgb{0.94f, 0.90f, 0.80f} : Rgb{0.24f, 0.52f, 0.56f}, y == 49 ? 1.3f : 0.60f + 0.055f * (x - 3)));
+    for (auto [x, y] : {std::pair{13, 51}, {14, 52}, {14, 53}, {14, 54}, {14, 55}, {13, 56}}) cv.set(x, y, {0.24f, 0.46f, 0.50f});
+    fill(cv, 4, 49, 11, 49, {0.26f, 0.13f, 0.12f});
+
+    // A favourite sleeve on the wall, its record half out.
+    for (int y = 7; y <= 25; ++y)
+        for (int x = 98; x <= 125; ++x) {
+            const float d = std::hypot(x + 0.5f - 115.5f, y + 0.5f - 16.5f), sun = std::hypot(x + 0.5f - 107.5f, y + 0.5f - 15.0f);
+            Rgb c;
+            if (x <= 116) {
+                c = y > 18 ? (y % 2 ? Rgb{0.20f, 0.46f, 0.56f} : Rgb{0.90f, 0.62f, 0.42f}) : sun < 5.2f ? Rgb{1.0f, 0.82f, 0.44f} : mix({0.90f, 0.36f, 0.42f}, {0.98f, 0.60f, 0.38f}, (y - 7) / 12.0f);
+                if (x == 98 || x == 116 || y == 7 || y == 25)
+                    c = {0.96f, 0.88f, 0.76f};
             }
-    // Cable from the mixer to the bottom edge.
-    for (float t = 0.0f; t < 1.0f; t += 0.01f) {
-        const float cx = 108.0f + std::sin(t * 4.0f) * 6.0f, cy = DeckY1 + t * 32.0f;
-        R(cx, cy, cx + 1.0f, cy + 1.0f, RGB{12, 12, 14});
+            else if (d < 8.8f)
+                c = d < 2.8f ? Rgb{0.96f, 0.50f, 0.34f} : scale({0.20f, 0.16f, 0.24f}, static_cast<int>(d) % 2 ? 1.0f : 1.5f);
+            else
+                continue;
+            cv.set(x, y, tinted(c, lamplight(x, y)));
+        }
+
+    // --- mushroom lamp on the right ---
+    for (int y = 50; y < 63; ++y)
+        for (int x = 107; x <= 111; ++x) cv.set(x, y, scale({0.96f, 0.62f, 0.36f}, 1.05f - 0.10f * std::abs(x - 108)));
+    cv.ellipse(109.0f, 63.0f, 8.0f, 2.4f, 0, {0.88f, 0.50f, 0.30f});
+    cv.ellipse(108.0f, 62.4f, 5.0f, 1.2f, 0, {1.0f, 0.74f, 0.46f});
+    for (int y = 32; y <= 49; ++y)
+        for (int x = 92; x <= 126; ++x) {
+            const float u = (x + 0.5f - LampX) / 16.0f, v = (y - 49.0f) / 17.0f;
+            if (u * u + v * v > 1.0f)
+                continue;
+            const float glow = 1.0f - 0.26f * (u * u) - 0.30f * v * v;
+            cv.set(x, y, {1.0f, std::min(1.0f, 0.82f * glow + 0.06f), 0.50f * glow});
+        }
+
+    // --- the deck in perspective: teal plinth, bright rim, wooden front ---
+    for (int y = DeckBack; y <= DeckFoot; ++y) {
+        const int l = static_cast<int>(deck_left(std::min(y, DeckFront))), r = 127 - l;
+        for (int x = l; x <= r; ++x) {
+            Rgb c;
+            if (y <= DeckFront) {
+                c = scale({0.20f, 0.46f, 0.50f}, 0.90f + 0.12f * grain(x / 5, y, 11) + 0.10f * (y - DeckBack) / 44.0f);
+                if (y == DeckBack || y == DeckFront || x == l || x == r)
+                    c = {0.58f, 0.82f, 0.80f};
+            }
+            else {
+                c = scale({0.70f, 0.40f, 0.22f}, 0.60f + 0.30f * soft_noise(x * 0.06f, y * 0.8f, 12));
+                if (y == DeckFoot)
+                    c = scale(c, 0.5f);
+            }
+            cv.set(x, y, tinted(c, lamplight(x, y)));
+        }
     }
-    vu_.assign(2, 0.0f);
-    vuPeak_.assign(2, 0.0f);
+    for (int x = 3; x < 125; ++x) cv.blend(x, DeckFoot + 1, {0.06f, 0.02f, 0.08f}, 0.75f), cv.blend(x, DeckFoot + 2, {0.06f, 0.02f, 0.08f}, 0.4f);
+    // Shadow and side of the platter.
+    cv.ellipse(DiscX + 1.0f, DiscY + 3.5f, DiscRX + 1.5f, DiscRY + 1.0f, 0, {0.07f, 0.13f, 0.18f}, 0.8f);
+    cv.ellipse(DiscX, DiscY + 2.0f, DiscRX, DiscRY, 0, {0.52f, 0.46f, 0.52f});
+    // Pitch slider and buttons.
+    fill(cv, 113, 86, 115, 103, {0.08f, 0.14f, 0.18f});
+    fill(cv, 111, 93, 117, 95, {0.94f, 0.86f, 0.76f});
+    cv.ellipse(12.0f, 104.0f, 3.4f, 1.9f, 0, {0.10f, 0.16f, 0.20f});
+    cv.ellipse(12.0f, 103.4f, 2.8f, 1.5f, 0, {0.98f, 0.54f, 0.30f});
+    for (int k : {0, 1}) cv.ellipse(102.0f + 5.0f * k, 105.0f, 1.8f, 1.1f, 0, {0.90f, 0.82f, 0.72f});
+
+    // --- the platter in polar coordinates ---
+    grooves_.clear();
+    for (int y = static_cast<int>(DiscY - DiscRY) - 1; y <= static_cast<int>(DiscY + DiscRY) + 1; ++y)
+        for (int x = static_cast<int>(DiscX - DiscRX) - 1; x <= static_cast<int>(DiscX + DiscRX) + 1; ++x) {
+            const float u = (x + 0.5f - DiscX) / DiscRX, v = (y + 0.5f - DiscY) / DiscRY, r = std::sqrt(u * u + v * v);
+            if (r > 1.0f)
+                continue;
+            const float a = std::atan2(v, u);
+            // Two wedges of lamp light lie still on the turning grooves.
+            const float sheen = std::pow(std::fabs(std::cos(a + 0.55f)), 14.0f);
+            grooves_.push_back({static_cast<uint8_t>(x), static_cast<uint8_t>(y), r, a < 0 ? a + kTau : a, sheen});
+        }
+    marble_.resize(static_cast<size_t>(MarbleA * MarbleR));
+    for (int r = 0; r < MarbleR; ++r)
+        for (int a = 0; a < MarbleA; ++a) {
+            const float t = kTau * a / MarbleA + r * 0.10f, q = 1.4f + r * 0.13f;
+            marble_[static_cast<size_t>(r * MarbleA + a)] = smoothstep(0.40f, 0.62f, fbm(8.0f + std::cos(t) * q, 8.0f + std::sin(t) * q, 13));
+        }
 }
 
-void AudioTurntableScene::draw_hand(float x, float y, float angle, float lift, float scale)
+void AudioTurntableScene::paint_cat()
 {
-    const float sx = matrix_width / 128.0f, sy = matrix_height / 128.0f;
-    const float ux = std::cos(angle), uy = std::sin(angle), nx = -uy, ny = ux;
-    const float s = scale;
-    // Shadow first, offset by how high the hand floats.
-    const float off = 1.0f + lift * 2.5f;
-    for (int pass = 0; pass < 2; ++pass) {
-        const float ox = pass == 0 ? off : 0.0f, oy = pass == 0 ? off : 0.0f;
-        const float a = pass == 0 ? 0.45f : 1.0f;
-        const RGB skin = pass == 0 ? RGB{0, 0, 0} : RGB{176, 120, 88};
-        const RGB sleeve = pass == 0 ? RGB{0, 0, 0} : RGB{34, 32, 44};
-        // Forearm in a sleeve, out of the frame.
-        capsule(buf_, sx, sy, x - ux * 8.0f * s + ox, y - uy * 8.0f * s + oy, x - ux * 60.0f * s + ox, y - uy * 60.0f * s + oy, 4.4f * s,
-                sleeve, a);
-        capsule(buf_, sx, sy, x - ux * 2.0f * s + ox, y - uy * 2.0f * s + oy, x - ux * 8.5f * s + ox, y - uy * 8.5f * s + oy, 3.0f * s,
-                skin * 0.9f, a);
-        // Palm.
-        capsule(buf_, sx, sy, x - ux * 1.0f * s + ox, y - uy * 1.0f * s + oy, x + ux * 2.0f * s + ox, y + uy * 2.0f * s + oy, 3.6f * s,
-                skin, a);
-        // Fingers, slightly spread and curled.
-        for (int f = 0; f < 4; ++f) {
-            const float across = (-2.6f + f * 1.75f) * s;
-            const float length = (f == 0 || f == 3 ? 4.0f : 5.0f) * s;
-            const float bx = x + ux * 4.2f * s + nx * across, by = y + uy * 4.2f * s + ny * across;
-            capsule(buf_, sx, sy, bx + ox, by + oy, bx + ux * length + nx * across * 0.15f + ox,
-                    by + uy * length + ny * across * 0.15f + oy, 0.85f * s, pass == 0 ? skin : skin * (0.92f + 0.03f * f), a);
+    const Rgb fur{0.98f, 0.60f, 0.26f}, dark{0.80f, 0.38f, 0.16f}, cream{1.0f, 0.90f, 0.76f}, ink{0.16f, 0.08f, 0.14f};
+    body_ = cut_out([&](Canvas& cv) {
+        const float x = CatX;
+        cv.capsule(x, 58.0f, 9.0f, x, 76.0f, 14.0f, fur);
+        cv.capsule(x + 1.0f, 60.0f, 4.0f, x + 1.0f, 76.0f, 7.0f, cream);
+        for (int k = 0; k < 3; ++k) {  // stripes on the flanks
+            cv.capsule(x - 12.5f + k * 0.6f, 62.0f + k * 4.0f, 0.8f, x - 7.5f, 63.0f + k * 4.0f, 0.5f, dark);
+            cv.capsule(x + 12.5f - k * 0.6f, 62.0f + k * 4.0f, 0.8f, x + 8.5f, 63.0f + k * 4.0f, 0.5f, dark);
         }
-        // Thumb on the inner side.
-        const float tx = x + nx * 3.2f * s, ty = y + ny * 3.2f * s;
-        capsule(buf_, sx, sy, tx + ox, ty + oy, tx + (ux * 3.0f + nx * 2.2f) * s + ox, ty + (uy * 3.0f + ny * 2.2f) * s + oy, 1.0f * s,
-                skin * 0.95f, a);
+    });
+    body_.h = std::min(body_.h, DeckBack - body_.y);  // it sits behind the deck
+    head_ = cut_out([&](Canvas& cv) {
+        const float x = CatX, y = 50.0f;
+        // Ears.
+        for (int s : {-1, 1}) {
+            polygon(cv, {{x + s * 14.0f, y - 17.0f}, {x + s * 3.5f, y - 8.0f}, {x + s * 14.5f, y - 2.0f}}, [&](int, int) { return fur; });
+            polygon(cv, {{x + s * 12.6f, y - 13.0f}, {x + s * 6.5f, y - 8.0f}, {x + s * 12.6f, y - 5.0f}}, [&](int, int) { return Rgb{0.98f, 0.62f, 0.60f}; });
+        }
+        cv.ellipse(x, y, 15.0f, 11.5f, 0, fur);
+        cv.ellipse(x + 5.0f, y - 4.0f, 8.0f, 5.5f, 0, {1.0f, 0.70f, 0.36f}, 0.6f);  // towards the lamp
+        // Forehead and cheek stripes.
+        for (int k = -1; k <= 1; ++k) cv.capsule(x + k * 3.6f, y - 11.0f + std::abs(k), 0.8f, x + k * 2.8f, y - 6.6f, 0.4f, dark);
+        for (int s : {-1, 1})
+            for (int k : {0, 1}) cv.capsule(x + s * 14.0f, y + 1.0f + k * 3.4f, 0.7f, x + s * 10.0f, y + 0.6f + k * 3.0f, 0.4f, dark);
+        // Muzzle, nose, mouth.
+        cv.ellipse(x - 3.0f, y + 5.0f, 4.4f, 3.4f, 0, cream);
+        cv.ellipse(x + 3.0f, y + 5.0f, 4.4f, 3.4f, 0, cream);
+        cv.ellipse(x, y + 8.0f, 2.6f, 2.0f, 0, cream);
+        fill(cv, static_cast<int>(x) - 1, static_cast<int>(y) + 2, static_cast<int>(x) + 1, static_cast<int>(y) + 2, {0.90f, 0.34f, 0.40f});
+        cv.set(static_cast<int>(x), static_cast<int>(y) + 3, {0.90f, 0.34f, 0.40f});
+        for (auto [i, j] : {std::pair{0, 4}, {0, 5}, {-1, 6}, {-2, 6}, {-3, 5}, {1, 6}, {2, 6}, {3, 5}}) cv.set(static_cast<int>(x) + i, static_cast<int>(y) + j, ink);
+        // Headphones: a band over the head, big cups.
+        for (float a = kPi * 1.08f; a < kPi * 1.92f; a += 0.03f)
+            cv.ellipse(x + std::cos(a) * 15.6f, y - 1.0f + std::sin(a) * 14.0f, 1.2f, 1.2f, 0, {0.94f, 0.90f, 0.86f});
+        for (int s : {-1, 1}) {
+            cv.capsule(x + s * 15.6f, y - 2.6f, 3.4f, x + s * 15.6f, y + 2.6f, 3.4f, {0.90f, 0.28f, 0.36f});
+            cv.capsule(x + s * 16.4f, y - 2.0f, 1.6f, x + s * 16.4f, y + 2.0f, 1.6f, {1.0f, 0.58f, 0.56f});
+        }
+    });
+}
+
+void AudioTurntableScene::draw_shelf(float dt)
+{
+    // The spectrum: records slide up out of the row.
+    const float n = static_cast<float>(spines_.size());
+    for (size_t i = 0; i < spines_.size(); ++i) {
+        const auto& s = spines_[i];
+        const float level = std::min(1.0f, spectrum_.band(i / n, (i + 1) / n) * 1.15f);
+        pulled_[i] += (level - pulled_[i]) * (1.0f - std::exp(-dt / 0.07f));
+        const int top = ShelfY - s.height - static_cast<int>(pulled_[i] * 11.0f + 0.5f) + 2;
+        const float glow = 0.72f + 0.50f * pulled_[i];
+        for (int x = s.x; x < s.x + s.width; ++x) {
+            const Rgb light = lamplight(static_cast<float>(x), 20.0f);
+            const float side = x == s.x ? 0.72f : x == s.x + s.width - 1 ? 1.16f : 1.0f;
+            for (int y = std::max(3, top); y < ShelfY; ++y) {
+                const int j = y - top;
+                Rgb c = s.color;
+                if ((s.mark == 1 && (j == 4 || j == 5)) || (s.mark == 2 && j > 12 && j < 15) || (s.mark == 3 && (j == 3 || j == 16)))
+                    c = {0.96f, 0.90f, 0.78f};
+                c = tinted(scale(c, glow * side * (j == 0 ? 1.35f : 1.0f)), light);
+                frame_.set(x, y, {std::min(1.0f, c.r), std::min(1.0f, c.g), std::min(1.0f, c.b)});
+            }
+        }
     }
+}
+
+void AudioTurntableScene::draw_record(Rgb tint)
+{
+    std::array<float, 8> track;
+    for (size_t b = 0; b < track.size(); ++b) track[b] = spectrum_.band((7 - b) / 8.0f, (8 - b) / 8.0f);  // bass on the outside
+    const Rgb deep = scale(tint, 0.42f), bright = mix(tint, {1, 1, 1}, 0.18f), label{1.0f, 0.80f, 0.42f}, print{0.90f, 0.34f, 0.28f};
+    const float shine = 0.30f + 0.12f * beat_.v;
+    for (const auto& g : grooves_) {
+        float turn = (g.angle - angle_) * (1.0f / kTau);
+        turn -= std::floor(turn);
+        const Rgb light = lamplight(g.x, g.y);
+        Rgb c;
+        if (g.r > RecordR)  // platter rim with strobe dots
+            c = static_cast<int>(turn * 48.0f) % 2 ? Rgb{0.96f, 0.90f, 0.86f} : Rgb{0.40f, 0.36f, 0.44f};
+        else if (g.r > LabelR) {
+            const float t = (g.r - LabelR) / (RecordR - LabelR);
+            const float m = marble_[static_cast<size_t>(std::min(MarbleR - 1, static_cast<int>(t * MarbleR)) * MarbleA) + static_cast<size_t>(turn * (MarbleA - 0.01f))];
+            const int groove = static_cast<int>(t * 30.0f);
+            const float level = track[static_cast<size_t>(std::min(7, static_cast<int>(t * 8.0f)))];
+            // Translucent marbled vinyl; every track glows with its band.
+            c = scale(mix(deep, bright, 0.12f + 0.72f * m), (groove % 2 ? 0.84f : 1.0f) * (0.70f + 0.85f * level));
+            c = plus(c, scale({1.0f, 0.84f, 0.66f}, g.sheen * shine * (groove % 2 ? 0.7f : 1.0f)));
+        }
+        else if (g.r > 0.045f) {  // label: a sun with rays
+            const bool ray = static_cast<int>(turn * 16.0f) % 2 == 0;
+            c = g.r > LabelR - 0.035f ? scale(print, 0.7f) : g.r < 0.13f ? Rgb{1.0f, 0.95f, 0.80f} : ray ? print : label;
+        }
+        else
+            c = {0.30f, 0.24f, 0.30f};
+        frame_.set(g.x, g.y, {std::min(1.0f, c.r * light.r), std::min(1.0f, c.g * light.g), std::min(1.0f, c.b * light.b)});
+    }
+    // Tonearm: base, counterweight, a bent tube, its shadow on the record.
+    const float drift = 1.2f * std::sin(angle_ * 0.5f) * 0.4f, hx = 83.0f + drift, hy = 92.0f;
+    frame_.ellipse(107.0f, 76.5f, 8.0f, 4.2f, 0, {0.10f, 0.18f, 0.22f});
+    frame_.ellipse(106.6f, 75.4f, 7.2f, 3.6f, 0, {0.72f, 0.62f, 0.58f});
+    frame_.capsule(100.0f, 88.0f, 0.8f, hx + 2, hy + 3.0f, 0.8f, {0.04f, 0.03f, 0.08f}, 0.5f);
+    frame_.capsule(107.0f, 71.0f, 1.3f, 104.0f, 86.0f, 1.1f, {1.0f, 0.90f, 0.78f});
+    frame_.capsule(104.0f, 86.0f, 1.1f, hx + 1.5f, hy - 1.0f, 1.0f, {0.98f, 0.86f, 0.74f});
+    frame_.capsule(hx + 1.0f, hy - 0.8f, 1.8f, hx - 2.4f, hy + 0.6f, 1.6f, {0.92f, 0.30f, 0.34f});
+    frame_.capsule(107.6f, 70.4f, 2.6f, 108.4f, 67.6f, 2.6f, {0.66f, 0.56f, 0.56f});
+    frame_.ellipse(106.8f, 73.4f, 2.4f, 1.8f, 0, {0.98f, 0.92f, 0.84f});
+}
+
+void AudioTurntableScene::draw_cat(float dt)
+{
+    const Rgb fur{0.94f, 0.55f, 0.24f}, dark{0.76f, 0.35f, 0.16f}, cream{1.0f, 0.90f, 0.78f};
+    // The tail keeps time like a metronome behind the back.
+    const float swing = std::sin(tail_);
+    float x = CatX + 12.0f, y = 66.0f;
+    for (int i = 0; i < 11; ++i) {
+        const float t = i / 10.0f, a = 0.55f - 1.0f * t + swing * 0.75f * t;
+        const float nx = x + std::sin(a + 0.6f) * 3.4f, ny = y - std::cos(a + 0.6f) * 3.2f;
+        frame_.capsule(x, y, 2.5f, nx, ny, 2.4f, i > 8 ? cream : i % 3 == 2 ? dark : fur);
+        x = nx, y = ny;
+    }
+    const float nod = 2.6f * beat_.v;
+    const int hx = static_cast<int>(std::lround(lean_)), hy = static_cast<int>(std::lround(nod));
+    body_.stamp(frame_, hx / 2, 0);
+    // Resting paw on the edge of the deck.
+    const float shoulder = CatX + 9.0f;
+    frame_.capsule(shoulder, 63.0f, 3.6f, CatX + 15.0f, 68.5f, 2.8f, fur);
+    frame_.ellipse(CatX + 16.0f, 69.0f - 1.6f * beat_.v, 3.6f, 2.4f, 0, cream);
+    head_.stamp(frame_, hx, hy);
+    // Eyes: happily shut, open now and then and wide on a drop.
+    const Rgb ink{0.16f, 0.08f, 0.14f};
+    blink_ -= dt;
+    if (blink_ < 0.0f)
+        blink_ = 5.0f + 3.0f * rnd();
+    const bool open = blink_ < 1.8f || drop_.v > 0.35f;
+    for (int s : {-1, 1}) {
+        const int ex = static_cast<int>(CatX) + s * 6 + hx, ey = 48 + hy;
+        if (open) {
+            frame_.ellipse(ex + 0.5f, ey + 0.5f, 2.8f, 2.7f, 0, {0.62f, 0.95f, 0.56f});
+            fill(frame_, ex, ey - 1, ex, ey + 2, ink), fill(frame_, ex + 1, ey - 1, ex + 1, ey + 2, ink);
+            frame_.set(ex + 1, ey - 1, {1, 1, 1});
+        }
+        else
+            for (auto [i, j] : {std::pair{-2, 1}, {-1, 0}, {0, -1}, {1, -1}, {2, 0}, {3, 1}}) frame_.set(ex + i - (s > 0), ey + j, ink);
+    }
+    // Whiskers.
+    for (int s : {-1, 1})
+        for (int k : {0, 1})
+            for (int i = 0; i < 6; ++i)
+                frame_.blend(static_cast<int>(CatX) + s * (8 + i) + hx, 54 + k * 2 + i * (k ? 1 : 0) / 4 + hy, cream, 0.75f);
+    // The working paw: it lies on the record and drags it.
+    const float along = handOffset_ / ScratchRadius, a = kPi * 1.22f + along;
+    const float px = DiscX + std::cos(a) * DiscRX * 0.70f, py = DiscY + std::sin(a) * DiscRY * 0.70f - 3.0f * (1.0f - press_.v) - 1.0f;
+    const float ex = (CatX - 10.0f + px) * 0.5f - 3.5f, ey = 68.5f;
+    frame_.ellipse(px + 1.0f, py + 3.6f, 4.4f, 2.0f, 0, {0.03f, 0.02f, 0.06f}, 0.5f);
+    frame_.capsule(CatX - 10.0f, 63.0f, 3.8f, ex, ey, 3.2f, fur);
+    frame_.capsule(ex, ey, 3.2f, px, py, 2.8f, fur);
+    frame_.capsule(ex + 0.6f, ey + 0.6f, 0.6f, ex + 2.6f, ey - 1.6f, 0.5f, dark);
+    frame_.ellipse(px + 0.4f, py + 0.4f, 4.0f, 2.9f, 0, cream);
+    for (int k : {-1, 1}) frame_.blend(static_cast<int>(px + 0.4f + k * 1.3f), static_cast<int>(py + 2.0f), dark, 0.8f);
 }
 
 bool AudioTurntableScene::render(rgb_matrix::FrameCanvas* canvas)
@@ -158,217 +342,66 @@ bool AudioTurntableScene::render(rgb_matrix::FrameCanvas* canvas)
     canvas->Clear();
     if (!begin_frame(audio, dt))
         return false;
-    const int W = matrix_width, H = matrix_height;
-    const float sx = W / 128.0f, sy = H / 128.0f;
-    if (static_cast<int>(booth_.size()) != W * H)
-        init_world();
+    if (room_.w == 0) {
+        paint_room();
+        paint_cat();
+    }
     spectrum_.update(audio, dt, 0.03f, 0.2f);
-
-    const float kick = feature(audio, AudioProtocol::Feature::Kick);
-    const float snare = feature(audio, AudioProtocol::Feature::Snare);
-    const float hihat = feature(audio, AudioProtocol::Feature::Hihat);
+    const float kick = feature(audio, AudioProtocol::Feature::Kick), snare = feature(audio, AudioProtocol::Feature::Snare);
     const float onset = feature(audio, AudioProtocol::Feature::OnsetStrength);
-    if (events_.beatHit)
+    if (events_.beatHit) {
         beat_.hit(0.6f + 0.4f * kick);
+        leanV_ += (++beats_ % 2 ? 1.0f : -1.0f) * 26.0f;
+    }
     if (events_.onsetHit && kick > 0.35f)
         kick_.hit(kick);
-    if (events_.dropHit) {
+    if (events_.dropHit)
         drop_.hit();
+    if (events_.dropHit || events_.sectionHit)
         palette_.next();
-    }
-    if (events_.sectionHit)
-        palette_.next();
-    // A scratch on strong onsets: push the record forward and drag it back.
+    // A scratch on strong onsets: drag the record back and let it go.
     if (scratching_->get() && events_.onsetHit && scratch_ >= 1.0f && (onset > 0.45f || snare > 0.5f)) {
         scratch_ = 0.0f;
-        scratchAmp_ = 12.0f + 8.0f * std::max(onset, snare);
-    }
-    // Crossfader cuts on snares and hats while scratching, otherwise it rests open.
-    if (events_.onsetHit && (snare > 0.4f || hihat > 0.55f)) {
-        ++cut_;
-        faderTarget_ = cut_ % 2 ? 0.04f : 0.96f;
-    }
-    else if (scratch_ >= 1.0f && beat_.v < 0.1f) {
-        faderTarget_ = 0.5f;
+        scratchAmp_ = 10.0f + 8.0f * std::max(onset, snare);
     }
     beat_.decay(dt, 0.2f);
     kick_.decay(dt, 0.12f);
     drop_.decay(dt, 1.8f);
     palette_.update(dt, 1.5f);
-    fader_ += (faderTarget_ - fader_) * (1.0f - std::exp(-dt / 0.015f));  // a sharp snap
-    sweep_ += dt * (0.25f + 0.2f * spectrum_.level);
+    leanV_ += (-lean_ * 90.0f - leanV_ * 9.0f) * dt;
+    lean_ += leanV_ * dt;
+    tail_ = std::fmod(tail_ + dt * (1.6f + 2.4f * spectrum_.level + 2.0f * beat_.v), kTau);
 
-    // Record motion: 33 1/3 rpm, except while the hand holds and drags it.
-    const float spin = Rpm / 60.0f * Tau;
+    // 33 1/3 rpm, except while the paw holds the record.
     if (scratch_ < 1.0f) {
         scratch_ = std::min(1.0f, scratch_ + dt / 0.42f);
-        const float prev = handOffset_;
-        // Forward, back, forward: a quick "baby scratch".
-        handOffset_ = -scratchAmp_ * std::sin(scratch_ * Tau * 1.5f) * (1.0f - scratch_ * 0.3f);  // pull back first
-        recordAngle_ += (handOffset_ - prev) / ScratchRadius;
+        const float before = handOffset_;
+        handOffset_ = -scratchAmp_ * std::sin(scratch_ * kTau * 1.5f) * (1.0f - scratch_ * 0.3f);
+        angle_ += (handOffset_ - before) / ScratchRadius;
         press_.hit();
     }
     else {
         handOffset_ *= std::exp(-dt / 0.08f);
-        recordAngle_ += spin * dt;
+        angle_ += 33.333f / 60.0f * kTau * dt;
     }
+    angle_ = std::fmod(angle_ + kTau, kTau * 2.0f);
     press_.decay(dt, 0.15f);
 
-    buf_.px = booth_;
-
-    // --- platter rim with strobe dots, the record ------------------------------------------------------
-    const RGB labelA = hsv(palette_.value, 0.75f, 0.95f), labelB = hsv(palette_.value + 150.0f, 0.6f, 0.55f);
-    for (int y = static_cast<int>((PlatterY - PlatterR - 1) * sy); y <= static_cast<int>((PlatterY + PlatterR + 1) * sy); ++y)
-        for (int x = static_cast<int>((PlatterX - PlatterR - 1) * sx); x <= static_cast<int>((PlatterX + PlatterR + 1) * sx); ++x) {
-            if (x < 0 || y < 0 || x >= W || y >= H)
-                continue;
-            const size_t i = static_cast<size_t>(y * W + x);
-            const float r = radius_[i] / std::min(sx, sy);
-            if (r > PlatterR)
-                continue;
-            const float a = angle_[i];
-            RGB c;
-            if (r > RecordR) {
-                // Platter edge: rows of strobe dots that turn with the platter.
-                const float rel = a - recordAngle_;
-                const float dots = 0.5f + 0.5f * std::cos(rel * 36.0f);
-                c = lerp(RGB{70, 70, 78}, RGB{200, 200, 210}, dots > 0.8f && r > RecordR + 1.2f ? 1.0f : 0.25f);
-            }
-            else if (r > LabelR) {
-                // Vinyl: fine grooves, darker track gaps, and the sheen that stays put
-                // while the record turns under it.
-                const float groove = 0.5f + 0.5f * std::sin(r * 1.6f);
-                const bool gap = std::fabs(r - 30.5f) < 0.5f || std::fabs(r - 23.0f) < 0.5f || std::fabs(r - 16.5f) < 0.5f;
-                c = RGB{16, 16, 20} + RGB{6, 6, 8} * groove;
-                if (gap)
-                    c = RGB{8, 8, 10};
-                const float sheen = sheen_[i];
-                c = c + RGB{120, 120, 140} * (sheen * (0.35f + 0.25f * groove));
-                // A tint of the club light on the vinyl.
-                c = c + labelA * (0.04f + 0.05f * beat_.v);
-            }
-            else if (r > 1.2f) {
-                // Label: two-tone halves and a cue sticker, turning with the record.
-                const float rel = a - recordAngle_;
-                c = std::cos(rel) > 0.0f ? labelA : labelB;
-                if (r > LabelR - 1.2f)
-                    c = c * 0.7f;
-            }
-            else {
-                c = RGB{210, 210, 220};  // spindle
-            }
-            buf_.at(x, y) = c;
-        }
-
-    // Chunky cue sticker on the vinyl next to the label: it shows the record
-    // turning, stopping and being dragged back.
-    {
-        const float x = PlatterX + std::cos(recordAngle_) * 15.0f, y = PlatterY + std::sin(recordAngle_) * 15.0f;
-        buf_.disc(x * sx, y * sy, 2.8f * sx, RGB{40, 30, 10}, false);
-        buf_.disc(x * sx, y * sy, 2.2f * sx, RGB{255, 214, 50}, false);
+    frame_ = room_;
+    draw_shelf(dt);
+    // Steam from the mug.
+    for (int i = 0; i < 9; ++i) {
+        const float t = Painting::fract(time_ * 0.16f + i / 9.0f);
+        frame_.puff(7.5f + 2.6f * std::sin(t * 6.0f + time_ * 0.5f), 48.0f - 22.0f * t, 1.8f + 2.4f * t, {0.94f, 0.80f, 0.82f}, 0.34f * std::sin(kPi * t));
     }
-
-    // --- tonearm ---------------------------------------------------------------------------------------
-    {
-        const float needleR = 27.0f + 3.0f * std::sin(time_ * 0.01f);
-        const float na = 0.72f;
-        const float hx = PlatterX + std::cos(na) * needleR, hy = PlatterY + std::sin(na) * needleR;
-        buf_.disc(PivotX * sx, PivotY * sy, 4.5f * sx, RGB{60, 60, 68}, false);
-        buf_.disc(PivotX * sx, PivotY * sy, 2.5f * sx, RGB{150, 150, 160}, false);
-        capsule(buf_, sx, sy, PivotX + 1.0f, PivotY - 3.0f, PivotX + 2.5f, PivotY - 8.0f, 2.2f, RGB{120, 120, 130});  // counterweight
-        capsule(buf_, sx, sy, PivotX + 1.5f, PivotY + 1.5f, hx + 1.5f, hy + 1.5f, 0.9f, RGB{0, 0, 0}, 0.4f);          // shadow
-        capsule(buf_, sx, sy, PivotX, PivotY, hx, hy - 3.0f, 0.8f, RGB{200, 200, 212});
-        capsule(buf_, sx, sy, hx, hy - 3.0f, hx - 1.5f, hy + 1.0f, 1.6f, RGB{40, 40, 46});  // headshell
-        // Lift lever and the pitch fader cap.
-        capsule(buf_, sx, sy, 77.0f, 30.0f, 80.0f, 30.0f, 1.0f, RGB{150, 150, 160});
-        const float pitch = 75.0f + 2.0f * std::sin(time_ * 0.07f);
-        capsule(buf_, sx, sy, 82.0f, pitch, 86.0f, pitch, 1.3f, RGB{170, 170, 180});
-    }
-    // The start button glows when the deck runs.
-    buf_.disc(10.5f * sx, 90.5f * sy, 1.0f * sx, RGB{255, 80, 60} * (0.6f + 0.4f * beat_.v), false);
-
-    // --- mixer: EQ knobs, VU meters, channel faders, crossfader ----------------------------------------
-    {
-        const float lvl[2] = {spectrum_.band(0.0f, 0.5f), spectrum_.band(0.3f, 1.0f)};
-        for (int ch = 0; ch < 2; ++ch) {
-            auto& v = vu_[static_cast<size_t>(ch)];
-            v = std::max(std::min(1.0f, lvl[ch] * (1.0f + 0.8f * (ch == 0 ? 1.0f - fader_ : fader_)) + 0.25f * beat_.v), v - dt * 1.2f);
-            const float cx = ChannelX[ch];
-            for (int k = 0; k < 3; ++k) {
-                const float ky = 12.0f + k * 9.0f;
-                buf_.disc(cx * sx, ky * sy, 3.2f * sx, RGB{20, 20, 24}, false);
-                buf_.disc(cx * sx, ky * sy, 2.4f * sx, RGB{80, 80, 90}, false);
-                const float band = spectrum_.band(k / 3.0f, (k + 1) / 3.0f);
-                const float ka = -Pi * 0.5f + (band - 0.5f) * 1.6f + (k - 1) * 0.3f;
-                capsule(buf_, sx, sy, cx, ky, cx + std::cos(ka) * 2.2f, ky + std::sin(ka) * 2.2f, 0.4f, RGB{240, 240, 240});
-            }
-            // Channel fader cap rides with the channel's level.
-            const float capY = 84.0f - 22.0f * (0.6f + 0.3f * lvl[ch]);
-            capsule(buf_, sx, sy, cx - 2.0f, capY, cx + 2.5f, capY, 1.3f, RGB{190, 190, 200});
-            // VU: a column of LEDs between the knobs and the fader.
-            auto& peak = vuPeak_[static_cast<size_t>(ch)];
-            peak = std::max(v, peak - dt * 0.35f);
-            const int peakSeg = std::min(11, static_cast<int>(peak * 12.0f));
-            const float vx = 104.5f + ch * 5.0f;
-            for (int s = 0; s < 12; ++s) {
-                const float sy0 = 54.0f - s * 3.5f;
-                const RGB on = s < 8 ? RGB{60, 230, 90} : (s < 10 ? RGB{240, 210, 40} : RGB{255, 50, 40});
-                const bool lit = v * 12.0f > s;
-                RGB c = lit ? on : on * 0.12f;
-                if (s == peakSeg && peak > 0.1f)
-                    c = RGB{255, 170, 40};  // amber peak hold
-                capsule(buf_, sx, sy, vx, sy0, vx + 2.5f, sy0, 1.0f, c);
-            }
-        }
-    }
-
-    // --- hands ------------------------------------------------------------------------------------------
-    {
-        // Scratch hand on the left edge of the record; it presses while it drags.
-        const float base = Pi * 0.93f;  // just below the left side
-        const float along = handOffset_ / ScratchRadius;
-        const float hx = PlatterX + std::cos(base + along) * ScratchRadius, hy = PlatterY + std::sin(base + along) * ScratchRadius;
-        const float lift = scratching_->get() ? (1.0f - press_.v) : 1.5f;
-        draw_hand(hx - 2.0f, hy, 0.15f + along * 0.6f, lift, 1.1f);
-        // Fader hand from the lower right on the crossfader.
-        const float fx = 96.5f + 24.0f * fader_;
-        draw_hand(fx + 1.0f, 104.0f, -Pi * 0.5f - (fader_ - 0.5f) * 0.7f, 0.3f, 1.0f);  // from below, the wrist turns with the cut
-        // Crossfader cap with a bright edge, pinched by the fingertips below it.
-        capsule(buf_, sx, sy, fx, 88.0f, fx, 94.5f, 3.2f, RGB{255, 255, 255});
-        capsule(buf_, sx, sy, fx, 88.5f, fx, 94.0f, 2.3f, hsv(palette_.value, 0.5f, 0.9f));
-    }
-
-    // Shift the booth down a little and run an LED strip along the far edge
-    // of the booth (the crowd side); it shows the spectrum.
-    {
-        const int shift = static_cast<int>(6.0f * sy);
-        for (int y = H - 1; y >= shift; --y)
-            for (int x = 0; x < W; ++x) buf_.at(x, y) = buf_.at(x, y - shift);
-        for (int y = 0; y < shift; ++y)
-            for (int x = 0; x < W; ++x) buf_.at(x, y) = RGB{20, 18, 24};
-        constexpr int Segments = 32;
-        for (int s = 0; s < Segments; ++s) {
-            const float lv = spectrum_.band(s / static_cast<float>(Segments), (s + 1) / static_cast<float>(Segments));
-            const RGB col = hsv(palette_.value + s * 6.0f, 0.8f, 1.0f) * std::min(1.0f, 0.15f + 0.9f * lv + 0.2f * beat_.v);
-            const int x0 = s * W / Segments, x1 = (s + 1) * W / Segments - 1;
-            for (int x = x0; x < x1; ++x)
-                for (int y = static_cast<int>(1.0f * sy); y < static_cast<int>(3.0f * sy); ++y) buf_.at(x, y) = col;
-            glow(buf_, (x0 + x1) * 0.5f, 3.5f * sy, 3.0f * sx, col * 0.3f);
-        }
-    }
-
-    // --- club light: a colour wash that sweeps over the booth, brighter on beats ------------------------
-    {
-        const float cx = 64.0f + 70.0f * std::sin(sweep_ * Tau * 0.5f), cy = 40.0f + 30.0f * std::cos(sweep_ * Tau * 0.35f);
-        const RGB tint = hsv(palette_.value + 40.0f, 0.8f, 1.0f);
-        const float amount = 0.14f + 0.14f * beat_.v + 0.15f * drop_.v;
-        buf_.add_field(0, H, field_step(), [&](float x, float y) {
-            const float d = len(x / sx - cx, y / sy - cy) / 48.0f;
-            return tint * (amount * std::exp(-d * d * 2.0f));
-        });
-    }
-
-    buf_.blit(canvas);
+    const Rgb tint = hue(palette_.value, 0.66f, 1.0f);
+    draw_record(tint);
+    draw_cat(dt);
+    // The lamp breathes with the bass; coloured vinyl throws its light up.
+    frame_.glow(LampX, LampY, 34.0f, {1.0f, 0.62f, 0.28f}, 0.26f + 0.22f * beat_.v + 0.16f * drop_.v);
+    frame_.glow(DiscX, DiscY - 8.0f, 42.0f, tint, 0.05f + 0.12f * kick_.v + 0.14f * drop_.v);
+    show(frame_);
+    present_picture(canvas);
     return true;
 }
 
@@ -377,7 +410,7 @@ SceneDescriptor AudioTurntableScene::get_descriptor() const
     auto d = Scene::get_descriptor();
     d.automatic_eligible = true;
     d.family = "turntable";
-    d.tags = {"music",       "dj",           "club",           "night",        "audio-reactive",
+    d.tags = {"music",       "dj",           "cat",            "home",         "spectrum", "audio-reactive",
               "beat-driven", "onset-driven", "music-showcase", "style:hiphop", "style:party"};
     d.intensity = 0.45f;
     d.motion = 0.45f;

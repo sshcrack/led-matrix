@@ -5,8 +5,8 @@
 //
 //   audio_rain_window - moody night window: city bokeh is the spectrum,
 //                       raindrops run down the glass on beats    (hiphop, chill)
-//   audio_boombox     - big chrome boombox on a sunny brownstone stoop; the
-//                       cones pump with the bass, EQ and tape deck run (hiphop, party)
+//   audio_boombox     - teal boombox on a rooftop wall at golden hour; the cones
+//                       pump, the box rocks, pigeons nod along  (hiphop, party)
 //   audio_volcano     - island volcano at dusk; lava glows with the bass,
 //                       fountains on kicks, eruption on drops    (rock, edm)
 //   audio_festival    - open-air festival at sunset; the LED wall is the
@@ -18,6 +18,7 @@
 
 #include "BeatTiming.h"
 #include "kit/AmbientMusicScene.h"
+#include "kit/StreetKit.h"
 
 namespace Scenes {
 
@@ -161,36 +162,39 @@ public:
 // --------------------------------------------------------------------------
 class AudioBoomboxScene final : public AmbientMusicScene {
     BeatTiming timing_;
-    struct Ring {
-        float r, strength;
-        int side;
+    struct Pigeon {
+        float x, y;          // feet on the perch
+        bool faces_left, on_box;
+        float phase;
+        float flight = 1.0f;  // 0..1 round trip after a drop, 1 = perched
     };
-    struct Leaf {
-        float x, y, vx, vy, spin, hue;
+    struct Window {
+        uint8_t x, y, band, floor;
     };
-    struct Mote {
-        float x, y, phase, speed;
-    };
-    std::vector<Ring> rings_;
-    std::vector<Leaf> litter_;
-    std::vector<Mote> motes_;
-    std::vector<AudioKit::RGB> backdrop_;  // stoop, facade and the boombox body (cached; the moving parts are drawn on top)
-    std::vector<float> sun_;               // sunlit fraction of each pixel (cached)
-    std::vector<float> eq_, eqPeak_;
-    AudioKit::Envelope beat_, kick_, snare_, drop_;
-    AudioKit::HueCycle palette_{{285.0f, 25.0f, 190.0f, 330.0f, 140.0f}};
-    float cone_ = 0.0f, coneV_ = 0.0f, reel_ = 0.0f;
+    Painting::Canvas backdrop_, frame_, box_;  // rooftop view, the frame in work, the box with its moving parts
+    Painting::Sprite body_;
+    std::vector<Window> windows_;  // skyline windows that rise with the spectrum
+    std::vector<Pigeon> pigeons_;
+    std::vector<Painting::Point> motes_;
+    std::vector<float> eq_;
+    AudioKit::Envelope beat_, kick_, drop_;
+    float cone_ = 0.0f, coneV_ = 0.0f, reel_ = 0.0f, rock_ = 0.0f, rockV_ = 0.0f;
+    int side_ = 1;
     PropertyPointer<float> pump_ = MAKE_PROPERTY_MINMAX("speaker_pump", float, 1.0f, 0.0f, 2.0f);
 
-    void init_world();
+    void paint_rooftop();
+    void paint_box();
+    void draw_moving_parts(float push);
+    void draw_pigeon(const Pigeon& p, float x, float y);
 
 public:
+    AudioBoomboxScene() { art_canvas_ = true; }
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     void register_properties() override;
     std::string get_name() const override { return "audio_boombox"; }
     [[nodiscard]] SceneDescriptor get_descriptor() const override;
-    // 2: redrawn as a daytime stoop; the mural and its show_mural property are gone.
-    [[nodiscard]] int remote_contract_version() const override { return 2; }
+    // 3: repainted on a rooftop at golden hour, with pigeons.
+    [[nodiscard]] int remote_contract_version() const override { return 3; }
 };
 
 using AudioRainWindowSceneWrapper = AmbientSceneWrapper<AudioRainWindowScene>;

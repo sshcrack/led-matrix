@@ -4,40 +4,49 @@
 #include "HipHopScenes.h"
 
 namespace Scenes {
-using namespace AudioKit;
+using namespace Painting;
+using AudioKit::feature;
+using Painting::Point;
+using Painting::Rgb;
 
 namespace {
-// Design space 128x128.
-constexpr float Roof = 11.0f;
-constexpr float FacadeRight = 90.0f;
-constexpr float Sidewalk = 82.0f;
-constexpr float CurbY = 91.0f;
-constexpr float WindowW = 11.0f, WindowH = 13.0f;
-constexpr float WindowX[] = {6.0f, 27.0f, 48.0f, 69.0f};
-constexpr float WindowY[] = {18.0f, 40.0f};
-constexpr float HydrantX = 112.0f, HydrantY = 86.0f;
+// The street runs to a vanishing point. A point at depth d (1 = picture
+// plane) stands at x = VanishX +- HalfStreet / d.
+constexpr float VanishX = 64.0f, VanishY = 62.0f;
+constexpr float HalfStreet = 72.0f;  // house fronts
+constexpr float HalfRoad = 46.0f;    // kerbs
+constexpr float EyeHeight = 50.0f;   // ground below the horizon at depth 1
+constexpr float FarDepth = 3.3f;     // the stage closes the street here
+constexpr float HydrantX = 111.0f, HydrantY = 103.0f;
 
-// String light strands: two catenaries across the street.
-struct Strand {
-    float x0, y0, x1, y1, sag;
+struct House {
+    float from, to;  // depth along the street
+    float height;
+    Rgb wall, trim;
+    Texture kind;
 };
-constexpr Strand Strands[] = {{-2.0f, 30.0f, 130.0f, 25.0f, 9.0f}, {-2.0f, 50.0f, 130.0f, 45.0f, 7.0f}};
+constexpr House LeftSide[] = {{0.8f, 1.42f, 104.0f, {0.52f, 0.27f, 0.24f}, {0.80f, 0.66f, 0.54f}, Texture::Brick},
+                              {1.42f, 2.05f, 84.0f, {0.36f, 0.42f, 0.56f}, {0.84f, 0.82f, 0.80f}, Texture::Plaster},
+                              {2.05f, 2.70f, 100.0f, {0.62f, 0.42f, 0.28f}, {0.86f, 0.74f, 0.58f}, Texture::Stone},
+                              {2.70f, 3.40f, 80.0f, {0.46f, 0.26f, 0.32f}, {0.76f, 0.62f, 0.56f}, Texture::Brick}};
+constexpr House RightSide[] = {{0.8f, 1.30f, 86.0f, {0.34f, 0.44f, 0.44f}, {0.82f, 0.76f, 0.66f}, Texture::Plaster},
+                               {1.30f, 1.90f, 108.0f, {0.58f, 0.30f, 0.24f}, {0.82f, 0.68f, 0.56f}, Texture::Brick},
+                               {1.90f, 2.60f, 88.0f, {0.56f, 0.46f, 0.36f}, {0.88f, 0.80f, 0.66f}, Texture::Stone},
+                               {2.60f, 3.40f, 104.0f, {0.42f, 0.30f, 0.44f}, {0.76f, 0.66f, 0.64f}, Texture::Brick}};
 
-float strand_y(const Strand& s, float x)
-{
-    const float t = (x - s.x0) / (s.x1 - s.x0);
-    return s.y0 + (s.y1 - s.y0) * t + s.sag * 4.0f * t * (1.0f - t);
-}
+constexpr Rgb Tones[] = {{1.0f, 0.72f, 0.34f}, {1.0f, 0.38f, 0.46f}, {0.40f, 0.86f, 1.0f}, {0.62f, 1.0f, 0.50f}, {0.92f, 0.56f, 1.0f}};
 
-// Which windows are lit and who leans out (column, row).
-bool window_lit(int c, int r)
-{
-    return (c * 3 + r * 5) % 4 != 1;
-}
-bool window_dancer(int c, int r)
-{
-    return (c + r) % 2 == 0 && window_lit(c, r);
-}
+struct Outfit {
+    Rgb top, skin, hair;
+    int head;  // 0 short hair, 1 cap, 2 afro, 3 bun, 4 beanie, 5 long hair
+};
+constexpr Outfit Outfits[] = {{{0.88f, 0.28f, 0.26f}, {0.46f, 0.29f, 0.22f}, {0.10f, 0.07f, 0.09f}, 2},
+                              {{0.94f, 0.76f, 0.30f}, {0.80f, 0.58f, 0.44f}, {0.36f, 0.20f, 0.14f}, 3},
+                              {{0.22f, 0.52f, 0.72f}, {0.58f, 0.38f, 0.28f}, {0.92f, 0.90f, 0.86f}, 1},
+                              {{0.32f, 0.62f, 0.42f}, {0.86f, 0.66f, 0.52f}, {0.70f, 0.38f, 0.18f}, 5},
+                              {{0.72f, 0.38f, 0.66f}, {0.42f, 0.26f, 0.20f}, {0.16f, 0.10f, 0.12f}, 0},
+                              {{0.90f, 0.88f, 0.84f}, {0.66f, 0.44f, 0.32f}, {0.92f, 0.40f, 0.24f}, 4},
+                              {{0.96f, 0.52f, 0.24f}, {0.36f, 0.23f, 0.19f}, {0.08f, 0.06f, 0.08f}, 2}};
 }  // namespace
 
 void AudioBlockPartyScene::register_properties()
@@ -46,154 +55,353 @@ void AudioBlockPartyScene::register_properties()
     add_property(hydrant_);
 }
 
-void AudioBlockPartyScene::init_world()
+void AudioBlockPartyScene::paint_street()
 {
-    const int W = matrix_width, H = matrix_height;
-    const float sx = W / 128.0f, sy = H / 128.0f;
-    backdrop_.assign(static_cast<size_t>(W * H), {});
-    crowd_.assign(static_cast<size_t>(W * H), 0);
-    for (int y = 0; y < H; ++y)
-        for (int x = 0; x < W; ++x) {
-            const float gx = (x + 0.5f) / sx, gy = (y + 0.5f) / sy;
-            RGB c;
-            const bool facade = gx < FacadeRight && gy >= Roof && gy < Sidewalk;
-            if (gy < Sidewalk && !facade) {
-                // Dusk sky over the cross street, a far row of houses on the right.
-                const float t = gy / Sidewalk;
-                c = t < 0.55f ? lerp(RGB{24, 18, 64}, RGB{110, 50, 110}, t / 0.55f)
-                              : lerp(RGB{110, 50, 110}, RGB{250, 140, 80}, (t - 0.55f) / 0.45f);
-                const int block = static_cast<int>(gx / 7.0f);
-                const float roof = 60.0f - 12.0f * hash(static_cast<uint32_t>(block * 41 + 7));
-                if (gx >= FacadeRight && gy > roof) {
-                    c = RGB{40, 22, 50};
-                    if (static_cast<int>(gy) % 4 == 1 && static_cast<int>(gx) % 3 == 1 &&
-                        hash(static_cast<uint32_t>(static_cast<int>(gx) * 13 + static_cast<int>(gy) * 7)) > 0.55f)
-                        c = RGB{220, 160, 80};
+    Canvas& cv = street_;
+    cv.resize(128, 128);
+    // --- blue hour, the last light at the end of the street ---
+    for (int y = 0; y < 128; ++y)
+        for (int x = 0; x < 128; ++x) {
+            const float v = y / VanishY + 0.05f * (grain(x, y, 1) - 0.5f);
+            cv.set(x, y,
+                   v < 0.55f ? mix({0.10f, 0.13f, 0.36f}, {0.34f, 0.28f, 0.56f}, v / 0.55f)
+                             : mix({0.34f, 0.28f, 0.56f}, {1.0f, 0.56f, 0.40f}, (v - 0.55f) / 0.45f));
+        }
+    paint_cloud_bank(cv, 2, 44, 0.50f, {0.92f, 0.50f, 0.56f}, {0.30f, 0.24f, 0.52f}, 5, 0.75f);
+    for (int i = 0; i < 16; ++i)
+        cv.set(static_cast<int>(30 + 68 * hash01(i * 7u + 2u)), static_cast<int>(20 * hash01(i * 13u + 4u)), {0.86f, 0.86f, 1.0f});
+    // Blocks behind the stage.
+    for (int x = 34; x < 94; ++x) {
+        const int block = x / 6, top = 36 + static_cast<int>(13 * hash01(block * 37u + 2u));
+        for (int y = top; y < 70; ++y) {
+            const bool lit = y % 3 == 1 && x % 2 == 0 && grain(x, y, 6) > 0.80f;
+            cv.set(x, y, lit ? Rgb{1.0f, 0.76f, 0.44f} : mix({0.36f, 0.24f, 0.46f}, {0.74f, 0.40f, 0.42f}, (y - top) / 34.0f));
+        }
+    }
+
+    // --- both rows of houses, one pixel at a time through the perspective ---
+    for (int y = 0; y < 128; ++y)
+        for (int x = 0; x < 128; ++x) {
+            const float dx = x + 0.5f - VanishX, dy = y + 0.5f - VanishY;
+            const float depth = HalfStreet / std::max(1.0f, std::fabs(dx));
+            const float up = -dy * depth;  // height above the horizon, in picture-plane pixels
+            const bool left = dx < 0;
+            if (depth > 3.4f || up < -EyeHeight)
+                continue;
+            const auto* side = left ? LeftSide : RightSide;
+            const House* h = side;
+            for (int k = 0; k < 4; ++k)
+                if (depth >= side[k].from && depth < side[k].to)
+                    h = &side[k];
+            if (up > h->height)
+                continue;
+            const float seed = h->from * 10.0f + (left ? 0 : 50);
+            const float u = (depth - h->from) / (h->to - h->from);  // 0..1 along the front
+            const float along = depth * 60.0f, above = up + EyeHeight;
+            float f = Painter::texture(h->kind, static_cast<int>(along), 400 - static_cast<int>(up), static_cast<uint32_t>(seed));
+            // Light from the street below and from the stage at the end.
+            f *= 0.34f + 0.62f * std::exp(-above / 62.0f) + 0.10f * depth;
+            Rgb c = tinted(scale(h->wall, f), {1.16f, 0.94f, 0.96f});
+            const float down = h->height - up;
+            if (down < 3.0f)
+                c = scale(h->trim, 0.62f);
+            else if (down < 7.0f)
+                c = scale(h->trim, static_cast<int>(along) % 5 < 2 ? 0.26f : 0.44f);  // cornice
+            if (u < 0.035f || u > 0.97f)
+                c = scale(c, 0.55f);
+            // Windows: two columns a house, floors every 27 px; doors and shops below.
+            const float column = Painting::fract(u * 2.0f), floor_y = std::fmod(above + 2.0f, 29.0f);
+            const int floor = static_cast<int>((above + 2.0f) / 29.0f), col = static_cast<int>(u * 2.0f);
+            const bool room = grain(static_cast<int>(seed) + col, floor, 8) > 0.34f;
+            if (floor >= 1 && down > 9.0f && column > 0.24f && column < 0.78f && floor_y > 6.0f && floor_y < 24.0f) {
+                const bool frame = column < 0.29f || column > 0.73f || floor_y < 7.5f || floor_y > 22.6f;
+                const bool bar = std::fabs(floor_y - 15.0f) < 0.7f || std::fabs(column - 0.51f) < 0.025f;
+                const bool curtain = column < 0.36f || column > 0.66f;
+                if (frame)
+                    c = scale(h->trim, floor_y < 7.5f ? 0.80f : 0.46f);
+                else if (bar)
+                    c = scale(h->trim, 0.30f);
+                else
+                    c = room ? scale(curtain ? Rgb{0.90f, 0.48f, 0.24f} : Rgb{1.0f, 0.76f, 0.42f}, 0.80f + 0.012f * floor_y)
+                             : mix({0.12f, 0.14f, 0.32f}, {0.36f, 0.30f, 0.52f}, floor_y / 24.0f);
+            }
+            else if (floor == 0) {
+                if (col == 0 && column > 0.12f && column < 0.92f && above > 2 && above < 21) {
+                    const bool frame = column < 0.17f || column > 0.87f || above < 5;
+                    c = frame ? scale(h->trim, 0.42f) : scale({1.0f, 0.74f, 0.40f}, 0.96f - 0.016f * above);
+                    if (!frame && above < 12 && grain(static_cast<int>(column * 14), static_cast<int>(above / 3), 9) > 0.4f)
+                        c = tinted(c, {0.66f, 0.42f, 0.48f});
                 }
+                else if (col == 1 && column > 0.34f && column < 0.74f && above < 21)
+                    c = above > 18.5f ? scale(h->trim, 0.8f) : scale({0.24f, 0.36f, 0.42f}, 0.7f + 0.2f * std::fabs(column - 0.5f));
+                if (above > 21 && above < 26 && col == 0)
+                    c = scale(static_cast<int>(along / 3.5f) % 2 ? Rgb{0.92f, 0.86f, 0.78f} : Rgb{0.84f, 0.30f, 0.30f}, 0.80f);  // awning
             }
-            else if (facade) {
-                // Brownstone: brick courses, a cornice and a shadowed stoop door.
-                const int row = static_cast<int>(gy) / 3;
-                const bool mortar = static_cast<int>(gy) % 3 == 0 || (static_cast<int>(gx) + (row % 2) * 3) % 7 == 0;
-                const float tone = 0.8f + 0.3f * hash(static_cast<uint32_t>(row * 131 + (static_cast<int>(gx) + (row % 2) * 3) / 7));
-                c = mortar ? RGB{50, 28, 26} : RGB{110, 52, 38} * tone;
-                // Warm light from the street and the strands falls off upwards.
-                c = c * (0.45f + 0.55f * gy / Sidewalk);
-                if (gy < Roof + 3.0f)
-                    c = RGB{150, 120, 100} * (gy < Roof + 1.0f ? 1.0f : 0.6f);
-                if (gx > 51.0f && gx < 61.0f && gy > 62.0f)
-                    c = gy < 64.0f ? RGB{150, 120, 100} : RGB{40, 20, 16};  // door
-                if (gx > 48.0f && gx < 64.0f && gy > 76.0f)
-                    c = RGB{96, 74, 66} * (static_cast<int>(gy) % 2 == 0 ? 0.8f : 1.0f);  // stoop steps
+            const float haze = 0.30f * smoothstep(1.2f, 3.4f, depth);
+            cv.set(x, y, mix(c, {0.92f, 0.50f, 0.44f}, haze));
+        }
+    // --- pavement and road, warm towards the stage ---
+    for (int y = static_cast<int>(VanishY); y < 128; ++y)
+        for (int x = 0; x < 128; ++x) {
+            const float dy = y + 0.5f - VanishY, depth = EyeHeight / dy, dx = (x + 0.5f - VanishX) * depth;
+            if (depth > 3.4f || std::fabs(dx) > HalfStreet)
+                continue;
+            const float along = depth * 60.0f;
+            const float near_stage = std::exp(-(FarDepth - depth) * 0.95f);
+            Rgb c;
+            if (std::fabs(dx) > HalfRoad + 2.0f) {
+                const bool joint = std::fmod(along, 16.0f) < 1.0f || std::fabs(std::fabs(dx) - 60.0f) < 0.5f * depth;
+                c = scale({0.46f, 0.38f, 0.46f}, (joint ? 0.72f : 1.0f) * (0.82f + 0.24f * grain(x, y, 21)));
             }
-            else if (gy < CurbY) {
-                c = RGB{78, 70, 74} * (static_cast<int>(gx) % 12 == 0 ? 0.7f : 1.0f);
-            }
-            else if (gy < CurbY + 1.5f) {
-                c = RGB{110, 100, 100};
-            }
+            else if (std::fabs(dx) > HalfRoad)
+                c = {0.62f, 0.52f, 0.54f};
             else {
-                const float grain = 0.85f + 0.3f * hash(static_cast<uint32_t>(x * 7919 + y * 104729));
-                c = RGB{38, 34, 44} * grain;
+                c = scale({0.23f, 0.20f, 0.31f}, 0.80f + 0.18f * fbm(dx * 0.1f, along * 0.12f, 22) + 0.20f * grain(x, y, 23));
+                if (std::fabs(dx) < 1.4f && std::fmod(along, 34.0f) < 18.0f)
+                    c = {0.62f, 0.52f, 0.42f};
             }
-            backdrop_[static_cast<size_t>(y * W + x)] = c;
+            c = plus(c, scale({0.80f, 0.40f, 0.20f}, 0.62f * near_stage));
+            cv.set(x, y, {std::min(1.0f, c.r), std::min(1.0f, c.g), std::min(1.0f, c.b)});
         }
-    // Fire escape over the right two columns.
-    auto px = [&](float gx, float gy, const RGB& c) {
-        backdrop_[static_cast<size_t>(std::clamp(static_cast<int>(gy * sy), 0, H - 1) * W +
-                                      std::clamp(static_cast<int>(gx * sx), 0, W - 1))] = c;
-    };
-    const RGB iron{22, 16, 22};
-    for (float y : {WindowY[0] + WindowH + 1.0f, WindowY[1] + WindowH + 1.0f}) {
-        for (float x = 64.0f; x < FacadeRight; x += 0.5f) {
-            px(x, y, iron);
-            px(x, y - 4.0f, iron);
-            if (static_cast<int>(x) % 3 == 0)
-                for (float r = 1.0f; r < 4.0f; r += 1.0f) px(x, y - r, iron);
+
+    // --- string lights between the houses, the nearest strand hangs lowest ---
+    bulbs_.clear();
+    int strand = 0;
+    for (const float depth : {2.75f, 2.1f, 1.6f, 1.2f, 0.92f}) {
+        const float half = HalfStreet / depth, y0 = VanishY - 62.0f / depth, sag = 15.0f / depth;
+        const int count = 9 + strand;
+        float last = 0;
+        for (int x = static_cast<int>(VanishX - half); x <= static_cast<int>(VanishX + half); ++x) {
+            const float u = (x - VanishX) / half, y = y0 + sag * (1.0f - u * u);
+            const int from = x == static_cast<int>(VanishX - half) ? static_cast<int>(y) : static_cast<int>(last);
+            for (int j = std::min(from, static_cast<int>(y)); j <= std::max(from, static_cast<int>(y)); ++j) cv.set(x, j, {0.10f, 0.07f, 0.16f});
+            last = y;
         }
+        for (int i = 0; i < count; ++i) {
+            const float u = -1.0f + 2.0f * (i + 0.5f) / count;
+            const float x = VanishX + u * half, y = y0 + sag * (1.0f - u * u) + 1.0f;
+            if (x > 0 && x < 128 && y > 0)
+                bulbs_.push_back({x, y, 2.3f / depth, static_cast<uint8_t>(i * 8 / count), static_cast<uint8_t>((i + strand) % 5)});
+        }
+        ++strand;
     }
-    for (float t = 0.0f; t < 1.0f; t += 0.02f) {
-        px(66.0f + 20.0f * t, WindowY[0] + WindowH + 1.0f + (WindowY[1] - WindowY[0]) * t, iron);
-        px(86.0f - 20.0f * t, WindowY[1] + WindowH + 1.0f + 14.0f * t, iron);
-    }
-    // Lamppost on the far corner.
-    for (float y = 22.0f; y < CurbY; y += 0.5f) px(124.0f, y, RGB{20, 16, 24});
-    people_.clear();
-    // Back row smaller and further up; front row big and cut off by the frame.
-    // Width varies the build; styles are fixed so every frame has a few hands up.
-    for (int i = 0; i < 6; ++i)
-        people_.push_back(
-            {14.0f + i * 20.0f + (rnd() - 0.5f) * 6.0f, rnd() * Tau, 0.8f + rnd() * 0.1f, 0.85f + rnd() * 0.35f, 0, (i * 3 + 1) % 4});
-    // Three big dancers up front: both hands high, a sideways lean, a fist pump.
-    constexpr int FrontStyles[] = {2, 3, 1};
-    constexpr float FrontWidth[] = {1.2f, 0.9f, 1.3f};
-    for (int i = 0; i < 3; ++i)
-        people_.push_back({20.0f + i * 44.0f + (rnd() - 0.5f) * 6.0f, i * 2.1f, 1.5f + rnd() * 0.1f, FrontWidth[i], 1, FrontStyles[i]});
-    water_.clear();
+    // Hydrant.
+    for (int y = static_cast<int>(HydrantY) - 9; y <= static_cast<int>(HydrantY) + 2; ++y)
+        for (int x = static_cast<int>(HydrantX) - 3; x <= static_cast<int>(HydrantX) + 3; ++x) {
+            const int j = y - static_cast<int>(HydrantY) + 9, i = std::abs(x - static_cast<int>(HydrantX));
+            const bool in = j == 0 ? i < 1 : j < 3 ? i < 3 : j == 3 ? i < 4 : j == 5 || j == 6 ? i < 4 : j > 9 ? i < 4 : i < 3;
+            if (in)
+                cv.set(x, y, scale({0.94f, 0.24f, 0.20f}, x < HydrantX - 1 ? 1.0f : x > HydrantX + 1 ? 0.52f : 0.80f));
+        }
 }
 
-void AudioBlockPartyScene::draw_person(const Person& p, float bob, int arms)
+void AudioBlockPartyScene::cast_people()
 {
-    const int W = matrix_width, H = matrix_height;
-    const float sx = W / 128.0f, sy = H / 128.0f;
-    const float s = p.scale;
-    const float headY = (p.row == 0 ? 97.0f : 106.0f) - bob;
-    auto blob = [&](float cx, float cy, float rx, float ry) {
-        if (!std::isfinite(cx) || !std::isfinite(cy))
-            return;
-        for (int y = static_cast<int>((cy - ry) * sy) - 1; y <= static_cast<int>((cy + ry) * sy) + 1; ++y)
-            for (int x = static_cast<int>((cx - rx) * sx) - 1; x <= static_cast<int>((cx + rx) * sx) + 1; ++x) {
-                if (x < 0 || y < 0 || x >= W || y >= H)
-                    continue;
-                const float nx = ((x + 0.5f) / sx - cx) / rx, ny = ((y + 0.5f) / sy - cy) / ry;
-                if (nx * nx + ny * ny <= 1.0f)
-                    crowd_[static_cast<size_t>(y * W + x)] = static_cast<uint8_t>(1 + p.row);
+    people_.clear();
+    bodies_.clear();
+    // Rows from the stage to us; everybody looks at the DJ.
+    struct Row {
+        float y, size;
+        int count;
+    };
+    constexpr Row rows[] = {{82.0f, 0.40f, 8}, {90.0f, 0.56f, 7}, {101.0f, 0.78f, 5}, {117.0f, 1.12f, 4}};
+    int id = 0;
+    for (const auto& r : rows) {
+        const float spread = 17.0f + (r.y - 82.0f) * 1.30f;
+        for (int i = 0; i < r.count; ++i) {
+            float x = 60.0f + spread * (-1.0f + 2.0f * (i + 0.5f) / r.count) + 5.0f * r.size * (hash01(id * 19u + 3u) - 0.5f);
+            if (r.size > 0.7f && x > 96.0f)
+                x = 88.0f;  // the water needs room
+            people_.push_back({x, r.y + 3.0f * r.size * hash01(id * 23u + 5u), r.size, hash01(id * 29u) * kTau, (id * 3 + id / 4) % 4, id * 5 % 7});
+            ++id;
+        }
+    }
+    for (const auto& p : people_)
+        bodies_.push_back(cut_out(
+            [&](Canvas& cv) {
+                const auto& o = Outfits[p.look];
+                const float s = p.size * 1.0f, x = 32.0f, y = 24.0f;  // the neck
+                const float dim = 0.50f + 0.18f * (1.2f - p.size);
+                const Rgb top = scale(o.top, dim), skin = scale(o.skin, dim), hair = scale(o.hair, dim);
+                // Legs, back with a lit rim along the shoulders, neck.
+                cv.capsule(x - 3.4f * s, y + 24 * s, 3.2f * s, x - 4.0f * s, y + 44 * s, 2.6f * s, scale({0.24f, 0.26f, 0.44f}, dim * 1.3f));
+                cv.capsule(x + 3.4f * s, y + 24 * s, 3.2f * s, x + 4.0f * s, y + 44 * s, 2.6f * s, scale({0.20f, 0.22f, 0.38f}, dim * 1.3f));
+                cv.capsule(x - 4.6f * s, y + 5 * s, 4.0f * s, x - 3.0f * s, y + 23 * s, 4.4f * s, top);
+                cv.capsule(x + 4.6f * s, y + 5 * s, 4.0f * s, x + 3.0f * s, y + 23 * s, 4.4f * s, scale(top, 0.86f));
+                cv.capsule(x, y + 5 * s, 4.4f * s, x, y + 23 * s, 5.0f * s, scale(top, 0.94f));
+                if (p.size > 0.7f) {
+                    cv.capsule(x, y + 9 * s, 0.4f, x + 0.6f, y + 24 * s, 0.4f, scale(top, 0.72f));  // folds
+                    cv.capsule(x - 3 * s, y + 18 * s, 0.4f, x - 1.6f * s, y + 24 * s, 0.4f, scale(top, 0.74f));
+                }
+                cv.capsule(x, y + 1 * s, 2.0f * s, x, y - 2 * s, 2.0f * s, scale(skin, 0.8f));
+                const float hy = y - 6.2f * s, r = 4.3f * s;
+                cv.ellipse(x, hy, r, r * 1.12f, 0, skin);
+                switch (o.head) {
+                    case 1:
+                        cv.ellipse(x, hy - 1.2f * s, r * 1.06f, r * 0.96f, 0, hair);
+                        cv.capsule(x - 2.4f * s, hy + 1.8f * s, 0.8f * s, x + 2.4f * s, hy + 1.8f * s, 0.8f * s, scale(hair, 0.7f));
+                        break;
+                    case 2:
+                        cv.ellipse(x, hy - 1.6f * s, r * 1.50f, r * 1.40f, 0, hair);
+                        break;
+                    case 3:
+                        cv.ellipse(x, hy - 0.4f * s, r * 1.06f, r * 1.12f, 0, hair);
+                        cv.ellipse(x, hy - 5.8f * s, 2.3f * s, 2.0f * s, 0, scale(hair, 1.2f));
+                        break;
+                    case 4:
+                        cv.ellipse(x, hy - 1.4f * s, r * 1.10f, r * 1.04f, 0, hair);
+                        cv.ellipse(x, hy - 5.8f * s, 1.5f * s, 1.4f * s, 0, scale(hair, 1.3f));
+                        break;
+                    case 5:
+                        cv.capsule(x, hy, r * 1.10f, x, hy + 7.0f * s, r * 0.92f, hair);
+                        cv.capsule(x - 1.4f * s, hy - 2 * s, 0.5f, x - 1.6f * s, hy + 8 * s, 0.5f, scale(hair, 1.4f));
+                        break;
+                    default:
+                        cv.ellipse(x, hy - 0.8f * s, r * 1.02f, r * 1.04f, 0, hair);
+                        break;
+                }
+            },
+            64, 90));
+}
+
+void AudioBlockPartyScene::draw_stage(Rgb light)
+{
+    Canvas& cv = frame_;
+    const float push = std::clamp(cone_ * 5.0f, -0.3f, 1.3f);
+    // Backlight fans out behind the DJ.
+    cv.glow(64.0f, 58.0f, 34.0f, mix(light, {1.0f, 0.70f, 0.40f}, 0.45f), 0.16f + 0.16f * beat_.v);
+    // A dark cloth behind the DJ, lit from below.
+    for (int y = 44; y < 73; ++y)
+        for (int x = 47; x < 81; ++x) {
+            const float fold = 0.80f + 0.20f * std::sin(x * 0.9f), low = smoothstep(46.0f, 74.0f, static_cast<float>(y));
+            cv.set(x, y, plus(scale({0.24f, 0.12f, 0.30f}, fold), scale(light, fold * low * (0.22f + 0.20f * beat_.v))));
+        }
+    fill(cv, 46, 43, 81, 43, {0.70f, 0.54f, 0.56f});
+    for (int k = 0; k < 6; ++k) {
+        const float a = -kPi * 0.5f + (k - 2.5f) * 0.27f + 0.10f * std::sin(bars_ * 0.8f + k * 1.3f);
+        const Rgb c = mix(light, Tones[static_cast<size_t>(k % 5)], 0.5f);
+        const float level = 0.05f + 0.10f * spectrum_.band(k / 6.0f, (k + 1) / 6.0f) + 0.05f * drop_.v;
+        for (float r = 18.0f; r < 50.0f; r += 0.8f) {
+            const float w = 0.6f + r * 0.055f, x = 64.0f + std::cos(a) * r, y = 60.0f + std::sin(a) * r;
+            for (int i = static_cast<int>(-w); i <= static_cast<int>(w); ++i) cv.add(static_cast<int>(x) + i, static_cast<int>(y), c, level * (1.0f - r / 52.0f));
+        }
+    }
+    // Platform, canopy, stacks.
+    fill(cv, 40, 73, 87, 77, {0.16f, 0.10f, 0.18f});
+    fill(cv, 40, 73, 87, 73, {0.92f, 0.58f, 0.36f});
+    for (int side : {-1, 1})
+        for (int cab = 0; cab < 2; ++cab) {
+            const int cx = 64 + side * 18, y0 = 49 + cab * 12;
+            fill(cv, cx - 6, y0, cx + 5, y0 + 11, {0.17f, 0.13f, 0.20f});
+            fill(cv, cx - 6, y0, cx + 5, y0, {0.50f, 0.36f, 0.40f});
+            for (int j = 0; j < 10; ++j)
+                for (int i = 0; i < 10; ++i) {
+                    const float ux = i - 4.5f, uy = j - 4.5f, d = std::sqrt(ux * ux + uy * uy), r = 4.2f + 0.6f * push;
+                    if (d > r)
+                        continue;
+                    const Rgb c = d < 1.6f + 0.5f * push ? mix({0.60f, 0.48f, 0.50f}, {1.0f, 0.88f, 0.66f}, kick_.v)
+                                  : d > r - 1.0f         ? mix({0.58f, 0.46f, 0.48f}, light, 0.3f + 0.7f * kick_.v)
+                                                         : scale({0.32f, 0.24f, 0.32f}, 1.0f + 0.8f * std::max(0.0f, push));
+                    cv.set(cx - 5 + i, y0 + 1 + j, c);
+                }
+        }
+    // The DJ: headphones, one hand up on the beat, straight up after a drop.
+    const float nod = beat_.v * 1.6f, hy = 55.5f + nod;
+    const Rgb shirt{0.98f, 0.92f, 0.82f}, skin{0.58f, 0.36f, 0.27f};
+    cv.capsule(61.5f, 63.0f + nod * 0.4f, 2.4f, 62.0f, 70.0f, 2.4f, shirt);
+    cv.capsule(66.5f, 63.0f + nod * 0.4f, 2.4f, 66.0f, 70.0f, 2.4f, scale(shirt, 0.84f));
+    cv.ellipse(64.0f, hy, 2.9f, 3.2f, 0, skin);
+    cv.capsule(61.8f, hy - 2.0f, 1.1f, 66.2f, hy - 2.0f, 1.1f, {0.92f, 0.30f, 0.30f});
+    cv.set(60, static_cast<int>(hy), {0.2f, 0.9f, 1.0f}), cv.set(67, static_cast<int>(hy), {0.2f, 0.9f, 1.0f});
+    const float raise = std::max(beat_.v * 0.85f, drop_.v > 0.3f ? 1.0f : 0.0f);
+    cv.capsule(68.0f, 62.5f, 1.3f, 70.5f + raise, 66.0f - raise * 12.0f, 1.0f, scale(shirt, 0.9f));
+    cv.ellipse(70.8f + raise, 65.0f - raise * 13.0f, 1.3f, 1.3f, 0, skin);
+    cv.capsule(60.0f, 63.0f, 1.3f, 57.5f + std::sin(bars_) * 1.0f, 68.0f, 1.0f, scale(shirt, 0.9f));
+    // Desk with a strip of level lights.
+    fill(cv, 53, 68, 74, 72, {0.24f, 0.14f, 0.24f});
+    fill(cv, 53, 68, 74, 68, {0.96f, 0.72f, 0.48f});
+    for (int i = 0; i < 10; ++i) cv.set(54 + i * 2, 70, scale(light, 0.25f + 0.75f * spectrum_.band(i / 10.0f, (i + 1) / 10.0f)));
+}
+
+void AudioBlockPartyScene::draw_person(const Person& p, size_t index, Rgb light)
+{
+    const float s = p.size, energy = spectrum_.level;
+    const float swing = std::sin(bars_ * 0.5f + p.phase * 0.25f), step = std::fabs(std::sin(bars_ * 0.5f + p.phase * 0.12f));
+    float bob = 2.2f * beat_.v, sway = 1.6f * swing;
+    if (p.move == 1)
+        bob = 2.6f * step, sway = 3.0f * swing;
+    else if (p.move == 3)
+        sway = 2.4f * swing;
+    bob += drop_.v * 3.0f * std::max(0.0f, std::sin(bars_ + p.phase));  // everybody jumps after a drop
+    const int x = static_cast<int>(std::lround(p.x + sway * s)), y = static_cast<int>(std::lround(p.y - bob * s));
+    const auto& o = Outfits[p.look];
+    const float dim = 0.50f + 0.18f * (1.2f - s);
+    const Rgb sleeve = scale(o.top, dim * 0.92f), skin = scale(o.skin, dim * 1.1f);
+    // Arms go up with the energy; some dancers keep theirs up.
+    const bool up = p.move == 2 || drop_.v > 0.35f || (p.move == 3 && energy > 0.25f);
+    const float pump = 3.0f * beat_.v;
+    auto arm = [&](int side, float wave) {
+        const float sx = x + side * 6.6f * s, sy = y + 5.0f * s;
+        const float hx = x + side * 8.5f * s + wave * s, hy = y - (14.0f + pump) * s;
+        const float ex = (sx + hx) * 0.5f + side * 2.6f * s, ey = (sy + hy) * 0.5f + 1.0f * s;
+        frame_.capsule(sx, sy, 2.3f * s, ex, ey, 1.9f * s, sleeve);
+        frame_.capsule(ex, ey, 1.7f * s, hx, hy, 1.4f * s, skin);
+        frame_.ellipse(hx, hy - 1.0f * s, 1.9f * s, 2.0f * s, 0, scale(skin, 1.15f));
+    };
+    if (up) {
+        const float wave = p.move == 3 ? 4.0f * swing : 0.0f;
+        arm(1, wave);
+        if (p.move == 2 || drop_.v > 0.35f)
+            arm(-1, wave);
+    }
+    const auto& body = bodies_[index];
+    body.stamp(frame_, x - 32, y - 24);
+    // The stage light catches heads and shoulders.
+    const Rgb rim = scale(mix(light, {1.0f, 0.78f, 0.50f}, 0.4f), 0.46f + 0.34f * beat_.v);
+    for (int i = 0; i < body.w; ++i) {
+        const int px = body.x + x - 32 + i;
+        for (int j = 0; j < body.h * 2 / 3; ++j)
+            if (body.at(i, j)[3] > 0.6f) {
+                frame_.add(px, body.y + y - 24 + j, rim, 1.0f);
+                if (s > 0.7f)
+                    frame_.add(px, body.y + y - 23 + j, rim, 0.35f);
+                break;
             }
-    };
-    auto limb = [&](float x0, float y0, float x1, float y1, float r) {
-        const int n = static_cast<int>(len(x1 - x0, y1 - y0) * 2.0f) + 1;
-        for (int i = 0; i <= n; ++i) {
-            const float t = static_cast<float>(i) / n;
-            blob(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, r, r);
+    }
+}
+
+void AudioBlockPartyScene::draw_hydrant(float dt, float energy)
+{
+    const float power = 0.80f + 0.35f * energy + 0.30f * kick_.v;
+    if (hydrant_->get()) {
+        waterClock_ = std::min(waterClock_ + dt * (110.0f + 130.0f * energy + 160.0f * drop_.v), 12.0f);
+        for (; waterClock_ > 1.0f && water_.size() < 180; waterClock_ -= 1.0f)
+            water_.push_back({HydrantX - 4.0f, HydrantY - 4.0f, -(25.0f + rnd() * 13.0f) * power, -(32.0f + rnd() * 13.0f) * power, 1.6f});
+        // A solid jet before it breaks up.
+        for (float t = 0.0f; t < 0.34f; t += 0.012f) {
+            const float x = HydrantX - 4.0f - 32.0f * power * t, y = HydrantY - 4.0f - 40.0f * power * t + 31.0f * t * t;
+            frame_.blend(static_cast<int>(x), static_cast<int>(y), {0.82f, 0.94f, 1.0f}, 0.9f - 2.0f * t);
+            frame_.blend(static_cast<int>(x), static_cast<int>(y) + 1, {0.56f, 0.76f, 0.98f}, 0.8f - 2.0f * t);
         }
-    };
-    const float sway = p.style == 3 ? std::sin(time_ * 2.0f + p.phase) * (p.row == 1 ? 5.0f : 3.0f) : 0.0f;  // leans from the hips
-    const float hx = p.x + sway;
-    blob(hx, headY, 2.9f * s, 3.3f * s);                             // head
-    blob(p.x + sway * 0.85f, headY + 4.0f * s, 1.6f * s, 1.5f * s);  // neck
-    // Shoulders and body to the bottom of the frame.
-    for (float y = headY + 4.5f * s; y < 130.0f; y += 0.5f) {
-        const float t = std::clamp((y - headY - 4.5f * s) / (2.2f * s), 0.0f, 1.0f);  // rounding can dip below 0 (sqrt NaN)
-        const float half = (2.2f + 4.6f * p.width * std::sqrt(t)) * s;
-        blob(p.x + sway * std::max(0.0f, 1.0f - (y - headY) / (24.0f * s)), y, half, 0.6f);
     }
-    // Hands in the air: pumping with the tempo, each dancer a little out of
-    // step; the swaying dancers wave one hand side to side instead.
-    const float pump = (p.row == 1 ? 6.5f : 3.5f) * std::max(0.0f, std::sin(pumpClock_ + p.phase));
-    const float wave = p.style == 3 ? 3.0f * std::sin(time_ * 3.0f + p.phase) : 0.0f;
-    const float shoulder = 4.0f + 2.0f * p.width;
-    const float reach = p.style == 2 ? 10.5f : 7.0f;  // the both-hands dancer reaches high above the crowd
-    if (arms >= 1) {
-        const float bx = p.x + sway * 0.7f + shoulder * s;
-        limb(bx, headY + 6.5f * s, bx + 5.0f * s + wave, headY - reach * s + pump, 1.3f * s);
-        blob(bx + 5.0f * s + wave, headY - (reach + 0.5f) * s + pump, 1.8f * s, 1.8f * s);
+    const Rgb spray = mix({0.72f, 0.86f, 1.0f}, hue(palette_.value, 0.4f, 1.0f), 0.3f);
+    for (auto& w : water_) {
+        w.vy += 62.0f * dt;
+        w.x += w.vx * dt;
+        w.y += w.vy * dt;
+        w.life -= dt;
+        if (w.y > 118.0f && w.vy > 0.0f)
+            w.vy *= -0.2f, w.vx *= 0.4f, w.life = std::min(w.life, 0.2f);
+        frame_.blend(static_cast<int>(w.x), static_cast<int>(w.y), spray, std::min(0.62f, w.life * 1.4f));
     }
-    if (arms == 3) {
-        // Clap overhead: the hands meet on every beat.
-        const float gap = (1.2f + 4.5f * std::fabs(std::sin(pumpClock_ * 0.5f))) * s;
-        for (int side = -1; side <= 1; side += 2) {
-            const float bx = p.x + sway * 0.7f + side * shoulder * s;
-            const float hx2 = hx + side * gap;
-            limb(bx, headY + 6.5f * s, hx2, headY - 8.0f * s, 1.3f * s);
-            blob(hx2, headY - 8.5f * s, 1.8f * s, 1.8f * s);
-        }
-        return;
-    }
-    if (arms >= 2) {
-        const float bx = p.x + sway * 0.7f - shoulder * s;
-        limb(bx, headY + 6.5f * s, bx - 5.0f * s, headY - (reach - 0.5f) * s + pump, 1.3f * s);
-        blob(bx - 5.0f * s, headY - reach * s + pump, 1.8f * s, 1.8f * s);
-    }
+    std::erase_if(water_, [](const Drop& w) { return w.life <= 0.0f; });
+    if (hydrant_->get())  // a wet patch mirrors the lights
+        for (int y = 113; y < 126; ++y)
+            for (int x = 70; x < 124; ++x) {
+                const float u = (x - 96.0f) / 27.0f, v = (y - 119.0f) / 7.0f, a = 1.0f - u * u - v * v;
+                if (a > 0.0f && std::sin(x * 0.9f + 3.0f * std::sin(y * 1.1f + time_ * 2.0f)) > 0.25f)
+                    frame_.add(x, y, mix(hue(palette_.value, 0.5f, 1.0f), {0.6f, 0.8f, 1.0f}, 0.4f), 0.26f * a);
+            }
 }
 
 bool AudioBlockPartyScene::render(rgb_matrix::FrameCanvas* canvas)
@@ -203,305 +411,72 @@ bool AudioBlockPartyScene::render(rgb_matrix::FrameCanvas* canvas)
     canvas->Clear();
     if (!begin_frame(audio, dt))
         return false;
-    const int W = matrix_width, H = matrix_height;
-    const float sx = W / 128.0f, sy = H / 128.0f;
-    if (static_cast<int>(backdrop_.size()) != W * H)
-        init_world();
+    if (street_.w == 0) {
+        paint_street();
+        cast_people();
+    }
     spectrum_.update(audio, dt, 0.04f, 0.22f);
-
     const float kick = feature(audio, AudioProtocol::Feature::Kick);
-    const float snare = feature(audio, AudioProtocol::Feature::Snare);
-    const float bass = spectrum_.band(0.0f, 0.18f);
-    const float energy = spectrum_.level;
+    const float bass = spectrum_.band(0.0f, 0.18f), energy = spectrum_.level;
     if (events_.beatHit) {
         beat_.hit(0.6f + 0.4f * kick);
-        offbeat_.v = 0.0f;
         ++beats_;
     }
     if (events_.onsetHit && kick > 0.35f)
         kick_.hit(kick);
-    if (events_.onsetHit && snare > 0.4f)
-        snare_.hit(snare);
     if (events_.dropHit) {
         drop_.hit();
         palette_.next();
+        for (int i = 0; i < 46 && confetti_.size() < 90; ++i) {
+            confetti_.push_back({40.0f + rnd() * 48.0f, 24.0f + rnd() * 26.0f});
+            fall_.push_back(8.0f + rnd() * 12.0f);
+        }
     }
     if (events_.sectionHit)
         palette_.next();
-    beat_.decay(dt, 0.18f);
+    beat_.decay(dt, 0.2f);
     kick_.decay(dt, 0.2f);
-    snare_.decay(dt, 0.12f);
-    drop_.decay(dt, 3.0f);
+    drop_.decay(dt, 2.6f);
     palette_.update(dt, 1.5f);
-    tv_ += dt;
-    // The tempo can be unknown (NaN) before the analyser locks on; clamp() would pass NaN through.
-    const float rawBpm = audio.feature(AudioProtocol::Feature::Bpm);
-    const float bpm = std::isfinite(rawBpm) ? std::clamp(rawBpm, 70.0f, 180.0f) : 90.0f;
-    pumpClock_ = std::fmod(pumpClock_ + dt * Tau * bpm / 60.0f, Tau * 64.0f);
-
-    // Speaker cones: a damped spring pushed by the kick and the bass.
-    coneVel_ += (kick_.v * 1.4f + bass * 0.5f) * 50.0f * dt;
-    coneVel_ += (-cone_ * 280.0f - coneVel_ * 16.0f) * dt;
+    // The tempo is NaN until the analyser locks on.
+    const float bpm = audio.feature(AudioProtocol::Feature::Bpm);
+    bars_ = std::fmod(bars_ + dt * kTau * (std::isfinite(bpm) && bpm > 1.0f ? std::clamp(bpm, 70.0f, 180.0f) : 90.0f) / 60.0f, kTau * 64.0f);
+    coneVel_ += ((kick_.v * 1.4f + bass * 0.5f) * 50.0f - cone_ * 280.0f - coneVel_ * 16.0f) * dt;
     cone_ += coneVel_ * dt;
 
-    buf_.px = backdrop_;
-    auto R = [&](float x0, float y0, float x1, float y1, const RGB& c) {
-        rect(buf_, static_cast<int>(x0 * sx), static_cast<int>(y0 * sy), static_cast<int>(x1 * sx), static_cast<int>(y1 * sy), c);
-    };
+    const Rgb light = hue(palette_.value, 0.62f, 1.0f);
+    frame_ = street_;
+    draw_stage(light);
+    // Light of the stage runs up the road and over the house fronts.
+    frame_.glow(64.0f, 84.0f, 34.0f, light, 0.10f + 0.20f * beat_.v);
 
-    // --- windows: warm rooms with neighbours nodding along, one TV glow ---------------------------
-    for (int c = 0; c < 4; ++c)
-        for (int r = 0; r < 2; ++r) {
-            const float x0 = WindowX[c], y0 = WindowY[r];
-            R(x0 - 1.0f, y0 - 1.0f, x0 + WindowW + 1.0f, y0, RGB{150, 120, 100});                      // lintel
-            R(x0 - 1.0f, y0 + WindowH, x0 + WindowW + 1.0f, y0 + WindowH + 1.0f, RGB{150, 120, 100});  // sill
-            if (window_lit(c, r)) {
-                for (float y = y0; y < y0 + WindowH; y += 1.0f / sy) {
-                    const float t = (y - y0) / WindowH;
-                    R(x0, y, x0 + WindowW, y + 1.0f / sy, lerp(RGB{255, 190, 110}, RGB{190, 110, 60}, t) * (0.85f + 0.15f * beat_.v));
-                }
-                if (window_dancer(c, r)) {
-                    const float bob = beat_.v * 1.5f;
-                    const float hx = x0 + WindowW * 0.5f + std::sin(time_ * 1.7f + c) * 1.5f;
-                    buf_.disc(hx * sx, (y0 + WindowH - 7.0f + bob) * sy, 3.0f * sx, RGB{40, 20, 20}, false);
-                    R(hx - 4.5f, y0 + WindowH - 3.5f + bob, hx + 4.5f, y0 + WindowH, RGB{40, 20, 20});
-                }
-            }
-            else {
-                const float flick = 0.6f + 0.4f * std::sin(tv_ * 7.0f + std::sin(tv_ * 2.3f) * 3.0f);
-                R(x0, y0, x0 + WindowW, y0 + WindowH, RGB{30, 40, 90} * (0.5f + 0.5f * flick));
-            }
-            R(x0 + WindowW * 0.5f - 0.5f, y0, x0 + WindowW * 0.5f + 0.5f, y0 + WindowH, RGB{60, 40, 36});  // mullion
-        }
-    glow(buf_, 124.0f * sx, 22.0f * sy, 10.0f * sx, RGB{120, 90, 50});
-    buf_.disc(123.0f * sx, 22.5f * sy, 1.5f * sx, RGB{255, 220, 160}, false);
-
-    // --- string lights: every bulb follows a band, a chase runs on beats ----------------------------
-    int bulb = 0;
-    for (const auto& s : Strands) {
-        for (float x = s.x0; x <= s.x1; x += 0.6f)
-            buf_.set(static_cast<int>(x * sx), static_cast<int>(strand_y(s, x) * sy), RGB{20, 14, 18});
-        for (float x = s.x0 + 4.0f; x < s.x1; x += 8.0f, ++bulb) {
-            const float y = strand_y(s, x) + 1.5f;
-            const int group = (bulb / 3) % 12;  // neighbours rise and fall together
-            const float band = spectrum_.band(group / 12.0f, (group + 1) / 12.0f);
-            const float chase = std::max(0.0f, std::cos((x / 128.0f - time_ * 0.8f) * Tau * 2.0f));
-            const RGB c = hsv(palette_.value + (bulb % 4) * 70.0f, 0.65f, 1.0f);
-            const float accent = group % 4 == beats_ % 4 ? 1.2f * beat_.v : 0.0f;  // a group swells on each beat
-            const float lv = accent + 0.35f + 0.55f * band + 0.25f * chase * beat_.v + 0.3f * drop_.v;
-            buf_.disc(x * sx, y * sy, (1.5f + 0.8f * accent) * sx, c * std::min(1.0f, 0.3f + lv), false);
-            glow(buf_, x * sx, y * sy, 6.0f * sx, c * (0.35f * lv));
-        }
+    // --- string lights: neighbours share a band, a wave runs on every beat ---
+    for (const auto& b : bulbs_) {
+        const float band = spectrum_.band(b.band / 8.0f, (b.band + 1) / 8.0f);
+        const float wave = beats_ % 8 == b.band ? 0.5f * beat_.v : 0.0f, on = std::min(1.0f, 0.42f + 0.60f * band + wave + 0.3f * drop_.v);
+        const Rgb& c = Tones[b.tone];
+        frame_.glow(b.x, b.y, 3.0f + 3.2f * b.size, c, 0.55f * on);
+        frame_.ellipse(b.x, b.y, std::max(0.8f, b.size * 0.75f), std::max(0.9f, b.size * 0.9f), 0, mix(c, {1.0f, 0.96f, 0.84f}, 0.5f * on), 0.35f + 0.65f * on);
     }
-
-    // --- speaker stack, DJ table --------------------------------------------------------------------
-    // A tall stack: three cabinets with big cones that pump on the kick and
-    // throw rings of air across the wall.
-    for (int cab = 0; cab < 2; ++cab) {
-        const float top = 52.0f + cab * 19.0f;
-        R(1.0f, top, 30.0f, top + 18.0f, RGB{18, 16, 20});
-        // Cabinet edges catch a flash of the party light on every kick.
-        R(1.0f, top, 1.8f, top + 18.0f, hsv(palette_.value, 0.6f, 1.0f) * (0.15f + 0.8f * kick_.v));
-        R(29.2f, top, 30.0f, top + 18.0f, hsv(palette_.value, 0.6f, 1.0f) * (0.15f + 0.8f * kick_.v));
-        R(1.0f, top, 30.0f, top + 1.0f, RGB{50, 46, 50});
-        for (int s = 0; s < 2; ++s) {
-            const float cx = 8.5f + s * 14.0f, cy = top + 9.5f;
-            const float push = std::clamp(cone_ * 5.0f, -0.5f, 1.4f);
-            const float r = 5.6f + push * 1.8f;
-            for (int y = static_cast<int>((cy - r - 1) * sy); y <= static_cast<int>((cy + r + 1) * sy); ++y)
-                for (int x = static_cast<int>((cx - r - 1) * sx); x <= static_cast<int>((cx + r + 1) * sx); ++x) {
-                    const float d = len((x + 0.5f) / sx - cx, (y + 0.5f) / sy - cy) / r;
-                    if (d > 1.0f)
-                        continue;
-                    const float ring = 0.5f + 0.5f * std::cos(d * 14.0f - push * 3.0f);
-                    RGB c = RGB{30, 28, 34} + RGB{70, 66, 76} * (ring * 0.4f) + RGB{255, 190, 130} * (0.35f * ring * kick_.v);
-                    if (d < 0.3f)
-                        c = RGB{90, 86, 96} * (0.7f + 0.5f * std::max(0.0f, push)) + RGB{255, 200, 140} * (0.8f * kick_.v);
-                    if (d > 0.88f)
-                        c = lerp(RGB{100, 96, 106}, RGB{255, 200, 150}, kick_.v);  // the rim flashes on kicks
-                    buf_.set(x, y, c);
-                }
-            // A ring of air rolling off the cone.
-            const float wave = r + (1.0f - kick_.v) * 16.0f;
-            for (float a = 0.0f; a < Tau; a += 0.07f) {
-                const float wx = cx + std::cos(a) * wave, wy = cy + std::sin(a) * wave;
-                if (wx > 30.5f)
-                    buf_.add(static_cast<int>(wx * sx), static_cast<int>(wy * sy), RGB{255, 190, 130} * (0.3f * kick_.v));
-            }
-        }
+    // --- the crowd, back to front; the hydrant sprays between the last rows ---
+    for (size_t i = 0; i < people_.size(); ++i) {
+        if (i == 15)
+            draw_hydrant(dt, energy);
+        draw_person(people_[i], i, light);
     }
-    glow(buf_, 15.0f * sx, 92.0f * sy, 20.0f * sx, RGB{255, 170, 100} * (0.6f * kick_.v));  // the stack lights the pavement on kicks
-    R(5.0f, 47.0f, 26.0f, 52.0f, RGB{30, 28, 34});                                          // horn on top
-    R(7.0f, 48.0f, 24.0f, 51.0f, RGB{70, 66, 74} * (0.7f + 0.6f * snare_.v));
-
-    // DJ behind the table: nodding head, headphones, the free hand pumping
-    // on the beat and thrown high on drops.
-    {
-        const float dx = 46.0f, base = 80.0f, ds = 1.35f;
-        auto X = [&](float x) { return dx + (x - 36.0f) * ds; };
-        auto Y = [&](float y) { return base + (y - base) * ds; };
-        glow(buf_, dx * sx, Y(70.0f) * sy, 24.0f * sx, RGB{255, 150, 70} * (0.55f + 0.35f * beat_.v));       // warm backlight
-        glow(buf_, (dx - 6.0f) * sx, 90.0f * sy, 26.0f * sx, RGB{255, 140, 60} * (0.35f + 0.3f * beat_.v));  // pool on the pavement
-        const float nod = beat_.v * 3.4f;
-        const float headY = Y(65.0f) + nod;
-        // Warm rim around the DJ so the silhouette stands out against the wall.
-        const RGB rim = RGB{230, 140, 70} * (0.8f + 0.2f * beat_.v);  // steady, so the DJ always reads
-        R(X(30.0f), Y(68.0f) + nod * 0.4f, X(42.0f), base, rim);
-        buf_.disc(dx * sx, headY * sy, 4.0f * ds * sx, rim, false);
-        R(X(31.0f), Y(69.0f) + nod * 0.4f, X(41.0f), base, RGB{16, 12, 20});
-        buf_.disc(dx * sx, headY * sy, 3.0f * ds * sx, RGB{16, 12, 20}, false);
-        for (float a = Pi; a <= Tau; a += 0.12f)
-            buf_.set(static_cast<int>((dx + std::cos(a) * 3.6f * ds) * sx), static_cast<int>((headY + std::sin(a) * 3.6f * ds) * sy),
-                     RGB{80, 80, 90});
-        buf_.disc((dx - 3.6f * ds) * sx, (headY + 0.5f) * sy, 1.4f * sx, RGB{60, 60, 70}, false);
-        // The free arm: up on every beat, straight up on drops.
-        const float raise = std::max(beat_.v, drop_.v > 0.25f ? 1.0f : 0.0f);
-        const float handX = X(43.5f) + 1.5f * raise, handY = Y(73.0f) - raise * 17.0f;
-        for (int t = 0; t < 2; ++t) {
-            line(buf_, (X(40.5f) + t * 0.5f) * sx, (Y(70.5f) + nod * 0.4f) * sy, (handX + t * 0.5f) * sx, handY * sy, rim);
-            line(buf_, (X(40.0f) + t * 0.5f) * sx, (Y(71.0f) + nod * 0.4f) * sy, (handX - 0.5f + t * 0.5f) * sx, handY * sy,
-                 RGB{16, 12, 20});
-        }
-        buf_.disc(handX * sx, handY * sy, 1.6f * sx, RGB{16, 12, 20}, false);
-        // Table with a cloth skirt, two decks and a mixer glow.
-        const RGB cloth = hsv(palette_.value + 180.0f, 0.35f, 0.22f);  // subdued, the performer is the focus
-        R(X(25.0f), 79.0f, X(48.0f), 81.0f, RGB{60, 56, 62});
-        R(X(26.0f), 81.0f, X(47.0f), 91.0f, cloth);
-        for (float x = X(26.0f); x < X(47.0f); x += 3.0f) R(x, 81.0f, x + 0.6f, 91.0f, cloth * 0.7f);
-        for (int d = 0; d < 2; ++d) {
-            const float cx = X(30.0f + d * 12.0f);
-            const float a = time_ * 3.5f + d;
-            buf_.disc(cx * sx, 78.5f * sy, 3.4f * sx, RGB{44, 42, 50}, false);
-            buf_.disc(cx * sx, 78.5f * sy, 2.5f * sx, RGB{14, 12, 16}, false);
-            buf_.set(static_cast<int>((cx + std::cos(a) * 2.0f) * sx), static_cast<int>((78.5f + std::sin(a) * 1.0f) * sy),
-                     RGB{230, 230, 240});
-        }
-        // One hand works the left deck on the beat.
-        const float hand = X(30.0f) + 2.5f * std::sin(pumpClock_);
-        line(buf_, X(32.0f) * sx, Y(71.0f) * sy, hand * sx, 77.5f * sy, RGB{16, 12, 20});
-        line(buf_, X(32.0f) * sx, Y(72.0f) * sy, hand * sx, 78.0f * sy, RGB{16, 12, 20});
-        buf_.disc(hand * sx, 77.8f * sy, 1.4f * sx, RGB{20, 14, 24}, false);
-        glow(buf_, hand * sx, 78.0f * sy, 4.0f * sx, RGB{255, 180, 110} * (0.35f + 0.4f * beat_.v));  // deck light on the hands
-        glow(buf_, dx * sx, 79.0f * sy, 5.0f * sx, hsv(palette_.value, 0.7f, 1.0f) * (0.3f + 0.5f * beat_.v));
+    for (size_t i = 0; i < confetti_.size(); ++i) {
+        auto& c = confetti_[i];
+        c.y += fall_[i] * dt;
+        c.x += std::sin(time_ * 3.0f + i) * 6.0f * dt;
+        frame_.blend(static_cast<int>(c.x), static_cast<int>(c.y), Tones[i % 5], std::sin(time_ * 7.0f + i * 1.7f) > -0.3f ? 0.95f : 0.35f);
     }
-
-    // --- the hydrant spraying across the street ---------------------------------------------------------
-    R(HydrantX - 2.0f, HydrantY, HydrantX + 2.0f, HydrantY + 8.0f, RGB{190, 30, 30});
-    R(HydrantX - 3.0f, HydrantY - 1.0f, HydrantX + 3.0f, HydrantY, RGB{210, 40, 40});
-    R(HydrantX - 4.0f, HydrantY + 2.0f, HydrantX - 2.0f, HydrantY + 4.0f, RGB{170, 30, 30});
-    if (hydrant_->get()) {
-        waterClock_ += dt * (70.0f + 260.0f * energy + 300.0f * drop_.v);
-        while (waterClock_ > 1.0f && water_.size() < 400) {
-            waterClock_ -= 1.0f;
-            const float power = 0.7f + 0.5f * energy + 0.4f * kick_.v;
-            water_.push_back({HydrantX - 4.0f, HydrantY + 3.0f, -(28.0f + rnd() * 16.0f) * power, -(26.0f + rnd() * 14.0f) * power, 2.0f});
+    for (size_t i = confetti_.size(); i-- > 0;)
+        if (confetti_[i].y > 112.0f) {
+            confetti_[i] = confetti_.back(), fall_[i] = fall_.back();
+            confetti_.pop_back(), fall_.pop_back();
         }
-        waterClock_ = std::min(waterClock_, 1.0f);
-    }
-    for (auto& w : water_) {
-        w.vy += 60.0f * dt;
-        w.x += w.vx * dt;
-        w.y += w.vy * dt;
-        w.life -= dt;
-        if (w.y > 100.0f && w.vy > 0.0f) {
-            w.vy *= -0.15f;
-            w.vx *= 0.4f;
-            w.life = std::min(w.life, 0.25f);
-        }
-    }
-    std::erase_if(water_, [](const Drop& w) { return w.life <= 0.0f || w.x < -2.0f; });
-    for (const auto& w : water_) {
-        // Spray catches the string lights.
-        const RGB c = lerp(RGB{140, 180, 230}, hsv(palette_.value, 0.4f, 1.0f), 0.3f);
-        buf_.splat(w.x * sx, w.y * sy, c * (0.2f * std::min(1.0f, w.life * 4.0f)));
-    }
-    // A solid jet out of the nozzle before it breaks into droplets.
-    if (hydrant_->get()) {
-        const float power = 0.7f + 0.5f * energy + 0.4f * kick_.v;
-        const float vx = -36.0f * power, vy = -33.0f * power;
-        for (float t = 0.0f; t < 0.22f; t += 0.004f) {
-            const float x = HydrantX - 4.0f + vx * t, y = HydrantY + 3.0f + vy * t + 30.0f * t * t;
-            const float fade = 1.0f - t / 0.22f;
-            buf_.splat(x * sx, y * sy, RGB{200, 225, 255} * (0.3f * fade));
-            buf_.splat(x * sx, (y + 0.7f) * sy, RGB{150, 190, 240} * (0.18f * fade));
-        }
-    }
-    // Wet street under the spray reflects the lights.
-    for (int y = static_cast<int>(96.0f * sy); y < static_cast<int>(108.0f * sy); ++y)
-        for (int x = static_cast<int>(60.0f * sx); x < static_cast<int>(110.0f * sx); ++x) {
-            const float gx = (x + 0.5f) / sx;
-            const float wet = std::exp(-std::pow((gx - 88.0f) / 18.0f, 2.0f));
-            const float shimmer = 0.5f + 0.5f * std::sin(gx * 1.3f + time_ * 4.0f + y);
-            buf_.add(x, y, hsv(palette_.value + 30.0f, 0.5f, 1.0f) * (0.08f * wet * shimmer * (0.5f + beat_.v)));
-        }
-
-    // --- the crowd: silhouettes rim-lit by the bulbs --------------------------------------------------------
-    std::fill(crowd_.begin() + static_cast<std::ptrdiff_t>(std::max(0, static_cast<int>(80 * sy)) * W), crowd_.end(), 0);
-    for (int pass = 0; pass < 2; ++pass)
-        for (const auto& p : people_) {
-            if (p.row != pass)
-                continue;
-            float bob = 0.0f;
-            // Front dancers dip their shoulders in a staggered groove with the tempo.
-            if (p.row == 1)
-                bob = p.style == 1   ? 5.0f * std::fabs(std::sin(pumpClock_ + p.phase)) - 2.0f         // head bob on every beat
-                      : p.style == 2 ? 4.0f * std::fabs(std::sin(pumpClock_ * 0.5f + p.phase)) - 1.5f  // deep dip every other beat
-                                     : 1.5f * std::sin(pumpClock_ * 0.5f + p.phase);
-            else
-                switch (p.style) {
-                    case 0:
-                        bob = beat_.v * 1.6f;
-                        break;
-                    case 1:
-                        bob = beat_.v * 2.6f * (0.5f + 0.5f * std::sin(p.phase));
-                        break;
-                    case 2:
-                        bob = beat_.v * 1.2f;
-                        break;
-                    default:
-                        bob = 0.8f * std::sin(time_ * 3.0f + p.phase);
-                        break;
-                }
-            bob += drop_.v * 4.0f * std::max(0.0f, std::sin(time_ * 9.0f + p.phase));  // jumping after a drop
-            int arms = 0;
-            if (p.style == 2)
-                arms = 2;
-            else if (p.style == 3 || (p.style == 1 && p.row == 0 && energy > 0.5f))
-                arms = 1;  // the front fist-pumper keeps its arms down and dips its shoulders instead
-            if (p.row == 1) {
-                // Front dancers change moves every bar, each on its own cycle:
-                // hands up, a fist pump, a clap overhead, arms down and bouncing.
-                const int bar = static_cast<int>(pumpClock_ / (Tau * 4.0f));
-                const int pose = (bar + static_cast<int>(p.x / 40.0f) * 3) % 4;
-                arms = pose == 0 ? 2 : pose == 1 ? 1 : pose == 2 ? 3 : 0;
-                if (pose == 3)
-                    bob = 5.5f * std::fabs(std::sin(pumpClock_ + p.phase)) - 2.0f;
-            }
-            if (drop_.v > 0.5f && p.style != 3 && p.row == 1)
-                arms = 2;
-            draw_person(p, bob, arms);
-        }
-    const RGB rimC = hsv(palette_.value, 0.45f, 1.0f);
-    for (int y = static_cast<int>(80 * sy); y < H; ++y)
-        for (int x = 0; x < W; ++x) {
-            const uint8_t m = crowd_[static_cast<size_t>(y * W + x)];
-            if (!m)
-                continue;
-            RGB c = m == 2 ? RGB{14, 9, 20} : RGB{36, 24, 46};
-            // Rim light along the top and the outer edges.
-            const bool edgeTop = y == 0 || crowd_[static_cast<size_t>((y - 1) * W + x)] < m;
-            const bool edgeSide =
-                (x > 0 && crowd_[static_cast<size_t>(y * W + x - 1)] < m) || (x + 1 < W && crowd_[static_cast<size_t>(y * W + x + 1)] < m);
-            // Dancers near the speakers catch a warm flash on every kick.
-            const float speakerLight = std::exp(-(x / sx) / 45.0f) * kick_.v;
-            if (edgeTop)
-                c = c + rimC * (0.5f + 0.3f * beat_.v) + RGB{255, 170, 90} * (0.8f * speakerLight);
-            else if (edgeSide)
-                c = c + rimC * 0.2f + RGB{255, 170, 90} * (0.5f * speakerLight);
-            buf_.at(x, y) = c;
-        }
-
-    buf_.blit(canvas);
+    show(frame_);
+    present_picture(canvas);
     return true;
 }
 

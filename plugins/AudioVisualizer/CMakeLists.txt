@@ -38,6 +38,7 @@ register_plugin(AudioVisualizer
         scenes/AudioTurntableScene.cpp
         scenes/GenreVistaScenes.h
         scenes/kit/GenreVistaKit.h
+        scenes/kit/StreetKit.h
         DESKTOP
         desktop/config.h
         desktop/AudioVisualizerDesktop.cpp
