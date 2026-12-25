@@ -149,8 +149,8 @@ namespace AmbientScenes {
                     c = AudioKit::lerp(c, AudioKit::RGB{255, 165, 95}, 0.85f * AudioKit::smoothstep(0.75f, 1.6f, density));
                 }
                 nebula_[static_cast<std::size_t>(y * nebula_w_ + x)] =
-                    c * ((palette == Ambiance::Palette::ORIGINAL ? 0.62f : 0.28f) * density * (1.0f - 0.45f * dust) * std::sqrt(look_brightness_->get()) *
-                         std::max(0.45f, 1.0f - speed->get() * 8.0f));
+                    c * ((palette == Ambiance::Palette::ORIGINAL ? 0.62f : 0.28f) * density * (1.0f - 0.45f * dust) *
+                         std::sqrt(look_brightness_->get()) * std::max(0.45f, 1.0f - speed->get() * 8.0f));
             }
     }
 

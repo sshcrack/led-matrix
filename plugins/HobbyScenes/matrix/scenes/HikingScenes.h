@@ -51,7 +51,7 @@ class SummitNightScene final : public AudioHobbyScene {
     std::vector<Star> stars_;
     std::vector<Light> village_;
     float shootX_ = 0, shootY_ = 0, shootLife_ = 0, nextShoot_ = 7.0f;
-    std::vector<Rgb> land_, glow_;   // everything below the sky by moonlight, and what the lantern adds
+    std::vector<Rgb> land_, glow_;  // everything below the sky by moonlight, and what the lantern adds
     std::vector<uint8_t> onLand_;
     EnvironmentKey landKey_{};
     void build_land();

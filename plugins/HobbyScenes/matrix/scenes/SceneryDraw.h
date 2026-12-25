@@ -108,7 +108,8 @@ inline void deer(Canvas& cv, float x, float ground, float s, float facing, float
 // Rolling land that scrolls sideways: crest at base - hill(x + scroll) * amp,
 // painted down to row `bottom`. Slopes facing `side` (-1 left, 1 right) are
 // lighter, soft patches and grain move with the ground. Colours come in lit.
-inline void scroll_land(Canvas& cv, float scroll, float base, float amp, float seed, int bottom, Rgb crest, Rgb low, float side, float contrast = 1.0f)
+inline void scroll_land(Canvas& cv, float scroll, float base, float amp, float seed, int bottom, Rgb crest, Rgb low, float side,
+                        float contrast = 1.0f)
 {
     for (int x = 0; x < cv.w; ++x) {
         const float wx = x + 0.5f + scroll;
@@ -135,7 +136,8 @@ inline void scroll_grass(Canvas& cv, float scroll, float base, float height, Rgb
         const float tall = height * (0.25f + 1.05f * clump * hash01(id)) * (1.0f - 0.8f * bury);
         const float x = i - scroll, lean = (hash01(id + 1) - 0.5f) * 3.0f + sway * tall * 0.12f;
         cv.capsule(x, base, 0.45f, x + lean * 0.5f, base - tall * 0.6f, 0.4f, mix(dark, tip, 0.25f + 0.2f * hash01(id + 2)));
-        cv.capsule(x + lean * 0.5f, base - tall * 0.6f, 0.4f, x + lean * 1.2f, base - tall, 0.2f, mix(dark, tip, 0.6f + 0.4f * hash01(id + 2)));
+        cv.capsule(x + lean * 0.5f, base - tall * 0.6f, 0.4f, x + lean * 1.2f, base - tall, 0.2f,
+                   mix(dark, tip, 0.6f + 0.4f * hash01(id + 2)));
     }
 }
 

@@ -38,7 +38,7 @@ struct Balloon {
 };
 // Far ones first, so near ones pass in front.
 constexpr Balloon Balloons[] = {
-    {18, 53, 3.6f, 0.30f, 0.62f, 3}, {101, 46, 4.4f, 0.36f, 0.55f, 4}, {58, 60, 3.0f, 0.26f, 0.66f, 1}, {128, 58, 3.8f, 0.32f, 0.60f, 0},
+    {18, 53, 3.6f, 0.30f, 0.62f, 3}, {101, 46, 4.4f, 0.36f, 0.55f, 4},  {58, 60, 3.0f, 0.26f, 0.66f, 1}, {128, 58, 3.8f, 0.32f, 0.60f, 0},
     {24, 28, 8.5f, 0.62f, 0.25f, 2}, {112, 24, 10.0f, 0.70f, 0.20f, 0}, {66, 40, 17.5f, 1.05f, 0.0f, 5},
 };
 
@@ -79,13 +79,15 @@ void BalloonFestivalScene::build_backdrop()
         for (int y = static_cast<int>(top); y < 100; ++y) {
             const float high = 1.0f - std::clamp((y - top) / 13.0f, 0.0f, 1.0f), gully = soft_noise(x * 0.24f + y * 0.13f, y * 0.09f, 7);
             const Rgb c = mix(p.leaves({0.30f, 0.44f, 0.34f}, 0.5f), {0.58f, 0.54f, 0.60f}, high * 0.85f);
-            p.dot(x, y, scale(p.snowy(c, 0.5f + 0.5f * high), 1.0f + std::clamp(slope * p.side * 0.11f, -0.24f, 0.24f) + 0.28f * (gully - 0.5f)));
+            p.dot(x, y,
+                  scale(p.snowy(c, 0.5f + 0.5f * high), 1.0f + std::clamp(slope * p.side * 0.11f, -0.24f, 0.24f) + 0.28f * (gully - 0.5f)));
         }
     }
     p.mist(62, 90, 0.36f + 0.30f * L.fog, 3);
 
     // The valley: a patchwork of fields with hedges, the river between them.
-    static constexpr Rgb crops[] = {{0.42f, 0.56f, 0.24f}, {0.80f, 0.68f, 0.32f}, {0.30f, 0.47f, 0.22f}, {0.62f, 0.62f, 0.28f}, {0.56f, 0.42f, 0.28f}, {0.86f, 0.78f, 0.26f}};
+    static constexpr Rgb crops[] = {{0.42f, 0.56f, 0.24f}, {0.80f, 0.68f, 0.32f}, {0.30f, 0.47f, 0.22f},
+                                    {0.62f, 0.62f, 0.28f}, {0.56f, 0.42f, 0.28f}, {0.86f, 0.78f, 0.26f}};
     std::vector<uint8_t> river(128 * 128, 0);
     for (int x = 0; x < 128; ++x)
         for (int y = static_cast<int>(valley_top(static_cast<float>(x))), y0 = y; y < 120; ++y) {
@@ -93,11 +95,13 @@ void BalloonFestivalScene::build_backdrop()
             p.depth = 0.62f * (1 - v) * (1 - v) + 0.05f;
             // Ground plane in perspective: rows get wider towards the viewer.
             const float gz = 7.5f * std::log(v * 30.0f), gx = (x - 64) / (0.35f + v) * 0.10f + 0.5f * std::sin(gz * 0.7f) + 40;
-            const int fx = static_cast<int>(std::floor(gx / 2.6f + 0.35f * std::floor(gz / 3.0f))), fz = static_cast<int>(std::floor(gz / 3.0f));
+            const int fx = static_cast<int>(std::floor(gx / 2.6f + 0.35f * std::floor(gz / 3.0f))),
+                      fz = static_cast<int>(std::floor(gz / 3.0f));
             const float ex = fract(gx / 2.6f + 0.35f * std::floor(gz / 3.0f)), ez = fract(gz / 3.0f);
             const uint32_t id = static_cast<uint32_t>(fx * 73 + fz * 911 + 5);
             Rgb c = p.grass(crops[static_cast<size_t>(hash01(id) * 5.99f)]);
-            const float furrow = hash01(id + 1) > 0.45f ? 0.12f * std::sin((gx * 9.0f + (hash01(id + 2) - 0.5f) * gz * 5.0f)) * v * 1.4f : 0.0f;
+            const float furrow =
+                hash01(id + 1) > 0.45f ? 0.12f * std::sin((gx * 9.0f + (hash01(id + 2) - 0.5f) * gz * 5.0f)) * v * 1.4f : 0.0f;
             float f = 0.88f + furrow + 0.24f * soft_noise(x * 0.13f, y * 0.3f, 4) + 0.10f * (grain(x, y, 3) - 0.5f);
             if (ex < 0.05f / v * 0.55f || (ez < 0.09f && hash01(id + 9) > 0.35f)) {
                 c = p.leaves({0.24f, 0.39f, 0.18f}, 0.6f);
@@ -131,7 +135,8 @@ void BalloonFestivalScene::build_backdrop()
     auto house = [&](int x, int base, int w, Rgb wall, Rgb tiles) {
         p.wall(x, base - 4, x + w, base, wall, Texture::Plaster, static_cast<uint32_t>(x));
         for (int j = 0; j < 3; ++j)
-            for (int i = x - 1 + j; i <= x + w + 1 - j; ++i) p.dot(i, base - 5 - j, p.snowy(scale(tiles, j == 2 ? 1.35f : 0.85f + 0.25f * grain(i, j)), 0.95f));
+            for (int i = x - 1 + j; i <= x + w + 1 - j; ++i)
+                p.dot(i, base - 5 - j, p.snowy(scale(tiles, j == 2 ? 1.35f : 0.85f + 0.25f * grain(i, j)), 0.95f));
         for (int i = x + 1; i < x + w; i += 3) {
             p.dot(i, base - 2, {0.16f, 0.18f, 0.24f});
             p.lamp(i, base - 2, {1.0f, 0.72f, 0.36f}, lamp);
@@ -167,7 +172,9 @@ void BalloonFestivalScene::build_backdrop()
                 const float u = static_cast<float>(x - cx) / 8.0f;
                 Rgb c = static_cast<int>(std::floor((x - cx) / (half * 0.30f + 0.2f) + 20.5f)) % 2 ? stripe : Rgb{0.96f, 0.92f, 0.84f};
                 const bool door = y >= eave && std::abs(x - cx) < 2;
-                p.dot(x, y, door ? Rgb{0.24f, 0.17f, 0.14f} : scale(p.snowy(c, y < eave ? 0.7f : 0.0f), (y == eave ? 0.72f : 1.0f) + 0.22f * u * p.side));
+                p.dot(x, y,
+                      door ? Rgb{0.24f, 0.17f, 0.14f}
+                           : scale(p.snowy(c, y < eave ? 0.7f : 0.0f), (y == eave ? 0.72f : 1.0f) + 0.22f * u * p.side));
                 p.lamp(x, y, door ? Rgb{1.0f, 0.78f, 0.42f} : tinted(c, {0.95f, 0.62f, 0.34f}), lamp * (door ? 1.0f : 0.55f));
             }
         }
@@ -188,7 +195,8 @@ void BalloonFestivalScene::build_backdrop()
     }
     for (int i = 0; i < 11; ++i) {
         static constexpr Rgb coats[] = {{0.82f, 0.30f, 0.26f}, {0.26f, 0.46f, 0.70f}, {0.92f, 0.74f, 0.34f}, {0.40f, 0.62f, 0.44f}};
-        const int x = 34 + i * 7 + static_cast<int>(5 * hash01(i + 77u)), y = static_cast<int>(launch_top(static_cast<float>(x)) + 4 + 7 * hash01(i + 60u));
+        const int x = 34 + i * 7 + static_cast<int>(5 * hash01(i + 77u)),
+                  y = static_cast<int>(launch_top(static_cast<float>(x)) + 4 + 7 * hash01(i + 60u));
         if (x > 101)
             break;
         const int tall = hash01(i + 20u) > 0.75f ? 2 : 3;
@@ -218,9 +226,12 @@ void BalloonFestivalScene::draw_balloon(float x, float y, float r, int design, f
         int kind;  // 0 gores, 1 bands, 2 zigzag, 3 swirl
     };
     static constexpr Design designs[] = {
-        {{0.92f, 0.24f, 0.20f}, {0.98f, 0.80f, 0.26f}, {0.98f, 0.94f, 0.86f}, 0}, {{0.20f, 0.46f, 0.82f}, {0.96f, 0.94f, 0.90f}, {0.96f, 0.54f, 0.20f}, 1},
-        {{0.16f, 0.56f, 0.58f}, {0.98f, 0.76f, 0.30f}, {0.94f, 0.36f, 0.30f}, 2}, {{0.62f, 0.30f, 0.72f}, {0.98f, 0.66f, 0.74f}, {0.98f, 0.92f, 0.80f}, 0},
-        {{0.96f, 0.52f, 0.18f}, {0.98f, 0.88f, 0.50f}, {0.44f, 0.24f, 0.52f}, 3}, {{0.90f, 0.26f, 0.24f}, {0.99f, 0.70f, 0.22f}, {0.18f, 0.36f, 0.66f}, 2},
+        {{0.92f, 0.24f, 0.20f}, {0.98f, 0.80f, 0.26f}, {0.98f, 0.94f, 0.86f}, 0},
+        {{0.20f, 0.46f, 0.82f}, {0.96f, 0.94f, 0.90f}, {0.96f, 0.54f, 0.20f}, 1},
+        {{0.16f, 0.56f, 0.58f}, {0.98f, 0.76f, 0.30f}, {0.94f, 0.36f, 0.30f}, 2},
+        {{0.62f, 0.30f, 0.72f}, {0.98f, 0.66f, 0.74f}, {0.98f, 0.92f, 0.80f}, 0},
+        {{0.96f, 0.52f, 0.18f}, {0.98f, 0.88f, 0.50f}, {0.44f, 0.24f, 0.52f}, 3},
+        {{0.90f, 0.26f, 0.24f}, {0.99f, 0.70f, 0.22f}, {0.18f, 0.36f, 0.66f}, 2},
     };
     const Design& d = designs[design % 6];
     const auto& L = env();
@@ -234,7 +245,8 @@ void BalloonFestivalScene::draw_balloon(float x, float y, float r, int design, f
         if (v < -1.0f || v > mouth)
             continue;
         // A round crown that narrows to the mouth.
-        const float half = r * (v < 0.30f ? std::sqrt(std::max(0.0f, 1.0f - v * v)) : 0.954f - (v - 0.30f) * 0.315f - 0.36f * (v - 0.30f) * (v - 0.30f));
+        const float half =
+            r * (v < 0.30f ? std::sqrt(std::max(0.0f, 1.0f - v * v)) : 0.954f - (v - 0.30f) * 0.315f - 0.36f * (v - 0.30f) * (v - 0.30f));
         for (int px = static_cast<int>(x - half - 1); px <= static_cast<int>(x + half + 1); ++px) {
             const float edge = half + 0.5f - std::fabs(px + 0.5f - x);
             if (edge <= 0.0f)
@@ -250,7 +262,9 @@ void BalloonFestivalScene::draw_balloon(float x, float y, float r, int design, f
                 c = z < -0.42f ? d.a : z < -0.20f ? d.b : z < 0.06f ? d.c : z < 0.28f ? d.b : d.a;
             }
             else if (d.kind == 3)
-                c = static_cast<int>(std::floor(g + v * 1.6f + 20.0f)) & 1 ? d.a : (static_cast<int>(std::floor(g + v * 1.6f + 20.0f)) & 2 ? d.b : d.c);
+                c = static_cast<int>(std::floor(g + v * 1.6f + 20.0f)) & 1
+                        ? d.a
+                        : (static_cast<int>(std::floor(g + v * 1.6f + 20.0f)) & 2 ? d.b : d.c);
             if (v < -0.90f || v > mouth - 0.12f)
                 c = d.c;
             const float round = std::sqrt(std::max(0.0f, 1.0f - u * u));
@@ -303,8 +317,10 @@ bool BalloonFestivalScene::render(rgb_matrix::FrameCanvas* canvas)
     // The river glitters and carries the light of the balloons.
     const MaskedLight river(cv_, water_);
     for (uint32_t i = 0; i < 26; ++i) {
-        const float cycle = t_ * (0.35f + 0.3f * hash01(i)) + hash01(i + 50), y = 87 + 24 * hash01(i + 90 + 31 * static_cast<uint32_t>(cycle));
-        river.streak(river_x(y) + (hash01(i + 130) - 0.5f) * 2 * river_half(y), y, 1.0f + 2.5f * river_half(y) / 9, subject({0.9f, 0.95f, 1.0f}), 0.32f * std::sin(fract(cycle) * kPi));
+        const float cycle = t_ * (0.35f + 0.3f * hash01(i)) + hash01(i + 50),
+                    y = 87 + 24 * hash01(i + 90 + 31 * static_cast<uint32_t>(cycle));
+        river.streak(river_x(y) + (hash01(i + 130) - 0.5f) * 2 * river_half(y), y, 1.0f + 2.5f * river_half(y) / 9,
+                     subject({0.9f, 0.95f, 1.0f}), 0.32f * std::sin(fract(cycle) * kPi));
     }
 
     // Balloons cross on their own height and pace; each one's burner roars
@@ -320,7 +336,8 @@ bool BalloonFestivalScene::render(rgb_matrix::FrameCanvas* canvas)
         draw_balloon(x, y, b.r, b.design, b.depth, t_ * 0.02f + seed, burner);
     }
     // One is held on the ground by the crew, ready to go.
-    draw_balloon(88 + 0.6f * std::sin(t_ * 0.4f), 91 - 0.5f * std::sin(t_ * 0.31f), 10.5f, 1, 0.03f, 0.3f, 0.5f + 0.45f * std::max(0.0f, std::sin(t_ * 0.9f)));
+    draw_balloon(88 + 0.6f * std::sin(t_ * 0.4f), 91 - 0.5f * std::sin(t_ * 0.31f), 10.5f, 1, 0.03f, 0.3f,
+                 0.5f + 0.45f * std::max(0.0f, std::sin(t_ * 0.9f)));
 
     Environment::paint_fog(surface(), L, t_, 50, 128);
     drift_.update(raw, L, 128, 128, [](float) { return 120.0f; }, 0.7f);

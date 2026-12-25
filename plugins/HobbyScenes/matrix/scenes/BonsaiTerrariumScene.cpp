@@ -323,7 +323,8 @@ void BonsaiTerrariumScene::build_albedo()
         for (int y = 0; y < 12; ++y)
             for (float X = 7.0f; X < 17.0f; X += 0.5f / scale_) {
                 const float u = (X - 12.0f) / 5.0f;
-                cv_.set(static_cast<int>(sx(X)), static_cast<int>(sy(92.0f + y)), scale(can, (y == 0 ? 1.25f : 1.0f) * (1.05f - 0.30f * std::abs(u + 0.35f))));
+                cv_.set(static_cast<int>(sx(X)), static_cast<int>(sy(92.0f + y)),
+                        scale(can, (y == 0 ? 1.25f : 1.0f) * (1.05f - 0.30f * std::abs(u + 0.35f))));
             }
         cv_.capsule(sx(16.5f), sy(100.0f), px(0.9f), sx(21.5f), sy(92.0f), px(0.6f), scale(can, 0.85f));
         cv_.ellipse(sx(22.0f), sy(91.2f), px(1.5f), px(0.9f), -0.7f, scale(can, 1.15f));
@@ -337,7 +338,8 @@ void BonsaiTerrariumScene::build_albedo()
         const Rgb clay{0.90f, 0.86f, 0.78f};
         for (int y = 0; y < 8; ++y)
             for (float X = 110.5f + y * 0.25f; X < 121.5f - y * 0.25f; X += 0.5f / scale_)
-                cv_.set(static_cast<int>(sx(X)), static_cast<int>(sy(96.0f + y)), scale(y > 2 && y < 5 ? Rgb{0.26f, 0.50f, 0.62f} : clay, (y == 0 ? 1.1f : 0.95f) - 0.04f * std::abs(X - 114.0f)));
+                cv_.set(static_cast<int>(sx(X)), static_cast<int>(sy(96.0f + y)),
+                        scale(y > 2 && y < 5 ? Rgb{0.26f, 0.50f, 0.62f} : clay, (y == 0 ? 1.1f : 0.95f) - 0.04f * std::abs(X - 114.0f)));
         for (int i = 0; i < 9; ++i) {
             const float a = kPi * (0.04f + 0.115f * i), len = 7.5f + 2.0f * std::sin(a);
             const Rgb leaf = scale({0.46f, 0.74f, 0.52f}, i % 2 ? 1.0f : 0.78f);

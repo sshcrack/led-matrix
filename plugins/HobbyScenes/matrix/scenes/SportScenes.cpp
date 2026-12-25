@@ -97,9 +97,12 @@ void BasketballScene::build_background()
     p.wall(8, 36, 21, 46, {0.52f, 0.36f, 0.26f}, Texture::Planks, 9);
     p.roof(31, 14, 15, 35, 7, 22, {0.36f, 0.30f, 0.32f}, false, 10);
     for (int row = 0; row < 3; ++row)
-        for (int i = 0; i < 4; ++i) p.window(2 + i * 8, 56 + row * 13, 4, 6, {0.80f, 0.70f, 0.60f}, {1.0f, 0.76f, 0.42f}, hash01(row * 7u + i) > 0.35f ? 1.0f : 0.0f);
+        for (int i = 0; i < 4; ++i)
+            p.window(2 + i * 8, 56 + row * 13, 4, 6, {0.80f, 0.70f, 0.60f}, {1.0f, 0.76f, 0.42f},
+                     hash01(row * 7u + i) > 0.35f ? 1.0f : 0.0f);
     for (int row = 0; row < 2; ++row)
-        for (int i = 0; i < 3; ++i) p.window(107 + i * 7, 64 + row * 13, 4, 6, {0.80f, 0.70f, 0.60f}, {1.0f, 0.80f, 0.50f}, (row + i) % 3 ? 1.0f : 0.0f);
+        for (int i = 0; i < 3; ++i)
+            p.window(107 + i * 7, 64 + row * 13, 4, 6, {0.80f, 0.70f, 0.60f}, {1.0f, 0.80f, 0.50f}, (row + i) % 3 ? 1.0f : 0.0f);
     for (int row = 0; row < 3; ++row) {  // fire escape
         p.box(1, 63 + row * 13, 15, 63 + row * 13, {0.20f, 0.19f, 0.22f});
         for (int j = 0; j < 12; ++j) p.dot(3 + j, 64 + row * 13 + j, {0.22f, 0.21f, 0.24f});
@@ -192,9 +195,12 @@ void BasketballScene::build_background()
     bg.capsule(poleX, c.floor - 1, 2.3f, poleX, c.floor - 22, 2.3f, p.lit({0.86f, 0.52f, 0.16f}));
     bg.capsule(poleX, c.rimY - 11, 0.8f, c.boardX, c.rimY - 9, 0.8f, steel);
     bg.capsule(poleX, c.rimY - 2, 0.6f, c.boardX, c.rimY - 7, 0.6f, steel);
-    p.box(static_cast<int>(c.boardX) - 1, static_cast<int>(c.rimY) - 16, static_cast<int>(c.boardX) + 1, static_cast<int>(c.rimY) + 3, {0.94f, 0.95f, 0.98f});
-    p.box(static_cast<int>(c.boardX) - 1, static_cast<int>(c.rimY) - 9, static_cast<int>(c.boardX) - 1, static_cast<int>(c.rimY) - 3, {0.90f, 0.36f, 0.20f});
-    p.box(static_cast<int>(c.boardX) + 1, static_cast<int>(c.rimY) - 16, static_cast<int>(c.boardX) + 1, static_cast<int>(c.rimY) + 3, {0.52f, 0.54f, 0.60f});
+    p.box(static_cast<int>(c.boardX) - 1, static_cast<int>(c.rimY) - 16, static_cast<int>(c.boardX) + 1, static_cast<int>(c.rimY) + 3,
+          {0.94f, 0.95f, 0.98f});
+    p.box(static_cast<int>(c.boardX) - 1, static_cast<int>(c.rimY) - 9, static_cast<int>(c.boardX) - 1, static_cast<int>(c.rimY) - 3,
+          {0.90f, 0.36f, 0.20f});
+    p.box(static_cast<int>(c.boardX) + 1, static_cast<int>(c.rimY) - 16, static_cast<int>(c.boardX) + 1, static_cast<int>(c.rimY) + 3,
+          {0.52f, 0.54f, 0.60f});
     if (L.snow_cover > 0.05f)
         bg.ellipse(c.boardX, c.rimY - 16.8f, 2.0f, 0.9f, 0, lit({0.95f, 0.96f, 1.0f}), L.snow_cover);
     background_ = std::move(bg.px);

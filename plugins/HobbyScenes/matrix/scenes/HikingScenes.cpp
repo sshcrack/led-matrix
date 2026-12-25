@@ -107,7 +107,8 @@ bool RidgeTrailScene::render(rgb_matrix::FrameCanvas* canvas)
                 const float d = (y - top) / k, fold = soft_noise(wx * 0.22f + d * 0.10f * side, d * 0.09f, 73);
                 const float cap = smoothstep(2.0f, -2.0f, d - (high - 17.0f) * 0.55f - 7.0f * fold) * (high > 15.0f ? 1.0f : L.snow_cover);
                 const float f = 1.0f - 0.20f * facing + 0.30f * (fold - 0.5f);
-                cv_.blend(x, y, scale(mix(rock, snow, std::max(cap, 0.7f * L.snow_cover * fold)), f), y == y0 ? 1.0f - (top - std::floor(top)) : 1.0f);
+                cv_.blend(x, y, scale(mix(rock, snow, std::max(cap, 0.7f * L.snow_cover * fold)), f),
+                          y == y0 ? 1.0f - (top - std::floor(top)) : 1.0f);
             }
         }
     }
@@ -126,10 +127,12 @@ bool RidgeTrailScene::render(rgb_matrix::FrameCanvas* canvas)
         }
     };
     const float backScroll = scroll_ * 0.12f, midScroll = scroll_ * 0.28f;
-    scroll_land(cv_, backScroll, H * 0.73f, 20 * k, 1.3f, static_cast<int>(H * 0.80f), plant({0.40f, 0.52f, 0.42f}, 0.70f, 0.8f, 0.5f), plant({0.32f, 0.44f, 0.40f}, 0.75f, 0.8f, 0.5f), side, 0.7f);
+    scroll_land(cv_, backScroll, H * 0.73f, 20 * k, 1.3f, static_cast<int>(H * 0.80f), plant({0.40f, 0.52f, 0.42f}, 0.70f, 0.8f, 0.5f),
+                plant({0.32f, 0.44f, 0.40f}, 0.75f, 0.8f, 0.5f), side, 0.7f);
     woods(backScroll, H * 0.73f, 20 * k, 1.3f, 2.6f * k, 5.0f, terrain({0.20f, 0.34f, 0.30f}, 0.66f, 0.35f), 0.42f, 0.6f);
     Environment::paint_fog(surface(), L, t_, H * 0.52f, H * 0.80f);
-    scroll_land(cv_, midScroll, H * 0.80f, 24 * k, 3.7f, cv_.h, meadow({0.52f, 0.60f, 0.28f}, 0.38f), meadow({0.30f, 0.44f, 0.22f}, 0.30f), side);
+    scroll_land(cv_, midScroll, H * 0.80f, 24 * k, 3.7f, cv_.h, meadow({0.52f, 0.60f, 0.28f}, 0.38f), meadow({0.30f, 0.44f, 0.22f}, 0.30f),
+                side);
     woods(midScroll, H * 0.80f, 24 * k, 3.7f, 5.0f * k, 11.0f, terrain({0.15f, 0.29f, 0.21f}, 0.30f, 0.35f), 0.50f, 0.3f);
 
     // Foreground trail ridge: grass changes with the season, snow settles on
@@ -195,7 +198,8 @@ bool RidgeTrailScene::render(rgb_matrix::FrameCanvas* canvas)
         const float spacing = 41.0f * k;
         for (int i = static_cast<int>(std::floor(nearScroll / spacing)) - 1; i * spacing < nearScroll + W + spacing; ++i) {
             const uint32_t id = static_cast<uint32_t>(i) * 2654435761u + 9u;
-            const float x = i * spacing + 22.0f * k * hash01(id) - nearScroll, y = groundAt(x) + 1.5f * k, r = (2.4f + 2.2f * hash01(id + 1)) * k;
+            const float x = i * spacing + 22.0f * k * hash01(id) - nearScroll, y = groundAt(x) + 1.5f * k,
+                        r = (2.4f + 2.2f * hash01(id + 1)) * k;
             if (hash01(id + 2) > 0.45f) {
                 const Rgb stone = terrain({0.56f, 0.52f, 0.50f}, 0.0f, 0.5f);
                 cv_.ellipse(x, y - r * 0.4f, r * 1.35f, r, 0, scale(stone, 0.62f));
@@ -206,7 +210,8 @@ bool RidgeTrailScene::render(rgb_matrix::FrameCanvas* canvas)
                 const Rgb leaf = plant({0.26f, 0.42f, 0.18f});
                 for (int j = 0; j < 12; ++j) {
                     const float a = kTau * hash01(id + 5 + j), d = r * 1.3f * std::sqrt(hash01(id + 25 + j));
-                    cv_.ellipse(x + std::cos(a) * d * 1.3f, y - r * 0.8f + std::sin(a) * d * 0.7f, 1.3f * k, 1.1f * k, 0, scale(leaf, 0.75f + 0.5f * hash01(id + 45 + j) - 0.25f * std::sin(a)));
+                    cv_.ellipse(x + std::cos(a) * d * 1.3f, y - r * 0.8f + std::sin(a) * d * 0.7f, 1.3f * k, 1.1f * k, 0,
+                                scale(leaf, 0.75f + 0.5f * hash01(id + 45 + j) - 0.25f * std::sin(a)));
                 }
             }
         }
@@ -260,8 +265,8 @@ bool RidgeTrailScene::render(rgb_matrix::FrameCanvas* canvas)
     }
 
     // Long grass right in front of the viewer, passing quickest.
-    scroll_grass(cv_, scroll_ * 1.45f, H + 1.0f, 13.0f * k, scale(meadow({0.12f, 0.20f, 0.08f}, 0.0f, 0.5f), 0.7f), meadow({0.52f, 0.60f, 0.24f}, 0.0f, 0.5f),
-                 std::sin(t_ * 1.2f) + 2.0f * L.wind, L.snow_cover);
+    scroll_grass(cv_, scroll_ * 1.45f, H + 1.0f, 13.0f * k, scale(meadow({0.12f, 0.20f, 0.08f}, 0.0f, 0.5f), 0.7f),
+                 meadow({0.52f, 0.60f, 0.24f}, 0.0f, 0.5f), std::sin(t_ * 1.2f) + 2.0f * L.wind, L.snow_cover);
 
     paint_weather(rdt, horizon, groundAt);
     present(canvas);
@@ -286,7 +291,10 @@ Scenes::SceneDescriptor RidgeTrailScene::get_descriptor() const
 // ================================================================ summit night
 namespace {
 // Top of the summit: flat under the tent, falling away to the right.
-float rock_top(float x) { return 102.0f + 24.0f * smoothstep(52.0f, 124.0f, x) - 1.5f * std::sin(x * 0.21f); }
+float rock_top(float x)
+{
+    return 102.0f + 24.0f * smoothstep(52.0f, 124.0f, x) - 1.5f * std::sin(x * 0.21f);
+}
 }  // namespace
 
 // The mountains across the valley and the summit with its tent. The sky is
@@ -301,7 +309,10 @@ void SummitNightScene::build_land()
     // --- three ranges and the valley floor, cool in the moonlight ---
     const Rgb haze = mix({0.17f, 0.20f, 0.36f}, {0.15f, 0.16f, 0.21f}, L.overcast);
     auto range = [&](float base, float amp, float seed, Rgb rock, float away, float cap) {
-        auto crest = [&](float x) { return base - amp * (0.75f * hill(x * 1.3f, seed) + 0.45f * std::fabs(fract(x / 43.0f + seed) - 0.5f) + 0.16f * soft_noise(x * 0.4f, seed, 81)); };
+        auto crest = [&](float x) {
+            return base - amp * (0.75f * hill(x * 1.3f, seed) + 0.45f * std::fabs(fract(x / 43.0f + seed) - 0.5f) +
+                                 0.16f * soft_noise(x * 0.4f, seed, 81));
+        };
         for (int x = 0; x < 128; ++x) {
             const float top = crest(static_cast<float>(x)), facing = std::clamp((crest(x + 1.5f) - crest(x - 1.5f)) * 0.35f, -1.0f, 1.0f);
             for (int y = static_cast<int>(top); y < 112; ++y) {
@@ -317,7 +328,9 @@ void SummitNightScene::build_land()
     range(101, 22, 6.2f, {0.075f, 0.12f, 0.19f}, 0.20f, 0.0f);
     for (int i = 0; i < 60; ++i) {
         const float x = 40 + 90 * hash01(i + 3u), y = 97 + 8 * hash01(i + 70u);
-        conifer_shape(x, y, 3.5f + 3 * hash01(i + 9u), i + 1u, 1.0f, [&](int px, int py, float f, float) { bg.set(px, py, scale(mix({0.055f, 0.095f, 0.15f}, {0.32f, 0.36f, 0.52f}, 0.6f * L.snow_cover), f)); });
+        conifer_shape(x, y, 3.5f + 3 * hash01(i + 9u), i + 1u, 1.0f, [&](int px, int py, float f, float) {
+            bg.set(px, py, scale(mix({0.055f, 0.095f, 0.15f}, {0.32f, 0.36f, 0.52f}, 0.6f * L.snow_cover), f));
+        });
     }
     for (int y = 100; y < 112; ++y)  // the lake in the valley
         for (int x = 66; x < 128; ++x)
@@ -333,7 +346,10 @@ void SummitNightScene::build_land()
         for (int y = static_cast<int>(top(x + 0.5f)); y < 128; ++y) {
             const float d = y - top(x + 0.5f);
             const int lean = x + static_cast<int>(d * 0.7f), slab = lean / 9 + static_cast<int>(y / 7) * 17;
-            float f = 0.70f + 0.45f * grain(slab, 1, 84) + 0.30f * soft_noise(x * 0.25f, y * 0.35f, 85) + (lean % 9 == 0 ? -0.30f : lean % 9 == 1 ? 0.18f : 0.0f);
+            float f = 0.70f + 0.45f * grain(slab, 1, 84) + 0.30f * soft_noise(x * 0.25f, y * 0.35f, 85) +
+                      (lean % 9 == 0   ? -0.30f
+                       : lean % 9 == 1 ? 0.18f
+                                       : 0.0f);
             Rgb c{0.50f, 0.47f, 0.47f};
             if (soft_noise(x * 0.09f, y * 0.16f, 86) > 0.45f || d < 2.5f + 2 * grain(x, 0, 87)) {
                 c = p.grass({0.38f, 0.44f, 0.22f});
@@ -342,7 +358,8 @@ void SummitNightScene::build_land()
             p.dot(x, y, scale(p.snowy(c, d < 7 ? 1.0f : 0.7f), d < 1 ? f * 1.25f : f));
         }
     // A dome of stones marks the peak; two weathered pines frame the view.
-    for (const auto& [x, y, r] : {std::array{74.0f, 113.0f, 3.2f}, {79.0f, 114.0f, 2.6f}, {76.5f, 109.3f, 2.4f}, {77.0f, 106.0f, 1.7f}, {76.8f, 103.6f, 1.1f}}) {
+    for (const auto& [x, y, r] :
+         {std::array{74.0f, 113.0f, 3.2f}, {79.0f, 114.0f, 2.6f}, {76.5f, 109.3f, 2.4f}, {77.0f, 106.0f, 1.7f}, {76.8f, 103.6f, 1.1f}}) {
         const float sink = top(76) - 113.0f;
         bg.ellipse(x, y + sink, r * 1.3f, r * 0.9f, 0, {0.42f, 0.40f, 0.40f});
         bg.ellipse(x - 0.5f, y + sink - 0.5f, r * 0.95f, r * 0.5f, 0, p.snowy({0.70f, 0.67f, 0.64f}, 1.0f));
@@ -361,7 +378,8 @@ void SummitNightScene::build_land()
             const float u = half > 0 ? static_cast<float>(x - 27) / half : 0.0f;
             Rgb c = scale({0.94f, 0.56f, 0.22f}, 0.86f + 0.12f * grain(x, y, 90));
             if (x < 27 - half)
-                c = mix(scale({0.66f, 0.38f, 0.17f}, 0.80f + 0.14f * std::sin(x * 0.9f - y * 0.3f)), {0.93f, 0.95f, 1.0f}, 0.85f * L.snow_cover * (1 - t));
+                c = mix(scale({0.66f, 0.38f, 0.17f}, 0.80f + 0.14f * std::sin(x * 0.9f - y * 0.3f)), {0.93f, 0.95f, 1.0f},
+                        0.85f * L.snow_cover * (1 - t));
             else if (std::abs(std::abs(x - 27) - half) < 1)
                 c = {1.0f, 0.84f, 0.55f};
             else if (t > 0.25f && std::fabs(u) < 0.40f)
@@ -391,7 +409,10 @@ void SummitNightScene::build_land()
             const float t = (y - apex) / static_cast<float>(foot - apex), half = 13 * t;
             const bool canvas = t >= 0 && t <= 1 && x <= 27 + half && x >= 15 - 13 * t;
             const float d = std::hypot(x - 27.0f, (y - 96.0f) * 1.1f);
-            const float a = canvas ? (std::fabs(x - 27.0f) > half ? 0.45f : c[0] < 0.2f ? 4.6f * std::exp(-d / 12.0f) : 0.95f) : 0.72f / (1.0f + d * d / 260.0f);
+            const float a = canvas ? (std::fabs(x - 27.0f) > half ? 0.45f
+                                      : c[0] < 0.2f               ? 4.6f * std::exp(-d / 12.0f)
+                                                                  : 0.95f)
+                                   : 0.72f / (1.0f + d * d / 260.0f);
             glow_[i] = {c[0] * a * 1.05f, c[1] * a * 0.78f, c[2] * a * 0.42f};
         }
 }
@@ -452,7 +473,8 @@ bool SummitNightScene::render(rgb_matrix::FrameCanvas* canvas)
     const float aurora = (0.34f + 0.50f * audio_.mid * am + 0.35f * audio_.drop * am) * clearSky;
     for (int c = 0; aurora > 0.01f && c < 2; ++c)
         for (int x = 0; x < cv_.w; ++x) {
-            const float foot = (c ? 50.0f : 33.0f) + 8.0f * std::sin(x * 0.045f + t_ * 0.17f + c * 2.4f) + 3.5f * std::sin(x * 0.115f - t_ * 0.29f + c);
+            const float foot =
+                (c ? 50.0f : 33.0f) + 8.0f * std::sin(x * 0.045f + t_ * 0.17f + c * 2.4f) + 3.5f * std::sin(x * 0.115f - t_ * 0.29f + c);
             const float ray = 0.45f + 0.75f * soft_noise(x * 0.42f + t_ * 0.5f, t_ * 0.35f + c * 9.0f, 91);
             const float drift = 0.30f + 0.70f * soft_noise(x * 0.045f - t_ * 0.10f, c * 5.0f + t_ * 0.06f, 92);
             const float tall = (c ? 17.0f : 27.0f) * (0.6f + 0.6f * ray), gain = aurora * ray * drift * (c ? 0.75f : 1.15f);
@@ -490,7 +512,8 @@ bool SummitNightScene::render(rgb_matrix::FrameCanvas* canvas)
     const float lantern = std::clamp(0.72f + flicker + 0.40f * audio_.bass * am + 0.25f * audio_.beat * am, 0.0f, 1.25f);
     for (size_t i = 0; i < land_.size(); ++i)
         if (onLand_[i])
-            cv_.set(static_cast<int>(i % 128), static_cast<int>(i / 128), {land_[i].r + glow_[i].r * lantern, land_[i].g + glow_[i].g * lantern, land_[i].b + glow_[i].b * lantern});
+            cv_.set(static_cast<int>(i % 128), static_cast<int>(i / 128),
+                    {land_[i].r + glow_[i].r * lantern, land_[i].g + glow_[i].g * lantern, land_[i].b + glow_[i].b * lantern});
     auto rockTop = [](float x) { return rock_top(x); };
     // Mist drifts through the valley, behind the summit.
     const float valleyMist = 0.40f + 0.45f * L.fog;
