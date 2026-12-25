@@ -44,7 +44,7 @@ void CoverOnlyScene::build_room(int W, int H, int horizon, int lip)
         }
 }
 
-void CoverOnlyScene::draw_room(rgb_matrix::FrameCanvas *canvas, float dt)
+void CoverOnlyScene::draw_room(rgb_matrix::FrameCanvas* canvas, float dt)
 {
     const int W = canvas->width(), H = canvas->height();
     const auto& art = current();

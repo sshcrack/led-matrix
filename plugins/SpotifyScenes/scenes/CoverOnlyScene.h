@@ -5,13 +5,13 @@
 #include "SpotifyArtworkScene.h"
 
 namespace Scenes {
-    /// "spotify": the current album cover, staged in a living backdrop that is
-    /// derived from the artwork itself. The backdrop is a slowly flowing, blurred
-    /// copy of the cover; a spectrum aura, beat sparkles and the progress bar all
-    /// take their colours from the cover palette. With live music analysis the
-    /// cover reacts to real beats, otherwise to a beat simulated from the BPM.
-    /// With `listening_room` the sleeve instead stands on a polished sideboard in
-    /// front of a slatted wood wall that its colours and the music light up.
+/// "spotify": the current album cover, staged in a living backdrop that is
+/// derived from the artwork itself. The backdrop is a slowly flowing, blurred
+/// copy of the cover; a spectrum aura, beat sparkles and the progress bar all
+/// take their colours from the cover palette. With live music analysis the
+/// cover reacts to real beats, otherwise to a beat simulated from the BPM.
+/// With `listening_room` the sleeve instead stands on a polished sideboard in
+/// front of a slatted wood wall that its colours and the music light up.
 class CoverOnlyScene final : public SpotifyArtworkScene {
     PropertyPointer<float> cover_border_glow_intensity = MAKE_PROPERTY_MINMAX("cover_border_glow_intensity", float, 0.35f, 0.0f, 1.0f);
     PropertyPointer<int> cover_size_percent = MAKE_PROPERTY_MINMAX("cover_size_percent", int, 66, 45, 94);
