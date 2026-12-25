@@ -42,7 +42,7 @@ struct ShotSpec {
 };
 
 const std::array kReel{
-    ShotSpec{"planetary_vista", "", "{}", 4, "", 0, {255, 190, 110}, false},
+    ShotSpec{"planetary_vista", "", "{}", 4, "", 0, {190, 110, 255}, false},
     // Keep the architecture registered. Hard cuts make the weather change on the kick.
     ShotSpec{"river_village", "", R"({"season":"SPRING","time_of_day":"DUSK","weather":"CLEAR"})", 4, "", 0, {255, 140, 60}, false, 2},
     ShotSpec{"river_village", "", R"({"season":"SPRING","time_of_day":"DUSK","weather":"STORM"})", 4, "", 1, {120, 150, 255}, false, 0, 2},
