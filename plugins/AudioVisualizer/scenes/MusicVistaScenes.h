@@ -11,7 +11,7 @@
 //                       fountains on kicks, eruption on drops    (rock, edm)
 //   audio_festival    - open-air festival at sunset; the LED wall is the
 //                       spectrum, crowd jumps, confetti on drops (rock, party)
-//   audio_disco       - mirror-ball room; reflected spots are bands, floor
+//   audio_disco       - club full of dancers; moves land on the beat, floor
 //                       tiles change on beats                    (party, edm)
 
 #include <array>
@@ -106,26 +106,38 @@ public:
 
 // --------------------------------------------------------------------------
 class AudioDiscoScene final : public AmbientMusicScene {
-    struct Spot {
-        float lon, lat, size;
+    struct Spot {  // a ray from the mirror ball
+        float lon, rise, size;
         int band;
-        float hueOffset;
+        bool tinted;
     };
+    struct Cell {            // what a pixel of the club shows
+        AudioKit::RGB base;  // the dark room
+        int16_t lamp = -1;   // floor tile or light tube that colours it
+        float share = 0.0f;  // how much of that light it gives
+    };
+    static constexpr int TileCols = 8, TileRows = 10, Tiles = TileCols * TileRows;
+    static constexpr int Arches = 6, Tubes = 12, Lamps = Tiles + Arches + Tubes;
+    std::vector<Cell> room_;
     std::vector<Spot> spots_;
-    std::vector<float> tileHue_, tileLit_;
+    std::array<AudioKit::RGB, Lamps> light_{};
+    std::array<float, Tiles> tileHue_{}, tileLit_{};
+    AudioKit::BeatClock clock_;
     AudioKit::Envelope beat_, kick_, drop_;
-    AudioKit::HueCycle palette_{{300.0f, 190.0f, 40.0f, 260.0f, 340.0f}};
+    AudioKit::HueCycle palette_{{318.0f, 188.0f, 36.0f, 266.0f, 344.0f}};
     float spin_ = 0.0f;
-    std::array<float, 16> wall_{};  // smoothed columns of the lamp wall
-    std::array<float, 5> sway_{};   // which side each dancer leans to, -1..1
     uint32_t beatCount_ = 0;
     PropertyPointer<float> spinSpeed_ = MAKE_PROPERTY_MINMAX("spin_speed", float, 1.0f, 0.2f, 3.0f);
     PropertyPointer<int> spotCount_ = MAKE_PROPERTY_MINMAX("spot_count", int, 70, 10, 160);
 
-    void init_world();
-    void draw_dancers(float dt);
+    void build_room();
+    void next_pattern();
+    void draw_ball();
+    void draw_booth();
+    void draw_dancer(size_t index);
 
 public:
+    AudioDiscoScene() { art_canvas_ = true; }
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     void register_properties() override;
     std::string get_name() const override { return "audio_disco"; }

@@ -4,12 +4,12 @@
 // analysis inside a calm, recognisable place instead of drawing raw meters:
 //   audio_ridgeline - perspective spectral ridgeline under a synthwave sun
 //   audio_pond      - moonlit pond; beats send rings across the water, reeds sway with the mids
-//   audio_skyline   - night city whose towers are an EQ, fireworks on drops
+//   audio_skyline   - a river city from the air; towers fill with light per band, fireworks on drops
 //   audio_planet    - total solar eclipse; the streamers of the corona are the spectrum
 //   audio_campfire  - campfire whose flames follow the bass, sparks on hi-hats
 //   audio_lighthouse - coast at night; wave layers are bands, beam sweeps on tempo
 //   audio_stage      - concert stage; moving-head beams are bands, crowd jumps on kicks
-//   audio_night_drive - night drive; streetlights pass on the beat, the car bounces on bass
+//   audio_night_drive - a sports car on a coast road; streetlights pass on the beat, it bounces on bass
 //
 // All of them carry the "music-showcase" tag, which both directors treat as
 // the preferred, longer-dwelling tier while live music is playing.
@@ -114,28 +114,44 @@ public:
 
 // --------------------------------------------------------------------------
 class AudioSkylineScene final : public AmbientMusicScene {
-    struct Tower {
-        int x, w, minH, maxH, band, style;
-        float level;
-        uint32_t seed;
-    };
     struct Spark {
         float x, y, vx, vy, life, maxLife, hue;
     };
-    std::vector<Tower> back_, front_;
+    // What a pixel of the city shows; the lights in it are switched per frame.
+    struct Cell {
+        AudioKit::RGB base, lamp;      // walls and sky; colour of its window or street lamp
+        uint8_t tower = 0, kind = 0;   // which building; 0 sky, 1 wall, 2 window, 3 street, 4 crown, 5 other
+        float height = 0, chance = 0;  // place in the building 0..1, luck of the window
+        uint8_t ring = 0;              // distance from the main tower
+    };
+    struct Tower {
+        float level = 0.0f, music = 0.0f;
+        int band = 0, tone = 0;
+    };
+    struct Bead {  // a lamp on the bridge cables
+        float x, y, mirror;
+        int band;
+    };
+    std::vector<Cell> cells_;
+    std::vector<Tower> towers_;
+    std::vector<AudioKit::RGB> accents_;
+    std::vector<Bead> beads_;
     std::vector<Spark> sparks_;
     AudioKit::Buffer trail_;  // fading light behind the sparks
     float trailLife_ = 0.0f;
-    std::vector<float> windowFlicker_;
-    AudioKit::Envelope beat_, drop_;
-    AudioKit::HueCycle palette_{{235.0f, 270.0f, 205.0f, 300.0f}};
+    std::array<float, 4> rings_{9.0f, 9.0f, 9.0f, 9.0f};
+    size_t nextRing_ = 0;
+    AudioKit::Envelope beat_, drop_, burst_;
+    AudioKit::HueCycle palette_{{190.0f, 318.0f, 46.0f, 262.0f}};
     PropertyPointer<bool> fireworks_ = MAKE_PROPERTY("fireworks_on_drop", bool, true);
     PropertyPointer<bool> reflection_ = MAKE_PROPERTY("river_reflection", bool, true);
 
-    void init_city();
+    void build_city();
+    void build_bridge();
     void firework(float x, float y, float hue, int count);
 
 public:
+    AudioSkylineScene() { art_canvas_ = true; }
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     void register_properties() override;
     std::string get_name() const override { return "audio_skyline"; }
@@ -294,26 +310,42 @@ public:
 
 // --------------------------------------------------------------------------
 class AudioNightDriveScene final : public AmbientMusicScene {
-    struct Lamp {
-        float z;
-        int side;
+    struct Row {  // one line of the picture on the road
+        float at = 0, x = 0, scale = 0, haze = 0;
     };
-    struct Tower {
-        int x, w, h;
-        uint32_t seed;
-        int band;
+    struct Picture {  // red < 0 is transparent
+        int w = 0, h = 0;
+        std::vector<AudioKit::RGB> px;
     };
-    std::vector<Lamp> lamps_;
-    std::vector<Tower> towers_;
+    struct Spot {  // a place along the road, as projected this frame
+        float x = 0, y = 0, scale = 0;
+        int clip = 0;  // a crest in front hides everything below this line
+    };
+    static constexpr int PanoramaW = 256, PanoramaH = 72, Slices = 96;
+    std::vector<AudioKit::RGB> panorama_;  // sky, moon and the city across the bay
+    std::vector<uint8_t> windows_;         // band + 1 of a lit window
+    std::array<Row, 128> rows_{};
+    std::array<Spot, Slices + 1> spots_{};
+    Picture palm_, palmSmall_, bar_, sedan_, oncoming_;
+    int roadTop_ = 64;
     AudioKit::Envelope kick_, beat_, drop_;
-    AudioKit::HueCycle palette_{{280.0f, 200.0f, 320.0f, 250.0f}};
-    float travel_ = 0.0f, speed_ = 8.0f, bounce_ = 0.0f, bounceV_ = 0.0f;
+    AudioKit::HueCycle palette_{{186.0f, 322.0f, 48.0f, 268.0f}};
+    double travel_ = 0.0;
+    float speed_ = 44.0f, bounce_ = 0.0f, bounceV_ = 0.0f, heading_ = 0.0f, steer_ = 0.0f, sheen_ = 0.0f;
+    AudioKit::RGB sheenColor_{};
     PropertyPointer<float> baseSpeed_ = MAKE_PROPERTY_MINMAX("drive_speed", float, 1.0f, 0.3f, 2.5f);
     PropertyPointer<float> bounceAmount_ = MAKE_PROPERTY_MINMAX("bass_bounce", float, 1.0f, 0.0f, 2.0f);
 
-    void init_city();
+    void paint_panorama();
+    void paint_sprites();
+    void project_road();
+    void draw_land();
+    void draw_roadside();
+    void draw_car(float bass);
+    void stamp(const Picture& p, float x, float base, float width, int clip, float haze, bool mirrored = false);
 
 public:
+    AudioNightDriveScene() { art_canvas_ = true; }
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     void register_properties() override;
     std::string get_name() const override { return "audio_night_drive"; }
