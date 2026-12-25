@@ -2,6 +2,8 @@ register_plugin(
     Countdown
     matrix/Countdown.cpp
     matrix/Constants.cpp
+    matrix/CountdownPreviewFixture.cpp
+    scenes/TownPicture.cpp
     scenes/CountdownScene.cpp
 )
 

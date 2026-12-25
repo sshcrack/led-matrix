@@ -1,7 +1,10 @@
 #include "Countdown.h"
-#include "scenes/CountdownScene.h"
-#include "Constants.h"
+
 #include <spdlog/spdlog.h>
+
+#include "Constants.h"
+#include "CountdownPreviewFixture.h"
+#include "scenes/CountdownScene.h"
 
 using namespace std;
 
@@ -16,6 +19,13 @@ vector<std::unique_ptr<SceneWrapper>> Countdown::create_scenes() {
 
     created.push_back(std::make_unique<Scenes::CountdownSceneWrapper>());
     return created;
+}
+
+vector<std::unique_ptr<Previews::DataProvider>> Countdown::create_preview_data_providers()
+{
+    vector<std::unique_ptr<Previews::DataProvider>> providers;
+    providers.push_back(CountdownPreviewFixture::make_provider());
+    return providers;
 }
 
 Countdown::Countdown() = default;

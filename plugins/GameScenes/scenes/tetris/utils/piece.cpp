@@ -1,8 +1,10 @@
 #include "grid.hpp"
 
-random_device rd1;
-uniform_int_distribution<int> d1(0,7);
-
+std::mt19937& piece_random()
+{
+    static thread_local std::mt19937 engine{std::random_device{}()};
+    return engine;
+}
 
 vector<int> removeElement(vector<int> v, int elem) {
     int it = 0;
@@ -14,9 +16,9 @@ vector<int> removeElement(vector<int> v, int elem) {
 
 Piece::Piece() {
     pieceBag = {0, 1, 2, 3, 4, 5, 6};
-    int s1 = pieceBag[d1(rd1)%pieceBag.size()];
+    int s1 = pieceBag[piece_random()() % pieceBag.size()];
     pieceBag = removeElement(pieceBag, s1);
-    int s2 = pieceBag[d1(rd1)%pieceBag.size()];
+    int s2 = pieceBag[piece_random()() % pieceBag.size()];
     pieceBag = removeElement(pieceBag, s2);
     n = s1;
     next = s2;
@@ -46,7 +48,7 @@ void Piece::newShape() {
 }
 
 void Piece::newNext() {
-    int s = pieceBag[d1(rd1)%pieceBag.size()];
+    int s = pieceBag[piece_random()() % pieceBag.size()];
     pieceBag = removeElement(pieceBag, s);
     next = s;
     if (pieceBag.size() == 0) pieceBag = {0, 1, 2, 3, 4, 5, 6};

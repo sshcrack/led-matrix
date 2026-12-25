@@ -1,8 +1,7 @@
 #pragma once
 
-#include <content-streamer.h>
-#include <shared/matrix/utils/AnimationPlayer.h>
-
+#include <atomic>
+#include <expected>
 #include <future>
 #include <optional>
 #include <utility>
@@ -16,46 +15,22 @@
 #include "shared/matrix/utils/utils.h"
 #include "spdlog/spdlog.h"
 
-static const tmillis_t distant_future = (1LL << 40); // that is a while.
-struct ImageParams {
-    ImageParams() : duration_ms(distant_future), vsync_multiple(1) {
-    }
-
-    tmillis_t duration_ms; // If this is an animation, duration to show.
-    int vsync_multiple;
-};
-
-struct FileInfo {
-    ImageParams params; // Each file might have specific timing settings
-    bool is_multi_frame{};
-    rgb_matrix::StreamIO *content_stream{};
-
-    ~FileInfo() {
-        spdlog::trace("Deleting content stream");
-        std::flush(std::cout);
-        delete content_stream;
-    }
-};
-
-struct CurrAnimation {
-    AnimationPlayer player;
-    std::unique_ptr<FileInfo> file;
-    const tmillis_t end_time_ms;
-
-    CurrAnimation(rgb_matrix::StreamIO* stream, const tmillis_t end_ms, std::unique_ptr<FileInfo> info)
-        : player(stream), file(std::move(info)), end_time_ms(end_ms)
-    {
-    }
-
-    ~CurrAnimation() {
-        spdlog::trace("Deleting animation");
-        std::flush(std::cout);
-    }
-};
-
 struct ImageInfo {
     vector<Magick::Image> frames;
     std::variant<std::unique_ptr<Post>, std::shared_ptr<Post> > post;
+};
+
+/// A picture ready to show: opaque RGB frames as tall as the panel. A wide one
+/// is broader than the panel and pans; one that does not fill it is mounted on
+/// a dark, blurred copy of itself.
+struct Artwork {
+    int width = 0, height = 0;
+    struct Frame {
+        std::vector<uint8_t> rgb;
+        float seconds = 0.0f;
+    };
+    std::vector<Frame> frames;
+    std::string name;
 };
 
 const std::string PROVIDER_DEFAULT = R"(
@@ -70,31 +45,35 @@ const std::string PROVIDER_DEFAULT = R"(
 ])";
 
 class ImageScene final : public Scenes::Scene {
-    std::optional<std::unique_ptr<CurrAnimation>> curr_animation;
-    std::vector<std::shared_ptr<ImageProviders::General> > providers;
+    using LoadResult = std::expected<optional<Artwork>, string>;
 
+    std::vector<std::shared_ptr<ImageProviders::General> > providers;
     unsigned int curr_category = 0;
     std::atomic<bool> is_exiting{false};
-    optional<std::future<std::expected<optional<ImageInfo>, string> > > next_img;
+    std::future<LoadResult> next_;  // the following picture loads while one is up
+    float retry_in_ = 0.0f;
+    int failures_ = 0;
 
+    std::optional<Artwork> art_;
+    size_t frame_ = 0;
+    float frame_time_ = 0.0f, shown_ = 0.0f;  // seconds
+    std::vector<uint8_t> panel_, previous_;   // what is on the panel; the picture that fades out
+    float fade_ = 0.0f;                       // 1..0 while `previous_` gives way
 
-    bool DisplayAnimation(rgb_matrix::FrameCanvas *canvas);
-
-    std::expected<std::unique_ptr<CurrAnimation>, string>
-    get_next_anim(rgb_matrix::FrameCanvas *canvas, int recursiveness);
-
-    static std::expected<optional<ImageInfo>, string>
-    get_next_image(const std::shared_ptr<ImageProviders::General> &category, int width, int height,
-                   const std::atomic<bool> &is_exiting);
-
-    std::unique_ptr<FileInfo> GetFileInfo(const vector<Magick::Image> &frames,
-                                                               FrameCanvas *canvas) const;
+    void start_loading();
+    /// Takes a finished load. True when a new picture is up.
+    bool take_next();
+    void compose(std::vector<uint8_t>& out) const;
+    static LoadResult load(const std::shared_ptr<ImageProviders::General>& category, int width, int height, float seconds,
+                           const std::atomic<bool>& is_exiting);
 
     PropertyPointer<tmillis_t> image_display_duration = MAKE_PROPERTY("display_duration", tmillis_t, 15000);
     PropertyPointer<nlohmann::json> json_providers = MAKE_PROPERTY("providers", nlohmann::json,
                                                                    nlohmann::json::parse(PROVIDER_DEFAULT));
 
 public:
+    void initialize(int width, int height) override;
+    void after_render_stop() override;
     /// Return true if scene should continue rendering
     bool render(rgb_matrix::FrameCanvas *canvas) override;
 
@@ -116,10 +95,12 @@ public:
             return Scene::get_preview_spec();
         auto spec = Previews::SceneSpec::with_inputs({ImagePreviewFixture::InputId});
         spec.set_property("providers", ImagePreviewFixture::providers_json());
+        spec.set_property("display_duration", 2000);  // shows the change of pictures too
         return spec;
     }
 
     void register_properties() override {
+        image_display_duration->label("Time per picture");
         add_property(image_display_duration);
         add_property(json_providers);
         json_providers->label("Sources").control("image_sources");

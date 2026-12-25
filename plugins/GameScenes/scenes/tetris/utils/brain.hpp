@@ -13,8 +13,9 @@ class Brain {
 
         Brain();
         Brain(NeuralNetwork params);
-        string getBestMove(Grid grid);
-		Brain crossover(Brain partner);
+        /// `look_ahead` also weighs the next piece: 30 times slower, plays much better.
+        string getBestMove(Grid grid, bool look_ahead = true);
+        Brain crossover(Brain partner);
         vector<int> getColumnHeights(vector<vector<int>> grid);
         int getCompletedLines(vector<vector<int>> grid);
         int getAggregateHeight(vector<vector<int>> grid);

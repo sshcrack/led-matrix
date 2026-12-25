@@ -7,6 +7,9 @@ using namespace std;
 #ifndef PIECE_H
 #define PIECE_H
 
+/// Shared by all games; previews seed it for repeatable pictures.
+std::mt19937& piece_random();
+
 class Piece {
     public:
         vector<int> pieceBag;

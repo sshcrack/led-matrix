@@ -2,6 +2,7 @@
 
 #include <Magick++.h>
 
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
@@ -14,33 +15,39 @@
 namespace fs = std::filesystem;
 
 namespace {
-// The host never resolves: only the seeded cache file is ever read.
-constexpr const char* FixtureUrl = "https://preview.invalid/pixeljoint-preview.png";
+// The host never resolves: only the seeded cache files are ever read. One
+// picture per way of showing them: fitted, panned, and mounted with holes.
+constexpr std::array<const char*, 3> FixtureUrls{"https://preview.invalid/pixeljoint-square.png",
+                                                 "https://preview.invalid/pixeljoint-wide.png",
+                                                 "https://preview.invalid/pixeljoint-sprite.png"};
 
-fs::path cache_path()
+fs::path cache_path(const char* url)
 {
-    Post post(FixtureUrl, false);
+    Post post(url, false);
     return Constants::post_dir / post.get_filename();
 }
 
-void write_fixture_image(const fs::path& path)
+void write_fixture_image(size_t kind, const fs::path& path)
 {
-    constexpr size_t size = 48;
-    Magick::Image image(Magick::Geometry(size, size), Magick::ColorRGB(0.03, 0.04, 0.10));
+    const size_t width = kind == 1 ? 160 : kind == 2 ? 24 : 48, height = kind == 2 ? 40 : 48;
+    Magick::Image image(Magick::Geometry(width, height), Magick::ColorRGB(0.03, 0.04, 0.10));
+    // A single-colour image starts out with a palette, which would win over the pixels below.
+    image.classType(Magick::DirectClass);
+    image.matte(kind == 2);
     image.modifyImage();
-    auto* pixels = image.getPixels(0, 0, size, size);
-    for (size_t y = 0; y < size; ++y) {
-        for (size_t x = 0; x < size; ++x) {
-            const double nx = (static_cast<double>(x) - size * 0.5) / (size * 0.5);
-            const double ny = (static_cast<double>(y) - size * 0.5) / (size * 0.5);
+    auto* pixels = image.getPixels(0, 0, width, height);
+    for (size_t y = 0; y < height; ++y) {
+        for (size_t x = 0; x < width; ++x) {
+            const double nx = kind == 2 ? (static_cast<double>(x) - 12.0) / 12.0 : (static_cast<double>(x % 48) - 24.0) / 24.0,
+                         ny = (static_cast<double>(y) - height * 0.5) / (height * 0.5);
             const double radius = std::sqrt(nx * nx + ny * ny);
-            const double band = std::floor(radius * 6.0) / 6.0;
+            const double band = std::floor(radius * 6.0) / 6.0, along = static_cast<double>(x) / width;
             const bool inside = radius < 0.92;
-            auto& pixel = pixels[y * size + x];
-            pixel.red = static_cast<MagickLib::Quantum>((inside ? 0.25 + band * 0.7 : 0.03) * MaxRGB);
-            pixel.green = static_cast<MagickLib::Quantum>((inside ? 0.75 - band * 0.5 : 0.04) * MaxRGB);
-            pixel.blue = static_cast<MagickLib::Quantum>((inside ? 0.45 + (1.0 - band) * 0.4 : 0.10) * MaxRGB);
-            pixel.opacity = 0;
+            auto& pixel = pixels[y * width + x];
+            pixel.red = static_cast<MagickLib::Quantum>((inside ? 0.25 + band * 0.7 : 0.10 + 0.40 * along) * MaxRGB);
+            pixel.green = static_cast<MagickLib::Quantum>((inside ? 0.75 - band * 0.5 : 0.16) * MaxRGB);
+            pixel.blue = static_cast<MagickLib::Quantum>((inside ? 0.45 + (1.0 - band) * 0.4 : 0.40 - 0.20 * along) * MaxRGB);
+            pixel.opacity = kind == 2 && !inside ? MaxRGB : 0;
         }
     }
     image.syncPixels();
@@ -60,7 +67,7 @@ public:
         fs::create_directories(Constants::post_dir, ec);
         if (ec)
             throw std::runtime_error("Could not create " + Constants::post_dir.string() + ": " + ec.message());
-        write_fixture_image(cache_path());
+        for (size_t i = 0; i < FixtureUrls.size(); ++i) write_fixture_image(i, cache_path(FixtureUrls[i]));
     }
 
     // ImageScene deletes a decoded post file (store_processed_file=false), so
@@ -70,9 +77,9 @@ public:
         if (!active_)
             return;
         std::error_code ec;
-        const auto path = cache_path();
-        if (!fs::exists(path, ec))
-            write_fixture_image(path);
+        for (size_t i = 0; i < FixtureUrls.size(); ++i)
+            if (const auto path = cache_path(FixtureUrls[i]); !fs::exists(path, ec))
+                write_fixture_image(i, path);
     }
 
     void end() noexcept override
@@ -80,7 +87,7 @@ public:
         if (!active_)
             return;
         std::error_code ec;
-        fs::remove(cache_path(), ec);
+        for (const char* url : FixtureUrls) fs::remove(cache_path(url), ec);
     }
 
 private:
@@ -97,7 +104,7 @@ bool enabled()
 
 nlohmann::json providers_json()
 {
-    return nlohmann::json::array({{{"type", "collection"}, {"arguments", {{"images", {FixtureUrl}}}}}});
+    return nlohmann::json::array({{{"type", "collection"}, {"arguments", {{"images", FixtureUrls}}}}});
 }
 
 std::unique_ptr<Previews::DataProvider> make_provider()
