@@ -65,6 +65,7 @@ Part car_part(float x, float y)
 void AudioLowriderScene::register_properties()
 {
     add_property(sensitivity_);
+    add_property(timing_.bpm);
     add_property(bounce_);
     add_property(underglow_);
 }
@@ -153,7 +154,7 @@ bool AudioLowriderScene::render(rgb_matrix::FrameCanvas* canvas)
     const float kick = feature(audio, AudioProtocol::Feature::Kick);
     const float bass = spectrum_.band(0.0f, 0.18f);
     const float treble = spectrum_.band(0.6f, 1.0f);
-    if (events_.beatHit) {
+    if (timing_.hit(frame_context(), events_.beatHit)) {
         beat_.hit();
         // Hitting the switches: front, back, front, back; a hard kick lifts both.
         if (kick > 0.7f) {
