@@ -26,6 +26,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "BeatTiming.h"
 #include "kit/AmbientMusicScene.h"
 #include "kit/FigureKit.h"
 #include "kit/GenreVistaKit.h"
@@ -158,6 +159,8 @@ public:
 
 // --------------------------------------------------------------------------
 class AudioTeslaCoilScene final : public AmbientMusicScene {
+    BeatTiming timing_;
+    unsigned nextGap_ = 0;
     struct Arc {
         std::vector<std::pair<float, float>> pts;
         float life = 0.0f, hue = 0.0f;

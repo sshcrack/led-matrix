@@ -14,6 +14,7 @@
 
 #include <vector>
 
+#include "BeatTiming.h"
 #include "kit/AmbientMusicScene.h"
 #include "kit/GenreVistaKit.h"
 
@@ -90,6 +91,7 @@ public:
 
 // --------------------------------------------------------------------------
 class AudioLowriderScene final : public AmbientMusicScene {
+    BeatTiming timing_;
     struct Axle {
         float lift = 0.0f, vel = 0.0f;    // body height over the axle, design px (up is positive)
         float air = 0.0f, airVel = 0.0f;  // wheel off the ground after a big hop

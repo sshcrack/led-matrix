@@ -1,3 +1,5 @@
+#include <array>
+
 #include "GenreVistaScenes.h"
 #include "kit/FigureKit.h"
 
@@ -7,6 +9,7 @@ using namespace AudioKit;
 void AudioTeslaCoilScene::register_properties()
 {
     add_property(sensitivity_);
+    add_property(timing_.bpm);
     add_property(coils_);
     add_property(arcRate_);
 }
@@ -97,8 +100,15 @@ bool AudioTeslaCoilScene::render(rgb_matrix::FrameCanvas* canvas)
         const int r = std::min(nc - 1, std::max(0, c + (rnd() < 0.5f ? -1 : 0)));
         spark(coilX(c), topY, rodX(r) + (rnd() - 0.5f) * 4.0f, ground - 10.0f, palette_.value);
     }
-    if (events_.beatHit)
+    if (timing_.hit(frame_context(), events_.beatHit)) {
         beat_.hit(0.5f + 0.5f * kickF);
+        // Bridge one gap per strong beat, moving across the bank. Leave quiet passages to the streamers.
+        if (nc > 1 && bass > 0.3f && feature(audio, AudioProtocol::Feature::Rms) > 0.6f && !events_.dropHit) {
+            const int gap = static_cast<int>(nextGap_++ % (nc - 1));
+            spark(coilX(gap), topY, coilX(gap + 1), topY, palette_.value);
+            kick_.hit(bass);
+        }
+    }
     // Sustained bass keeps a fizzing arc going.
     if (rnd() < dt * 14.0f * bass * rate) {
         const int c = static_cast<int>(rnd() * nc);
@@ -201,17 +211,16 @@ bool AudioTeslaCoilScene::render(rgb_matrix::FrameCanvas* canvas)
     for (const auto& a : arcs_) {
         const float fade = std::clamp(a.life, 0.0f, 1.0f);
         const RGB col = hsv(a.hue, 0.35f, 1.0f) * (1.5f * fade * fade);
-        std::vector<std::pair<float, float>> pts{a.pts.front(), a.pts.back()};
-        float disp = len(pts[1].first - pts[0].first, pts[1].second - pts[0].second) * 0.18f;
-        for (int pass = 0; pass < 4; ++pass) {
-            std::vector<std::pair<float, float>> next;
-            for (size_t i = 0; i + 1 < pts.size(); ++i) {
-                next.push_back(pts[i]);
-                next.push_back({(pts[i].first + pts[i + 1].first) * 0.5f + (rnd() - 0.5f) * disp,
-                                (pts[i].second + pts[i + 1].second) * 0.5f + (rnd() - 0.5f) * disp});
+        // Four bisections give 16 segments. Fill the gaps in place without heap traffic.
+        std::array<std::pair<float, float>, 17> pts;
+        pts.front() = a.pts.front();
+        pts.back() = a.pts.back();
+        float disp = len(pts.back().first - pts.front().first, pts.back().second - pts.front().second) * 0.18f;
+        for (size_t step = pts.size() - 1; step > 1; step /= 2) {
+            for (size_t i = 0; i + step < pts.size(); i += step) {
+                pts[i + step / 2] = {(pts[i].first + pts[i + step].first) * 0.5f + (rnd() - 0.5f) * disp,
+                                     (pts[i].second + pts[i + step].second) * 0.5f + (rnd() - 0.5f) * disp};
             }
-            next.push_back(pts.back());
-            pts = std::move(next);
             disp *= 0.55f;
         }
         for (size_t i = 1; i < pts.size(); ++i) line(buf_, pts[i - 1].first, pts[i - 1].second, pts[i].first, pts[i].second, col);

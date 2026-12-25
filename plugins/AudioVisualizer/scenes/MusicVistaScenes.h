@@ -16,6 +16,7 @@
 
 #include <vector>
 
+#include "BeatTiming.h"
 #include "kit/AmbientMusicScene.h"
 
 namespace Scenes {
@@ -152,6 +153,7 @@ public:
 
 // --------------------------------------------------------------------------
 class AudioBoomboxScene final : public AmbientMusicScene {
+    BeatTiming timing_;
     struct Ring {
         float r, strength;
         int side;

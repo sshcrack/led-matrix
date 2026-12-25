@@ -99,6 +99,7 @@ one look the same as before. How to write one: [Scene authoring → Halo light](
 | `audio_campfire` | The fire glows from below and swells with bass and beat; treble glints at the top |
 | `spotify` | The glow around the cover carries on in the cover's colours: bass at the bottom, treble at the top |
 | `music_director` | Whatever its current scene adds |
+| `launch_reel` | Two lights race up the sides before the panel ignites, sweeps follow every cut, a rainbow afterglow ends it. For filming: `scripts/launch_reel.py` |
 
 - **Positions** are relative to the frame, so strip length, start and direction do not matter. The layer has
   64 samples around the loop; the firmware and its protocol are unchanged.

@@ -24,6 +24,7 @@ RGB chrome(float t)  // t: 0 = top edge .. 1 = bottom edge of the body
 void AudioBoomboxScene::register_properties()
 {
     add_property(sensitivity_);
+    add_property(timing_.bpm);
     add_property(pump_);
 }
 
@@ -216,15 +217,19 @@ bool AudioBoomboxScene::render(rgb_matrix::FrameCanvas* canvas)
     const float snareF = feature(audio, AudioProtocol::Feature::Snare);
     const float bass = spectrum_.band(0.0f, 0.2f);
     const float energy = spectrum_.level;
-    if (events_.beatHit)
+    const bool hit = timing_.hit(frame_context(), events_.beatHit);
+    if (hit)
         beat_.hit();
-    if (events_.onsetHit && kickF > 0.3f) {
-        kick_.hit(0.5f + 0.5f * kickF);
-    }
-    if (events_.onsetHit && kickF > 0.55f) {  // rings only on strong hits
-        rings_.push_back({SpeakerOuter * sx, 0.5f + 0.5f * kickF, 0});
-        rings_.push_back({SpeakerOuter * sx, 0.5f + 0.5f * kickF, 1});
-    }
+    // Recover masked kicks in a dense mix. A quiet bass line alone should not lift the box.
+    const float drive = smoothstep(0.20f, 0.48f, bass) * smoothstep(0.3f, 0.8f, feature(audio, AudioProtocol::Feature::Rms));
+    const float pulse = hit ? drive : 0.0f;
+    const float attack = events_.onsetHit ? kickF : 0.0f;
+    if (attack > 0.3f)
+        kick_.hit(0.5f + 0.5f * attack);
+    kick_.hit(pulse);
+    // A kick reported as both an onset and a beat still makes one pair of rings.
+    if (std::max(attack, pulse) > 0.55f && rings_.size() < 8)
+        for (const int side : {0, 1}) rings_.push_back({SpeakerOuter * sx, 0.5f + 0.5f * std::max(attack, pulse), side});
     if (events_.onsetHit && snareF > 0.4f)
         snare_.hit(snareF);
     if (events_.dropHit) {
@@ -248,7 +253,7 @@ bool AudioBoomboxScene::render(rgb_matrix::FrameCanvas* canvas)
     coneV_ += (-cone_ * 260.0f - coneV_ * 18.0f) * dt;
     cone_ += coneV_ * dt;
     reel_ += dt * (2.0f + 2.0f * energy);
-    const float push = std::clamp(cone_ * 6.0f, -0.6f, 1.6f);
+    const float push = std::clamp(cone_ * 6.0f + kick_.v * 0.9f * pump, -0.6f, 1.8f);
 
     std::copy(backdrop_.begin(), backdrop_.end(), buf_.px.begin());
 
@@ -272,8 +277,8 @@ bool AudioBoomboxScene::render(rgb_matrix::FrameCanvas* canvas)
     // --- speaker cones ---------------------------------------------------------------------------------------------------
     for (const float scx : {SpeakerL, SpeakerR}) {
         const float cx = scx * sx, cy = SpeakerY * sy;
-        const float rc = ConeR * sx * (1.0f + 0.08f * push);
-        const float cap = (4.5f + 1.4f * push) * sx;
+        const float rc = ConeR * sx * (1.0f + 0.13f * push);
+        const float cap = (4.5f + 2.2f * push) * sx;
         for (int y = static_cast<int>(cy - rc - 2); y <= static_cast<int>(cy + rc + 2); ++y)
             for (int x = static_cast<int>(cx - rc - 2); x <= static_cast<int>(cx + rc + 2); ++x) {
                 if (!buf_.inside(x, y))
@@ -295,7 +300,7 @@ bool AudioBoomboxScene::render(rgb_matrix::FrameCanvas* canvas)
                     const float t = std::max(0.0f, (d - cap) / (rc - cap));
                     const float ridge = 0.85f + 0.15f * std::cos(t * 18.0f - push * 2.0f);
                     c = RGB{38, 38, 44} * (ridge * (1.0f - 0.35f * facing)) + RGB{36, 36, 40} * (0.4f * t) +
-                        RGB{70, 70, 78} * (std::max(0.0f, push) * 0.45f * (1.0f - t) * (0.6f + 0.4f * std::max(0.0f, -facing)));
+                        RGB{70, 70, 78} * (std::max(0.0f, push) * 0.9f * (1.0f - t) * (0.6f + 0.4f * std::max(0.0f, -facing)));
                     // Chrome dust cap with an anti-aliased rim so it stays round at every size.
                     const float capA = std::clamp(cap - d + 0.5f, 0.0f, 1.0f);
                     if (capA > 0.0f) {
@@ -343,6 +348,15 @@ bool AudioBoomboxScene::render(rgb_matrix::FrameCanvas* canvas)
         glow(buf_, 20 * sx, 84 * sy, 3.5f * sx, led * 0.25f);
     }
 
+    // --- the whole box hops on a hard kick; its shadow shows underneath -----------------------------------------------------
+    if (const int hop = static_cast<int>(kick_.v * 3.2f * drive * pump * sy); hop > 0) {
+        const int x0 = static_cast<int>(BodyX0 * sx), x1 = static_cast<int>(BodyX1 * sx), y1 = static_cast<int>(BodyY1 * sy);
+        const int hx0 = static_cast<int>(30 * sx), hx1 = static_cast<int>(98 * sx), keys = static_cast<int>((BodyY0 - 3) * sy);
+        for (int y = std::max(0, static_cast<int>(32 * sy) - hop); y < y1; ++y)
+            for (int x = y < keys - hop ? hx0 : x0; x < (y < keys - hop ? hx1 : x1); ++x)
+                buf_.at(x, y) = y + hop < y1 ? buf_.at(x, y + hop) : RGB{34, 28, 24};
+    }
+
     // --- air pushed out of the speakers: faint rings outside the box -------------------------------------------------------
     for (auto& r : rings_) {
         r.r += dt * (40.0f + energy * 30.0f) * sx;
@@ -360,7 +374,7 @@ bool AudioBoomboxScene::render(rgb_matrix::FrameCanvas* canvas)
                 continue;
             if (py > StepTop * sy)
                 continue;
-            buf_.splat(px, py, RGB{255, 240, 210} * (ring.strength * 0.45f));
+            buf_.splat(px, py, RGB{255, 240, 210} * (ring.strength * 0.8f));
         }
     }
 
@@ -386,7 +400,7 @@ bool AudioBoomboxScene::render(rgb_matrix::FrameCanvas* canvas)
     if (drop_.v > 0.02f)
         glow(buf_, 0.0f, 0.0f, 70.0f * sx, RGB{255, 200, 120} * (0.45f * drop_.v));
     if (kick_.v > 0.02f)
-        for (auto& p : buf_.px) p = p * (1.0f + kick_.v * 0.06f);
+        for (auto& p : buf_.px) p = p * (1.0f + kick_.v * 0.12f);
     buf_.blit(canvas);
     return true;
 }
