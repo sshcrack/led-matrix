@@ -424,7 +424,15 @@ void AudioSpectrumScene::drawColumn(int x, int width, int from, int length, int 
         if (!backdrop_->get() || length < 1)
             continue;
         float glow = 0.30f * brightness;
-        for (int k = 0; k < 9; ++k, glow *= 0.72f) frame_.add(px, from + (length + k) * direction, color * glow);
+        // It lights dark air only, so a mirrored bar behind the tip stays distinct.
+        for (int k = 0; k < 9; ++k, glow *= 0.72f) {
+            const int y = from + (length + k) * direction;
+            if (y < 0 || y >= frame_.h)
+                break;
+            const RGB behind = frame_.at(px, y);
+            const float dark = std::max(0.0f, 1.0f - (behind.r + behind.g + behind.b) / 380.0f);
+            frame_.add(px, y, color * (glow * dark));
+        }
     }
 }
 

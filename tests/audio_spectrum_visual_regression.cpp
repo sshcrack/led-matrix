@@ -122,39 +122,46 @@ int main()
         failed = true;
     }
 
-    Scenes::AudioSpectrumScene layeredScene;
-    layeredScene.register_properties();
-    layeredScene.load_properties({{"display_mode", "NORMAL"},
-                                  {"bar_width", 2},
-                                  {"gap_width", 1},
-                                  {"mirror_display", true},
-                                  {"rainbow_colors", false},
-                                  {"base_color", 0xFFFFFF},
-                                  {"accent_color", 0xFFFFFF},
-                                  {"percussion_color", false},
-                                  {"falling_dots", false},
-                                  {"beat_pulse", false},
-                                  {"smoothing", 0.0f},
-                                  {"sensitivity", 1.0f}});
-    layeredScene.initialize(Width, Height);
+    // The mirrored rear layer must stay readable behind the bars, on plain black
+    // and in front of the painted lake, even when both colors are white.
+    for (const bool painted : {false, true}) {
+        Scenes::AudioSpectrumScene layeredScene;
+        layeredScene.register_properties();
+        layeredScene.load_properties({{"display_mode", "NORMAL"},
+                                      {"painted_backdrop", painted},
+                                      {"bar_width", 2},
+                                      {"gap_width", 1},
+                                      {"mirror_display", true},
+                                      {"rainbow_colors", false},
+                                      {"base_color", 0xFFFFFF},
+                                      {"accent_color", 0xFFFFFF},
+                                      {"percussion_color", false},
+                                      {"falling_dots", false},
+                                      {"beat_pulse", false},
+                                      {"smoothing", 0.0f},
+                                      {"sensitivity", 1.0f}});
+        layeredScene.initialize(Width, Height);
 
-    AudioProtocol::Frame spectrumFrame;
-    spectrumFrame.sequence = 100;
-    spectrumFrame.spectrum.assign(42, 0.0f);
-    spectrumFrame.spectrum[2] = 0.25f;
-    spectrumFrame.spectrum[40] = 0.75f;
-    AudioState::update(spectrumFrame);
-    layeredScene.render_frame(canvas, 1.0 / 60.0, true);
+        AudioProtocol::Frame spectrumFrame;
+        spectrumFrame.sequence = painted ? 101 : 100;
+        spectrumFrame.spectrum.assign(42, 0.0f);
+        spectrumFrame.spectrum[2] = 0.25f;
+        spectrumFrame.spectrum[40] = 0.75f;
+        AudioState::update(spectrumFrame);
+        layeredScene.render_frame(canvas, 1.0 / 60.0, true);
 
-    // At x=6, display bar 2 (25% tall) overlaps the mirrored display bar 40
-    // (75% tall). The foreground top row should read clearly brighter than the
-    // rear-only row immediately above it even when both configured colors are white.
-    const int foregroundLuma = pixel_luma(canvas, 6, 96);
-    const int rearLuma = pixel_luma(canvas, 6, 95);
-    std::cout << "white mirror foreground/rear luma=" << foregroundLuma << '/' << rearLuma << '\n';
-    if (foregroundLuma < 180 || rearLuma <= 0 || foregroundLuma < static_cast<int>(rearLuma * 1.6f)) {
-        std::cerr << "white mirrored spectrum layers are not visually separated\n";
-        failed = true;
+        // At x=6, display bar 2 (25% tall) overlaps the mirrored display bar 40
+        // (75% tall). Its top row should read clearly brighter than the rear-only
+        // row above it. Painted bars stand on the shore, not on the bottom edge.
+        const int top = painted ? 77 : 96;
+        const int foregroundLuma = pixel_luma(canvas, 6, top);
+        const int rearLuma = pixel_luma(canvas, 6, top - 1);
+        std::cout << (painted ? "painted" : "plain") << " white mirror foreground/rear luma=" << foregroundLuma << '/' << rearLuma << '\n';
+        if (foregroundLuma < 180 || rearLuma <= 0 || foregroundLuma < static_cast<int>(rearLuma * 1.6f)) {
+            std::cerr << "white mirrored spectrum layers are not visually separated\n";
+            for (int y = top - 4; y < top + 4; ++y) std::cerr << "  row " << y << ": " << pixel_luma(canvas, 6, y) << '\n';
+            failed = true;
+        }
     }
 
     return failed ? 1 : 0;

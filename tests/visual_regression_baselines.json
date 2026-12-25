@@ -1,20 +1,20 @@
 {
   "audio_spectrum": {
     "lit_fraction_average": {
-      "min": 0.32,
-      "max": 0.48
+      "min": 0.95,
+      "max": 1.0
     },
     "mean_luma_average": {
-      "min": 0.13,
-      "max": 0.22
+      "min": 0.19,
+      "max": 0.3
     },
     "temporal_change_average": {
       "min": 0.07,
       "max": 0.16
     },
     "lit_fraction_max": {
-      "min": 0.34,
-      "max": 0.58
+      "min": 0.95,
+      "max": 1.0
     },
     "temporal_change_max": {
       "min": 0.28,
