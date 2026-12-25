@@ -1,10 +1,12 @@
 #pragma once
 
+#include <shared/matrix/audio_kit.h>
 #include <shared/matrix/audio_state.h>
 #include <shared/matrix/media_artwork_state.h>
 
 #include <deque>
 
+#include "kit/AudioRest.h"
 #include "shared/matrix/Scene.h"
 #include "shared/matrix/wrappers.h"
 
@@ -29,9 +31,24 @@ class AudioSpectrumScene final : public Scene {
     float stereoWidthResponse_ = 0.0f;
     float rotation_ = 0.0f;
     float radialGain_ = 0.5f;
-    // Radial layout: per-pixel polar geometry around the panel centre (static, cached).
-    int radialW_ = 0, radialH_ = 0;
-    std::vector<float> radialAngle_, radialDist_;
+    // Every layout paints into frame_, over a night lake (bars), the same sky
+    // without the lake (the others) or the wall around the rose window (radial).
+    enum class Backdrop { None, Lake, Sky };
+    AudioKit::Buffer frame_, back_, front_;  // front_: jetty and reeds, red < 0 = open
+    Backdrop painted_ = Backdrop::None;
+    int waterline_ = 0;  // row the bars stand on; the panel height without a lake
+    float hueShift_ = 0.0f, time_ = 0.0f;
+    AudioKit::AudioRest rest_;
+    // Rose window: what each pixel is made of (static, cached per size).
+    struct Pane {
+        uint8_t kind = 0;    // see renderRadial()
+        uint8_t petal = 0;   // 0..11
+        float along = 0.0f;  // 0 at the hub .. 1 at the tip
+        float shade = 1.0f;  // stone or glass texture
+    };
+    std::vector<Pane> window_;
+    int windowW_ = 0, windowH_ = 0;
+    float windowHub_ = 0.0f;
     std::vector<float> radialColor_;                  // per bin RGB at full intensity, refreshed each frame
     std::vector<float> radialBinGain_, radialLevel_;  // per bin slow gain and the normalised level
 
@@ -63,16 +80,21 @@ class AudioSpectrumScene final : public Scene {
     PropertyPointer<int> waveformThickness_ = MAKE_PROPERTY_MINMAX("waveform_thickness", int, 1, 1, 3);
     PropertyPointer<bool> stereoMotion_ = MAKE_PROPERTY("stereo_motion", bool, true);
     PropertyPointer<bool> useSpotifyArtwork_ = MAKE_PROPERTY("use_spotify_artwork", bool, false);
+    PropertyPointer<bool> backdrop_ = MAKE_PROPERTY("painted_backdrop", bool, true);
     MediaArtworkState::Snapshot artworkSnapshot_{};
 
     void updateSpectrum(const AudioState::Snapshot& audio, float dt);
     void updateWaveform(const AudioState::Snapshot& audio, float dt);
     void colorFor(float position, float intensity, const AudioState::Snapshot& audio, uint8_t& r, uint8_t& g, uint8_t& b) const;
-    void renderBars(rgb_matrix::FrameCanvas* canvas, const AudioState::Snapshot& audio);
-    void renderCircle(rgb_matrix::FrameCanvas* canvas, const AudioState::Snapshot& audio, bool spiral);
-    void renderRadial(rgb_matrix::FrameCanvas* canvas, const AudioState::Snapshot& audio, float dt);
-    void renderWaveform(rgb_matrix::FrameCanvas* canvas, const AudioState::Snapshot& audio);
-    void renderSpectrogram(rgb_matrix::FrameCanvas* canvas, const AudioState::Snapshot& audio);
+    void paintBackdrop(Backdrop kind);
+    void buildWindow();
+    void drawColumn(int x, int width, int from, int length, int direction, const AudioKit::RGB& color, float brightness);
+    void drawLake();
+    void renderBars(const AudioState::Snapshot& audio);
+    void renderCircle(const AudioState::Snapshot& audio);
+    void renderRadial(const AudioState::Snapshot& audio, float dt);
+    void renderWaveform(const AudioState::Snapshot& audio);
+    void renderSpectrogram(const AudioState::Snapshot& audio);
 
 public:
     AudioSpectrumScene() = default;
@@ -97,7 +119,8 @@ public:
     }
     [[nodiscard]] bool supports_virtual_time() const override { return true; }
     // 2: the spectrogram and waveform variants were dropped and the radial layout was redrawn.
-    [[nodiscard]] int remote_contract_version() const override { return 2; }
+    // 3: painted backdrop; the radial layout became a rose window.
+    [[nodiscard]] int remote_contract_version() const override { return 3; }
 };
 
 class AudioSpectrumSceneWrapper final : public Plugins::SceneWrapper {

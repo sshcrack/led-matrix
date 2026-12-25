@@ -17,6 +17,7 @@ register_plugin(AudioVisualizer
         scenes/AudioStageScene.cpp
         scenes/AudioNightDriveScene.cpp
         scenes/kit/AmbientMusicScene.h
+        scenes/kit/AudioRest.h
         scenes/MusicVistaScenes.h
         scenes/AudioRainWindowScene.cpp
         scenes/AudioBoomboxScene.cpp

@@ -6,7 +6,7 @@
 //
 //   audio_skatepark     - half-pipe at dusk; tricks land on the beat, the
 //                         mural and city windows follow bands (rock: punk, pop punk)
-//   audio_storm_front   - thunderstorm over a fishing village on a headland;
+//   audio_storm_front   - a shelf cloud rolls over a fishing village;
 //                         bolts on onsets strike the sea, windows glow per band,
 //                         waves and spray with the bass   (rock: AC/DC, nu metal)
 //   audio_drum_kit      - drummer behind a red sparkle kit; sticks strike the
@@ -76,10 +76,9 @@ public:
 // --------------------------------------------------------------------------
 class AudioStormFrontScene final : public AmbientMusicScene {
     struct Bolt {
-        std::vector<std::pair<float, float>> pts;
-        std::vector<std::pair<float, float>> branch;
+        std::vector<std::pair<float, float>> pts, branch;
         float life = 0.0f;
-        float x = 0.0f;  // where it meets the sea (for the reflection)
+        float x = 0.0f;  // where it meets the sea
     };
     struct Streak {
         float x, y, speed;
@@ -90,32 +89,47 @@ class AudioStormFrontScene final : public AmbientMusicScene {
     struct Spray {
         float x, y, vx, vy, life;
     };
-    std::vector<float> cloudA_, cloudB_;          // cached cloud density, tiled horizontally
-    std::vector<AudioKit::RGB> landBase_;         // headland, village and pier in the dark (cached)
-    std::vector<float> landLit_;                  // how much lightning lights each land pixel, < 0 = no land
-    std::vector<int8_t> windowBand_;              // spectrum band of a lit window pixel, -1 = none
-    std::vector<float> seaPhase_;                 // per-pixel wave phase, perspective included (cached)
-    std::vector<float> seaFoamSeed_;              // per-pixel foam threshold (cached)
-    std::vector<std::pair<int, int>> cliffFoot_;  // pixels where the sea meets the headland
+    struct Pane {  // one lit window pixel
+        int at, band;
+        float bright;
+    };
+    AudioKit::Buffer clouds_;                                   // the shelf cloud, two panels wide, tiles
+    std::vector<float> cloudBody_;                              // how much of a flash each cloud pixel shows
+    AudioKit::Buffer glow_;                                     // light under the cloud and the far coast
+    std::vector<float> lip_;                                    // lower edge of the cloud per column
+    std::vector<int> landAt_;                                   // pixels of the village, in order
+    std::vector<AudioKit::RGB> landDim_, landWarm_, landFull_;  // storm light, window light, lightning
+    std::vector<uint8_t> onLand_;
+    std::vector<Pane> panes_;
+    std::vector<std::pair<int, int>> foot_;  // where the sea meets the quay and the rocks
     std::vector<Streak> rain_;
     std::vector<Bolt> bolts_;
     std::vector<CloudFlash> cloudFlashes_;
     std::vector<Spray> spray_;
-    AudioKit::Envelope flash_, kick_, drop_, swell_;
+    AudioKit::Envelope flash_, kick_, swell_;
     AudioKit::HueCycle palette_{{225.0f, 265.0f, 200.0f, 300.0f}};
-    float wind_ = 0.0f, waves_ = 0.0f, sinceStrike_ = 0.0f;
-    int horizon_ = 0;
-    float boatX_ = 0.0f, boatY_ = 0.0f, pierLampX_ = 0.0f, pierLampY_ = 0.0f;
+    AudioKit::BeatClock clock_;
+    float energy_ = 0.3f, waves_ = 0.0f, sinceStrike_ = 0.0f;
     PropertyPointer<float> rainAmount_ = MAKE_PROPERTY_MINMAX("rain_amount", float, 1.0f, 0.0f, 2.0f);
     PropertyPointer<float> boltRate_ = MAKE_PROPERTY_MINMAX("lightning_rate", float, 1.0f, 0.2f, 2.5f);
 
     void init_world();
+    void paint_sky();
+    void paint_village();
     void strike(float x);
+    void draw_sky(float lightning);
+    void draw_sea(float lightning);
+    void draw_village(float lightning);
+    void draw_trawler(float lightning);
+    void draw_rain(float dt, float lightning, float treble);
 
 public:
+    AudioStormFrontScene() { art_canvas_ = true; }
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     void register_properties() override;
     std::string get_name() const override { return "audio_storm_front"; }
+    // 2: repainted harbour village under a shelf cloud.
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
     [[nodiscard]] SceneDescriptor get_descriptor() const override;
 };
 

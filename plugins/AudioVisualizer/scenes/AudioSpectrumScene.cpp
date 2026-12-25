@@ -1,12 +1,19 @@
 #include "AudioSpectrumScene.h"
 
+#include <shared/matrix/painter/Painter.h>
 #include <shared/matrix/plugin/main.h>
 #include <shared/matrix/utils/color.h>
 
 #include <algorithm>
 #include <cmath>
 
+#include "kit/FigureKit.h"
+#include "kit/SceneryKit.h"
+
 namespace Scenes {
+using AudioKit::lerp;
+using AudioKit::overlay;
+using AudioKit::RGB;
 namespace {
 constexpr float Pi = 3.14159265358979323846f;
 float tempoTrust(const AudioState::Snapshot& audio)
@@ -18,7 +25,7 @@ float tempoTrust(const AudioState::Snapshot& audio)
 float tempoRate(const AudioState::Snapshot& audio)
 {
     const float bpm = audio.feature(AudioProtocol::Feature::Bpm);
-    if (bpm < 40.0f)
+    if (!(bpm >= 40.0f))  // NaN until the analyser locks on
         return 1.0f;
     const float target = std::clamp(bpm / 120.0f, 0.55f, 1.65f);
     const float trust = tempoTrust(audio);
@@ -30,19 +37,13 @@ float smoothResponse(float previous, float target, float attackSeconds, float re
     const float alpha = 1.0f - std::exp(-std::max(0.0f, dt) / std::max(0.001f, time));
     return previous + (target - previous) * alpha;
 }
-void addPixel(rgb_matrix::FrameCanvas* canvas, int x, int y, uint8_t r, uint8_t g, uint8_t b)
-{
-    if (x < 0 || y < 0 || x >= canvas->width() || y >= canvas->height())
-        return;
-    uint8_t oldR = 0, oldG = 0, oldB = 0;
-    canvas->GetPixel(x, y, &oldR, &oldG, &oldB);
-    canvas->SetPixel(x, y, std::min(255, oldR + r), std::min(255, oldG + g), std::min(255, oldB + b));
-}
 }  // namespace
 
 void AudioSpectrumScene::register_properties()
 {
-    displayMode_->label("Display mode").description("Choose bars, radial layouts, waveform or scrolling spectrogram.").group("Layout");
+    displayMode_->label("Display mode")
+        .description("Choose bars, the rose window (circle), spiral, waveform or scrolling spectrogram.")
+        .group("Layout");
     barWidth_->label("Bar width").description("Width of spectrum bars.").group("Bars").unit("px");
     gapWidth_->label("Bar gap").description("Space between adjacent spectrum bars.").group("Bars").unit("px");
     mirror_->label("Mirror bars").description("Layer a horizontally mirrored spectrum behind the primary bars.").group("Bars");
@@ -132,7 +133,11 @@ void AudioSpectrumScene::register_properties()
     add_property(waveformSmoothing_);
     add_property(waveformThickness_);
     add_property(stereoMotion_);
+    backdrop_->label("Painted backdrop")
+        .description("Show the spectrum over a painted night lake. Off: plain black behind the bars.")
+        .group("Layout");
     add_property(useSpotifyArtwork_);
+    add_property(backdrop_);
 }
 
 void AudioSpectrumScene::updateSpectrum(const AudioState::Snapshot& audio, float dt)
@@ -150,6 +155,10 @@ void AudioSpectrumScene::updateSpectrum(const AudioState::Snapshot& audio, float
         else
             smoothed_[i] = std::max(target, smoothed_[i] - releaseSpeed_->get() * dt * 0.16f);
         peaks_[i] = target > peaks_[i] ? target : std::max(0.0f, peaks_[i] - dotFallSpeed_->get() * dt);
+    }
+    if (displayMode_->get().get() != DisplayMode::SPECTROGRAM) {
+        history_.clear();
+        return;
     }
     history_.push_front(smoothed_);
     while (history_.size() > static_cast<size_t>(std::max(matrix_width, matrix_height))) history_.pop_back();
@@ -269,17 +278,193 @@ void AudioSpectrumScene::colorFor(float position, float intensity, const AudioSt
 
     float hue = position * 285.0f;
     if (musicalColor_->get()) {
-        hue += audio.feature(AudioProtocol::Feature::SpectralCentroid) * 100.0f;
-        hue += audio.feature(AudioProtocol::Feature::StereoBalance) * 24.0f;
-        hue += audio.section_counter % 6 * 36.0f;
+        hue += hueShift_;
         if (percussionColor_->get())
-            hue += kick * -18.0f + snare * 22.0f + hihat * 34.0f;
+            hue += kick * -8.0f + snare * 10.0f + hihat * 14.0f;
     }
     const float saturation = std::clamp(0.78f + hihat * 0.14f - kick * 0.05f, 0.55f, 0.96f);
     color::hsv_to_rgb(hue, saturation, intensity, r, g, b);
 }
 
-void AudioSpectrumScene::renderBars(rgb_matrix::FrameCanvas* canvas, const AudioState::Snapshot& audio)
+// The still picture behind the bars: a moonlit lake between mountains, seen
+// from a jetty. Painted at 128x128 and sampled to the panel.
+void AudioSpectrumScene::paintBackdrop(Backdrop kind)
+{
+    using namespace Painting;
+    using Painting::Rgb;
+    painted_ = kind;
+    back_.resize(matrix_width, matrix_height);
+    front_.resize(matrix_width, matrix_height);
+    std::fill(front_.px.begin(), front_.px.end(), RGB{-1, 0, 0});
+    if (kind == Backdrop::None)
+        return;
+    const bool lake = kind == Backdrop::Lake;
+    constexpr int Water = 102;
+    const float reach = lake ? 102.0f : 128.0f;
+    Canvas art, front;
+    art.resize(128, 128);
+    front.resize(128, 128);
+    std::fill(front.px.begin(), front.px.end(), -1.0f);
+    for (int y = 0; y < 128; ++y)
+        for (int x = 0; x < 128; ++x) {
+            const float t = std::min(1.0f, y / reach);
+            Rgb c = t < 0.6f ? mix({0.030f, 0.040f, 0.125f}, {0.085f, 0.080f, 0.220f}, t / 0.6f)
+                             : mix({0.085f, 0.080f, 0.220f}, {0.230f, 0.150f, 0.290f}, (t - 0.6f) / 0.4f);
+            const float n = SceneryKit::fbm(x * 0.024f, y * 0.075f, 511, 5), low = SceneryKit::fbm(x * 0.024f, (y + 2.4f) * 0.075f, 511, 5);
+            const float moon = std::exp(-std::hypot(x - 103.0f, (y - 20.0f) * 1.2f) / 30.0f);
+            const float light = std::clamp(0.25f + (n - low) * 5.0f + 0.8f * moon, 0.0f, 1.0f);
+            const float step = std::floor(light * 4.0f + SceneryKit::bayer(x, y) * 0.7f) / 4.0f;
+            c = mix(c, mix({0.070f, 0.075f, 0.180f}, {0.340f, 0.330f, 0.480f}, step), Painting::smoothstep(0.47f, 0.60f, n) * 0.85f);
+            const float halo = 0.20f * std::exp(-std::hypot(x - 103.0f, y - 20.0f) / 11.0f);
+            art.set(x, y, {c.r + halo * 0.9f, c.g + halo * 0.9f, c.b + halo});
+            if (grain(x, y, 512) > 0.988f && n < 0.50f && t < 0.75f)
+                art.set(x, y, scale({0.62f, 0.62f, 0.78f}, 0.5f + 0.5f * grain(x, y, 513)));
+        }
+    for (int y = 12; y < 29; ++y)
+        for (int x = 95; x < 112; ++x) {
+            const float d = std::hypot(x + 0.5f - 103.0f, y + 0.5f - 20.0f);
+            if (d < 7.0f)
+                art.blend(x, y, scale({0.94f, 0.90f, 0.78f}, soft_noise(x * 0.42f, y * 0.42f, 514) > 0.60f ? 0.84f : 1.0f),
+                          std::clamp(7.0f - d, 0.0f, 1.0f));
+        }
+    if (lake) {
+        // Mountains with moonlit faces, then the wooded far shore.
+        for (int layer = 0; layer < 2; ++layer)
+            for (int x = 0; x < 128; ++x) {
+                const float seed = 520.0f + layer * 7.0f;
+                auto crest = [&](float q) {
+                    return Water - (layer ? 10.0f : 20.0f) * (0.5f + soft_noise(q * (layer ? 0.045f : 0.032f), seed)) -
+                           3.0f * soft_noise(q * 0.17f, seed + 1) - 1.4f * soft_noise(q * 0.5f, seed + 2);
+                };
+                const float top = crest(static_cast<float>(x)), slope = crest(x + 1.5f) - crest(x - 1.5f);
+                for (int y = static_cast<int>(top); y < Water; ++y) {
+                    const float gully = soft_noise((x + (y - top) * 0.7f) * 0.22f, y * 0.09f, 530u + static_cast<uint32_t>(layer));
+                    const float side = 0.55f - 0.16f * slope + 1.1f * (gully - 0.5f) + 0.35f * (SceneryKit::bayer(x, y) - 0.5f);
+                    const float light = std::clamp(std::floor(side * 4.0f) / 3.0f, 0.0f, 1.0f);
+                    const Rgb rock = layer ? Rgb{0.090f, 0.085f, 0.190f} : Rgb{0.135f, 0.120f, 0.255f};
+                    art.set(x, y, scale(rock, (0.78f + 0.62f * light) * (y - top < 1.0f ? 1.25f : 1.0f)));
+                }
+            }
+        for (int i = 0; i < 44; ++i) {
+            const float h = 4.0f + 6.0f * hash01(i * 7u + 3u), x = i * 3.0f + 2.0f * hash01(i * 5u + 1u);
+            conifer_shape(x, Water, h, 540u + i, 1.0f,
+                          [&](int px, int py, float f, float) { art.set(px, py, scale({0.045f, 0.065f, 0.115f}, f)); });
+        }
+        for (int x = 0; x < 128; ++x) art.set(x, Water - 1, {0.040f, 0.055f, 0.105f});
+        for (const auto& [x, y] : {std::pair{21, 100}, {23, 100}, {58, 99}, {87, 100}, {113, 99}, {115, 99}})
+            art.set(x, y, {0.95f, 0.66f, 0.34f});
+        // The jetty on our side, two friends sitting at its end, reeds.
+        for (int x = 80; x < 128; ++x) {
+            front.set(x, 119, scale({0.36f, 0.27f, 0.36f}, x % 5 == 4 ? 0.55f : 1.0f));
+            front.set(x, 120, scale({0.15f, 0.11f, 0.19f}, x % 5 == 4 ? 0.6f : 1.0f));
+            front.set(x, 121, {0.055f, 0.045f, 0.10f});
+            if ((x - 82) % 13 < 2)
+                for (int y = 122; y < 128; ++y) front.set(x, y, {0.075f, 0.060f, 0.12f});
+        }
+        auto friend_at = [&](float x, Rgb coat, Rgb hair, float lean) {
+            front.capsule(x, 116.5f, 3.0f, x + lean * 0.5f, 111.5f, 2.6f, coat);
+            front.capsule(x - 2.6f, 112.0f, 0.9f, x - 3.6f, 117.5f, 0.8f, scale(coat, 0.8f));
+            front.capsule(x + 2.6f, 112.0f, 0.9f, x + 3.6f, 117.5f, 0.8f, scale(coat, 0.8f));
+            front.capsule(x + lean, 106.6f, 2.1f, x + lean, 107.2f, 2.0f, hair);
+        };
+        friend_at(95.0f, {0.38f, 0.15f, 0.22f}, {0.16f, 0.10f, 0.14f}, 0.6f);
+        friend_at(103.5f, {0.13f, 0.25f, 0.33f}, {0.42f, 0.27f, 0.18f}, -0.6f);
+        // The spectrum shines on whatever faces it.
+        for (int y = 127; y > 90; --y)
+            for (int x = 86; x < 112; ++x) {
+                float* c = front.at(x, y);
+                if (c[0] < 0.0f || y >= 119 || front.at(x, y - 1)[0] >= 0.0f)
+                    continue;
+                for (int k = 0; k < 3; ++k) c[k] = std::min(1.0f, c[k] * 1.7f + 0.22f);
+            }
+        for (int i = 0; i < 17; ++i) {
+            const float x0 = i * 1.7f - 1.0f, tall = 9.0f + 15.0f * hash01(i * 3u + 9u) * (1.0f - i / 26.0f),
+                        bend = 3.0f * (hash01(i * 11u) - 0.35f);
+            for (int k = 0; k < static_cast<int>(tall); ++k) {
+                const float t = k / tall;
+                front.set(static_cast<int>(x0 + bend * t * t), 127 - k, mix({0.040f, 0.070f, 0.090f}, {0.120f, 0.185f, 0.170f}, t));
+            }
+            if (i % 4 == 1)
+                for (int k = 0; k < 5; ++k) front.set(static_cast<int>(x0 + bend), 127 - static_cast<int>(tall) - k, {0.30f, 0.18f, 0.13f});
+        }
+    }
+    for (int y = 0; y < matrix_height; ++y)
+        for (int x = 0; x < matrix_width; ++x) {
+            const int ax = x * 128 / matrix_width, ay = y * 128 / matrix_height;
+            const float* c = art.at(ax, ay);
+            const float* f = front.at(ax, ay);
+            back_.at(x, y) = RGB{c[0], c[1], c[2]} * (lake ? 275.0f : 210.0f);
+            if (std::min({f[0], f[1], f[2]}) >= 0.0f)
+                front_.at(x, y) = RGB{f[0], f[1], f[2]} * 255.0f;
+        }
+}
+
+// A column of light: rounded by a bright and a dark side, ribbed like glass,
+// hottest at the tip, with a glow that fades out ahead of it.
+void AudioSpectrumScene::drawColumn(int x, int width, int from, int length, int direction, const RGB& color, float brightness)
+{
+    const float inv = 1.0f / static_cast<float>(std::max(1, length));
+    for (int w = 0; w < width; ++w) {
+        const int px = x + w;
+        if (px < 0 || px >= frame_.w)
+            continue;
+        const float side = width < 2 ? 1.0f : w == 0 ? 1.08f : w == width - 1 ? 0.84f : 1.0f;
+        for (int row = 0; row < length; ++row) {
+            const int y = from + row * direction;
+            if (y < 0 || y >= frame_.h)
+                break;
+            const int left = length - 1 - row;  // rows to the tip
+            const float v = static_cast<float>(row + 1) * inv;
+            const float power = (0.56f + 0.44f * v) * side * (row % 6 == 5 && left > 2 ? 0.88f : 1.0f) * brightness;
+            RGB c = color * power;
+            if (left < 3)
+                c = lerp(c, RGB{255, 250, 240} * brightness, left == 0 ? 0.60f : 0.22f);
+            frame_.at(px, y) = backdrop_->get() ? lerp(frame_.at(px, y), c, 0.93f) : c;
+        }
+        if (!backdrop_->get() || length < 1)
+            continue;
+        float glow = 0.30f * brightness;
+        for (int k = 0; k < 9; ++k, glow *= 0.72f) frame_.add(px, from + (length + k) * direction, color * glow);
+    }
+}
+
+// The picture above the shore again: stretched, broken by ripples, darker.
+void AudioSpectrumScene::drawLake()
+{
+    const int rows = frame_.h - waterline_;
+    if (rows <= 0)
+        return;
+    const float stretch = 0.66f * static_cast<float>(waterline_) / static_cast<float>(rows);
+    for (int y = waterline_; y < frame_.h; ++y) {
+        const float near = static_cast<float>(y - waterline_) / static_cast<float>(rows);
+        const int from = std::max(0, waterline_ - 1 - static_cast<int>((y - waterline_) * stretch));
+        const float wave = std::sin(y * 1.7f - time_ * 2.1f) * (0.4f + 1.5f * near) + std::sin(y * 0.6f + time_ * 1.3f) * near +
+                           1.2f * near * radialKick_ * std::sin(y * 2.6f + time_ * 7.0f);
+        const int shift = static_cast<int>(std::lround(wave));
+        const float dim = (0.66f - 0.34f * near) * (0.92f + 0.08f * std::sin(y * 2.3f + time_ * 1.9f));
+        for (int x = 0; x < frame_.w; ++x) {
+            // Averaged sideways, so the bars melt into streaks of light.
+            const int at = std::clamp(x + shift, 1, std::max(1, frame_.w - 2));
+            const RGB seen = frame_.at(at - 1, from) + frame_.at(at, from) + frame_.at(std::min(at + 1, frame_.w - 1), from);
+            frame_.at(x, y) = seen * (dim * 0.40f) + RGB{9, 14, 32};
+        }
+    }
+    // Short glints drift through the moonlight.
+    for (uint32_t i = 0; i < 34; ++i) {
+        const float t = time_ * (0.3f + 0.35f * AudioKit::hash(i * 3u)) + 9.0f * AudioKit::hash(i * 5u), age = t - std::floor(t);
+        const auto turn = static_cast<uint32_t>(t);
+        const float near = AudioKit::hash(i * 17u + turn * 31u);
+        const float x =
+            (i % 2 ? 0.80f + 0.16f * (AudioKit::hash(i * 11u + turn * 7u) - 0.5f) * (0.4f + near) : AudioKit::hash(i * 11u + turn * 7u)) *
+            frame_.w;
+        const int wide = 2 + static_cast<int>(3.0f * near);
+        for (int k = 0; k < wide; ++k)
+            frame_.mix(static_cast<int>(x) + k, waterline_ + 1 + static_cast<int>(near * rows), RGB{226, 220, 214},
+                       0.42f * std::sin(age * AudioKit::Pi));
+    }
+}
+
+void AudioSpectrumScene::renderBars(const AudioState::Snapshot& audio)
 {
     const int barWidth = std::max(1, barWidth_->get());
     const int stride = std::max(1, barWidth + gapWidth_->get());
@@ -288,6 +473,7 @@ void AudioSpectrumScene::renderBars(rgb_matrix::FrameCanvas* canvas, const Audio
     const int centerTop = (matrix_height - 1) / 2;
     const int centerBottom = matrix_height / 2;
     const int centerReach = std::max(1, std::min(centerTop + 1, matrix_height - centerBottom));
+    const int tallest = waterline_ < matrix_height ? waterline_ - 4 : matrix_height;
 
     auto sourceIndexFor = [&](int displayIndex) -> size_t {
         if (count <= 1 || smoothed_.size() <= 1)
@@ -296,11 +482,9 @@ void AudioSpectrumScene::renderBars(rgb_matrix::FrameCanvas* canvas, const Audio
                         static_cast<size_t>(std::lround(static_cast<double>(displayIndex) * static_cast<double>(smoothed_.size() - 1) /
                                                         static_cast<double>(count - 1))));
     };
-
     auto xFor = [&](int displayIndex) {
         if (mode != DisplayMode::EDGES_TO_CENTER)
             return displayIndex * stride;
-
         // Lay the first half inwards from the left edge and the second half
         // inwards from the right edge. Keep the actual bar flush to the edge;
         // the gap remains on its inward side.
@@ -309,140 +493,62 @@ void AudioSpectrumScene::renderBars(rgb_matrix::FrameCanvas* canvas, const Audio
             return displayIndex * stride;
         return matrix_width - barWidth - (displayIndex - leftCount) * stride;
     };
-
-    auto drawNormalLayerBar = [&](int i, bool mirrored, float brightness) {
-        const size_t sourceIndex = sourceIndexFor(i);
-        const float value = std::clamp(smoothed_[sourceIndex], 0.0f, 1.0f);
-        const float peak = std::clamp(peaks_[sourceIndex], 0.0f, 1.0f);
-        const float colorPosition = count <= 1 ? 0.0f : static_cast<float>(i) / static_cast<float>(count - 1);
-        const int x = i * stride;
-        const int barHeight = std::clamp(static_cast<int>(std::lround(value * matrix_height)), 0, matrix_height);
-
-        for (int row = 0; row < barHeight; ++row) {
-            const int y = matrix_height - 1 - row;
-            const float intensity = 0.4f + 0.6f * static_cast<float>(row + 1) / static_cast<float>(std::max(1, barHeight));
-            uint8_t r, g, b;
-            colorFor(colorPosition, intensity, audio, r, g, b);
-            r = static_cast<uint8_t>(static_cast<float>(r) * brightness);
-            g = static_cast<uint8_t>(static_cast<float>(g) * brightness);
-            b = static_cast<uint8_t>(static_cast<float>(b) * brightness);
-
-            for (int w = 0; w < barWidth; ++w) {
-                const int sourceX = x + w;
-                const int px = mirrored ? matrix_width - 1 - sourceX : sourceX;
-                if (px < 0 || px >= matrix_width)
-                    continue;
-                canvas->SetPixel(px, y, r, g, b);
-            }
-        }
-
-        if (fallingDots_->get() && peak > 0.001f) {
-            const int peakY =
-                std::clamp(matrix_height - 1 - static_cast<int>(std::lround(peak * (matrix_height - 1))), 0, matrix_height - 1);
-            uint8_t r, g, b;
-            colorFor(colorPosition, 1.0f, audio, r, g, b);
-            r = static_cast<uint8_t>(static_cast<float>(r) * brightness);
-            g = static_cast<uint8_t>(static_cast<float>(g) * brightness);
-            b = static_cast<uint8_t>(static_cast<float>(b) * brightness);
-            for (int w = 0; w < barWidth; ++w) {
-                const int sourceX = x + w;
-                const int px = mirrored ? matrix_width - 1 - sourceX : sourceX;
-                if (px < 0 || px >= matrix_width)
-                    continue;
-                canvas->SetPixel(px, peakY, r, g, b);
-            }
+    auto colorAt = [&](int i) {
+        uint8_t r, g, b;
+        colorFor(count <= 1 ? 0.0f : static_cast<float>(i) / static_cast<float>(count - 1), 1.0f, audio, r, g, b);
+        return RGB{static_cast<float>(r), static_cast<float>(g), static_cast<float>(b)};
+    };
+    auto drawMarker = [&](int x, int y, const RGB& color, float brightness) {
+        for (int w = 0; w < barWidth; ++w) {
+            frame_.set(x + w, y, lerp(color, RGB{255, 255, 255}, 0.25f) * brightness);
+            if (backdrop_->get())
+                for (int k : {-1, 1}) frame_.add(x + w, y + k, color * (0.16f * brightness));
         }
     };
 
-    if (mode == DisplayMode::NORMAL) {
-        // Treat mirroring as a real rear layer, not as interleaved writes while
-        // each foreground bar is drawn. This gives deterministic z-order and
-        // lets monochrome configurations use luminance for separation.
-        if (mirror_->get()) {
-            const float rearBrightness = std::clamp(mirrorLayerBrightness_->get(), 0.0f, 1.0f);
-            for (int i = 0; i < count; ++i) drawNormalLayerBar(i, true, rearBrightness);
+    if (mode == DisplayMode::CENTER_OUT) {
+        for (int i = 0; i < count; ++i) {
+            const size_t source = sourceIndexFor(i);
+            const RGB color = colorAt(i);
+            const int extent = static_cast<int>(std::lround(std::clamp(smoothed_[source], 0.0f, 1.0f) * centerReach));
+            drawColumn(xFor(i), barWidth, centerTop, extent, -1, color, 1.0f);
+            drawColumn(xFor(i), barWidth, centerBottom, extent, 1, color, 1.0f);
+            const float peak = std::clamp(peaks_[source], 0.0f, 1.0f);
+            if (fallingDots_->get() && peak > 0.001f) {
+                const int reach = static_cast<int>(std::lround(peak * (centerReach - 1)));
+                drawMarker(xFor(i), centerTop - reach, color, 1.0f);
+                drawMarker(xFor(i), centerBottom + reach, color, 1.0f);
+            }
         }
-        for (int i = 0; i < count; ++i) drawNormalLayerBar(i, false, 1.0f);
         return;
     }
 
-    for (int i = 0; i < count; ++i) {
-        const size_t sourceIndex = sourceIndexFor(i);
-        const float value = std::clamp(smoothed_[sourceIndex], 0.0f, 1.0f);
-        const float peak = std::clamp(peaks_[sourceIndex], 0.0f, 1.0f);
-        const float colorPosition = count <= 1 ? 0.0f : static_cast<float>(i) / static_cast<float>(count - 1);
-        const int x = xFor(i);
-
-        if (mode == DisplayMode::CENTER_OUT) {
-            const int extent = std::clamp(static_cast<int>(std::lround(value * centerReach)), 0, centerReach);
-
-            for (int distance = 0; distance < extent; ++distance) {
-                const float intensity = 0.35f + 0.65f * static_cast<float>(distance + 1) / static_cast<float>(std::max(1, extent));
-                uint8_t r, g, b;
-                colorFor(colorPosition, intensity, audio, r, g, b);
-
-                const int upperY = centerTop - distance;
-                const int lowerY = centerBottom + distance;
-                for (int w = 0; w < barWidth; ++w) {
-                    const int px = x + w;
-                    if (px < 0 || px >= matrix_width)
-                        continue;
-                    if (upperY >= 0)
-                        canvas->SetPixel(px, upperY, r, g, b);
-                    if (lowerY < matrix_height)
-                        canvas->SetPixel(px, lowerY, r, g, b);
-                }
-            }
-
-            if (fallingDots_->get() && peak > 0.001f) {
-                const int peakDistance = std::clamp(static_cast<int>(std::lround(peak * (centerReach - 1))), 0, centerReach - 1);
-                const int upperY = centerTop - peakDistance;
-                const int lowerY = centerBottom + peakDistance;
-                uint8_t r, g, b;
-                colorFor(colorPosition, 1.0f, audio, r, g, b);
-                for (int w = 0; w < barWidth; ++w) {
-                    const int px = x + w;
-                    if (px < 0 || px >= matrix_width)
-                        continue;
-                    canvas->SetPixel(px, upperY, r, g, b);
-                    canvas->SetPixel(px, lowerY, r, g, b);
-                }
-            }
-            continue;
+    auto drawLayer = [&](bool mirrored, float brightness) {
+        for (int i = 0; i < count; ++i) {
+            const size_t source = sourceIndexFor(i);
+            const RGB color = colorAt(i);
+            const int x = mirrored ? matrix_width - barWidth - xFor(i) : xFor(i);
+            // A quiet band still stands on the shore as a small lantern.
+            const int least = backdrop_->get() && !mirrored ? 2 : 0;
+            const int height = std::max(least, static_cast<int>(std::lround(std::clamp(smoothed_[source], 0.0f, 1.0f) * tallest)));
+            drawColumn(x, barWidth, waterline_ - 1, height, -1, color, brightness);
+            const float peak = std::clamp(peaks_[source], 0.0f, 1.0f);
+            if (fallingDots_->get() && peak > 0.02f)
+                drawMarker(x, std::max(0, waterline_ - 1 - static_cast<int>(std::lround(peak * (tallest - 1)))), color, brightness);
         }
-
-        // EDGES_TO_CENTER is intentionally a single layer. Mirroring it would
-        // duplicate and overlap bars that are already laid out symmetrically.
-        const int barHeight = std::clamp(static_cast<int>(std::lround(value * matrix_height)), 0, matrix_height);
-        for (int row = 0; row < barHeight; ++row) {
-            const int y = matrix_height - 1 - row;
-            const float intensity = 0.4f + 0.6f * static_cast<float>(row + 1) / static_cast<float>(std::max(1, barHeight));
-            uint8_t r, g, b;
-            colorFor(colorPosition, intensity, audio, r, g, b);
-            for (int w = 0; w < barWidth; ++w) {
-                const int px = x + w;
-                if (px < 0 || px >= matrix_width)
-                    continue;
-                canvas->SetPixel(px, y, r, g, b);
-            }
-        }
-
-        if (fallingDots_->get() && peak > 0.001f) {
-            const int peakY =
-                std::clamp(matrix_height - 1 - static_cast<int>(std::lround(peak * (matrix_height - 1))), 0, matrix_height - 1);
-            uint8_t r, g, b;
-            colorFor(colorPosition, 1.0f, audio, r, g, b);
-            for (int w = 0; w < barWidth; ++w) {
-                const int px = x + w;
-                if (px < 0 || px >= matrix_width)
-                    continue;
-                canvas->SetPixel(px, peakY, r, g, b);
-            }
-        }
-    }
+    };
+    // Mirroring is a real rear layer: painted first and dimmer, so monochrome
+    // palettes stay readable. EDGES_TO_CENTER is symmetrical already.
+    if (mode == DisplayMode::NORMAL && mirror_->get())
+        drawLayer(true, std::clamp(mirrorLayerBrightness_->get(), 0.0f, 1.0f));
+    drawLayer(false, 1.0f);
+    drawLake();
+    if (waterline_ < matrix_height)
+        overlay(frame_, front_);
 }
 
-void AudioSpectrumScene::renderCircle(rgb_matrix::FrameCanvas* canvas, const AudioState::Snapshot& audio, bool spiral)
+// Spiral layout: the bands wind outwards from the centre.
+void AudioSpectrumScene::renderCircle(const AudioState::Snapshot& audio)
 {
     const float stereoBalance = stereoMotion_->get() ? stereoBalanceResponse_ : 0.0f;
     const float stereoWidth = stereoMotion_->get() ? stereoWidthResponse_ : 0.0f;
@@ -454,8 +560,8 @@ void AudioSpectrumScene::renderCircle(rgb_matrix::FrameCanvas* canvas, const Aud
 
     for (size_t i = 0; i < smoothed_.size(); ++i) {
         const float t = static_cast<float>(i) / static_cast<float>(std::max<size_t>(1, smoothed_.size() - 1));
-        const float angle = rotation_ + t * 2.0f * Pi * (spiral ? 2.4f : 1.0f);
-        const float radius = baseRadius * (spiral ? 0.35f + t * (1.5f + stereoWidth * 0.28f) : 1.0f + stereoWidth * 0.08f);
+        const float angle = rotation_ + t * 2.0f * Pi * 2.4f;
+        const float radius = baseRadius * (0.35f + t * (1.5f + stereoWidth * 0.28f));
         const float length = std::clamp(smoothed_[i], 0.0f, 1.0f) * maxLength;
 
         for (float distance = 0.0f; distance <= length; distance += 0.7f) {
@@ -463,11 +569,10 @@ void AudioSpectrumScene::renderCircle(rgb_matrix::FrameCanvas* canvas, const Aud
             const int y = static_cast<int>(std::round(cy + std::sin(angle) * (radius + distance)));
             uint8_t r, g, b;
             colorFor(t, 0.28f + 0.72f * distance / std::max(1.0f, length), audio, r, g, b);
-            addPixel(canvas, x, y, r, g, b);
+            frame_.add(x, y, RGB{static_cast<float>(r), static_cast<float>(g), static_cast<float>(b)});
         }
 
-        // Falling markers follow the same polar/spiral path as their bar.
-        // Previously these modes had no mode-aware peak marker at all.
+        // Falling markers follow the same spiral path as their bar.
         if (fallingDots_->get() && i < peaks_.size() && peaks_[i] > 0.001f) {
             const float peakRadius = radius + std::clamp(peaks_[i], 0.0f, 1.0f) * maxLength;
             const float tangentX = -std::sin(angle);
@@ -478,36 +583,97 @@ void AudioSpectrumScene::renderCircle(rgb_matrix::FrameCanvas* canvas, const Aud
             for (int width = -1; width <= 1; ++width) {
                 const int x = static_cast<int>(std::round(cx + std::cos(angle) * peakRadius + tangentX * width));
                 const int y = static_cast<int>(std::round(cy + std::sin(angle) * peakRadius + tangentY * width));
-                addPixel(canvas, x, y, r, g, b);
+                frame_.add(x, y, RGB{static_cast<float>(r), static_cast<float>(g), static_cast<float>(b)});
             }
         }
     }
 }
 
-// Radial layout: a large six-petal bloom. Each petal runs bass -> treble ->
-// bass, filled out to the panel edges, over a tinted backdrop and a core that
-// swells with the kick. Every bin has its own slow gain so treble petals reach
-// as far as bass ones. Polar geometry is cached; colours are per bin.
-void AudioSpectrumScene::renderRadial(rgb_matrix::FrameCanvas* canvas, const AudioState::Snapshot& audio, float dt)
+// Radial layout: a rose window. Twelve petals of stained glass run from the hub
+// to the rim; light climbs each petal with its band, the hub glows on the kick
+// and the bands wander slowly around the window.
+namespace {
+enum : uint8_t { Wall, Tracery, Petal, Hub, Roundel, Lead };
+constexpr int Petals = 12;
+}  // namespace
+
+void AudioSpectrumScene::buildWindow()
 {
-    const int W = matrix_width, H = matrix_height;
-    const size_t bins = smoothed_.size();
-    if (bins < 2 || W <= 0 || H <= 0)
-        return;
-    if (radialW_ != W || radialH_ != H) {
-        radialW_ = W;
-        radialH_ = H;
-        radialAngle_.resize(static_cast<size_t>(W * H));
-        radialDist_.resize(static_cast<size_t>(W * H));
-        const float cx = W * 0.5f, cy = H * 0.5f;
-        for (int y = 0; y < H; ++y)
-            for (int x = 0; x < W; ++x) {
-                const float dx = x + 0.5f - cx, dy = y + 0.5f - cy;
-                const size_t i = static_cast<size_t>(y * W + x);
-                radialAngle_[i] = (std::atan2(dy, dx) + Pi) / (2.0f * Pi);  // 0..1
-                radialDist_[i] = std::sqrt(dx * dx + dy * dy);
+    windowW_ = matrix_width;
+    windowH_ = matrix_height;
+    windowHub_ = circleRadius_->get();
+    window_.assign(static_cast<size_t>(matrix_width * matrix_height), {});
+    const float unit = 128.0f / static_cast<float>(std::min(matrix_width, matrix_height));
+    const float hub = std::clamp(16.0f * windowHub_ / 0.70f, 9.0f, 24.0f);
+    for (int py = 0; py < matrix_height; ++py)
+        for (int px = 0; px < matrix_width; ++px) {
+            const float x = (px + 0.5f - matrix_width * 0.5f) * unit, y = (py + 0.5f - matrix_height * 0.5f) * unit;
+            const float d = std::sqrt(x * x + y * y), turn = std::atan2(y, x) / (2.0f * Pi) + 0.5f;
+            const float sector = turn * Petals, u = (sector - std::floor(sector)) * 2.0f - 1.0f;
+            const float half = d * Pi / Petals, across = u * half;  // px from the middle of the petal
+            Pane& p = window_[static_cast<size_t>(py * matrix_width + px)];
+            p.petal = static_cast<uint8_t>(static_cast<int>(sector) % Petals);
+            p.along = std::clamp((d - hub) / (50.0f - hub), 0.0f, 1.0f);
+            const int ix = static_cast<int>(x + 64.0f), iy = static_cast<int>(y + 64.0f);
+            const float glass = 0.80f + 0.34f * Painting::soft_noise(x * 0.30f + 40.0f, y * 0.30f + 40.0f, 601);
+            const float up = d > 0.1f ? (-0.55f * x - 0.83f * y) / d : 0.0f;  // light falls in from the upper left
+            const float block = Painting::Painter::texture(Painting::Texture::Stone, ix, iy, 602);
+            // Rounded stone bars: bright towards the light, dark behind.
+            auto carve = [&](float middle, float width) {
+                return (1.05f - 0.5f * ((d - middle) / width) * up) * (0.86f + 0.2f * Painting::grain(ix, iy, 603));
+            };
+            if (d > 62.5f) {
+                p.kind = Wall;
+                p.shade = block * (d < 65.0f ? 0.55f : 1.0f);
+                continue;
             }
-    }
+            p.kind = Tracery;
+            p.shade = 0.95f * (0.86f + 0.2f * Painting::grain(ix, iy, 603));
+            if (d > 56.5f) {
+                p.shade = carve(59.5f, 3.0f) * (std::fabs(d - 59.5f) < 0.6f ? 0.62f : 1.0f);
+                continue;
+            }
+            if (std::fabs(d - hub) < 1.5f) {
+                p.shade = carve(hub, 1.5f);
+                continue;
+            }
+            if (d < hub) {  // the hub: eight small petals around a boss
+                const float s8 = turn * 8.0f, v = (s8 - std::floor(s8)) * 2.0f - 1.0f, wide = d * Pi / 8.0f;
+                p.petal = static_cast<uint8_t>(static_cast<int>(s8) % 8);
+                p.along = d / hub;
+                p.kind = std::fabs(d - hub * 0.36f) < 0.55f || (d > hub * 0.36f && wide - std::fabs(v * wide) < 0.55f) ? Lead : Hub;
+                p.shade = glass;
+                continue;
+            }
+            const float arch = 40.0f, archHalf = arch * Pi / Petals;
+            const float inside = d < arch ? half - std::fabs(across) : archHalf - std::sqrt(across * across + (d - arch) * (d - arch));
+            if (inside > 1.0f) {
+                const float ring = (d + 0.05f * across * across) / 7.0f, cut = ring - std::floor(ring);
+                const bool lead = cut < 0.13f || (d > 27.0f && std::fabs(across) < 0.5f);
+                p.kind = lead ? Lead : Petal;
+                p.shade = glass * (0.80f + 0.34f * Painting::hash01(static_cast<uint32_t>(static_cast<int>(ring) * 31 + p.petal * 7 +
+                                                                                          (across > 0 ? 3 : 0))));
+                continue;
+            }
+            if (inside > 0.0f)
+                p.shade *= across * x > 0.0f ? 0.70f : 1.18f;
+            // Between the arches: a round light over every pillar.
+            const float corner = half - std::fabs(across), rd = std::sqrt(corner * corner + (d - 50.8f) * (d - 50.8f));
+            if (rd < 4.4f) {
+                p.kind = rd > 3.5f ? Lead : Roundel;
+                p.petal = static_cast<uint8_t>(static_cast<int>(sector + 0.5f) % Petals);
+                p.shade = glass * (1.15f - 0.10f * rd);
+            }
+        }
+}
+
+void AudioSpectrumScene::renderRadial(const AudioState::Snapshot& audio, float dt)
+{
+    const size_t bins = smoothed_.size();
+    if (bins < 2)
+        return;
+    if (windowW_ != matrix_width || windowH_ != matrix_height || windowHub_ != circleRadius_->get())
+        buildWindow();
 
     // Slow auto-gain so quiet mixes still bloom and loud ones don't saturate.
     float frameMax = 0.0f;
@@ -521,81 +687,70 @@ void AudioSpectrumScene::renderRadial(rgb_matrix::FrameCanvas* canvas, const Aud
         float& g = radialBinGain_[i];
         const float v = smoothed_[i];
         g = v > g ? g + (v - g) * std::min(1.0f, dt * 4.0f) : g + (v - g) * std::min(1.0f, dt * 0.15f);
-        const float own = v / std::max(0.12f, g);
-        radialLevel_[i] = std::clamp(0.45f * v * gain + 0.55f * own * 0.9f, 0.0f, 1.0f);
+        radialLevel_[i] = std::clamp(0.45f * v * gain + 0.50f * v / std::max(0.12f, g), 0.0f, 1.0f);
     }
 
-    radialColor_.resize(bins * 3);
-    for (size_t i = 0; i < bins; ++i) {
+    const auto colorAt = [&](float position) {
         uint8_t r, g, b;
-        colorFor(static_cast<float>(i) / static_cast<float>(bins - 1), 1.0f, audio, r, g, b);
-        radialColor_[i * 3] = r;
-        radialColor_[i * 3 + 1] = g;
-        radialColor_[i * 3 + 2] = b;
+        colorFor(position, 1.0f, audio, r, g, b);
+        return RGB{static_cast<float>(r), static_cast<float>(g), static_cast<float>(b)};
+    };
+    std::array<RGB, Petals> color;
+    std::array<float, Petals> level{};
+    RGB around;
+    for (int p = 0; p < Petals; ++p) {
+        // Bass to treble and back over half a turn each, so neighbours match.
+        float q = static_cast<float>(p) / Petals + 0.25f - rotation_ / (2.0f * Pi);
+        q -= std::floor(q);
+        const float t = 1.0f - std::fabs(2.0f * q - 1.0f), at = t * static_cast<float>(bins - 1);
+        float sum = 0.0f;
+        for (int k = -2; k <= 2; ++k)
+            sum += radialLevel_[static_cast<size_t>(std::clamp(at + k * bins / 48.0f, 0.0f, static_cast<float>(bins - 1)))];
+        // Daylight wanders through the glass while nothing plays.
+        const float calm = 0.26f + 0.12f * std::sin(time_ * 0.7f + p * 1.05f);
+        level[static_cast<size_t>(p)] = std::max(sum / 5.0f, calm);
+        color[static_cast<size_t>(p)] = colorAt(t);
+        around = around + color[static_cast<size_t>(p)] * (level[static_cast<size_t>(p)] / Petals);
     }
-
-    const float size = static_cast<float>(std::min(W, H));
-    const float inner = size * 0.15f * (circleRadius_->get() / 0.70f) * (1.0f + radialKick_ * 0.10f + beatPulse_ * 0.05f);
-    const float maxLength = std::max(4.0f, size * 0.5f - inner - 4.0f);
-    const float turn = rotation_ / (2.0f * Pi);
-    const float core = 0.10f + 0.40f * radialKick_ + 0.15f * beatPulse_;
-    const float last = static_cast<float>(bins - 1);
-    // Bass colour for the core and the backdrop.
-    const float baseR = radialColor_[0], baseG = radialColor_[1], baseB = radialColor_[2];
-
-    for (int y = 0; y < H; ++y)
-        for (int x = 0; x < W; ++x) {
-            const size_t p = static_cast<size_t>(y * W + x);
-            const float d = radialDist_[p];
-            float a = radialAngle_[p] - turn;
-            a -= std::floor(a);
-            const float sweep = std::floor(a * 3.0f);
-            const float a3 = a * 3.0f - sweep;
-            const float t = a3 < 0.5f ? a3 * 2.0f : (1.0f - a3) * 2.0f;  // three mirrored sweeps: 0 = bass, 1 = treble
-            const float fi = t * last;
-            const size_t i0 = std::min(bins - 1, static_cast<size_t>(fi));
-            const size_t i1 = std::min(bins - 1, i0 + 1);
-            const float f = fi - static_cast<float>(i0);
-            // Each petal leans its own way over time (zero at the seams so the petals still join).
-            const float lean = 1.0f + 0.35f * std::sin(t * Pi) * std::sin(sweep * 2.09f + rotation_ * 1.7f + t * 3.0f);
-            const float level = std::min(1.0f, (radialLevel_[i0] + (radialLevel_[i1] - radialLevel_[i0]) * f) * lean);
-            const float cr = radialColor_[i0 * 3] + (radialColor_[i1 * 3] - radialColor_[i0 * 3]) * f;
-            const float cg = radialColor_[i0 * 3 + 1] + (radialColor_[i1 * 3 + 1] - radialColor_[i0 * 3 + 1]) * f;
-            const float cb = radialColor_[i0 * 3 + 2] + (radialColor_[i1 * 3 + 2] - radialColor_[i0 * 3 + 2]) * f;
-
-            float k = 0.0f;      // petal colour weight
-            float white = 0.0f;  // white highlight
-            float coreK = 0.0f;  // bass-tinted core/backdrop weight
-            if (d < inner - 1.0f) {
-                const float u = d / inner;
-                // Dark lens with a glowing inner edge; a white bloom on kicks.
-                const float u4 = u * u * u * u;
-                k = 0.50f * u4;
-                coreK = 0.03f + 0.30f * core * u * u;
-                white = 0.35f * radialKick_ * (1.0f - u) * (1.0f - u);
+    const RGB bass = colorAt(0.0f), warm = lerp(bass, RGB{255, 176, 84}, 0.80f);
+    const float heart = 0.40f + 0.55f * radialKick_ + 0.20f * beatPulse_;
+    const RGB stone{0.62f, 0.58f, 0.64f};
+    for (size_t i = 0; i < window_.size(); ++i) {
+        const Pane& p = window_[i];
+        const RGB& c = color[p.petal % Petals];
+        const float v = level[p.petal % Petals];
+        RGB out;
+        switch (p.kind) {
+            case Wall:
+                out = RGB{44, 40, 58} * p.shade + RGB{around.r * stone.r, around.g * stone.g, around.b * stone.b} * (0.30f * p.shade);
+                break;
+            case Tracery:
+                out = RGB{88, 82, 100} * p.shade + RGB{c.r * stone.r, c.g * stone.g, c.b * stone.b} * (0.30f * v * p.shade);
+                break;
+            case Petal: {
+                const float edge = v * 1.08f + 0.04f - p.along, on = std::clamp(edge * 9.0f + 0.5f, 0.0f, 1.0f);
+                out = lerp(c * 0.20f + RGB{8, 8, 20}, c * (0.74f + 0.30f * p.along), on) * p.shade;
+                if (on > 0.0f && edge < 0.16f)  // the front of the light is the brightest pane
+                    out = lerp(out, RGB{255, 246, 226}, 0.42f * on * (1.0f - std::max(0.0f, edge) / 0.16f));
+                break;
             }
-            else {
-                const float reach = inner + level * maxLength;
-                if (d < inner + 1.0f)
-                    k = 0.75f + 0.25f * beatPulse_;  // rim of the core
-                else if (d <= reach) {
-                    const float along = (d - inner) / std::max(1.0f, reach - inner);
-                    k = 0.30f + 0.70f * along;
-                    white = std::max(0.0f, along - 0.80f) * 1.2f * level;
-                }
-                else
-                    k = 0.22f * std::exp(-(d - reach) * 0.35f);             // soft halo past the tips
-                coreK = 0.05f * std::max(0.0f, 1.0f - d / (size * 0.75f));  // tinted backdrop
-            }
-            const float r = cr * k + baseR * coreK + 255.0f * white;
-            const float g = cg * k + baseG * coreK + 255.0f * white;
-            const float b = cb * k + baseB * coreK + 255.0f * white;
-            canvas->SetPixel(x, y, static_cast<uint8_t>(std::min(255.0f, r)), static_cast<uint8_t>(std::min(255.0f, g)),
-                             static_cast<uint8_t>(std::min(255.0f, b)));
+            case Hub:
+                out = (p.along < 0.36f ? lerp(warm, RGB{255, 244, 214}, 0.5f)
+                       : p.petal % 2   ? warm
+                                       : lerp(bass, RGB{206, 60, 84}, 0.80f)) *
+                      (p.shade * heart * (1.10f - 0.35f * p.along));
+                break;
+            case Roundel:
+                out = lerp(c, RGB{255, 232, 190}, 0.30f) * (p.shade * (0.28f + 0.72f * v));
+                break;
+            default:
+                out = RGB{13, 11, 22} + c * (0.05f * v);
         }
+        frame_.px[i] = out;
+    }
 }
 
-void AudioSpectrumScene::renderWaveform(rgb_matrix::FrameCanvas* canvas, const AudioState::Snapshot& audio)
+void AudioSpectrumScene::renderWaveform(const AudioState::Snapshot& audio)
 {
     if (waveformSmoothed_.empty())
         return;
@@ -619,8 +774,7 @@ void AudioSpectrumScene::renderWaveform(rgb_matrix::FrameCanvas* canvas, const A
         colorFor(position, std::clamp(intensity, 0.0f, 1.0f), audio, r, g, b);
         for (int offset = -(thickness - 1); offset <= thickness - 1; ++offset) {
             const float falloff = offset == 0 ? 1.0f : 0.42f;
-            addPixel(canvas, x, y + offset, static_cast<uint8_t>(r * falloff), static_cast<uint8_t>(g * falloff),
-                     static_cast<uint8_t>(b * falloff));
+            frame_.add(x, y + offset, RGB{static_cast<float>(r), static_cast<float>(g), static_cast<float>(b)} * falloff);
         }
     };
 
@@ -656,7 +810,7 @@ void AudioSpectrumScene::renderWaveform(rgb_matrix::FrameCanvas* canvas, const A
                 const float edge = std::abs(static_cast<float>(py - mid)) / static_cast<float>(span);
                 uint8_t r = 0, g = 0, b = 0;
                 colorFor(position, (standalone ? 0.26f : 0.15f) + edge * (standalone ? 0.62f : 0.40f), audio, r, g, b);
-                addPixel(canvas, x, py, r, g, b);
+                frame_.add(x, py, RGB{static_cast<float>(r), static_cast<float>(g), static_cast<float>(b)});
             }
             drawTracePoint(x, y, position, standalone ? 1.0f : 0.72f);
         }
@@ -668,7 +822,7 @@ void AudioSpectrumScene::renderWaveform(rgb_matrix::FrameCanvas* canvas, const A
     }
 }
 
-void AudioSpectrumScene::renderSpectrogram(rgb_matrix::FrameCanvas* canvas, const AudioState::Snapshot& audio)
+void AudioSpectrumScene::renderSpectrogram(const AudioState::Snapshot& audio)
 {
     for (int x = 0; x < matrix_width && x < static_cast<int>(history_.size()); ++x) {
         const auto& column = history_[x];
@@ -680,7 +834,7 @@ void AudioSpectrumScene::renderSpectrogram(rgb_matrix::FrameCanvas* canvas, cons
                 continue;
             uint8_t r, g, b;
             colorFor(static_cast<float>(index) / column.size(), value, audio, r, g, b);
-            canvas->SetPixel(matrix_width - 1 - x, y, r, g, b);
+            frame_.add(matrix_width - 1 - x, y, RGB{static_cast<float>(r), static_cast<float>(g), static_cast<float>(b)});
         }
     }
 }
@@ -688,14 +842,32 @@ void AudioSpectrumScene::renderSpectrogram(rgb_matrix::FrameCanvas* canvas, cons
 bool AudioSpectrumScene::render(rgb_matrix::FrameCanvas* canvas)
 {
     const float dt = std::clamp(static_cast<float>(frame_context().delta_seconds), 0.0f, 0.05f);
-    const auto audio = AudioState::snapshot();
+    auto audio = AudioState::snapshot();
+    rest_.update(audio, dt);  // keeps the picture up while the audio is gone
+    if (audio.spectrum.empty())
+        audio.spectrum.assign(64, 0.0f);
+    time_ += dt;
     artworkSnapshot_ = useSpotifyArtwork_->get() ? MediaArtworkState::snapshot() : MediaArtworkState::Snapshot{};
-    canvas->Clear();
-    if (!audio.fresh() || audio.spectrum.empty())
-        return false;
+    if (frame_.w != matrix_width || frame_.h != matrix_height) {
+        frame_.resize(matrix_width, matrix_height);
+        painted_ = Backdrop::None;
+        back_.resize(0, 0);
+    }
 
     updateSpectrum(audio, dt);
     const auto mode = displayMode_->get().get();
+    const bool bars = mode == DisplayMode::NORMAL || mode == DisplayMode::EDGES_TO_CENTER;
+    const Backdrop wanted = !backdrop_->get() ? Backdrop::None : bars ? Backdrop::Lake : Backdrop::Sky;
+    if (wanted != painted_ || back_.w == 0)
+        paintBackdrop(wanted);
+    waterline_ = wanted == Backdrop::Lake ? matrix_height * 102 / 128 : matrix_height;
+    if (mode != DisplayMode::CIRCLE)
+        std::copy(back_.px.begin(), back_.px.end(), frame_.px.begin());
+    // Hue follows the sound slowly; jumps of the analysis would flicker.
+    const float hueTarget = audio.feature(AudioProtocol::Feature::SpectralCentroid) * 100.0f +
+                            audio.feature(AudioProtocol::Feature::StereoBalance) * 24.0f + audio.section_counter % 6 * 36.0f;
+    if (std::isfinite(hueTarget))
+        hueShift_ += (hueTarget - hueShift_) * (1.0f - std::exp(-dt / 0.8f));
     if (mode == DisplayMode::WAVEFORM || showWaveform_->get())
         updateWaveform(audio, dt);
     else {
@@ -736,24 +908,25 @@ bool AudioSpectrumScene::render(rgb_matrix::FrameCanvas* canvas)
 
     switch (displayMode_->get().get()) {
         case DisplayMode::CIRCLE:
-            renderRadial(canvas, audio, dt);
+            renderRadial(audio, dt);
             break;
         case DisplayMode::SPIRAL:
-            renderCircle(canvas, audio, true);
+            renderCircle(audio);
             break;
         case DisplayMode::WAVEFORM:
-            renderWaveform(canvas, audio);
+            renderWaveform(audio);
             break;
         case DisplayMode::SPECTROGRAM:
-            renderSpectrogram(canvas, audio);
+            renderSpectrogram(audio);
             break;
         default:
-            renderBars(canvas, audio);
+            renderBars(audio);
             break;
     }
     if (showWaveform_->get() && displayMode_->get().get() != DisplayMode::WAVEFORM)
-        renderWaveform(canvas, audio);
-    return true;
+        renderWaveform(audio);
+    frame_.blit(canvas);
+    return rest_.keep;
 }
 
 std::unique_ptr<Scenes::Scene> AudioSpectrumSceneWrapper::create()
@@ -775,7 +948,7 @@ Scenes::SceneDescriptor Scenes::AudioSpectrumScene::get_descriptor() const
     d.variants = {
         {"bars",
          "Layered bars",
-         "Balanced spectrum bars with mirrored depth and peak motion",
+         "Columns of light on a night lake, with a mirrored row behind and falling peaks",
          {{"display_mode", "NORMAL"}, {"mirror_display", true}, {"musical_color", true}, {"falling_dots", true}, {"smoothing", 0.70f}},
          {"music", "bars"},
          0.72f,
@@ -783,8 +956,8 @@ Scenes::SceneDescriptor Scenes::AudioSpectrumScene::get_descriptor() const
          1.0f,
          0.52f},
         {"radial",
-         "Radial spectrum",
-         "A large spectrum bloom that fills the panel, with a core that swells on the kick",
+         "Rose window",
+         "A stained-glass window; light climbs each petal with its band and the hub glows on the kick",
          {{"display_mode", "CIRCLE"},
           {"circle_radius", 0.70f},
           {"rotate_visualization", true},

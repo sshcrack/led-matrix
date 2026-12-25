@@ -10,6 +10,7 @@
 
 #include <random>
 
+#include "AudioRest.h"
 #include "shared/matrix/Scene.h"
 #include "shared/matrix/plugin/property.h"
 #include "shared/matrix/wrappers.h"
@@ -71,8 +72,12 @@ protected:
     [[nodiscard]] int field_step() const { return AudioKit::field_step(render_quality_scale()); }
     // Shared per-frame prologue. Returns false when no analysis is available.
     bool begin_frame(AudioState::Snapshot& audio, float& dt);
+    // The same for scenes that keep their picture when the audio stops: they
+    // always paint a frame and return this value from render().
+    bool begin_or_rest(AudioState::Snapshot& audio, float& dt);
 
 private:
+    AudioKit::AudioRest rest_;
     AudioKit::Buffer scaled_;
 };
 

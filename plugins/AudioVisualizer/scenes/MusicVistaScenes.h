@@ -14,6 +14,7 @@
 //   audio_disco       - mirror-ball room; reflected spots are bands, floor
 //                       tiles change on beats                    (party, edm)
 
+#include <array>
 #include <vector>
 
 #include "BeatTiming.h"
@@ -133,30 +134,54 @@ public:
 
 // --------------------------------------------------------------------------
 class AudioFestivalScene final : public AmbientMusicScene {
+    struct Sprite {  // a person seen from behind; rim < 0 = transparent
+        int w = 0, h = 0, cx = 0, cy = 0;
+        std::vector<AudioKit::RGB> color;
+        std::vector<float> rim;
+    };
     struct Fan {
-        float x, row, phase, hand, flagHue;
-        bool flag;
+        float x, y, phase, eager;
+        int row, look;
+        float lift = 0.0f;  // 0 arms down .. 1 up
     };
     struct Confetti {
-        float x, y, vx, vy, hue, spin, life;
+        float x, y, vx, vy, spin, life;
+        int color;
     };
+    AudioKit::Buffer sky_;       // evening sky with clouds, two panels wide, tiles
+    AudioKit::Buffer sunset_;    // light of the sun that has just set
+    AudioKit::Buffer set_;       // hills, tents, stage and field; red < 0 = sky or screen
+    std::vector<Sprite> looks_;  // rows x looks x poses
     std::vector<Fan> crowd_;
     std::vector<Confetti> confetti_;
-    std::vector<float> wallLevel_;
-    std::vector<float> hills_;
+    std::array<float, 14> wall_{}, wallPeak_{};
     AudioKit::Envelope beat_, kick_, drop_;
-    AudioKit::HueCycle palette_{{20.0f, 320.0f, 200.0f, 45.0f, 280.0f}};
-    float sway_ = 0.0f;
+    AudioKit::HueCycle palette_{{28.0f, 330.0f, 190.0f, 45.0f, 275.0f}};
+    AudioKit::BeatClock clock_;
+    float energy_ = 0.3f, wheel_ = 0.4f, burst_ = 0.0f, burstDebt_ = 0.0f, crowdBuilt_ = -1.0f;
     PropertyPointer<float> crowdSize_ = MAKE_PROPERTY_MINMAX("crowd_density", float, 1.0f, 0.3f, 1.6f);
     PropertyPointer<bool> confettiOn_ = MAKE_PROPERTY("confetti_on_drop", bool, true);
 
     void init_world();
+    void paint_sky();
+    void paint_grounds();
+    void paint_people();
+    void gather_crowd();
+    void draw_wheel();
+    void draw_beams(const AudioKit::RGB& tint);
+    void draw_screen();
+    void draw_band(const AudioKit::RGB& tint);
+    void draw_crowd(const AudioKit::RGB& tint, float dt);
+    void draw_confetti(float dt);
 
 public:
+    AudioFestivalScene() { art_canvas_ = true; }
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     void register_properties() override;
     std::string get_name() const override { return "audio_festival"; }
     [[nodiscard]] SceneDescriptor get_descriptor() const override;
+    // 2: repainted festival grounds.
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
 };
 
 // --------------------------------------------------------------------------
