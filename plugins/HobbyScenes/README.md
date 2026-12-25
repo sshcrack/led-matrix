@@ -33,6 +33,13 @@ dark the carriage windows, headlight and cottage window light up, and the lit
 windows reflect in the river. The first train runs as the scene opens, then one
 crosses every two minutes at default speed.
 
+## Balloon festival
+
+**Balloon festival** (`balloon_festival`) shows hot-air balloons drifting over a
+patchwork valley with a village, festival tents and one balloon held on the
+ground. It follows the real time of day, weather and season; after dark the
+burners light the envelopes from inside.
+
 ## Starling murmuration
 
 **Starling murmuration** (`boids`, the id of the flocking demo it replaced, so

@@ -211,7 +211,7 @@ public:
 
 // --------------------------------------------------------------------------
 class AudioCampfireScene final : public AmbientMusicScene {
-    static constexpr int FireW = 56, FireH = 84;
+    static constexpr int FireW = 36, FireH = 56;
     std::vector<float> heat_;
     struct Spark {
         float x, y, vx, vy, life, maxLife;
@@ -224,8 +224,14 @@ class AudioCampfireScene final : public AmbientMusicScene {
     // Always night; follows the real weather and season (snow, rain, mist).
     std::unique_ptr<Environment::SceneEnvironment> env_;
     Environment::Precipitation precip_;
+    // The camp in moonlight and the same picture lit by the fire alone; every
+    // frame adds the second one as bright as the flames burn.
+    std::vector<AudioKit::RGB> moonlit_, firelit_;
+    std::array<float, 13> paintedFor_{};
+    void paint_camp();
 
 public:
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
     AudioCampfireScene();
     void initialize(int width, int height) override;
     void set_random_seed(uint32_t seed) override
@@ -257,8 +263,13 @@ class AudioLighthouseScene final : public AmbientMusicScene {
     Environment::Precipitation precip_;
     Environment::Lightning lightningEnv_;
     float spray_ = 0.0f;
+    Painting::Canvas sky_, land_;  // painted once per look
+    std::vector<uint8_t> onLand_;  // where land_ covers sky and sea
+    std::array<float, 13> paintedFor_{};
+    void paint_coast();
 
 public:
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
     AudioLighthouseScene();
     void initialize(int width, int height) override;
     void set_random_seed(uint32_t seed) override

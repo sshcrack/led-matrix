@@ -28,19 +28,20 @@ class ChristmasMarketScene final : public AudioHobbyScene {
         float pause;  // > 0: stopped at a stall
     };
     struct Puff {
-        float x, y, r, life;
+        float x, life, seed;
     };
     std::vector<Stroller> people_;
     std::vector<Puff> steam_;
     std::vector<float> backdrop_;
     EnvironmentKey backdropKey_{};
-    float horizon_ = 0.0f, steamCarry_ = 0.0f;
+    float steamCarry_ = 0.0f;
     void build_backdrop();
 
 public:
     ChristmasMarketScene();
     void initialize(int width, int height) override;
     bool render(rgb_matrix::FrameCanvas* canvas) override;
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
     [[nodiscard]] std::string get_name() const override { return "christmas_market"; }
     [[nodiscard]] std::string get_category() const override { return "Ambient"; }
     [[nodiscard]] Scenes::SceneDescriptor get_descriptor() const override;
@@ -58,7 +59,7 @@ class ChristmasSleighScene final : public HobbySceneBase {
     std::vector<float> backdrop_;
     std::vector<uint8_t> sky_;  // 1 where open sky shows through the backdrop
     EnvironmentKey backdropKey_{};
-    float horizon_ = 0.0f, smokeCarry_ = 0.0f;
+    float smokeCarry_ = 0.0f;
     float sleighT_ = 0.35f;     // 0..1 across the sky, < 0 waiting
     float sleighWait_ = 0.0f;
     void build_backdrop();
@@ -67,6 +68,7 @@ public:
     ChristmasSleighScene();
     void initialize(int width, int height) override;
     bool render(rgb_matrix::FrameCanvas* canvas) override;
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
     [[nodiscard]] std::string get_name() const override { return "christmas_sleigh"; }
     [[nodiscard]] std::string get_category() const override { return "Ambient"; }
     [[nodiscard]] Scenes::SceneDescriptor get_descriptor() const override;

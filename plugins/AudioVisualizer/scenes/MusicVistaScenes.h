@@ -23,15 +23,18 @@ namespace Scenes {
 
 // --------------------------------------------------------------------------
 class AudioRainWindowScene final : public AmbientMusicScene {
-    struct Bokeh {
-        float x, y, r, hue, sat, phase;
+    struct Window {
+        int x, y, w, h;
+        AudioKit::RGB color;
         int band;
-        float level;
+        float floor;  // 0 street .. 1 roof: louder music lights higher floors
     };
     struct Drop {
         float x, y, vy, size, wobble;
     };
-    std::vector<Bokeh> bokeh_;
+    std::vector<Window> windows_;
+    Painting::Canvas city_, room_;  // the still view and what stands inside
+    std::vector<uint8_t> inRoom_;   // where room_ covers the glass
     std::vector<Drop> drops_;     // running drops
     std::vector<float> beads_;    // static bead mask (0..1) on the glass
     std::vector<float> trail_;    // wet trails left by running drops
@@ -41,8 +44,12 @@ class AudioRainWindowScene final : public AmbientMusicScene {
     PropertyPointer<bool> showMug_ = MAKE_PROPERTY("show_mug", bool, true);
 
     void init_world();
+    void paint_city();
+    void paint_room();
 
 public:
+    AudioRainWindowScene() { art_canvas_ = true; }
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     void register_properties() override;
     std::string get_name() const override { return "audio_rain_window"; }

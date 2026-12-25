@@ -4,6 +4,7 @@
 #include <shared/matrix/environment/look.h>
 #include <shared/matrix/environment/paint.h>
 #include <shared/matrix/music_layer.h>
+#include <shared/matrix/painter/Painter.h>
 
 #include <array>
 #include <memory>
@@ -22,6 +23,9 @@ class HobbySceneBase : public Scenes::Scene {
 protected:
     Canvas cv_;
     std::vector<uint8_t> rgb_;  // reused RGB888 storage for present()
+    // Paint in a fixed 128x128 picture (Painter.h) that present() scales to the
+    // panel. Call right after HobbySceneBase::initialize().
+    void use_art_canvas() { cv_.resize(128, 128); }
     float t_ = 0.0f;
     std::mt19937 rng_{std::random_device{}()};
     PropertyPointer<float> speed_ = MAKE_PROPERTY_MINMAX("speed", float, 1.0f, 0.2f, 2.5f);

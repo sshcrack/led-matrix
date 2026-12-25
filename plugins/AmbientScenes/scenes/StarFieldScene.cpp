@@ -144,11 +144,13 @@ namespace AmbientScenes {
                     c = AudioKit::lerp(c, AudioKit::RGB{150, 60, 120}, 0.55f * AudioKit::smoothstep(0.6f, 0.85f, mix));
                 }
                 else {
-                    c = AudioKit::lerp(AudioKit::RGB{95, 40, 150}, AudioKit::RGB{25, 95, 140}, mix);
+                    // Teal gas on the outside, magenta and violet inside, gold where it is densest.
+                    c = AudioKit::lerp(AudioKit::RGB{30, 140, 190}, AudioKit::RGB{190, 50, 170}, AudioKit::smoothstep(0.32f, 0.62f, mix));
+                    c = AudioKit::lerp(c, AudioKit::RGB{255, 165, 95}, 0.85f * AudioKit::smoothstep(0.75f, 1.6f, density));
                 }
                 nebula_[static_cast<std::size_t>(y * nebula_w_ + x)] =
-                    c * (0.28f * density * (1.0f - 0.45f * dust) * std::sqrt(look_brightness_->get()) *
-                         std::max(0.3f, 1.0f - speed->get() * 12.0f));
+                    c * ((palette == Ambiance::Palette::ORIGINAL ? 0.62f : 0.28f) * density * (1.0f - 0.45f * dust) *
+                         std::sqrt(look_brightness_->get()) * std::max(0.45f, 1.0f - speed->get() * 8.0f));
             }
     }
 

@@ -2,6 +2,7 @@
 
 #include "scenes/ActivityScenes.h"
 #include "scenes/AllotmentScene.h"
+#include "scenes/BalloonFestivalScene.h"
 #include "scenes/BonsaiTerrariumScene.h"
 #include "scenes/DesertDunesScene.h"
 #include "scenes/GrowingTownScene.h"
@@ -28,7 +29,6 @@ vector<std::unique_ptr<SceneWrapper>> HobbyPlugin::create_scenes()
     vector<std::unique_ptr<SceneWrapper>> wrappers;
     wrappers.push_back(std::make_unique<HobbySceneWrapper<SunsetGallopScene>>());
     wrappers.push_back(std::make_unique<HobbySceneWrapper<MistyHerdScene>>());
-    wrappers.push_back(std::make_unique<HobbySceneWrapper<PegasusSkyScene>>());
     wrappers.push_back(std::make_unique<HobbySceneWrapper<RidgeTrailScene>>());
     wrappers.push_back(std::make_unique<HobbySceneWrapper<SummitNightScene>>());
     wrappers.push_back(std::make_unique<HobbySceneWrapper<AlpineLakeScene>>());
@@ -38,6 +38,7 @@ vector<std::unique_ptr<SceneWrapper>> HobbyPlugin::create_scenes()
     wrappers.push_back(std::make_unique<HobbySceneWrapper<CottageScene>>());
     wrappers.push_back(std::make_unique<HobbySceneWrapper<RailwayViaductScene>>());
     wrappers.push_back(std::make_unique<HobbySceneWrapper<RiverVillageScene>>());
+    wrappers.push_back(std::make_unique<HobbySceneWrapper<BalloonFestivalScene>>());
     wrappers.push_back(std::make_unique<HobbySceneWrapper<HarbourScene>>());
     wrappers.push_back(std::make_unique<HobbySceneWrapper<GrowingTownScene>>());
     wrappers.push_back(std::make_unique<HobbySceneWrapper<DesertDunesScene>>());

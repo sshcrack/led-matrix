@@ -1,18 +1,113 @@
 #include "HorseScenes.h"
 
-#include <shared/matrix/utils/color.h>
+#include "Backdrop.h"
+#include "Draw.h"
 
 using namespace Hobbies;
 
+// Both scenes are painted in the 128x128 art space of Painter.h.
+
 // ---------------------------------------------------------------- sunset gallop
+namespace {
+constexpr float kSea = 66;   // the horizon
+constexpr float kSand = 93;  // where the waves run out
+constexpr float kSunX = 86, kSunY = 55;
+struct Runner {
+    float x, ground, size, offset;
+    HorseCoat coat;
+};
+// Far to near. They hold their places while the beach runs past.
+Runner runners(int i)
+{
+    HorseCoat bay, grey;
+    bay.body = {0.27f, 0.12f, 0.10f};
+    bay.mane = bay.legs = {0.07f, 0.03f, 0.05f};
+    bay.hoof = {0.05f, 0.03f, 0.04f};
+    grey.body = {0.50f, 0.32f, 0.33f};
+    grey.mane = {0.72f, 0.48f, 0.42f};
+    grey.legs = {0.30f, 0.18f, 0.20f};
+    for (auto* c : {&bay, &grey}) {
+        c->light = {1.0f, 0.66f, 0.36f};
+        c->shine = 0.75f;
+        c->contrast = 0.85f;
+    }
+    return i == 0 ? Runner{84, 103, 1.02f, 0.37f, grey} : Runner{49, 115, 1.48f, 0.0f, bay};
+}
+}  // namespace
+
 SunsetGallopScene::SunsetGallopScene()
 {
     // Always a sunset; the weather and the season follow reality.
     Environment::Adapt adapt;
     adapt.time = false;
-    adapt.season_variants = {Environment::Season::Winter};  // a backlit silhouette shows no spring or autumn
+    adapt.season_variants = {Environment::Season::Winter};  // a beach shows no spring or autumn
     use_environment({Environment::TimeOfDay::Dusk, Environment::Weather::Clear, Environment::Season::Summer}, adapt);
     use_music_layer();
+}
+
+void SunsetGallopScene::initialize(int width, int height)
+{
+    HobbySceneBase::initialize(width, height);
+    use_art_canvas();
+    backdrop_.clear();
+    spray_.clear();
+}
+
+void SunsetGallopScene::build_backdrop()
+{
+    const auto& L = env();
+    Canvas bg;
+    bg.resize(128, 128);
+    const float grey = std::clamp(L.overcast * 0.85f + L.fog * 0.4f, 0.0f, 1.0f);
+    auto sky = [&](Rgb c, float amount = 1.0f) {
+        return mix(c, scale({0.66f, 0.54f, 0.62f}, 0.22f + 0.55f * (c.r + c.g + c.b) / 3.0f), grey * amount);
+    };
+    const float sun = std::clamp(1.0f - 1.2f * L.overcast + 0.4f * L.fog, 0.0f, 1.0f) * (1.0f - L.rain);
+    // Night comes in from above; banks of cloud glow from below.
+    for (int y = 0; y < static_cast<int>(kSea); ++y)
+        for (int x = 0; x < 128; ++x) {
+            const float v = y / kSea;
+            Rgb c = v < 0.45f  ? mix({0.13f, 0.11f, 0.34f}, {0.52f, 0.22f, 0.42f}, v / 0.45f)
+                    : v < 0.8f ? mix({0.52f, 0.22f, 0.42f}, {0.96f, 0.44f, 0.28f}, (v - 0.45f) / 0.35f)
+                               : mix({0.96f, 0.44f, 0.28f}, {1.0f, 0.70f, 0.36f}, (v - 0.8f) / 0.2f);
+            c = sky(c, 1.0f - 0.55f * v);
+            const float bank = soft_noise(x * 0.030f + y * 0.02f, y * 0.17f, 5) * 0.65f + soft_noise(x * 0.09f, y * 0.40f, 6) * 0.35f;
+            const float under =
+                soft_noise(x * 0.030f + (y + 2) * 0.02f, (y + 2) * 0.17f, 5) * 0.65f + soft_noise(x * 0.09f, (y + 2) * 0.40f, 6) * 0.35f;
+            const float cloud = smoothstep(0.52f - 0.25f * L.overcast, 0.68f, bank) * (0.35f + 0.65f * v);
+            const Rgb dark = sky({0.34f, 0.17f, 0.36f}), bright = sky({1.0f, 0.56f, 0.38f}, 0.7f);
+            c = mix(c, mix(dark, bright, std::clamp((bank - under) * 7.0f + 0.25f, 0.0f, 1.0f)), cloud * 0.80f);
+            const float d = std::hypot(x + 0.5f - kSunX, (y + 0.5f - kSunY) * 1.25f);
+            c = mix(c, {1.0f, 0.74f, 0.40f}, (0.12f + 0.60f * sun) * std::pow(std::max(0.0f, 1.0f - d / 46), 2.0f));
+            bg.set(x, y, c);
+        }
+    bg.glow(kSunX, kSunY, 30, {1.0f, 0.60f, 0.26f}, 0.35f * sun);
+    bg.ellipse(kSunX, kSunY, 10.5f, 10.5f, 0, {1.0f, 0.90f, 0.62f}, sun * (1.0f - 0.5f * L.fog));
+    sky_.assign(128 * 128, 0);
+    std::fill_n(sky_.begin(), static_cast<size_t>(kSea) * 128, uint8_t{1});
+    // The sea takes the colours of the sky, the wet sand after it.
+    water_.assign(128 * 128, 0);
+    const Rgb snow{0.74f, 0.62f, 0.72f};
+    for (int y = static_cast<int>(kSea); y < 128; ++y)
+        for (int x = 0; x < 128; ++x) {
+            const float v = (y - kSea) / (kSand - kSea);
+            const float light = std::exp(-std::pow((x - kSunX) / (16 + 26 * v), 2.0f));
+            if (y < kSand) {
+                Rgb c = mix(sky({0.82f, 0.42f, 0.36f}, 0.7f), sky({0.24f, 0.17f, 0.36f}), std::pow(v, 0.6f));
+                c = mix(c, {1.0f, 0.62f, 0.36f}, 0.55f * light * (1 - 0.6f * v) * sun);
+                bg.set(x, y, scale(c, 0.90f + 0.20f * soft_noise(x * 0.10f, y * 0.9f, 8)));
+            }
+            else {
+                const float w = (y - kSand) / (128 - kSand);
+                Rgb c = mix(sky({0.62f, 0.34f, 0.36f}, 0.8f), sky({0.30f, 0.17f, 0.24f}), w);
+                c = mix(c, {1.0f, 0.60f, 0.36f}, 0.40f * light * (1 - w) * sun);
+                c = mix(c, scale(snow, 1.05f - 0.45f * w),
+                        L.snow_cover * smoothstep(0.35f, 0.6f, w + 0.4f * soft_noise(x * 0.08f, y * 0.2f, 3)));
+                bg.set(x, y, c);
+            }
+            water_[static_cast<size_t>(y * 128 + x)] = 1;
+        }
+    backdrop_ = std::move(bg.px);
 }
 
 bool SunsetGallopScene::render(rgb_matrix::FrameCanvas* canvas)
@@ -21,86 +116,119 @@ bool SunsetGallopScene::render(rgb_matrix::FrameCanvas* canvas)
     begin_frame(dt);
     const float rdt = dt / std::max(0.05f, speed_->get());
     const auto& L = env();
-    const float W = static_cast<float>(cv_.w), H = static_cast<float>(cv_.h);
-    const float k = W / 128.0f;
+    if (environment_changed(backdropKey_) || backdrop_.empty())
+        build_backdrop();
+    const float before = gait_phase_;
     gait_phase_ = std::fmod(gait_phase_ + dt * gallopFrequency, 1.0f);
-    scroll_ += dt * (gallopStride * gallopFrequency * 1.55f) * k;
-    // The stylised sunset palette greys out under cloud, and the land turns
-    // a cold dusk blue-white under snow.
+    const float pace = gallopStride * gallopFrequency * runners(1).size;
+    scroll_ += dt * pace;
+    cv_.px = backdrop_;
+    const auto s = surface();
     const float grey = std::clamp(L.overcast * 0.85f + L.fog * 0.4f, 0.0f, 1.0f);
-    auto sky = [&](Rgb c) { return mix(c, scale({0.62f, 0.50f, 0.58f}, 0.25f + 0.55f * (c.r + c.g + c.b) / 3.0f), grey); };
-    const Rgb snowDusk{0.62f, 0.50f, 0.62f};
-    auto land = [&](Rgb c, float exposure) { return mix(c, scale(snowDusk, 0.4f + 2.0f * (c.r + c.g + c.b) / 3.0f), L.snow_cover * exposure); };
+    auto dim = [&](Rgb c) { return mix(c, scale({0.62f, 0.52f, 0.60f}, 0.15f + 0.6f * (c.r + c.g + c.b) / 3.0f), grey); };
+    paint_music_layer(&sky_, music_bars(kSea, 40.0f));
 
-    // Under cloud the sunset still glows in a band along the horizon, so the
-    // dark silhouette keeps a bright backdrop.
-    auto skyLow = [&](Rgb c) { return mix(c, scale({0.62f, 0.50f, 0.58f}, 0.25f + 0.55f * (c.r + c.g + c.b) / 3.0f), grey * 0.35f); };
-    fill_gradient(sky({0.10f, 0.08f, 0.30f}), mix(sky({0.85f, 0.32f, 0.22f}), skyLow({0.85f, 0.32f, 0.22f}), 0.5f),
-                  skyLow({1.0f, 0.70f, 0.30f}), 0.62f);
-    // Sun with glow low on the horizon; hidden behind rain clouds.
-    const float sunVis = std::clamp(1.0f - 1.2f * L.overcast + 0.4f * L.fog, 0.0f, 1.0f) * (1.0f - L.rain);
-    const float sx = W * 0.68f, sy = H * 0.58f, sr = 15.0f * k;
-    for (int y = 0; y < cv_.h; ++y)
-        for (int x = 0; x < cv_.w; ++x) {
-            const float dx = x - sx, dy = y - sy;
-            const float d = std::sqrt(dx * dx + dy * dy);
-            if (d < sr * 3.2f)
-                cv_.add(x, y, {1.0f, 0.55f, 0.2f}, (0.08f + 0.22f * sunVis) * std::pow(1.0f - d / (sr * 3.2f), 2.0f));
-        }
-    // Music bars rise from behind the hills, in front of the sun's glow but
-    // behind its disc.
-    auto bars = music_bars(H * 0.80f, 50.0f * k);
-    paint_music_layer(nullptr, bars);
-    cv_.ellipse(sx, sy, sr, sr, 0, {1.0f, 0.88f, 0.55f}, sunVis * (1.0f - 0.5f * L.fog));
-    // A few warm clouds, or a heavy deck when it is overcast.
-    if (L.overcast > 0.2f)
-        Environment::paint_clouds(surface(), L, t_, H * 0.02f, H * 0.38f, scroll_ * 0.05f, 9);
-    for (int i = 0; i < 3; ++i) {
-        const float cx = std::fmod(i * 61.0f * k - scroll_ * 0.05f + W * 4, W + 60 * k) - 30 * k;
-        cv_.ellipse(cx, H * (0.18f + 0.09f * i), 24 * k, 2.2f * k, 0, sky({0.95f, 0.45f, 0.4f}), 0.55f);
-    }
-    hills(cv_, scroll_ * 0.10f, H * 0.78f, 34 * k, 1.0f, land(sky({0.50f, 0.20f, 0.30f}), 0.8f));
-    if (L.fog > 0.05f)
-        Environment::paint_fog(surface(), L, t_, H * 0.55f, H * 0.86f);
-    hills(cv_, scroll_ * 0.30f, H * 0.88f, 30 * k, 4.0f, land({0.28f, 0.10f, 0.22f}, 0.9f));
-    // Ground band.
-    const float ground = H * 0.86f;
-    const Rgb groundTop = land({0.16f, 0.06f, 0.12f}, 1.0f), groundBottom = land({0.07f, 0.03f, 0.07f}, 1.0f);
-    for (int y = static_cast<int>(ground); y < cv_.h; ++y)
-        for (int x = 0; x < cv_.w; ++x) {
-            const float g = (y - ground) / std::max(1.0f, H - ground);
-            cv_.blend(x, y, mix(groundTop, groundBottom, g), 1.0f);
-        }
-    // Grass tufts scrolling at ground speed (buried in deep snow).
-    const float tuftSpacing = 11.0f * k;
-    const float tuftOffset = std::fmod(scroll_, tuftSpacing);
-    for (float x = -tuftOffset; x < W + tuftSpacing; x += tuftSpacing) {
-        cv_.capsule(x, ground + 1, 0.4f, x - k, ground - 2.5f * k, 0.2f, {0.22f, 0.10f, 0.14f}, 1.0f - 0.8f * L.snow_cover);
-    }
-    // Emit dust at actual touchdowns, rather than continuously behind the body.
-    const float hx = W * 0.40f, hy = ground + 3.0f * k;
-    const float previousPhase = gait_phase_ - dt * gallopFrequency;
-    for (float touchdown : gallopOffsets) {
-        const float elapsed = gait_phase_ - touchdown - std::floor(gait_phase_ - touchdown);
-        if (elapsed < gait_phase_ - previousPhase) {
-            const float hip = touchdown < 0.3f ? -8.0f : 7.0f;
-            dust_.push_back(
-                {hx + (hip + (touchdown < 0.3f ? 7.5f : 6.3f)) * 1.55f * k, hy, -(18 + rnd() * 10) * k, -(3 + rnd() * 4) * k, 1.0f});
+    // A cliff coast slides by on the horizon, a lower headland before it.
+    for (int layer = 0; layer < 2; ++layer) {
+        const float shift = scroll_ * (layer ? 0.045f : 0.018f);
+        const Rgb rock = dim(layer ? Rgb{0.34f, 0.17f, 0.31f} : Rgb{0.60f, 0.29f, 0.36f});
+        for (int x = 0; x < 128; ++x) {
+            const float wx = x + shift;
+            const float height = (layer ? 13.0f : 11.0f) *
+                                     std::max(0.0f, hill(wx * (layer ? 0.8f : 0.6f), layer ? 0.4f : 3.1f) - (layer ? 0.52f : 0.30f)) *
+                                     1.7f +
+                                 1.4f * soft_noise(wx * 0.35f, 2, 4) - 1.0f;
+            const int top = static_cast<int>(std::lround(kSea - height));
+            for (int y = top; y < static_cast<int>(kSea); ++y) {
+                const float f = 0.86f + 0.30f * soft_noise(wx * 0.45f, y * 0.14f, 9);
+                cv_.set(x, y, mix(scale(rock, f), dim({1.0f, 0.60f, 0.38f}), y == top ? 0.40f : 0.0f));
+            }
         }
     }
-    for (auto& d : dust_) {
+    // The sun's road on the water and rows of low waves.
+    const MaskedLight water(cv_, water_);
+    const float sun = std::clamp(1.0f - 1.2f * L.overcast + 0.4f * L.fog, 0.0f, 1.0f) * (1.0f - L.rain);
+    water.light_path(t_, kSunX, kSea, static_cast<int>(kSea) + 1, 5, 13, {1.0f, 0.76f, 0.44f}, 0.9f * sun);
+    for (int i = 0; i < 34; ++i) {
+        const float v = hash01(i * 3u + 1u), y = kSea + 2 + (kSand - kSea - 3) * v, length = 3 + 9 * v * hash01(i * 7u);
+        const float x = fract(hash01(i * 5u) - scroll_ * (0.0006f + 0.0022f * v)) * 148 - 14;
+        water.streak(x, y, length, dim({1.0f, 0.66f, 0.50f}), 0.10f + 0.12f * std::sin(t_ * 1.2f + i * 1.7f));
+    }
+    // Surf running up the sand and drawing back.
+    for (int wave = 0; wave < 3; ++wave) {
+        const float cycle = fract(t_ * 0.11f + wave / 3.0f), run = std::sin(cycle * kPi);
+        const float shore = kSand - 7 + 12 * run, fade = std::sin(cycle * kPi) * (cycle > 0.5f ? 1.6f - 1.2f * cycle : 1.0f);
+        for (int x = 0; x < 128; ++x) {
+            const float wx = x + scroll_ * 0.42f;
+            const float edge = shore + 2.2f * std::sin(wx * 0.055f + wave * 2) + 1.3f * std::sin(wx * 0.13f + t_ * 0.3f) +
+                               1.4f * (soft_noise(wx * 0.28f, static_cast<float>(wave), 6) - 0.5f);
+            const int y = static_cast<int>(edge);
+            cv_.blend(x, y, dim({1.0f, 0.86f, 0.78f}), 0.85f * fade);
+            cv_.blend(x, y - 1, dim({1.0f, 0.78f, 0.70f}), 0.55f * fade);
+            cv_.blend(x, y + 1, dim({0.26f, 0.14f, 0.24f}), 0.30f * fade);
+            for (int j = 2; j < 8; ++j)
+                if (soft_noise(wx * 0.33f, (y - j) * 0.55f, 7u + wave) > 0.60f)
+                    cv_.blend(x, y - j, dim({1.0f, 0.78f, 0.70f}), 0.40f * fade * (1 - j / 8.0f));
+        }
+    }
+    // Pebbles, shells and tracks race past close to the viewer.
+    for (int i = 0; i < 46; ++i) {
+        const float v = 0.18f + 0.82f * hash01(i * 11u), y = kSand + 6 + (128 - kSand - 6) * v, depth = (y - 40) / 75.0f;
+        const float x = fract(hash01(i * 13u) - scroll_ * depth / 170.0f) * 170 - 20;
+        cv_.capsule(x, y, 0.4f + 0.3f * v, x + 1.2f * v, y, 0.4f + 0.3f * v, dim({0.17f, 0.09f, 0.15f}), 0.50f);
+        cv_.blend(static_cast<int>(x + 1), static_cast<int>(y) - 1, dim({1.0f, 0.66f, 0.46f}), 0.45f);
+    }
+
+    // Horses, each with its reflection in the wet sand.
+    for (int i = 0; i < 2; ++i) {
+        Runner r = runners(i);
+        r.coat.body = dim(r.coat.body);
+        r.coat.shine *= 0.35f + 0.65f * sun;
+        const float phase = gait_phase_ + r.offset, x = r.x + (i ? 2.5f : 5.0f) * std::sin(t_ * (i ? 0.19f : 0.13f) + i);
+        before_ = cv_.px;
+        horse(cv_, x, r.ground, r.size, 1, phase, Gait::Gallop, r.coat);
+        const int line = static_cast<int>(r.ground);
+        const auto drawn = cv_.px;
+        for (int y = line + 1; y < 128; ++y) {
+            const int from = 2 * line - y;
+            const float a = 0.46f * (1.0f - (y - line) / (30.0f * r.size)) * (1.0f - 0.75f * L.snow_cover);
+            if (from < 0 || a <= 0.0f)
+                break;
+            const int sway = static_cast<int>(std::lround(1.1f * std::sin(y * 0.9f + t_ * 2.0f)));
+            for (int px = 1; px < 127; ++px) {
+                const size_t at = static_cast<size_t>((from * 128 + std::clamp(px + sway, 0, 127)) * 3);
+                if (std::fabs(drawn[at] - before_[at]) + std::fabs(drawn[at + 1] - before_[at + 1]) +
+                        std::fabs(drawn[at + 2] - before_[at + 2]) >
+                    0.05f)
+                    cv_.blend(px, y, scale({drawn[at], drawn[at + 1], drawn[at + 2]}, 0.62f), a);
+            }
+        }
+        horse(cv_, x, r.ground, r.size, 1, phase, Gait::Gallop, r.coat);
+        // Water flies up where a hoof really lands.
+        for (int hoof = 0; hoof < 4; ++hoof) {
+            const float elapsed = fract(phase - gallopOffsets[hoof]), step = fract(gait_phase_ - before);
+            if (elapsed >= step || spray_.size() > 160)
+                continue;
+            const bool front = hoof % 2 == 1;
+            const float hx = x + (front ? 13.3f : -1.0f) * r.size;
+            for (int n = 0; n < 9; ++n)
+                spray_.push_back(
+                    {hx + 2 * rnd(), r.ground - 0.5f, (-26 + 30 * rnd()) * r.size, -(7 + 21 * rnd()) * r.size, 1.0f, r.ground, r.size});
+        }
+    }
+    for (auto& d : spray_) {
         d.x += d.vx * dt;
         d.y += d.vy * dt;
-        d.vy += 6.0f * dt;
-        d.life -= dt * 1.3f;
-        // Kicked-up snow is white, mud on wet ground does not fly as dust.
-        cv_.ellipse(d.x, d.y, 2.0f * k * (1.4f - d.life * 0.4f), 1.4f * k, 0, land({0.75f, 0.42f, 0.35f}, 1.0f),
-                    std::max(0.0f, d.life) * 0.45f * (1.0f - 0.7f * L.wetness));
+        d.vy += 62.0f * dt;
+        d.life -= dt * 1.5f;
+        const Rgb drop = mix(dim({1.0f, 0.78f, 0.60f}), {0.92f, 0.88f, 0.96f}, L.snow_cover);
+        cv_.blend(static_cast<int>(d.x), static_cast<int>(d.y), drop, std::clamp(d.life * 1.2f, 0.0f, 0.9f));
+        if (d.size > 1.2f)
+            cv_.blend(static_cast<int>(d.x - 1), static_cast<int>(d.y), drop, std::clamp(d.life * 0.6f, 0.0f, 0.5f));
     }
-    std::erase_if(dust_, [](const Dust& d) { return d.life <= 0.0f; });
-
-    horse(cv_, hx, hy, 1.55f * k, 1.0f, gait_phase_, Gait::Gallop, {0.05f, 0.02f, 0.06f}, {0.03f, 0.01f, 0.04f});
-    paint_weather(rdt, H * 0.6f, [&](float) { return ground + 2.0f * k; });
+    std::erase_if(spray_, [](const Spray& d) { return d.life <= 0.0f || d.y > d.ground + 1.5f; });
+    Environment::paint_fog(s, L, t_, 44, 112);
+    paint_weather(rdt, kSea, [](float) { return 114.0f; });
     present(canvas);
     wait_until_next_frame();
     return true;
@@ -111,7 +239,7 @@ Scenes::SceneDescriptor SunsetGallopScene::get_descriptor() const
     auto d = Scene::get_descriptor();
     d.automatic_eligible = true;
     d.family = "horses";
-    d.tags = {"horse", "scenery", "sunset", "fits:dawn", "fits:dusk", "landscape", "calm"};
+    d.tags = {"horse", "scenery", "sunset", "beach", "sea", "fits:dawn", "fits:dusk", "landscape", "calm"};
     d.intensity = 0.4f;
     d.motion = 0.7f;
     d.music_affinity = 0.2f;
@@ -122,6 +250,16 @@ Scenes::SceneDescriptor SunsetGallopScene::get_descriptor() const
 }
 
 // ---------------------------------------------------------------- misty herd
+namespace {
+constexpr float kPastureHorizon = 72;
+constexpr int kShoreFar = 76, kShoreNear = 89;
+constexpr int kRails[] = {115, 120};  // fence rails at the left end
+float pasture_top(float x)
+{
+    return kShoreNear - 1.5f + 2.6f * std::sin(x * 0.045f + 0.8f) + 1.2f * std::sin(x * 0.13f);
+}
+}  // namespace
+
 MistyHerdScene::MistyHerdScene()
 {
     // Designed as a soft, low morning sun through mist.
@@ -132,14 +270,124 @@ MistyHerdScene::MistyHerdScene()
 void MistyHerdScene::initialize(int width, int height)
 {
     HobbySceneBase::initialize(width, height);
-    herd_.clear();
-    const float W = static_cast<float>(width);
-    for (int i = 0; i < 6; ++i) {
-        const float depth = 0.25f + 0.75f * (i / 5.0f);
-        // Neighbours in depth stand far apart across the meadow so legs do not tangle.
-        herd_.push_back({(std::fmod(i * 0.41f + 0.05f, 1.0f) + rnd() * 0.06f) * W, depth, rnd(), 0.6f + rnd() * 0.5f, i % 4 == 3 ? -1 : 1, i == 2 || i == 4});
+    use_art_canvas();
+    backdrop_.clear();
+    drift_.reset();
+    // Far to near: two at the water, a mare with her foal, a grey at the fence.
+    herd_ = {{34, 94, 0.52f, 1, 0}, {78, 95, 0.55f, -1, 1}, {88, 109, 0.98f, -1, 2}, {62, 111, 0.60f, 1, 3}, {31, 117, 1.18f, 1, 4}};
+    for (size_t i = 0; i < herd_.size(); ++i) {
+        auto& m = herd_[i];
+        m.home = m.x;
+        m.phase = hash01(static_cast<uint32_t>(i) * 7u + 3u);
+        m.graze = i == 4 || i == 1 ? 0.0f : 1.0f;
+        m.state = i == 1 ? Mood::Walk : i == 4 ? Mood::Watch : Mood::Graze;
+        m.timer = 4.0f + 3.0f * static_cast<float>(i);
     }
-    std::sort(herd_.begin(), herd_.end(), [](auto& a, auto& b) { return a.depth < b.depth; });
+}
+
+void MistyHerdScene::build_backdrop()
+{
+    const auto& L = env();
+    Canvas bg;
+    bg.resize(128, 128);
+    const Environment::Surface s{bg.px.data(), 128, 128, 1.0f};
+    Environment::paint_sky(s, L, kPastureHorizon);
+    Environment::paint_sun(s, L, Environment::sun_point(L, 128, kPastureHorizon), 7.5f);
+    Environment::paint_moon(s, L, Environment::moon_point(L, 128, kPastureHorizon), 5.0f);
+    const std::vector<float> skyStage = bg.px;
+    Painter p(bg, L);
+    p.fill = scale({0.12f, 0.14f, 0.20f}, L.night);
+    const float mist = 0.75f + 0.5f * L.fog;
+
+    // Three ranges of hills, each paler than the one in front of it.
+    for (int layer = 0; layer < 3; ++layer) {
+        p.depth = 1.0f - 0.22f * layer;
+        const float base = 62.0f + 6 * layer, amp = 26.0f - 7 * layer;
+        for (int x = 0; x < 128; ++x) {
+            const float top = base - amp * hill(x + 40.0f * layer, 2.0f + layer) - 1.5f * soft_noise(x * 0.3f, 1, 4u + layer);
+            for (int y = static_cast<int>(top); y < 80; ++y) {
+                const Rgb c = mix({0.46f, 0.50f, 0.62f}, p.leaves({0.32f, 0.45f, 0.30f}, 0.6f), layer * 0.5f);
+                p.dot(x, y,
+                      scale(p.snowy(c, 0.8f),
+                            (y == static_cast<int>(top) ? 1.14f : 0.92f + 0.16f * soft_noise(x * 0.12f, y * 0.35f, 6u + layer))));
+            }
+        }
+        p.mist(base - 12, base + 10, 0.42f * mist, 3u + layer);
+    }
+    // A wood on the far shore, up to its knees in mist.
+    p.depth = 0.55f;
+    for (int i = 0; i < 22; ++i) {
+        const uint32_t id = 40u + i;
+        const float x = i * 6.2f + 4 * hash01(id), size = 9 + 8 * hash01(id + 5) + 5 * std::fabs(x - 60) / 64;
+        if (hash01(id + 9) < 0.4f)
+            p.conifer(x, kShoreFar, size + 2, id);
+        else
+            p.foliage(x, kShoreFar - size * 0.45f, 5.0f, size * 0.42f, p.leaves({0.23f, 0.38f, 0.17f}), id, 1.0f - 0.75f * L.winter);
+    }
+    p.mist(62, 80, 0.55f * mist, 11);
+    // The lake, holding sky and shore upside down.
+    p.depth = 0.35f;
+    for (int y = kShoreFar; y < 96; ++y) {
+        const Rgb c = mix(from_env(L.sky(0.9f - 0.03f * (y - kShoreFar))), p.lit({0.28f, 0.40f, 0.48f}), 0.35f);
+        for (int x = 0; x < 128; ++x) bg.set(x, y, c);
+    }
+    const std::vector<float> above = bg.px;
+    p.mirror(kShoreFar, 96, above, [](int, int y) { return 0.58f - 0.014f * (y - kShoreFar); });
+    p.mist(72, 90, 0.40f * mist, 13);
+    const std::vector<float> lakeStage = bg.px;
+
+    // The pasture, dewy and full of small flowers, with a path trodden by hooves.
+    p.depth = 0.0f;
+    p.meadow(pasture_top, {0.42f, 0.54f, 0.26f}, {0.17f, 0.32f, 0.11f}, 9, 0.30f);
+    const float bare = 1.0f - L.snow_cover;
+    for (int i = 0; i < 26; ++i) {  // reeds along the water
+        const float x = hash01(i * 3u + 2u) * 128, y = pasture_top(x) + 1.5f, h = 3.5f + 4 * hash01(i * 7u);
+        bg.capsule(x, y, 0.35f, x + 0.8f, y - h, 0.25f, p.lit(p.snowy(p.grass({0.32f, 0.44f, 0.18f}), 0.3f)));
+        if (i % 2)
+            bg.capsule(x + 0.7f, y - h + 0.4f, 0.55f, x + 0.8f, y - h - 0.8f, 0.5f, p.lit({0.42f, 0.27f, 0.15f}));
+    }
+    for (int i = 0; i < static_cast<int>(120 * (L.spring + 0.8f * L.summer + 0.25f * L.autumn) * bare); ++i) {
+        static constexpr Rgb blooms[] = {{0.98f, 0.96f, 0.90f}, {0.98f, 0.82f, 0.28f}, {0.72f, 0.54f, 0.95f}};
+        const float y = 94 + 34 * std::sqrt(hash01(i * 3u + 61u)), x = (hash01(i / 6 * 17u) + 0.13f * (hash01(i * 5u) - 0.5f)) * 128;
+        p.dot(static_cast<int>(x), static_cast<int>(y), blooms[i / 6 % 3], 0.9f);
+    }
+    // Low light rakes across the grass.
+    p.shine(p.side < 0 ? 10.0f : 118.0f, 100, 96, 18, from_env(L.sun_color), 0.30f * L.twilight * (1 - L.overcast));
+    // An old oak on the right, birches on the left.
+    p.depth = 0.05f;
+    Painter::TreeStyle oak;
+    oak.crown = {0.26f, 0.43f, 0.16f};
+    oak.width = 0.40f;
+    p.tree(112, 101, 58, 33, oak);
+    Painter::TreeStyle birch;
+    birch.crown = {0.40f, 0.54f, 0.20f};
+    birch.bark = {0.80f, 0.78f, 0.74f};
+    birch.width = 0.24f;
+    p.tree(6, 98, 40, 21, birch);
+    p.tree(15, 96, 32, 24, birch);
+    p.depth = 0.0f;
+    // A weathered fence runs out of the picture in front.
+    const Rgb wood{0.52f, 0.42f, 0.33f};
+    for (int x = 62; x < 128; ++x)
+        for (int rail = 0; rail < 2; ++rail) {
+            const int y = 115 + rail * 5 + (x - 62) / 12 + (x / 17 % 2);
+            const float f = 0.85f + 0.3f * grain(x / 3, rail);
+            p.dot(x, y, p.snowy(scale(wood, 1.25f * f), 0.9f));
+            p.dot(x, y + 1, scale(wood, 0.70f * f));
+        }
+    for (int x = 62; x < 128; x += 16) {
+        const int y = 111 + (x - 62) / 12;
+        p.box(x, y, x + 2, y + 15, wood);
+        p.box(p.side < 0 ? x : x + 2, y, p.side < 0 ? x : x + 2, y + 15, scale(wood, 1.4f));
+        p.box(p.side < 0 ? x + 2 : x, y, p.side < 0 ? x + 2 : x, y + 15, scale(wood, 0.6f));
+        p.snow_ledge(x, x + 2, y - 1);
+        for (int i = -2; i <= 4; ++i)
+            bg.capsule(x + i, y + 17, 0.4f, x + i * 1.3f, y + 11.0f + std::abs(i - 1), 0.25f, p.lit(p.grass({0.26f, 0.44f, 0.15f})), bare);
+    }
+    sky_ = open_sky(bg, skyStage);
+    water_.assign(128 * 128, 0);
+    for (size_t i = kShoreFar * 128; i < water_.size(); ++i) water_[i] = unchanged(bg, lakeStage, i);
+    backdrop_ = std::move(bg.px);
 }
 
 bool MistyHerdScene::render(rgb_matrix::FrameCanvas* canvas)
@@ -148,71 +396,105 @@ bool MistyHerdScene::render(rgb_matrix::FrameCanvas* canvas)
     begin_frame(dt);
     const float rdt = dt / std::max(0.05f, speed_->get());
     const auto& L = env();
-    const float W = static_cast<float>(cv_.w), H = static_cast<float>(cv_.h), k = W / 128.0f;
-    mist_ += dt * 4.0f;
+    if (environment_changed(backdropKey_) || backdrop_.empty())
+        build_backdrop();
+    cv_.px = backdrop_;
+    const auto s = surface();
+    paint_music_layer(&sky_, music_bars(kPastureHorizon - 12, 36.0f));
+    Environment::paint_stars(s, L, 34, t_, 7, 60);
+    paint_clouds_behind(cv_, backdrop_, sky_, L, t_, kPastureHorizon, 3, 32, 11);
 
-    const float horizon = H * 0.66f;
-    paint_sky_layers(horizon, 0.0f, 9.0f, 0.05f, 0.40f);
-    auto bars = music_bars(H * 0.68f, 40.0f * k);
-    paint_music_layer(nullptr, bars);
-    hills(cv_, 10.0f, H * 0.62f, 28 * k, 2.0f, terrain({0.56f, 0.62f, 0.72f}, 0.85f, 0.8f));
-    hills(cv_, 70.0f, H * 0.72f, 26 * k, 5.0f, plant({0.40f, 0.52f, 0.50f}, 0.6f, 0.8f, 0.6f));
+    // Light trembles on the lake.
+    const MaskedLight water(cv_, water_);
+    const bool moon = L.night > 0.5f;
+    const float lx = moon ? Environment::moon_point(L, 128, kPastureHorizon).x : Environment::sun_point(L, 128, kPastureHorizon).x;
+    water.light_path(t_, lx, kShoreFar, kShoreFar + 1, 4, 9, moon ? Rgb{0.74f, 0.82f, 1.0f} : from_env(L.sun_color),
+                     (moon ? 0.7f * L.moon_light : 0.8f * std::min(1.0f, L.daylight * 2)) * (1.0f - 0.9f * L.overcast));
+    for (int i = 0; i < 12; ++i)
+        water.streak(10 + 108 * hash01(i * 3u) + 2 * std::sin(t_ * 0.3f + i), kShoreFar + 2 + 11 * hash01(i * 5u), 3 + 6 * hash01(i * 7u),
+                     from_env(L.sky(0.6f)), 0.10f + 0.08f * std::sin(t_ * 0.9f + i * 2.0f));
 
-    // Mist is the point of this scene: always some, thick in real fog.
-    const Rgb mistCol = mix(lit({0.96f, 0.92f, 0.88f}, 0.6f), from_env(L.haze), 0.35f);
-    auto mist_band = [&](float y, float a, float spd, float phase) {
-        for (int py = std::max(0, static_cast<int>(y - 7 * k)); py < std::min(cv_.h, static_cast<int>(y + 7 * k)); ++py)
-            for (int x = 0; x < cv_.w; ++x) {
-                const float n = 0.5f + 0.5f * std::sin(x * 0.07f + mist_ * spd + phase) * std::sin(x * 0.023f - mist_ * 0.4f * spd);
-                const float fall = 1.0f - std::fabs(py - y) / (7 * k);
-                cv_.blend(x, py, mistCol, std::min(1.0f, a * (1.0f + 0.6f * L.fog)) * n * fall);
+    // Bands of mist drift over the water and between the horses.
+    const Rgb haze = mix(lit({0.98f, 0.94f, 0.90f}, 0.5f), from_env(L.haze), 0.45f);
+    auto band = [&](float y, float half, float amount, float pace, uint32_t seed) {
+        for (int py = static_cast<int>(y - half); py < static_cast<int>(y + half); ++py) {
+            const float fall = 1.0f - std::fabs(py + 0.5f - y) / half;
+            for (int x = 0; x < 128; ++x) {
+                const float n = soft_noise(x * 0.030f - t_ * pace, py * 0.10f, seed) * 0.7f +
+                                soft_noise(x * 0.075f - t_ * pace * 1.8f, py * 0.2f, seed + 1) * 0.3f;
+                cv_.blend(x, py, haze, amount * fall * smoothstep(0.25f, 0.80f, n) * (1.0f + 0.6f * L.fog));
             }
+        }
     };
-    mist_band(H * 0.70f, 0.55f, 0.3f, 0.0f);
+    band(77, 12, 0.80f, 0.045f, 3);
 
-    // Meadow, darker toward the viewer.
-    const Rgb meadowFar = meadow({0.55f, 0.62f, 0.50f}, 0.25f), meadowNear = meadow({0.22f, 0.32f, 0.22f});
-    for (int y = static_cast<int>(H * 0.72f); y < cv_.h; ++y) {
-        const float g = (y - H * 0.72f) / (H * 0.28f);
-        for (int x = 0; x < cv_.w; ++x) cv_.blend(x, y, mix(meadowFar, meadowNear, g), 1.0f);
-    }
-
-    // Two meadow trees that carry the season.
-    Environment::paint_tree(surface(), L, W * 0.86f, H * 0.76f, 30.0f * k, 5, t_, 0.30f);
-    Environment::paint_tree(surface(), L, W * 0.10f, H * 0.74f, 18.0f * k, 9, t_, 0.45f);
-    // Mixed coats (bay, grey, chestnut, white, black, dun) keep the herd apart
-    // from the meadow in every season and light.
-    static const Rgb coats[] = {{0.36f, 0.22f, 0.14f}, {0.62f, 0.62f, 0.64f}, {0.52f, 0.28f, 0.14f},
-                                {0.86f, 0.84f, 0.80f}, {0.16f, 0.13f, 0.12f}, {0.70f, 0.58f, 0.40f}};
-    static const Rgb manes[] = {{0.08f, 0.06f, 0.05f}, {0.30f, 0.30f, 0.32f}, {0.40f, 0.20f, 0.10f},
-                                {0.70f, 0.68f, 0.64f}, {0.06f, 0.05f, 0.05f}, {0.20f, 0.16f, 0.12f}};
-    int coatIndex = 0;
+    // Mixed coats: bay, chestnut, black mare, her foal, a dapple grey.
+    static const HorseCoat coats[] = {{{0.50f, 0.27f, 0.14f}, {0.10f, 0.07f, 0.06f}, {0.13f, 0.09f, 0.08f}},
+                                      {{0.66f, 0.36f, 0.16f}, {0.80f, 0.54f, 0.28f}, {0.66f, 0.38f, 0.20f}},
+                                      {{0.42f, 0.21f, 0.12f}, {0.09f, 0.06f, 0.06f}, {0.11f, 0.07f, 0.07f}},
+                                      {{0.62f, 0.36f, 0.20f}, {0.28f, 0.16f, 0.10f}, {0.46f, 0.28f, 0.18f}},
+                                      {{0.80f, 0.78f, 0.76f}, {0.55f, 0.53f, 0.54f}, {0.50f, 0.48f, 0.50f}}};
+    const float dark = std::max(L.night, 0.7f * L.storm);
     for (auto& m : herd_) {
-        const int coat = coatIndex++ % 6;
-        m.phase = std::fmod(m.phase + dt * walkFrequency * m.speed, 1.0f);
-        const float scale = (0.38f + 0.50f * m.depth) * k;
-        if (!m.graze)
-            m.x += m.dir * dt * (walkStride * walkFrequency * m.speed) * scale;
-        if (m.x > W + 30 * k)
-            m.x = -30 * k;
-        if (m.x < -30 * k)
-            m.x = W + 30 * k;
-        const float gy = H * (0.69f + 0.24f * m.depth);
-        // Distant horses fade into the mist, less so in the dark where the
-        // mist is dark too and would swallow them.
-        const float dark = std::max(L.night, 0.7f * L.storm);
-        const float haze = (1.0f - m.depth) * (1.0f - 0.45f * dark);
-        // Moonlight lifts each coat in its own colour (a grey wash would turn
-        // the herd into ghosts); black stays a dark grey.
-        const Rgb moon{0.60f, 0.62f, 0.70f};
-        const float lift = 1.0f + 0.8f * dark;
-        const Rgb lifted = mix({coats[coat].r * lift, coats[coat].g * lift, coats[coat].b * lift}, moon, 0.18f * dark);
-        const Rgb body = mix(subject(lifted), mistCol, haze * 0.70f);
-        const Rgb mane = mix(subject(mix(manes[coat], moon, 0.15f * dark)), mistCol, haze * 0.65f);
-        horse(cv_, m.x, gy, scale, static_cast<float>(m.dir), m.phase, m.graze ? Gait::Graze : Gait::Walk, body, mane);
+        // Graze for a while, look up, wander on a few steps, graze again.
+        m.timer -= dt;
+        if (m.timer <= 0.0f) {
+            m.state = m.state == Mood::Graze   ? (rnd() < 0.6f ? Mood::Watch : Mood::Walk)
+                      : m.state == Mood::Watch ? (rnd() < 0.5f ? Mood::Walk : Mood::Graze)
+                                               : Mood::Graze;
+            m.timer = m.state == Mood::Graze ? 9 + 9 * rnd() : m.state == Mood::Watch ? 4 + 4 * rnd() : 4 + 3 * rnd();
+            if (m.state == Mood::Walk && std::fabs(m.x - m.home) > 7)
+                m.dir = m.x > m.home ? -1 : 1;
+        }
+        const bool walking = m.state == Mood::Walk && m.graze < 0.25f;
+        if (walking) {
+            m.phase = std::fmod(m.phase + dt * walkFrequency, 1.0f);
+            m.x += m.dir * dt * walkStride * walkFrequency * m.size;
+            if (std::fabs(m.x - m.home) > 17 && (m.x > m.home) == (m.dir > 0)) {
+                m.state = Mood::Graze;  // far enough, there is grass here too
+                m.timer = 8 + 6 * rnd();
+            }
+        }
+        m.graze += ((m.state == Mood::Graze ? 1.0f : 0.0f) - m.graze) * (1.0f - std::exp(-dt * 1.9f));
+        HorseCoat coat = coats[m.look];
+        const float fade = std::clamp((112 - m.y) / 22.0f, 0.0f, 1.0f) * (1.0f - 0.45f * dark) * 0.50f;
+        // Moonlight lifts each coat in its own colour.
+        for (Rgb* c : {&coat.body, &coat.mane, &coat.legs, &coat.hoof}) *c = mix(subject(scale(*c, 1.0f + 0.7f * dark)), haze, fade);
+        coat.light = mix(from_env(L.sun_color), {0.70f, 0.78f, 1.0f}, dark);
+        coat.shine = 0.18f + 0.40f * L.twilight * (1 - L.overcast) + 0.15f * dark;
+        coat.blaze = m.look == 2 || m.look == 1;
+        coat.graze = m.graze;
+        coat.clock = t_ + m.home;
+        cv_.ellipse(m.x, m.y + 0.2f, 14 * m.size, 1.9f * m.size, 0, lit({0.05f, 0.10f, 0.05f}), 0.42f * (1 - fade));
+        horse(cv_, m.x, m.y, m.size, static_cast<float>(m.dir), m.phase, Gait::Walk, coat);
+        if (m.look == 4)  // dapples on the grey
+            for (int i = 0; i < 9; ++i)
+                cv_.blend(static_cast<int>(m.x + m.dir * (-11 + 2.0f * i) * m.size),
+                          static_cast<int>(m.y - (17.5f - 3.0f * hash01(i * 3u)) * m.size), scale(coat.body, 0.72f), 0.45f);
+        if (m.y > 100 && L.snow_cover < 0.5f)  // hooves stand in the grass
+            for (int i = -6; i <= 6; ++i)
+                cv_.blend(static_cast<int>(m.x + i * 2.0f * m.size), static_cast<int>(m.y), lit(from_env(L.grass({0.30f, 0.48f, 0.18f}))),
+                          0.75f);
+        if (m.look == 1)
+            band(96, 7, 0.55f, 0.06f, 9);
     }
-    mist_band(H * 0.90f, 0.20f, 0.5f, 2.0f);
-    paint_weather(rdt, horizon, [&](float) { return H * (0.80f + 0.15f * rnd()); });
+    // The fence stands in front of them.
+    for (int y = 110; y < 128; ++y)
+        for (int x = 62; x < 128; ++x) {
+            const int slope = (x - 62) / 12, post = (x - 62) % 16;
+            const bool rail = std::any_of(std::begin(kRails), std::end(kRails), [&](int r) {
+                const int top = r + slope + (x / 17 % 2);
+                return y == top || y == top + 1;
+            });
+            if (rail || (post < 3 && y >= 111 + slope))
+                std::copy_n(&backdrop_[static_cast<size_t>((y * 128 + x) * 3)], 3, cv_.at(x, y));
+        }
+
+    const auto groundAt = [](float x) { return 94.0f + 32.0f * hash01(static_cast<uint32_t>(std::max(0.0f, x) * 7.0f)); };
+    drift_.update(rdt, L, 128, 128, groundAt, 0.7f);
+    drift_.draw(s, L);
+    Environment::paint_fog(s, L, t_, 56, 128);
+    paint_weather(rdt, kPastureHorizon, groundAt);
     present(canvas);
     wait_until_next_frame();
     return true;
@@ -229,155 +511,6 @@ Scenes::SceneDescriptor MistyHerdScene::get_descriptor() const
     d.music_affinity = 0.05f;
     d.performance_cost = 0.35f;
     environment_->add_variants(d);
-    music_layer_->describe(d);
-    return d;
-}
-
-// ---------------------------------------------------------------- pegasus sky
-PegasusSkyScene::PegasusSkyScene()
-{
-    use_music_layer();
-}
-
-void PegasusSkyScene::initialize(int width, int height)
-{
-    HobbySceneBase::initialize(width, height);
-    field_.clear();
-    shoot_life_ = 0;
-    next_shoot_ = 6.0f;
-    for (int i = 0; i < 90; ++i)
-        field_.push_back({rnd() * width, rnd() * height, rnd() < 0.15f ? 1.0f : 0.5f, rnd() * 6.28f, 0.6f + rnd() * 1.8f});
-}
-
-bool PegasusSkyScene::render(rgb_matrix::FrameCanvas* canvas)
-{
-    float dt;
-    begin_frame(dt);
-    const float W = static_cast<float>(cv_.w), H = static_cast<float>(cv_.h), k = W / 128.0f;
-    fill_gradient({0.01f, 0.02f, 0.08f}, {0.03f, 0.05f, 0.16f}, {0.08f, 0.07f, 0.22f}, 0.6f);
-    // Faint milky band.
-    for (int y = 0; y < cv_.h; ++y)
-        for (int x = 0; x < cv_.w; ++x) {
-            const float d = std::fabs((y - H) - (-0.9f * x) + 0.0f) / 1.35f / (H * 0.3f);
-            const float n = 0.5f + 0.5f * std::sin(x * 0.19f) * std::sin(y * 0.23f + t_ * 0.1f);
-            if (d < 1.0f)
-                cv_.add(x, y, {0.35f, 0.40f, 0.75f}, 0.06f * (1.0f - d) * n);
-        }
-    for (auto& s : field_) {
-        const float tw = 0.35f + 0.65f * (0.5f + 0.5f * std::sin(t_ * s.rate + s.phase));
-        const float starSpeed = s.size > 0.5f ? 2.0f : 1.0f;
-        const float starX = std::fmod(s.x + W - std::fmod(t_ * starSpeed * k, W), W);
-        cv_.add(static_cast<int>(starX), static_cast<int>(s.y), {0.8f, 0.85f, 1.0f}, tw * s.size);
-    }
-    // A crescent moon gives the sky a focal point distinct from the horse.
-    const float moonX = W * 0.78f, moonY = H * 0.23f;
-    cv_.ellipse(moonX, moonY, 16 * k, 16 * k, 0, {0.25f, 0.38f, 0.65f}, 0.12f);
-    // Music bars rise from behind the cloud banks, behind the moon and the horse.
-    MusicLayer::Placement bars;
-    bars.base = H * 0.86f;
-    bars.max_height = 32.0f * k;
-    bars.bar = std::max(1, static_cast<int>(std::lround(2.0f * k)));
-    bars.gap = std::max(1, static_cast<int>(std::lround(k)));
-    bars.brightness = 0.5f;
-    bars.mirror = bars.mirror * 0.6f;
-    paint_music_layer(nullptr, bars);
-    // Draw the crescent directly; no opaque cutout hiding background stars.
-    for (int py = std::max(0, static_cast<int>(moonY - 12 * k)); py < std::min(cv_.h, static_cast<int>(moonY + 12 * k + 1)); ++py) {
-        for (int px = std::max(0, static_cast<int>(moonX - 12 * k)); px < std::min(cv_.w, static_cast<int>(moonX + 12 * k + 1)); ++px) {
-            const float dx = px + 0.5f - moonX, dy = py + 0.5f - moonY;
-            const float outer = 12 * k - std::sqrt(dx * dx + dy * dy);
-            const float innerX = dx - 5 * k, innerY = dy + 3 * k;
-            const float inner = std::sqrt(innerX * innerX + innerY * innerY) - 11.5f * k;
-            cv_.blend(px, py, {0.78f, 0.87f, 1.0f}, std::clamp(std::min(outer, inner) + 0.5f, 0.0f, 1.0f));
-        }
-    }
-
-    // Broad, dim cloud banks drift underneath the airborne silhouette.
-    for (int layer = 0; layer < 2; ++layer) {
-        const float period = W + 60 * k;
-        for (int i = 0; i < 5; ++i) {
-            const float cx = std::fmod(i * period / 5 + period - std::fmod(t_ * (2 + layer) * k, period), period) - 30 * k;
-            const float cy = H * (0.89f + 0.08f * layer) + std::sin(i * 2.1f) * 4 * k;
-            cv_.ellipse(cx, cy, 30 * k, (8 + 3 * layer) * k, -0.08f, layer == 0 ? Rgb{0.13f, 0.18f, 0.32f} : Rgb{0.08f, 0.11f, 0.23f},
-                        0.8f);
-        }
-    }
-
-    // A full beat includes a downstroke below the back and a slower recovery.
-    const float beat = std::fmod(t_ / 3.8f, 1.0f);
-    auto wingAngle = [](float p) {
-        p -= std::floor(p);
-        const float u = p < 0.4f ? p / 0.4f : (p - 0.4f) / 0.6f;
-        const float ease = 0.5f - 0.5f * std::cos(kPi * u);
-        return (p < 0.4f ? 65 - 90 * ease : -25 + 90 * ease) * kPi / 180;
-    };
-    const float scale = std::min(W, H) / 128.0f * 1.45f;
-    const float horseX = W * 0.51f + std::sin(t_ * 0.23f) * 3 * k;
-    const float horseY = H * 0.69f + std::cos((beat - 0.20f) * 2 * kPi) * 1.5f * k;
-    auto wing = [&](bool farWing) {
-        const float length = farWing ? 0.85f : 1.0f;
-        const float angle = wingAngle(beat);
-        const float shorten = 0.925f + 0.075f * std::sin(angle);
-        auto point = [&](float dx, float dy, float featherAngle) -> Point {
-            dx *= shorten;
-            const float ca = std::cos(featherAngle), sa = std::sin(featherAngle);
-            return {horseX + (5 + (farWing ? 2 : 0) + length * (dx * ca - dy * sa)) * scale,
-                    horseY + (-20 + (farWing ? -1.5f : 0) + length * (dx * sa + dy * ca)) * scale};
-        };
-        auto stroke = [&](Point a, float ar, Point b, float br, Rgb color) {
-            cv_.capsule(a.x, a.y, ar * scale, b.x, b.y, br * scale, color);
-        };
-        const Rgb shade = farWing ? Rgb{0.30f, 0.41f, 0.63f} : Rgb{0.62f, 0.74f, 0.95f};
-        // Outline the whole near wing first; feather lag bends the primaries
-        // slightly without changing the rigid shoulder rotation.
-        for (int pass = farWing ? 1 : 0; pass < 2; ++pass) {
-            for (int i = 8; i >= 0; --i) {
-                const float u = i / 8.0f;
-                const float tipAngle = wingAngle(beat - 0.035f * (1 - u));
-                const Point root = point(-8 + 8 * u, 2 * u, angle);
-                const Point tip = point(-27 + 12 * u, 2 + 10 * u, tipAngle);
-                const Rgb color = pass == 0 ? Rgb{0.07f, 0.10f, 0.21f} : mix(shade, {0.86f, 0.92f, 1.0f}, farWing ? 0 : (1 - u) * 0.3f);
-                const float outline = pass == 0 ? 0.65f : 0;
-                stroke(root, 2.3f + outline, tip, 0.55f + outline, color);
-            }
-        }
-        const Rgb edge = farWing ? shade : Rgb{0.40f, 0.52f, 0.80f};
-        stroke(point(0, 0, angle), 2.4f, point(-9, 0, angle), 2.2f, edge);
-        stroke(point(-9, 0, angle), 2.2f, point(-27, 2, wingAngle(beat - 0.035f)), 0.55f, edge);
-    };
-    wing(true);
-    horse(cv_, horseX, horseY, scale, 1, std::fmod(t_ / 3.8f, 1.0f), Gait::Fly, {0.88f, 0.92f, 1.0f}, {0.40f, 0.55f, 0.76f});
-    wing(false);
-
-    // Rare shooting star.
-    next_shoot_ -= dt;
-    if (next_shoot_ <= 0.0f) {
-        shoot_x_ = rnd() * W * 0.6f;
-        shoot_y_ = rnd() * H * 0.3f;
-        shoot_life_ = 1.0f;
-        next_shoot_ = 8.0f + rnd() * 10.0f;
-    }
-    if (shoot_life_ > 0.0f) {
-        shoot_life_ -= dt * 1.6f;
-        const float prog = 1.0f - shoot_life_;
-        const float hx = shoot_x_ + prog * 45 * k, hy = shoot_y_ + prog * 24 * k;
-        cv_.capsule(hx - 14 * k, hy - 7.5f * k, 0.1f, hx, hy, 0.6f, {0.9f, 0.95f, 1.0f}, std::max(0.0f, shoot_life_));
-    }
-    present(canvas);
-    wait_until_next_frame();
-    return true;
-}
-
-Scenes::SceneDescriptor PegasusSkyScene::get_descriptor() const
-{
-    auto d = Scene::get_descriptor();
-    d.automatic_eligible = true;
-    d.family = "horses";
-    d.tags = {"horse", "pegasus", "scenery", "stars", "night", "fits:night", "moon", "fantasy", "calm"};
-    d.intensity = 0.15f;
-    d.motion = 0.15f;
-    d.music_affinity = 0.0f;
-    d.performance_cost = 0.25f;
     music_layer_->describe(d);
     return d;
 }

@@ -65,17 +65,7 @@ void HobbySceneBase::paint_weather(float raw_dt, float horizon, const Environmen
 
 bool HobbySceneBase::environment_changed(EnvironmentKey& key) const
 {
-    const auto& L = env();
-    const EnvironmentKey now{L.sun_elevation * 0.5f, L.sun_x * 40.0f,      L.overcast * 20.0f, L.fog * 20.0f,    L.snow_cover * 20.0f,
-                             L.winter * 20.0f,       L.autumn * 20.0f,     L.spring * 20.0f,   L.clouds * 10.0f, L.storm * 20.0f,
-                             L.rain * 10.0f,         L.moon_phase * 30.0f, L.wetness * 20.0f};
-    bool changed = false;
-    for (size_t i = 0; i < now.size(); ++i)
-        if (std::fabs(now[i] - key[i]) > 0.5f)
-            changed = true;
-    if (changed)
-        key = now;
-    return changed;
+    return look_changed(env(), key);
 }
 
 void HobbySceneBase::light_look(Hobbies::Look& look) const
@@ -85,8 +75,9 @@ void HobbySceneBase::light_look(Hobbies::Look& look) const
 
 void HobbySceneBase::present(rgb_matrix::FrameCanvas* canvas)
 {
-    RgbBlit::present(canvas, cv_.w, cv_.h, rgb_, [this](int x, int y, uint8_t* out) {
-        const float* p = cv_.at(x, y);
+    RgbBlit::present(canvas, matrix_width, matrix_height, rgb_, [this](int x, int y, uint8_t* out) {
+        // The picture normally has the panel's size; an art canvas is scaled.
+        const float* p = cv_.at(x * cv_.w / matrix_width, y * cv_.h / matrix_height);
         out[0] = RgbBlit::from_unit(p[0]);
         out[1] = RgbBlit::from_unit(p[1]);
         out[2] = RgbBlit::from_unit(p[2]);

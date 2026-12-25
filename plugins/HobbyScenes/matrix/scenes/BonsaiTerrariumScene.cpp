@@ -163,14 +163,19 @@ void BonsaiTerrariumScene::build_albedo()
         for (int x = 0; x < w; ++x) {
             const float X = (x + 0.5f - ox_) / scale_, Y = (y + 0.5f - oy_) / scale_;
             const float plaster = 0.9f + 0.1f * vnoise(X * 0.14f, Y * 0.14f, 3) + 0.04f * (hash01(static_cast<uint32_t>(y * w + x)) - 0.5f);
-            Rgb c = scale({0.66f, 0.60f, 0.52f}, plaster);
+            // A sea-green wall, so brass, bark and evening light stand out, with
+            // a faint leaf pattern.
+            Rgb c = scale({0.36f, 0.58f, 0.56f}, plaster);
+            const float mx = std::fmod(X + (static_cast<int>(Y / 13.0f) % 2) * 8.0f, 16.0f) - 8.0f, my = std::fmod(Y, 13.0f) - 6.5f;
+            if (std::abs(std::abs(mx) - 2.6f * std::cos(my * 0.30f)) < 0.7f && std::abs(my) < 5.0f)
+                c = scale(c, 1.16f);
             if (Y >= ShelfTop && Y < ShelfFront) {
-                c = scale({0.64f, 0.47f, 0.31f}, 0.92f + 0.08f * vnoise(X * 0.3f, Y, 5));
+                c = scale({0.86f, 0.62f, 0.38f}, 0.92f + 0.08f * vnoise(X * 0.3f, Y, 5));
             }
             else if (Y >= ShelfFront && Y < ShelfBottom) {
                 const float grain =
                     0.86f + 0.1f * std::sin(X * 0.22f + 7.0f * vnoise(X * 0.04f, Y * 0.5f, 7)) + 0.05f * vnoise(X * 0.8f, Y * 0.8f, 8);
-                c = scale({0.50f, 0.34f, 0.21f}, grain * (Y < ShelfFront + 1.0f ? 1.15f : 1.0f) * (Y > ShelfBottom - 1.0f ? 0.6f : 1.0f));
+                c = scale({0.66f, 0.42f, 0.24f}, grain * (Y < ShelfFront + 1.0f ? 1.15f : 1.0f) * (Y > ShelfBottom - 1.0f ? 0.6f : 1.0f));
             }
             else if (Y >= ShelfBottom) {
                 c = scale(c, 0.45f + 0.35f * std::clamp((Y - ShelfBottom) / 14.0f, 0.0f, 1.0f));  // under the shelf
@@ -213,9 +218,9 @@ void BonsaiTerrariumScene::build_albedo()
                 // Moss: mottled greens, brighter on top, sunlit tips.
                 const float depth = std::clamp((Y - top) / 3.5f, 0.0f, 1.0f);
                 const float m = vnoise(X * 0.7f, Y * 0.7f, 14), tip = hash01(static_cast<uint32_t>(x * 613 + y * 389));
-                c = mix({0.40f, 0.58f, 0.18f}, {0.13f, 0.30f, 0.09f}, depth * 0.9f + (1 - m) * 0.3f);
+                c = mix({0.52f, 0.76f, 0.24f}, {0.18f, 0.42f, 0.13f}, depth * 0.9f + (1 - m) * 0.3f);
                 if (tip > 0.88f && depth < 0.5f)
-                    c = {0.48f, 0.62f, 0.20f};
+                    c = {0.70f, 0.88f, 0.34f};
             }
             cv_.set(x, y, c);
             occ.set(x, y, solid);
@@ -230,7 +235,7 @@ void BonsaiTerrariumScene::build_albedo()
     }
 
     // Fern on the left.
-    const Rgb fern{0.20f, 0.46f, 0.15f};
+    const Rgb fern{0.30f, 0.66f, 0.24f};
     for (int f = 0; f < 6; ++f) {
         const float a = -2.45f + f * 0.36f, len = 11.0f + 3.0f * hash01(f + 40);
         const Point base{35.0f, 85.5f};
@@ -267,7 +272,7 @@ void BonsaiTerrariumScene::build_albedo()
     }
 
     // Bonsai: an S-curved trunk with branches and cloud-pruned foliage pads.
-    const Rgb bark{0.36f, 0.27f, 0.20f}, barkLight{0.66f, 0.50f, 0.34f};
+    const Rgb bark{0.42f, 0.28f, 0.20f}, barkLight{0.88f, 0.64f, 0.42f};
     struct Node {
         float x, y, r;
     };
@@ -303,13 +308,44 @@ void BonsaiTerrariumScene::build_albedo()
                 if (shape <= 0.0f)
                     continue;
                 const float clump = vnoise(X * 0.9f, Y * 0.9f, 30 + p), top = -dy * 0.85f - dx * 0.3f;
-                Rgb c = mix({0.05f, 0.17f, 0.06f}, {0.17f, 0.40f, 0.13f}, smoothstep(-0.7f, 0.5f, top + (clump - 0.5f) * 1.3f));
+                Rgb c = mix({0.06f, 0.24f, 0.11f}, {0.26f, 0.58f, 0.18f}, smoothstep(-0.7f, 0.5f, top + (clump - 0.5f) * 1.3f));
                 if (top > 0.25f && clump > 0.62f)
-                    c = mix(c, {0.40f, 0.60f, 0.22f}, 0.8f);
+                    c = mix(c, {0.62f, 0.84f, 0.32f}, 0.8f);
                 const float a = std::clamp(shape * 6.0f, 0.0f, 1.0f);
                 cv_.blend(x, y, c, a);
                 occ.blend(x, y, solid, a);
             }
+    }
+
+    // Company on the shelf: a small watering can and a potted succulent.
+    {
+        const Rgb can{0.88f, 0.42f, 0.30f};
+        for (int y = 0; y < 12; ++y)
+            for (float X = 7.0f; X < 17.0f; X += 0.5f / scale_) {
+                const float u = (X - 12.0f) / 5.0f;
+                cv_.set(static_cast<int>(sx(X)), static_cast<int>(sy(92.0f + y)),
+                        scale(can, (y == 0 ? 1.25f : 1.0f) * (1.05f - 0.30f * std::abs(u + 0.35f))));
+            }
+        cv_.capsule(sx(16.5f), sy(100.0f), px(0.9f), sx(21.5f), sy(92.0f), px(0.6f), scale(can, 0.85f));
+        cv_.ellipse(sx(22.0f), sy(91.2f), px(1.5f), px(0.9f), -0.7f, scale(can, 1.15f));
+        Point prev{8.0f, 92.0f};
+        for (int i = 1; i <= 8; ++i) {
+            const float a = kPi * i / 8.0f;
+            const Point q{12.0f - 4.0f * std::cos(a), 92.0f - 5.0f * std::sin(a)};
+            cv_.capsule(sx(prev.x), sy(prev.y), px(0.6f), sx(q.x), sy(q.y), px(0.6f), scale(can, 0.92f));
+            prev = q;
+        }
+        const Rgb clay{0.90f, 0.86f, 0.78f};
+        for (int y = 0; y < 8; ++y)
+            for (float X = 110.5f + y * 0.25f; X < 121.5f - y * 0.25f; X += 0.5f / scale_)
+                cv_.set(static_cast<int>(sx(X)), static_cast<int>(sy(96.0f + y)),
+                        scale(y > 2 && y < 5 ? Rgb{0.26f, 0.50f, 0.62f} : clay, (y == 0 ? 1.1f : 0.95f) - 0.04f * std::abs(X - 114.0f)));
+        for (int i = 0; i < 9; ++i) {
+            const float a = kPi * (0.04f + 0.115f * i), len = 7.5f + 2.0f * std::sin(a);
+            const Rgb leaf = scale({0.46f, 0.74f, 0.52f}, i % 2 ? 1.0f : 0.78f);
+            cv_.capsule(sx(116.0f), sy(95.5f), px(1.5f), sx(116.0f - std::cos(a) * len), sy(95.5f - std::sin(a) * len), px(0.5f), leaf);
+            cv_.ellipse(sx(116.0f - std::cos(a) * len), sy(95.5f - std::sin(a) * len), px(0.7f), px(0.7f), 0.0f, {0.90f, 0.52f, 0.46f});
+        }
     }
 
     // Fairy light string (bulbs light up at night).
@@ -339,7 +375,7 @@ void BonsaiTerrariumScene::build_albedo()
         }
 
     // Brass frame.
-    const Rgb brass{0.62f, 0.46f, 0.22f}, brassLight{0.92f, 0.76f, 0.42f}, brassDark{0.30f, 0.21f, 0.10f};
+    const Rgb brass{0.80f, 0.58f, 0.26f}, brassLight{1.0f, 0.88f, 0.54f}, brassDark{0.30f, 0.21f, 0.10f};
     const auto bar = [&](float ax, float ay, float bx, float by, float r) {
         cv_.capsule(sx(ax), sy(ay), px(r), sx(bx), sy(by), px(r), brassDark);
         cv_.capsule(sx(ax), sy(ay), px(r * 0.75f), sx(bx), sy(by), px(r * 0.75f), brass);
@@ -376,8 +412,8 @@ void BonsaiTerrariumScene::build_light()
     backdrop_.resize(n * 3);
     beamAir_.resize(n);
 
-    Rgb ambient = mix(add({0.08f, 0.09f, 0.14f}, scale({0.06f, 0.07f, 0.12f}, L.moon_light)), {0.64f, 0.62f, 0.60f}, L.daylight);
-    ambient = add(mul(ambient, mix({1, 1, 1}, {1.08f, 0.86f, 0.78f}, L.twilight)), scale({0.13f, 0.09f, 0.08f}, L.twilight));
+    Rgb ambient = mix(add({0.13f, 0.13f, 0.19f}, scale({0.06f, 0.07f, 0.12f}, L.moon_light)), {0.64f, 0.62f, 0.60f}, L.daylight);
+    ambient = add(mul(ambient, mix({1, 1, 1}, {1.08f, 0.86f, 0.78f}, L.twilight)), scale({0.24f, 0.18f, 0.16f}, L.twilight));
     const float sunUp = smoothstep(-4.0f, 3.0f, L.sun_elevation);
     Rgb sun = from_env(L.sun_color);
     if (L.morning) {
@@ -447,7 +483,7 @@ void BonsaiTerrariumScene::build_light()
                 for (const Point& p : bulbs) glow += 1.0f / (1.0f + (sq(X - p.x) + sq(Y - p.y)) * 0.035f);
                 if (in_box(X, Y))
                     glow += 0.5f;
-                l = add(l, scale(warm, lamp * 0.22f * glow));
+                l = add(l, scale(warm, lamp * 0.40f * glow));
             }
             light_[i * 3] = l.r;
             light_[i * 3 + 1] = l.g;
@@ -686,9 +722,9 @@ void BonsaiTerrariumScene::draw_fairy_lights()
     for (int i = 0; i < FairyBulbs; ++i) {
         const Point b = fairy_bulb(i);
         const float twinkle = 0.75f + 0.25f * std::sin(t_ * (0.5f + 0.13f * i) + i * 1.9f);
-        const float k = lamp * twinkle * (0.35f + 0.65f * hash01(static_cast<uint32_t>(i) * 17U + 5U));
-        cv_.glow(sx(b.x), sy(b.y + 0.4f), px(3.0f), warm, 0.2f * k);
-        cv_.blend(static_cast<int>(sx(b.x)), static_cast<int>(sy(b.y + 0.4f)), {1.0f, 0.88f, 0.62f}, 0.7f * k);
+        const float k = lamp * twinkle * (0.60f + 0.40f * hash01(static_cast<uint32_t>(i) * 17U + 5U));
+        cv_.glow(sx(b.x), sy(b.y + 0.4f), px(4.0f), warm, 0.34f * k);
+        cv_.blend(static_cast<int>(sx(b.x)), static_cast<int>(sy(b.y + 0.4f)), {1.0f, 0.88f, 0.62f}, k);
     }
 }
 

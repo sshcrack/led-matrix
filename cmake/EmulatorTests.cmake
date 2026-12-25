@@ -819,14 +819,14 @@ if(ENABLE_EMULATOR)
 
     # Built-in/local Shadertoy scenes are desktop-rendered in production, but
     # preview_gen renders them through an isolated hidden-GL worker. Exercise a
-    # scenic and an audio-reactive shader so both preview contracts stay wired.
+    # 2D and a ray-marched shader so both preview contracts stay wired.
     find_program(SHADERTOY_PREVIEW_XVFB_RUN xvfb-run)
     if(WIN32 OR SHADERTOY_PREVIEW_XVFB_RUN OR DEFINED ENV{DISPLAY})
         add_test(NAME shadertoy_scene_preview_smoke
             COMMAND ${CMAKE_COMMAND} -E env ${PREVIEW_TEST_ENV}
                 $<TARGET_FILE:preview_gen>
                 --output ${CMAKE_BINARY_DIR}/shadertoy-preview-smoke-ctest
-                --scenes shader:scenic_aurora,shader:music_neon_orbit
+                --scenes shader:music_celestial_bloom,shader:music_neon_orbit
                 --frames 18
                 --fps 12
                 --audio-bpm 132

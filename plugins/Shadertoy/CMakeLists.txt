@@ -141,18 +141,10 @@ if(ENABLE_DESKTOP)
                                                 "${CMAKE_BINARY_DIR}/shader-previews/idle/${SHADER_NAME}.png"
                                                 ${SHADERTOY_MATRIX_PREVIEW_WIDTH} ${SHADERTOY_MATRIX_PREVIEW_HEIGHT} 45 none)
                         endif()
-                        if(SHADER_NAME MATCHES "^scenic_(tidal_aquarium|planetary_vista|aurora)$")
-                                add_test(NAME "shadertoy_shader_${SHADER_NAME}_temporal_smoke"
-                                        COMMAND ${SHADERTOY_PREVIEW_RUNNER}
-                                                $<TARGET_FILE:shadertoy_shader_preview>
-                                                "${SHADER_FILE}"
-                                                "${CMAKE_BINARY_DIR}/shader-previews/temporal/${SHADER_NAME}.png"
-                                                ${SHADERTOY_MATRIX_PREVIEW_WIDTH} ${SHADERTOY_MATRIX_PREVIEW_HEIGHT} 4800 none 0.015)
-                        endif()
                 endforeach()
 
-                # The tunnel is a flight down an equalizer corridor. A long
-                # no-audio run passes many frame arches and wall columns; fail
+                # The tunnel is a flight down a lamp-lit vault. A long no-audio
+                # run passes several arches and wall columns; fail
                 # if any adjacent frame changes more than steady flight does
                 # (about 0.021 at 60 fps), which would indicate a pop or seam.
                 set(TUNNEL_SHADER "${CMAKE_CURRENT_SOURCE_DIR}/shaders/music_spectrum_tunnel.frag")

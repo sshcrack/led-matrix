@@ -6,6 +6,7 @@
 // sensitivity property. Subclasses call begin_frame() first in render().
 
 #include <shared/matrix/audio_kit.h>
+#include <shared/matrix/painter/Painter.h>
 
 #include <random>
 
@@ -41,6 +42,27 @@ protected:
     AudioKit::EventTracker events_;
     std::mt19937 rng_{0xA0D10u};
     float time_ = 0.0f;
+    // Set in the constructor by scenes with a painted picture (Painter.h): the
+    // buffer is then always 128x128 and present_picture() scales it to the panel.
+    bool art_canvas_ = false;
+
+    // Copies a painted picture (0..1) into the frame buffer.
+    void show(const Painting::Canvas& picture)
+    {
+        for (size_t i = 0; i < buf_.px.size(); ++i)
+            buf_.px[i] = AudioKit::RGB{picture.px[i * 3], picture.px[i * 3 + 1], picture.px[i * 3 + 2]} * 255.0f;
+    }
+    void present_picture(rgb_matrix::FrameCanvas* canvas)
+    {
+        if (buf_.w == matrix_width && buf_.h == matrix_height)
+            return buf_.blit(canvas);
+        scaled_.w = matrix_width;
+        scaled_.h = matrix_height;
+        scaled_.px.resize(static_cast<size_t>(matrix_width * matrix_height));
+        for (int y = 0; y < matrix_height; ++y)
+            for (int x = 0; x < matrix_width; ++x) scaled_.at(x, y) = buf_.at(x * buf_.w / matrix_width, y * buf_.h / matrix_height);
+        scaled_.blit(canvas);
+    }
 
     float rnd() { return std::uniform_real_distribution<float>(0.0f, 1.0f)(rng_); }
     // Lattice step for Buffer::add_field(): per pixel at full quality (desktop
@@ -49,6 +71,9 @@ protected:
     [[nodiscard]] int field_step() const { return AudioKit::field_step(render_quality_scale()); }
     // Shared per-frame prologue. Returns false when no analysis is available.
     bool begin_frame(AudioState::Snapshot& audio, float& dt);
+
+private:
+    AudioKit::Buffer scaled_;
 };
 
 /// Shorthand for the per-scene plugin wrapper.

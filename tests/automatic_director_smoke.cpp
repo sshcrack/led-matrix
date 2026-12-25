@@ -873,7 +873,7 @@ int main()
         }
         second.set_automatic_director_seed(424242);
         const auto preferences_before = second.get_automatic_preferences_version();
-        second.set_automatic_preference("shader:scenic_aurora", "favorite");
+        second.set_automatic_preference("shader:music_neon_orbit", "favorite");
         second.set_automatic_preference("boids/swarm", "on");
         second.set_automatic_preference("boids/swarm", "default");
         if (second.get_automatic_preferences_version() != preferences_before + 3) {
@@ -885,7 +885,7 @@ int main()
     }
     {
         Config::MainConfig third(config_path.string());
-        if (third.get_automatic_preferences() != std::map<std::string, std::string>{{"shader:scenic_aurora", "favorite"}}) {
+        if (third.get_automatic_preferences() != std::map<std::string, std::string>{{"shader:music_neon_orbit", "favorite"}}) {
             std::cerr << "Automatic Mode preferences did not persist\n";
             return 50;
         }

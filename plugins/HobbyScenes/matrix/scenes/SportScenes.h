@@ -45,6 +45,7 @@ public:
     void initialize(int width, int height) override;
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     [[nodiscard]] std::string get_name() const override { return "basketball_court"; }
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
     [[nodiscard]] Scenes::SceneDescriptor get_descriptor() const override;
 };
 

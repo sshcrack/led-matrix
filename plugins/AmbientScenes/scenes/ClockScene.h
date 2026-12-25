@@ -1,8 +1,7 @@
 #pragma once
 
 // Nixie-tube clock: the local time as glowing orange numerals in glass tubes
-// on a walnut plinth (the look of the desktop shader music_tube_amp, drawn
-// natively so it runs on the Pi).
+// on a walnut plinth (drawn natively so it runs on the Pi).
 //
 // Cost: everything that does not move (room, plinth, glass, mesh, unlit
 // cathodes) and every numeral's glow are baked once per layout. A frame only

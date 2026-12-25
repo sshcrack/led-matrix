@@ -1,9 +1,12 @@
 #include "MurmurationScene.h"
 
 #include "Backdrop.h"
+#include "Draw.h"
 
 namespace Hobbies {
 namespace {
+
+constexpr int MillX = 86;
 
 // Design rows (128 × 128 design space).
 constexpr float ShoreY = 97.0f;  // far shore; water below
@@ -15,21 +18,21 @@ constexpr float SimStep = 1.0f / 30.0f;
 // separation from any that come too close. Speed stays near cruise.
 constexpr int Neighbours = 7;
 constexpr float Cruise = 18.0f;     // px/s
-constexpr float Separation = 2.3f;  // px, closer than this pushes apart
+constexpr float Separation = 3.1f;  // px, closer than this pushes apart
 constexpr float SeparationGain = 70.0f;
 constexpr float AlignGain = 3.6f;     // 1/s
 constexpr float CohesionGain = 0.5f;  // 1/s²
 constexpr float CentreGain = 0.35f;   // 1/s², pulls back birds that stray far from the flock's middle
-constexpr float CentreFree = 18.0f;   // px from the middle where that pull starts
+constexpr float CentreFree = 25.0f;   // px from the middle where that pull starts
 constexpr float MaxAccel = 42.0f;     // px/s², keeps turns smooth
 constexpr float SpeedRelax = 2.5f;    // 1/s
 constexpr float DepthSpring = 0.03f;  // keeps the flock from drifting far in depth
 constexpr float TurnRate = 3.2f;      // rad/s for a turn passed on by a wave
 
 // Spatial grid for the neighbour search (covers the panel plus a margin).
-constexpr float CellSize = 3.0f;
+constexpr float CellSize = 4.0f;
 constexpr float GridX0 = -110.0f, GridY0 = -90.0f;
-constexpr int GridW = 120, GridH = 95;
+constexpr int GridW = 90, GridH = 72;
 
 // Leaving the view.
 constexpr float RemoveLeft = -60.0f, RemoveRight = 188.0f, RemoveTop = -50.0f;
@@ -65,10 +68,13 @@ void MurmurationScene::register_properties()
 void MurmurationScene::initialize(int width, int height)
 {
     HobbySceneBase::initialize(width, height);
+    use_art_canvas();
     backdrop_.clear();
     previous_.clear();
     fade_ = 0.0f;
-    ink_.assign(static_cast<size_t>(width * height), 0.0f);
+    ink_.assign(128 * 128, 0.0f);
+    veil_.assign(128 * 128, 0.0f);
+    blur_.assign(128 * 128, 0.0f);
     birds_.clear();
     fliers_.clear();
     cellStart_.assign(static_cast<size_t>(GridW * GridH + 1), 0);
@@ -91,64 +97,125 @@ void MurmurationScene::build_backdrop()
 {
     const auto& L = env();
     Canvas bg;
-    bg.resize(cv_.w, cv_.h);
-    const Environment::Surface s{bg.px.data(), bg.w, bg.h, 1.0f};
-    const Artwork art(bg);
-    const float W = static_cast<float>(bg.w), sx = art.sx, sy = art.sy, k = std::min(sx, sy);
-    const float horizon = ShoreY * sy;
-    const int shoreRow = std::clamp(static_cast<int>(std::lround(horizon)), 1, bg.h);
-
-    Environment::paint_sky(s, L, horizon);
-    Environment::paint_sun(s, L, Environment::sun_point(L, W, horizon), 4.5f * k);
-    Environment::paint_moon(s, L, Environment::moon_point(L, W, horizon * 0.9f), 3.5f * k);
+    bg.resize(128, 128);
+    const Environment::Surface s{bg.px.data(), 128, 128, 1.0f};
+    constexpr int shoreRow = static_cast<int>(ShoreY);
+    const auto sun = Environment::sun_point(L, 128, ShoreY);
+    Environment::paint_sky(s, L, ShoreY);
+    Environment::paint_sun(s, L, sun, 5.5f);
+    Environment::paint_moon(s, L, Environment::moon_point(L, 128, ShoreY * 0.9f), 3.5f);
+    // Long evening clouds, burning along their lower edge towards the sun.
+    const float clear = (1.0f - L.overcast) * (1.0f - 0.8f * L.fog);
+    for (int y = 4; y < 84; ++y)
+        for (int x = 0; x < 128; ++x) {
+            auto bank = [&](float at) {
+                return 0.62f * soft_noise(x * 0.022f + at * 0.03f, at * 0.12f, 5) + 0.38f * soft_noise(x * 0.075f, at * 0.32f, 6);
+            };
+            const float here = bank(static_cast<float>(y)),
+                        cloud = smoothstep(0.50f, 0.66f, here) * (0.30f + 0.70f * smoothstep(4, 44, static_cast<float>(y)));
+            if (cloud <= 0.01f)
+                continue;
+            const float d = std::hypot(x - sun.x, (y - sun.y) * 1.3f), near_sun = std::exp(-d * d / 2600.0f);
+            const float under = std::clamp((here - bank(y + 2.0f)) * 8.0f + 0.15f, 0.0f, 1.0f);
+            const Rgb shade = scale(mix(from_env(L.sky(0.45f)), {0.42f, 0.24f, 0.42f}, 0.45f), 0.80f);
+            const Rgb fire = mix({0.92f, 0.44f, 0.40f}, {1.0f, 0.72f, 0.36f}, near_sun);
+            bg.blend(x, y, mix(shade, fire, under * (0.55f + 0.45f * near_sun)), cloud * 0.85f * clear);
+        }
     const std::vector<float> skyStage = bg.px;
 
-    // Low far hills, then the near shore with a few stands of trees and one lone tree.
-    const Rgb farHills = from_env(L.lit(to_env({0.30f, 0.34f, 0.36f}), 0.85f));
-    bg.fill_below([&](float x) { return (ShoreY - 2.5f - 7.0f * hill(x / sx * 0.8f, 1.7f)) * sy; }, farHills);
-    // Winter banks and water lose the sunset's warmth a little.
-    const Rgb chill{0.62f, 0.70f, 0.86f};
-    const Rgb shore = mix(from_env(L.lit(L.ground(L.grass(to_env({0.20f, 0.27f, 0.14f})), 0.8f), 0.55f)), chill, 0.25f * L.winter);
-    bg.fill_below([&](float x) { return (ShoreY - 0.8f - 2.0f * hill(x / sx * 2.3f, 4.2f)) * sy; }, shore);
-    const Rgb pineShade = from_env(L.lit(L.ground(to_env({0.07f, 0.12f, 0.08f}), 0.3f), 0.6f));
-    const Rgb pineLit = from_env(L.lit(L.ground(to_env({0.11f, 0.17f, 0.10f}), 0.3f), 0.6f));
-    for (int i = 0; i < 9; ++i) {
-        const float x = 8.0f + 6.5f * i + 3.0f * hash01(91u + i);
-        art.pine(x, ShoreY - 0.5f, 4.0f + 3.5f * hash01(37u + i), pineShade, pineLit);
-    }
-    for (int i = 0; i < 4; ++i) art.pine(116.0f + 3.2f * i, ShoreY - 0.5f, 3.5f + 2.5f * hash01(53u + i), pineShade, pineLit);
-    Environment::paint_tree(s, L, 99.0f * sx, (ShoreY - 0.6f) * sy, 26.0f * sy, 5u, 0.0f, 0.3f);
-
-    // Still water mirrors the sky and the shore, darker and bluer with depth.
-    const Rgb deep = from_env(L.lit(to_env({0.05f, 0.09f, 0.12f})));
-    for (int y = shoreRow; y < bg.h; ++y) {
-        const int m = std::max(0, 2 * shoreRow - 1 - y);
-        const float depth = static_cast<float>(y - shoreRow) / std::max(1, bg.h - shoreRow);
-        for (int x = 0; x < bg.w; ++x) {
-            const float* p = bg.at(x, m);
-            const Rgb reflected = mix(Rgb{p[0], p[1], p[2]}, deep, 0.15f + 0.4f * depth + 0.25f * L.winter);
-            bg.set(x, y, scale(Rgb{reflected.r * (1.0f - 0.18f * L.winter), reflected.g * (1.0f - 0.08f * L.winter), reflected.b}, 0.8f));
+    Painter p(bg, L);
+    // Hills in the haze, then a low shore: woods, a village and a windmill.
+    for (int layer = 0; layer < 2; ++layer) {
+        p.depth = layer ? 0.80f : 1.0f;
+        for (int x = 0; x < 128; ++x) {
+            const int top = static_cast<int>(ShoreY - (layer ? 3 : 6) - (layer ? 8 : 13) * hill(x * 0.8f + 30 * layer, 1.7f + layer));
+            for (int y = top; y < shoreRow; ++y)
+                p.dot(x, y, scale(p.snowy(p.grass({0.30f, 0.36f, 0.34f}), 0.7f), y == top ? 1.12f : 0.95f));
         }
     }
-    // A pale line where the water meets the shore.
-    for (int x = 0; x < bg.w; ++x) bg.blend(x, shoreRow, from_env(L.horizon), 0.35f);
+    p.mist(84, 98, 0.42f + 0.3f * L.fog, 4);
+    p.depth = 0.42f;
+    for (int x = 0; x < 128; ++x)
+        for (int y = static_cast<int>(ShoreY - 1.5f - 2.0f * hill(x * 2.3f, 4.2f)); y < shoreRow; ++y)
+            p.dot(x, y, p.snowy(p.grass({0.24f, 0.31f, 0.15f}), 0.9f));
+    for (int i = 0; i < 21; ++i) {
+        const uint32_t id = 91u + i;
+        const float x = i * 6.3f + 4 * hash01(id);
+        if (x > 78 && x < 94)
+            continue;  // open ground round the mill
+        if (hash01(id + 40) < 0.45f)
+            p.conifer(x, ShoreY, 6 + 6 * hash01(id + 7), id, {0.10f, 0.19f, 0.14f});
+        else
+            p.foliage(x, ShoreY - 3.5f, 4.2f, 3.4f, p.leaves({0.20f, 0.30f, 0.14f}), id, 1.0f - 0.7f * L.winter);
+    }
+    const float lamp = p.lamps();
+    auto cottage = [&](int x, int w) {
+        p.box(x, shoreRow - 5, x + w, shoreRow - 1, {0.62f, 0.52f, 0.44f});
+        for (int j = 0; j < 4; ++j)
+            p.box(x - 1 + j, shoreRow - 6 - j, x + w + 1 - j, shoreRow - 6 - j,
+                  p.snowy(scale({0.42f, 0.24f, 0.20f}, 1.2f - 0.1f * j), 0.9f));
+        for (int i = x + 1; i < x + w; i += 3) p.lamp(i, shoreRow - 3, {1.0f, 0.74f, 0.38f}, std::max(0.25f, lamp));
+    };
+    cottage(43, 7);
+    cottage(54, 6);
+    // The mill: a tapered brick tower with a cap; its sails turn in render().
+    p.depth = 0.26f;
+    for (int y = 73; y < shoreRow; ++y) {
+        const int half = 3 + (y - 73) / 7;
+        for (int x = MillX - half; x <= MillX + half; ++x)
+            p.dot(x, y,
+                  scale({0.52f, 0.36f, 0.30f}, Painter::texture(Texture::Brick, x, y, 4) * (1.0f + 0.35f * p.side * (x - MillX) / half)));
+    }
+    for (int j = 0; j < 5; ++j)
+        p.box(MillX - 4 + j * 4 / 5, 72 - j, MillX + 4 - j * 4 / 5, 72 - j, p.snowy(scale({0.30f, 0.22f, 0.22f}, 1.0f + 0.1f * j), 0.8f));
+    p.box(MillX - 6, 86, MillX + 6, 86, {0.34f, 0.25f, 0.20f});
+    for (int y : {80, 91}) p.lamp(MillX, y, {1.0f, 0.74f, 0.38f}, std::max(0.3f, lamp));
+    Painter::TreeStyle willow;
+    willow.crown = {0.26f, 0.38f, 0.15f};
+    willow.width = 0.40f;
+    p.tree(107, ShoreY, 25, 5, willow);
+    p.mist(88, 99, 0.22f + 0.3f * L.fog, 9);
+
+    // Still water mirrors sky and shore, darker and bluer with depth. A dark
+    // line where the land ends, broken glints on the ripples.
+    p.depth = 0.0f;
+    const Rgb deep = from_env(L.lit(to_env({0.05f, 0.09f, 0.13f})));
+    for (int y = shoreRow; y < 128; ++y) {
+        const float down = static_cast<float>(y - shoreRow) / (128 - shoreRow);
+        const int from = std::max(0, 2 * shoreRow - 1 - y), sway = static_cast<int>(std::lround((grain(0, y, 77) - 0.5f) * 3.0f * down));
+        for (int x = 0; x < 128; ++x) {
+            const float* a = bg.at(std::clamp(x + sway, 0, 127), from);
+            const float* b = bg.at(std::clamp(x + sway + 1, 0, 127), from);
+            const Rgb seen{(a[0] + b[0]) * 0.5f, (a[1] + b[1]) * 0.5f, (a[2] + b[2]) * 0.5f};
+            Rgb c = scale(mix(seen, deep, 0.10f + 0.34f * down + 0.20f * L.winter), 0.86f);
+            if (soft_noise(x * 0.10f, y * 0.9f, 21) > 0.70f)
+                c = mix(c, from_env(L.horizon), 0.16f * (1 - 0.5f * down));
+            bg.set(x, y, c);
+        }
+    }
+    for (int x = 0; x < 128; ++x) bg.blend(x, shoreRow, scale(deep, 0.6f), 0.55f);
     const std::vector<float> waterStage = bg.px;
 
-    // Reeds in the foreground corners, dark against the bright water.
-    const Rgb reed = scale(from_env(L.lit(L.ground(L.grass(to_env({0.36f, 0.40f, 0.18f})), 0.4f))), 0.55f);
-    const Rgb head = scale(from_env(L.lit(to_env({0.30f, 0.18f, 0.09f}))), 0.6f);
-    for (int i = 0; i < 64; ++i) {
+    // Reeds in the foreground corners, rim-lit from the sunset side.
+    const Rgb reed = p.lit(p.snowy(p.grass({0.30f, 0.32f, 0.14f}), 0.35f)), head = p.lit({0.26f, 0.15f, 0.08f});
+    const Rgb rim = mix(reed, from_env(L.sun_color), 0.45f * clear);
+    for (int i = 0; i < 96; ++i) {
         const float a = hash01(7u + i * 3u), b = hash01(11u + i * 5u), c = hash01(13u + i * 7u);
-        const bool left = i < 36;
-        const float x = left ? 36.0f * a * a : 128.0f - 30.0f * a * a;
-        const float edge = left ? x / 36.0f : (128.0f - x) / 30.0f;  // reeds get shorter away from the corner
-        const float height = (10.0f + 16.0f * b) * (1.0f - 0.6f * edge);
-        const float lean = (c - 0.5f) * 3.0f + (left ? 0.8f : -0.8f);
-        const float base = 129.0f;
-        bg.capsule(x * sx, base * sy, 0.5f * sx, (x + lean) * sx, (base - height) * sy, 0.3f * sx, reed);
-        if (c > 0.72f)
-            bg.capsule((x + lean * 0.9f) * sx, (base - height * 0.92f) * sy, 0.75f * sx, (x + lean * 0.8f) * sx,
-                       (base - height * 0.78f) * sy, 0.75f * sx, head);
+        const bool left = i < 54;
+        const float x = left ? 40.0f * a * a : 128.0f - 34.0f * a * a;
+        const float edge = left ? x / 40.0f : (128.0f - x) / 34.0f;  // reeds get shorter away from the corner
+        const float height = (11.0f + 17.0f * b) * (1.0f - 0.62f * edge), lean = (c - 0.5f) * 4.0f + (left ? 1.2f : -1.2f);
+        const float tone = 0.42f + 0.40f * hash01(i * 17u);
+        bg.capsule(x, 129, 0.55f, x + lean, 129 - height, 0.3f, scale(reed, tone));
+        if (i % 3 == 0)
+            bg.capsule(x + 0.6f * p.side, 128, 0.25f, x + lean + 0.5f * p.side, 129 - height, 0.22f, scale(rim, 0.75f), 0.75f);
+        if (i % 4 == 1)  // a bent leaf
+            bg.capsule(x + lean * 0.6f, 129 - height * 0.6f, 0.4f, x + lean * 0.6f + (c - 0.5f) * 9, 129 - height * 0.72f, 0.25f,
+                       scale(reed, tone * 1.15f));
+        if (c > 0.64f) {
+            bg.capsule(x + lean * 0.95f, 129 - height * 0.95f, 0.85f, x + lean * 0.82f, 129 - height * 0.79f, 0.85f, scale(head, 0.8f));
+            bg.set(static_cast<int>(x + lean * 0.9f + p.side * 0.7f), static_cast<int>(129 - height * 0.90f), mix(head, rim, 0.55f));
+        }
     }
 
     sky_.assign(static_cast<size_t>(cv_.w * cv_.h), 0);
@@ -208,7 +275,7 @@ void MurmurationScene::start_flock(bool in_view)
         opening_ = 14.0f;
         const float ux = std::cos(heading), uy = std::sin(heading);
         for (int i = 0; i < n; ++i) {
-            const float along = (rnd() - 0.5f) * 36.0f, across = (rnd() + rnd() - 1.0f) * 7.0f;
+            const float along = (rnd() - 0.5f) * 58.0f, across = (rnd() + rnd() - 1.0f) * 11.0f;
             Bird b{};
             b.x = cx + ux * along - uy * across;
             b.y = cy + uy * along + ux * across;
@@ -641,6 +708,24 @@ void MurmurationScene::draw_birds()
     const auto& L = env();
     const Rgb bird = mix(scale(from_env(L.zenith), 0.2f), Rgb{0.015f, 0.012f, 0.02f}, 0.7f);
     const int shoreRow = std::clamp(static_cast<int>(std::lround(ShoreY * sy)), 1, H);
+    // Where birds fly close together they melt into a soft dark veil, so the
+    // flock reads as one body that thickens and thins, not as loose specks.
+    for (int pass = 0; pass < 2; ++pass) {
+        const auto& from = pass ? veil_ : ink_;
+        const int step = pass ? W : 1;
+        for (int y = 2; y < H - 2; ++y) {
+            float* out = pass ? &blur_[static_cast<size_t>(y * W)] : &veil_[static_cast<size_t>(y * W)];
+            const float* in = &from[static_cast<size_t>(y * W)];
+            for (int x = 2; x < W - 2; ++x)
+                out[x] = (in[x - 2 * step] + in[x + 2 * step]) * 0.12f + (in[x - step] + in[x + step]) * 0.24f + in[x] * 0.28f;
+        }
+    }
+    for (int y = 2; y < H - 2; ++y)
+        for (int x = 2; x < W - 2; ++x) {
+            const float v = blur_[static_cast<size_t>(y * W + x)];
+            if (v > 0.03f && (y < shoreRow || water_[static_cast<size_t>(y * W + x)]))
+                cv_.blend(x, y, bird, 0.58f * (1.0f - std::exp(-1.5f * v)));
+        }
     // Below the shore, birds only show over open water: the reeds hide birds that drop into them.
     for (int y = 0; y < H; ++y)
         for (int x = 0; x < W; ++x) {
@@ -706,6 +791,29 @@ bool MurmurationScene::render(rgb_matrix::FrameCanvas* canvas)
             p[1] *= g;
             p[2] *= g;
         }
+    }
+    // The sails turn slowly in the evening wind; a rowing boat rocks at its line.
+    {
+        const Rgb wood = scale(lit({0.34f, 0.25f, 0.20f}, 0.25f), 0.9f), cloth = lit({0.74f, 0.62f, 0.52f}, 0.25f);
+        const float turn = t_ * 0.32f;
+        for (int i = 0; i < 4; ++i) {
+            const float a = turn + i * kPi / 2, c = std::cos(a), n = std::sin(a);
+            cv_.capsule(MillX, 71, 0.5f, MillX + c * 15, 71 + n * 15, 0.35f, wood);
+            for (int j = 4; j < 15; ++j)
+                cv_.capsule(MillX + c * j, 71 + n * j, 0.35f, MillX + c * j - n * 2.6f, 71 + n * j + c * 2.6f, 0.35f, cloth,
+                            j % 3 ? 0.80f : 0.35f);
+        }
+        const float bx = 58, by = 109 + 0.5f * std::sin(t_ * 0.8f), tilt = 0.4f * std::sin(t_ * 0.8f + 1.0f);
+        const Rgb hull = subject({0.40f, 0.20f, 0.14f}), edge = mix(subject({0.72f, 0.46f, 0.30f}), from_env(L.sun_color), 0.3f);
+        cv_.ellipse(bx, by + 2.6f, 9, 1.4f, 0, {0.02f, 0.02f, 0.04f}, 0.45f);
+        for (int x = -9; x <= 9; ++x) {
+            const float lift = 0.018f * x * x;
+            for (int y = 0; y < 3; ++y)
+                if (std::abs(x) < 9 - y * 2)
+                    cv_.set(static_cast<int>(bx) + x, static_cast<int>(by - lift + y + tilt * x / 9), scale(hull, 1.0f - 0.2f * y));
+            cv_.set(static_cast<int>(bx) + x, static_cast<int>(by - lift - 1 + tilt * x / 9), edge);
+        }
+        cv_.capsule(bx - 6, by - 1.5f, 0.35f, bx + 6, by - 3.5f, 0.35f, edge);  // an oar laid across
     }
     // Evening mist over the wetland.
     Environment::paint_fog(surface(), L, t_, (ShoreY - 8.0f) * sy, static_cast<float>(cv_.h), 0.08f);

@@ -1,4 +1,5 @@
 #pragma once
+#include <shared/matrix/painter/Painter.h>
 // Scenery pieces shared by the seasonal scenes: a broadleaf tree that loses
 // its leaves in winter and a side-view deer.
 #include "Draw.h"
@@ -102,6 +103,42 @@ inline void deer(Canvas& cv, float x, float ground, float s, float facing, float
     const Point ear{head.x - 0.6f * s * facing, head.y - 1.0f * s + g * 0.6f * s};
     cv.capsule(ear.x, ear.y, 0.45f * s, ear.x - 1.6f * s * facing, ear.y - 1.5f * s * (1 - 0.5f * g), 0.5f * s, coat);
     cv.set(static_cast<int>(head.x + 0.7f * s * facing), static_cast<int>(head.y - 0.3f * s), dark);
+}
+
+// Rolling land that scrolls sideways: crest at base - hill(x + scroll) * amp,
+// painted down to row `bottom`. Slopes facing `side` (-1 left, 1 right) are
+// lighter, soft patches and grain move with the ground. Colours come in lit.
+inline void scroll_land(Canvas& cv, float scroll, float base, float amp, float seed, int bottom, Rgb crest, Rgb low, float side,
+                        float contrast = 1.0f)
+{
+    for (int x = 0; x < cv.w; ++x) {
+        const float wx = x + 0.5f + scroll;
+        const float top = base - hill(wx, seed) * amp, rise = (hill(wx + 2.0f, seed) - hill(wx - 2.0f, seed)) * amp;
+        // Going up to the right means the slope faces left.
+        const float light = 1.0f - side * std::clamp(rise * 0.13f, -0.28f, 0.28f) * contrast;
+        const int y0 = std::max(0, static_cast<int>(std::floor(top))), ix = static_cast<int>(std::floor(wx));
+        for (int y = y0; y < std::min(bottom, cv.h); ++y) {
+            const float d = std::min(1.0f, (y - top) / (amp * 0.9f + 1.0f));
+            const float patch = soft_noise(wx * 0.055f + (y - top) * 0.05f, (y - top) * 0.13f, static_cast<uint32_t>(seed * 10.0f));
+            const float f = light * (1.0f + contrast * (0.52f * (patch - 0.5f) + 0.12f * (grain(ix, y, 5) - 0.5f)));
+            cv.blend(x, y, scale(mix(crest, low, d), y == y0 ? f * 1.12f : f), y == y0 ? 1.0f - (top - std::floor(top)) : 1.0f);
+        }
+    }
+}
+// Blades of grass in clumps along the bottom of the picture, nearer than
+// everything else. `sway` leans the tips.
+inline void scroll_grass(Canvas& cv, float scroll, float base, float height, Rgb dark, Rgb tip, float sway, float bury = 0.0f)
+{
+    const int first = static_cast<int>(std::floor(scroll)) - 4;
+    for (int i = first; i < first + cv.w + 8; ++i) {
+        const uint32_t id = static_cast<uint32_t>(i) * 2654435761u;
+        const float clump = soft_noise(i * 0.07f, 1.0f, 61);
+        const float tall = height * (0.25f + 1.05f * clump * hash01(id)) * (1.0f - 0.8f * bury);
+        const float x = i - scroll, lean = (hash01(id + 1) - 0.5f) * 3.0f + sway * tall * 0.12f;
+        cv.capsule(x, base, 0.45f, x + lean * 0.5f, base - tall * 0.6f, 0.4f, mix(dark, tip, 0.25f + 0.2f * hash01(id + 2)));
+        cv.capsule(x + lean * 0.5f, base - tall * 0.6f, 0.4f, x + lean * 1.2f, base - tall, 0.2f,
+                   mix(dark, tip, 0.6f + 0.4f * hash01(id + 2)));
+    }
 }
 
 }  // namespace Hobbies

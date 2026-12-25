@@ -37,6 +37,7 @@ public:
     void initialize(int width, int height) override;
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     [[nodiscard]] std::string get_name() const override { return "hike_ridge_trail"; }
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
     [[nodiscard]] Scenes::SceneDescriptor get_descriptor() const override;
 };
 
@@ -50,12 +51,17 @@ class SummitNightScene final : public AudioHobbyScene {
     std::vector<Star> stars_;
     std::vector<Light> village_;
     float shootX_ = 0, shootY_ = 0, shootLife_ = 0, nextShoot_ = 7.0f;
+    std::vector<Rgb> land_, glow_;  // everything below the sky by moonlight, and what the lantern adds
+    std::vector<uint8_t> onLand_;
+    EnvironmentKey landKey_{};
+    void build_land();
 
 public:
     SummitNightScene();
     void initialize(int width, int height) override;
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     [[nodiscard]] std::string get_name() const override { return "hike_summit_night"; }
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
     [[nodiscard]] Scenes::SceneDescriptor get_descriptor() const override;
 };
 

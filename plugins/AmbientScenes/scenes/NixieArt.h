@@ -2,8 +2,7 @@
 
 // Baked layers of the nixie clock and the per-rectangle compositor.
 //
-// The geometry follows plugins/Shadertoy/shaders/music_tube_amp.frag (same
-// units: uv = (pixel - size / 2) / height). Tube centres sit on whole pixels,
+// Units: uv = (pixel - size / 2) / height. Tube centres sit on whole pixels,
 // so every tube shares one set of baked fields:
 //   - the static frame (room, bokeh, plinth, ceramic bases, indicator bulbs),
 //   - the tube interior (unlit cathode stack, leads, spacer, mesh, glass),

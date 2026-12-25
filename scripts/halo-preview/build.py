@@ -29,7 +29,7 @@ scenes = []
 with tempfile.TemporaryDirectory() as tmp:
     exe = Path(tmp)/'zones'
     subprocess.run(['c++','-std=c++23','-O2','-I',repo/'shared/matrix/include',here/'zones.cpp','-o',exe],check=True)
-    for name in ['audio_marina_sunset','shader_scenic_tidal_aquarium','koi_pond','season_forest_path','audio_campfire','plasma_waves']:
+    for name in ['audio_marina_sunset','tidal_aquarium','koi_pond','season_forest_path','audio_campfire','plasma_waves']:
         gif = Image.open(repo/'scene_previews'/(name+'.gif'))
         frames = []
         # The preview generator alternates 60 and 70 ms frames. Replay at 15 Hz.
