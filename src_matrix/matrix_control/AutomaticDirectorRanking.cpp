@@ -1,6 +1,4 @@
 // AutomaticDirector: candidate scoring, selection and dwell planning.
-#include "AutomaticDirectorInternal.h"
-
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -8,6 +6,7 @@
 #include <random>
 #include <unordered_set>
 
+#include "AutomaticDirectorInternal.h"
 #include "shared/matrix/environment/environment.h"
 #include "shared/matrix/input_ids.h"
 
@@ -648,7 +647,8 @@ AutomaticDirector::Decision AutomaticDirector::choose(
         const auto name = decision.ranked[selected].scene->get_name();
         std::vector<std::size_t> looks;
         for (std::size_t i = selected; i < decision.ranked.size(); ++i)
-            if (decision.ranked[i].scene->get_name() == name && decision.ranked[selected].score - decision.ranked[i].score <= selection_window)
+            if (decision.ranked[i].scene->get_name() == name &&
+                decision.ranked[selected].score - decision.ranked[i].score <= selection_window)
                 looks.push_back(i);
         selected = draw(looks);
     }

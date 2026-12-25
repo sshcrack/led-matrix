@@ -99,7 +99,8 @@ Keep saved payload fixtures when evolving a contract. The regression tests load 
 v1 payload through two different renderer implementations and through the real
 worker, verify properties/state, reject incompatible starts before property loads,
 and cover mixed-compatible heartbeats and dynamic registry changes. The fixtures
-live under `tests/fixtures/remote_*contract_v1.json`.
+live under `tests/fixtures/remote_*contract_v*.json`; the worker also has to refuse the outdated
+`metablob` v1 payload.
 
 ### Opting out
 

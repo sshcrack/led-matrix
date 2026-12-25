@@ -106,11 +106,13 @@ class AudioDiscoScene final : public AmbientMusicScene {
     AudioKit::Envelope beat_, kick_, drop_;
     AudioKit::HueCycle palette_{{300.0f, 190.0f, 40.0f, 260.0f, 340.0f}};
     float spin_ = 0.0f;
+    std::array<float, 5> sway_{};  // which side each dancer leans to, -1..1
     uint32_t beatCount_ = 0;
     PropertyPointer<float> spinSpeed_ = MAKE_PROPERTY_MINMAX("spin_speed", float, 1.0f, 0.2f, 3.0f);
     PropertyPointer<int> spotCount_ = MAKE_PROPERTY_MINMAX("spot_count", int, 70, 10, 160);
 
     void init_world();
+    void draw_dancers(float dt);
 
 public:
     bool render(rgb_matrix::FrameCanvas* canvas) override;

@@ -117,8 +117,7 @@ public:
 
 // ─── Soft Wipe ───────────────────────────────────────────────────────────────
 /// Diagonal sweep with a wide feathered edge, like a light passing over the panel.
-class SoftWipeTransition : public TransitionEffect
-{
+class SoftWipeTransition : public TransitionEffect {
 public:
     std::string get_name() const override { return "soft_wipe"; }
     void apply(uint8_t* dst, const uint8_t* from, const uint8_t* to, float alpha, int width, int height) override;
@@ -126,8 +125,7 @@ public:
 
 // ─── Cloud Dissolve ──────────────────────────────────────────────────────────
 /// The incoming scene spreads out of soft, irregular patches, like fog lifting.
-class CloudDissolveTransition : public TransitionEffect
-{
+class CloudDissolveTransition : public TransitionEffect {
 public:
     std::string get_name() const override { return "cloud_dissolve"; }
     void apply(uint8_t* dst, const uint8_t* from, const uint8_t* to, float alpha, int width, int height) override;

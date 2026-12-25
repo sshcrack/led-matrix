@@ -179,7 +179,8 @@ void CloudDissolveTransition::build(int width, int height)
     std::vector<float> value(count);
     for (int y = 0; y < height; ++y)
         for (int x = 0; x < width; ++x) {
-            const float u = static_cast<float>(x) * 5.0f / static_cast<float>(height), v = static_cast<float>(y) * 5.0f / static_cast<float>(height);
+            const float u = static_cast<float>(x) * 5.0f / static_cast<float>(height),
+                        v = static_cast<float>(y) * 5.0f / static_cast<float>(height);
             value[px(x, y, width) / 3] = noise(u + 3.0f, v + 7.0f) + 0.35f * noise(u * 2.7f + 11.0f, v * 2.7f + 5.0f);
         }
     // By rank instead of value, so the picture changes at an even pace.
@@ -187,8 +188,7 @@ void CloudDissolveTransition::build(int width, int height)
     std::iota(order.begin(), order.end(), std::size_t{0});
     std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return value[a] < value[b]; });
     threshold_.resize(count);
-    for (std::size_t rank = 0; rank < count; ++rank)
-        threshold_[order[rank]] = static_cast<float>(rank) / static_cast<float>(count);
+    for (std::size_t rank = 0; rank < count; ++rank) threshold_[order[rank]] = static_cast<float>(rank) / static_cast<float>(count);
 }
 
 void CloudDissolveTransition::apply(uint8_t* dst, const uint8_t* from, const uint8_t* to, float alpha, int width, int height)

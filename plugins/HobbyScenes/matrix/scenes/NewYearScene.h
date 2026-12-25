@@ -38,6 +38,7 @@ class NewYearRooftopScene final : public HobbySceneBase {
     std::vector<uint8_t> sky_;     // 1 where open sky shows (flash and smoke paint only there)
     EnvironmentKey backdropKey_{};
     std::vector<Rocket> rockets_;
+    std::vector<float> trail_;  // fading light the sparks leave behind
     std::vector<Spark> sparks_;
     std::vector<Puff> smoke_;
     std::vector<Bloom> bursts_;
@@ -57,7 +58,7 @@ class NewYearRooftopScene final : public HobbySceneBase {
     void burst(const Rocket& r);
     void update_fireworks(float dt);
     void draw_sky_effects();
-    void draw_fireworks();
+    void draw_fireworks(float dt);
     void draw_rooftop(float dt);
 
 public:

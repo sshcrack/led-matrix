@@ -74,7 +74,8 @@ public:
 int main(int argc, char** argv)
 {
     if (argc < 2) {
-        std::cerr << "usage: director_music_sim song.audr|--ambient minutes [--desktop] [--seed N] [--loop N] [--moment t,w,s,o] [--genre \"a,b\"] [--title T --artist A]\n";
+        std::cerr << "usage: director_music_sim song.audr|--ambient minutes [--desktop] [--seed N] [--loop N] [--moment t,w,s,o] [--genre "
+                     "\"a,b\"] [--title T --artist A]\n";
         return 2;
     }
     spdlog::set_level(spdlog::level::warn);
@@ -111,7 +112,8 @@ int main(int argc, char** argv)
     if (ambient) {
         fps = 5;
         frames.resize(static_cast<size_t>((argc > 2 ? std::max(1, std::atoi(argv[2])) : 60) * 60 * fps));
-    } else {
+    }
+    else {
         const auto song = load_audr(argv[1], fps);
         for (int i = 0; i < loops; ++i) frames.insert(frames.end(), song.begin(), song.end());
         for (size_t i = 0; i < frames.size(); ++i) frames[i].sequence = static_cast<uint32_t>(i + 1);

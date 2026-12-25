@@ -784,8 +784,8 @@ int main()
     {
         std::vector<std::shared_ptr<Scenes::Scene>> catalog;
         for (int i = 0; i < 20; ++i)
-            catalog.push_back(std::make_shared<TestScene>("place_" + std::to_string(i), .20f + .01f * i, .1f, .2f, false, "family_" + std::to_string(i),
-                                                          .25f, std::vector<std::string>{"calm"}));
+            catalog.push_back(std::make_shared<TestScene>("place_" + std::to_string(i), .20f + .01f * i, .1f, .2f, false,
+                                                          "family_" + std::to_string(i), .25f, std::vector<std::string>{"calm"}));
         for (int i = 0; i < 6; ++i) {
             auto scene = std::make_shared<TestScene>("many_looks", .38f, .1f, .2f, false, "many", .38f, std::vector<std::string>{"calm"});
             for (int v = 0; v < 6; ++v) {

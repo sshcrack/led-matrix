@@ -1,4 +1,5 @@
 #include "MusicVistaScenes.h"
+#include "kit/FigureKit.h"
 
 namespace Scenes {
 using namespace AudioKit;
@@ -19,6 +20,65 @@ void AudioDiscoScene::init_world()
                           static_cast<int>(hash(i * 31u + 2u) * 32.0f), (hash(i * 41u) - 0.5f) * 90.0f});
     tileHue_.assign(4 * 8, 0.0f);
     tileLit_.assign(4 * 8, 0.0f);
+}
+
+void AudioDiscoScene::draw_dancers(float dt)
+{
+    struct Dancer {
+        float x, foot, size;
+        int style;  // 0 points to the ceiling, 1 waves both arms, 2 claps
+        bool dress;
+    };
+    static constexpr std::array<Dancer, 5> Crowd{{{17, 111, 0.92f, 1, true},
+                                                  {111, 111, 0.92f, 1, false},
+                                                  {40, 117, 1.06f, 2, false},
+                                                  {88, 117, 1.06f, 2, true},
+                                                  {64, 124, 1.20f, 0, false}}};
+    Pen pen(buf_);
+    const float dip = beat_.v;
+    for (size_t i = 0; i < Crowd.size(); ++i) {
+        const auto& d = Crowd[i];
+        // Everybody swings over to the other side on each beat.
+        const float side = (beatCount_ + i) % 2 == 0 ? 1.0f : -1.0f;
+        auto& s = sway_[i];
+        s += (side - s) * (1.0f - std::exp(-dt / 0.09f));
+        const RGB body{16, 9, 24}, cloth = lerp(body, hsv(palette_.value + 70.0f * static_cast<float>(i), 0.75f, 1.0f), 0.34f);
+        const RGB rim = hsv(palette_.value + (i % 2 == 0 ? 20.0f : 170.0f), 0.55f, 1.0f) * (0.60f + 0.40f * beat_.v);
+        pen.origin = {d.x, d.foot};
+        pen.zoom = d.size;
+        const float x = d.x, y = d.foot, drop = 1.6f * dip + 2.0f * drop_.v * dip;
+        pen.pool(x, y + 0.5f, 8.0f, 2.2f, RGB{-14, -12, -16});
+        const Vec hip{x + 2.0f * s, y - 16.0f + drop}, neck{x + 0.6f * s, y - 28.0f + drop}, head{x + 0.2f * s, y - 32.6f + drop};
+        for (const float leg : {-1.0f, 1.0f}) {
+            const float lift = std::max(0.0f, leg * s) * 1.8f * (1.0f - dip);  // the free foot taps
+            const Vec foot{x + leg * 4.2f, y - lift}, top{hip.x + leg * 1.5f, hip.y};
+            const Vec knee = joint(top, foot, 8.8f, 8.6f, -leg);
+            pen.limb(top, knee, 2.1f, 1.7f, body, rim);
+            pen.limb(knee, foot, 1.7f, 1.2f, body, rim);
+        }
+        if (d.dress)
+            pen.quad({hip.x - 2.2f, hip.y - 5.0f}, {hip.x + 2.2f, hip.y - 5.0f}, {hip.x + 5.2f - s, hip.y + 5.0f}, {hip.x - 5.2f - s, hip.y + 5.0f}, cloth, rim);
+        pen.limb(hip, neck, 2.6f, 3.3f, cloth, rim);
+        for (const float arm : {-1.0f, 1.0f}) {
+            const Vec shoulder{neck.x + arm * 3.2f, neck.y + 0.6f};
+            Vec hand;
+            if (d.style == 0)  // the classic: one arm up to the ball, one hand on the hip
+                hand = arm * s > 0.0f ? mix(Vec{hip.x + arm * 4.0f, hip.y - 1.0f}, Vec{neck.x + arm * 10.0f, neck.y - 13.0f}, std::fabs(s))
+                                      : Vec{hip.x + arm * 4.0f, hip.y - 1.0f};
+            else if (d.style == 1)
+                hand = {neck.x + arm * 5.0f + 4.0f * s, neck.y - 13.0f + 2.0f * dip};
+            else
+                hand = {neck.x + arm * (1.0f + 5.0f * (1.0f - dip)) + 1.5f * s, neck.y - 9.0f + 2.0f * dip};
+            const Vec elbow = joint(shoulder, hand, 7.4f, 7.2f, hand.y < shoulder.y ? arm : -arm);
+            pen.limb(shoulder, elbow, 1.5f, 1.2f, cloth, rim);
+            pen.limb(elbow, hand, 1.2f, 1.0f, body, rim);
+        }
+        pen.disc(head, 2.9f, body, rim);
+        if (d.dress)  // long hair swings behind the beat
+            pen.limb({head.x, head.y - 0.5f}, {head.x - 2.6f * s, head.y + 5.5f}, 2.6f, 1.3f, body, rim);
+        else if (d.style == 0)
+            pen.disc({head.x, head.y - 1.0f}, 4.1f, body, rim);  // an afro
+    }
 }
 
 bool AudioDiscoScene::render(rgb_matrix::FrameCanvas* canvas)
@@ -80,8 +140,23 @@ bool AudioDiscoScene::render(rgb_matrix::FrameCanvas* canvas)
     for (int y = 0; y < floorY; ++y)
         for (int x = 0; x < W; ++x) {
             const float vignette = 1.0f - 0.5f * std::fabs(x - W * 0.5f) / (W * 0.5f);
-            buf_.at(x, y) = RGB{8, 5, 14} * vignette + wallTint * (0.02f + 0.04f * energy);
+            buf_.at(x, y) = RGB{12, 7, 20} * vignette + wallTint * ((0.05f + 0.07f * energy) * vignette);
         }
+    // --- a wall of round lamps behind the dancers: one column per band, lows in the middle ---------
+    {
+        constexpr int Cols = 16, Rows = 8;
+        const float x0 = W * 0.03f, dx = W * 0.94f / Cols, y1 = floorY - H * 0.015f, dy = H * 0.052f, r = std::min(dx, dy) * 0.40f;
+        for (int c = 0; c < Cols; ++c) {
+            const int band = static_cast<int>(std::fabs(c - (Cols - 1) * 0.5f) * 3.0f);
+            const float level = spectrum_.value[static_cast<size_t>(std::clamp(band, 0, 31))] * Rows;
+            for (int row = 0; row < Rows; ++row) {
+                const float on = std::clamp(level - static_cast<float>(row), 0.0f, 1.0f);
+                const RGB lamp = hsv(palette_.value + 14.0f * row - 30.0f, 0.82f, 1.0f);
+                const float px = x0 + (c + 0.5f) * dx, py = y1 - (row + 0.5f) * dy;
+                buf_.disc(px, py, r, lamp * (0.13f + 0.72f * on + 0.10f * beat_.v), true);
+            }
+        }
+    }
 
     // --- floor: 8x4 light-up tiles in perspective --------------------------------------------
     const float vx = W * 0.5f;  // vanishing point x
@@ -100,8 +175,10 @@ bool AudioDiscoScene::render(rgb_matrix::FrameCanvas* canvas)
             const int col = std::clamp(static_cast<int>(colF), 0, 7);
             const bool seam = (colF - col) < 0.08f || (rowF - row) < 0.10f;
             const size_t ti = static_cast<size_t>(row * 8 + col);
-            const float lit = tileLit_[ti] * (0.5f + 0.5f * energy) + 0.04f;
-            RGB c = hsv(tileHue_[ti], 0.75f, 1.0f) * (lit * 0.85f);
+            const float lit = tileLit_[ti] * (0.65f + 0.45f * energy);
+            // Resting tiles keep a low glow in alternating colours, so the floor never goes dark.
+            const RGB rest = hsv(palette_.value + ((row + col) % 2 == 0 ? 0.0f : 150.0f), 0.80f, 0.20f);
+            RGB c = rest + hsv(tileHue_[ti], 0.80f, 1.0f) * lit;
             if (seam)
                 c = c * 0.25f;
             buf_.at(x, y) = c + RGB{3, 2, 5};
@@ -175,6 +252,8 @@ bool AudioDiscoScene::render(rgb_matrix::FrameCanvas* canvas)
         }
     // Hanging wire.
     for (int y = 0; y < static_cast<int>(ballY - ballR); ++y) buf_.set(static_cast<int>(ballX), y, RGB{40, 40, 46});
+
+    draw_dancers(dt);
 
     // Kick: the whole room breathes a little.
     if (kick_.v > 0.02f)

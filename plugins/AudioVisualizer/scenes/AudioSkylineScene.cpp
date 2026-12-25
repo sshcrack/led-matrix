@@ -1,4 +1,5 @@
 #include "AmbientMusicScenes.h"
+#include "kit/GenreVistaKit.h"
 
 namespace Scenes {
 using namespace AudioKit;
@@ -37,10 +38,12 @@ void AudioSkylineScene::init_city()
 
 void AudioSkylineScene::firework(float x, float y, float hue, int count)
 {
+    // A sphere of sparks in one colour around a core in a second one.
+    const float speed = 30.0f + 12.0f * rnd(), core = hue + 60.0f + 120.0f * rnd();
     for (int i = 0; i < count; ++i) {
-        const float a = rnd() * Tau;
-        const float s = 18.0f + rnd() * 26.0f;
-        sparks_.push_back({x, y, std::cos(a) * s, std::sin(a) * s, 0, 1.2f + rnd() * 0.9f, hue + rnd() * 40.0f});
+        const bool inner = i % 4 == 0;
+        const float a = rnd() * Tau, z = 2.0f * rnd() - 1.0f, s = speed * std::sqrt(1.0f - z * z) * (inner ? 0.45f : 0.94f + 0.12f * rnd());
+        sparks_.push_back({x, y, std::cos(a) * s, std::sin(a) * s, 0, 1.3f + rnd() * 0.8f, inner ? core : hue});
     }
 }
 
@@ -63,11 +66,11 @@ bool AudioSkylineScene::render(rgb_matrix::FrameCanvas* canvas)
     if (events_.dropHit) {
         drop_.hit();
         if (fireworks_->get())
-            for (int i = 0; i < 3; ++i) firework(W * (0.2f + 0.3f * i), H * (0.14f + 0.14f * rnd()), rnd() * 360.0f, 110);
+            for (int i = 0; i < 3; ++i) firework(W * (0.38f + 0.23f * i), H * (0.14f + 0.14f * rnd()), rnd() * 360.0f, 90);
     }
     // Occasional single rockets on strong downbeats in loud passages.
     if (fireworks_->get() && events_.beatHit && audio.beat_counter % 8 == 0 && loud > 0.55f)
-        firework(W * (0.15f + 0.7f * rnd()), H * (0.12f + 0.15f * rnd()), rnd() * 360.0f, 60);
+        firework(W * (0.34f + 0.54f * rnd()), H * (0.12f + 0.15f * rnd()), rnd() * 360.0f, 60);
     if (events_.sectionHit || events_.dropHit)
         palette_.next();
     palette_.update(dt, 2.0f);
@@ -80,7 +83,7 @@ bool AudioSkylineScene::render(rgb_matrix::FrameCanvas* canvas)
 
     // --- sky -------------------------------------------------------------
     const RGB top = hsv(skyHue_, 0.8f, 0.05f);
-    const RGB low = hsv(skyHue_ + 60.0f, 0.65f, 0.26f + 0.08f * drop_.v);
+    const RGB low = hsv(skyHue_ + 60.0f, 0.70f, 0.36f + 0.08f * drop_.v);
     for (int y = 0; y < groundY; ++y) {
         const float t = static_cast<float>(y) / groundY;
         const RGB c = lerp(top, low, t * t);
@@ -94,9 +97,22 @@ bool AudioSkylineScene::render(rgb_matrix::FrameCanvas* canvas)
     }
     buf_.disc(W * 0.17f, H * 0.14f, 6.0f, RGB{230, 225, 200}, false);
     buf_.disc(W * 0.17f + 2.5f, H * 0.14f - 1.5f, 5.0f, top, false);  // crescent
-    buf_.disc(W * 0.17f, H * 0.14f, 13.0f, RGB{30, 30, 40} * 0.5f, true);
+    glow(buf_, W * 0.17f, H * 0.14f, 20.0f, RGB{46, 44, 60});
 
     // --- fireworks (behind the towers) -----------------------------------
+    // Sparks leave fading light behind, like on a long exposure.
+    if (trail_.w != W || trail_.h != H)
+        trail_.resize(W, H);
+    if (!sparks_.empty())
+        trailLife_ = 2.5f;
+    if (trailLife_ > 0.0f) {
+        trailLife_ -= dt;
+        const float keep = std::exp(-dt / 0.40f);
+        for (size_t i = 0; i < trail_.px.size(); ++i) {
+            trail_.px[i] = trail_.px[i] * keep;
+            buf_.px[i] = buf_.px[i] + trail_.px[i];
+        }
+    }
     for (auto& s : sparks_) {
         s.life += dt;
         s.vy += 16.0f * dt;
@@ -105,10 +121,10 @@ bool AudioSkylineScene::render(rgb_matrix::FrameCanvas* canvas)
         s.x += s.vx * dt;
         s.y += s.vy * dt;
         const float f = std::clamp(1.0f - s.life / s.maxLife, 0.0f, 1.0f);
-        const RGB c = hsv(s.hue, 0.75f - 0.45f * f, 1.0f) * (1.6f * f * std::sqrt(f));
-        buf_.splat(s.x, s.y, c);
-        buf_.splat(s.x - s.vx * 0.05f, s.y - s.vy * 0.05f, c * 0.5f);
-        buf_.splat(s.x - s.vx * 0.10f, s.y - s.vy * 0.10f, c * 0.25f);
+        // White-hot for an instant, then a coloured streak.
+        const RGB c = hsv(s.hue, 0.88f, 1.0f) * (1.3f * f * std::sqrt(f));
+        buf_.splat(s.x, s.y, lerp(c, RGB{255, 245, 225}, std::max(0.0f, f - 0.8f) * 3.0f));
+        trail_.splat(s.x, s.y, c * (11.0f * dt));
     }
     std::erase_if(sparks_, [](const Spark& s) { return s.life >= s.maxLife; });
 
@@ -138,7 +154,7 @@ bool AudioSkylineScene::render(rgb_matrix::FrameCanvas* canvas)
         windowFlicker_[i] = std::max(windowFlicker_[i] * std::exp(-dt / 0.15f), onsetFlicker * hash(static_cast<uint32_t>(i) + audio.onset_counter * 31));
         const int height = t.minH + static_cast<int>(t.level * (t.maxH - t.minH));
         const int topY = groundY - height;
-        const float lit = 0.18f + t.level * 0.72f;
+        const float lit = 0.34f + t.level * 0.62f;
         const RGB warm = t.style == 0 ? RGB{255, 190, 90} : (t.style == 1 ? RGB{120, 220, 255} : RGB{255, 140, 200});
         for (int y = topY; y < groundY; ++y)
             for (int x = t.x; x < t.x + t.w; ++x) {
@@ -154,7 +170,7 @@ bool AudioSkylineScene::render(rgb_matrix::FrameCanvas* canvas)
                     // Floors near the top light up as the band gets louder.
                     const float floorT = 1.0f - static_cast<float>(y - topY) / std::max(1, height);
                     if (hv < lit + windowFlicker_[i] * 0.3f)
-                        c = warm * (0.35f + 0.45f * hv + 0.35f * floorT * t.level);
+                        c = warm * (0.46f + 0.45f * hv + 0.35f * floorT * t.level);
                 }
                 buf_.at(x, y) = c;
             }

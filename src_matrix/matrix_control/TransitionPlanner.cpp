@@ -33,8 +33,7 @@ std::string TransitionPlanner::vary(std::initializer_list<const char*> names)
 }
 
 TransitionPlan TransitionPlanner::plan(const std::shared_ptr<Scenes::Scene>& from, const std::shared_ptr<Scenes::Scene>& to,
-                                       tmillis_t fallback_duration, const std::string& fallback_name,
-                                       const AudioState::Snapshot& audio)
+                                       tmillis_t fallback_duration, const std::string& fallback_name, const AudioState::Snapshot& audio)
 {
     TransitionPlan result;
     result.duration_ms = std::max<tmillis_t>(1, fallback_duration);

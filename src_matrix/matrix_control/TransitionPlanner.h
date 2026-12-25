@@ -17,12 +17,8 @@ struct TransitionPlan {
 
 class TransitionPlanner {
 public:
-    [[nodiscard]] TransitionPlan plan(
-        const std::shared_ptr<Scenes::Scene> &from,
-        const std::shared_ptr<Scenes::Scene> &to,
-        tmillis_t fallback_duration,
-        const std::string &fallback_name,
-        const AudioState::Snapshot &audio);
+    [[nodiscard]] TransitionPlan plan(const std::shared_ptr<Scenes::Scene>& from, const std::shared_ptr<Scenes::Scene>& to,
+                                      tmillis_t fallback_duration, const std::string& fallback_name, const AudioState::Snapshot& audio);
 
 private:
     /// Takes the next of `names` that was not used for the previous handoff.

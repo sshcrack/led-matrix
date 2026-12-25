@@ -235,8 +235,8 @@ AutomaticDirector::SwitchOpportunity AutomaticDirector::consider_switch(
         ambient_scene_ = look_key(*current_scene);
         ambient_error_at_start_ = current_error;
     }
-    if (elapsed_ms >= static_cast<tmillis_t>(ambient_min_dwell_ms) && current_error > std::max(0.25f, ambient_error_at_start_ + 0.12f)
-        && clock_ms_ >= next_fit_check_ms_) {
+    if (elapsed_ms >= static_cast<tmillis_t>(ambient_min_dwell_ms) && current_error > std::max(0.25f, ambient_error_at_start_ + 0.12f) &&
+        clock_ms_ >= next_fit_check_ms_) {
         next_fit_check_ms_ = clock_ms_ + 2000;
         if (const auto* candidate = better_fit(0.16f)) {
             request(context.spotify ? "Spotify playback energy no longer fits the current scene"

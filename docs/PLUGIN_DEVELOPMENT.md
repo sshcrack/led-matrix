@@ -492,7 +492,7 @@ At minimum:
 ## Current examples worth studying
 
 - `plugins/ExampleScenes/` — minimal scene/plugin patterns.
-- `plugins/AmbientScenes/` — procedural scenes and adaptive MetaBlob rendering.
+- `plugins/AmbientScenes/` — procedural scenes such as the lava lamp (`metablob`) and an alien sea under a giant planet (`planetary_vista`).
 - `plugins/GenerativeScenes/` — stateful/heavier simulations such as Reaction Diffusion and Falling Sand.
 - `plugins/AudioVisualizer/` — rich audio Runtime Input/state consumption.
 - `plugins/SpotifyScenes/` — preview fixtures and mirrored network-backed runtime state.

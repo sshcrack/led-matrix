@@ -1,4 +1,5 @@
 #include "GenreVistaScenes.h"
+#include "kit/FigureKit.h"
 
 namespace Scenes {
 using namespace AudioKit;
@@ -19,6 +20,50 @@ void AudioTeslaCoilScene::spark(float x0, float y0, float x1, float y1, float hu
     arcs_.push_back(std::move(a));
     if (arcs_.size() > 14)
         arcs_.erase(arcs_.begin());
+}
+
+void AudioTeslaCoilScene::build_lab()
+{
+    const int W = matrix_width, H = matrix_height;
+    lab_.resize(W, H);
+    Pen pen(lab_);
+    const float ground = 110.0f;
+    // Brick wall, slightly uneven.
+    pen.paint(0, 0, 128, ground, [](float x, float y, RGB& c) {
+        const int row = static_cast<int>(y / 4.0f);
+        const float bx = x + (row % 2 != 0 ? 4.5f : 0.0f);
+        const bool joint = std::fmod(y, 4.0f) < 1.0f || std::fmod(bx, 9.0f) < 1.0f;
+        const float tone = 0.72f + 0.5f * hash(static_cast<uint32_t>(row * 131 + static_cast<int>(bx / 9.0f)));
+        c = joint ? RGB{40, 34, 42} : RGB{104, 58, 52} * tone;
+        return 1.0f;
+    });
+    pen.paint(0, ground, 128, 128, [&](float x, float y, RGB& c) {
+        const float d = (y - ground) / 18.0f, u = (x - 64.0f) / (0.55f + 0.8f * d);
+        const bool seam = std::fabs(std::remainder(u, 26.0f)) < 0.6f || std::fabs(d - 0.38f) < 0.03f;
+        c = (seam ? RGB{34, 34, 42} : RGB{78, 76, 88}) * (0.85f + 0.25f * hash(static_cast<uint32_t>(static_cast<int>(y) * 313 + static_cast<int>(x))));
+        return 1.0f;
+    });
+    // Arched factory windows with the night outside.
+    for (const float cx : {30.0f, 98.0f})
+        pen.paint(cx - 15, 8, cx + 15, 62, [&](float x, float y, RGB& c) {
+            const float ex = std::fabs(x - cx), top = y < 22.0f ? std::sqrt(std::max(0.0f, 1.0f - (22.0f - y) * (22.0f - y) / 169.0f)) * 13.0f : 13.0f;
+            const float in = std::min(top - ex, 60.0f - y);
+            if (in < -1.8f)
+                return 0.0f;
+            const bool bar = in < 0.6f || std::fabs(std::remainder(x - cx, 8.6f)) < 0.6f || std::fabs(std::remainder(y - 22.0f, 12.6f)) < 0.6f;
+            c = bar ? RGB{30, 30, 38} : lerp(RGB{26, 38, 92}, RGB{92, 84, 140}, y / 62.0f);
+            return 1.0f;
+        });
+    // Pipes, a workbench with meters, and a rack of insulators.
+    for (const float y : {3.0f, 6.5f}) pen.limb({-4.0f, y}, {132.0f, y}, 1.2f, 1.2f, RGB{92, 84, 78}, RGB{90, 84, 76});
+    pen.rect(46, 66, 82, 110, RGB{44, 54, 60});
+    pen.rect(47, 67, 81, 68, RGB{92, 108, 112});
+    for (int i = 0; i < 3; ++i) {
+        const float x = 53.0f + 11.0f * static_cast<float>(i);
+        pen.disc({x, 75.0f}, 4.2f, RGB{30, 32, 36});
+        pen.disc({x, 75.0f}, 3.3f, RGB{216, 206, 170});
+    }
+    for (int i = 0; i < 12; ++i) pen.rect(50.0f + 5.2f * static_cast<float>(i % 6), i < 6 ? 84.0f : 90.0f, 52.0f + 5.2f * static_cast<float>(i % 6), i < 6 ? 86.0f : 92.0f, RGB{24, 26, 30});
 }
 
 bool AudioTeslaCoilScene::render(rgb_matrix::FrameCanvas* canvas)
@@ -72,10 +117,37 @@ bool AudioTeslaCoilScene::render(rgb_matrix::FrameCanvas* canvas)
 
     const RGB accent = hsv(palette_.value, 0.7f, 1.0f);
     // --- dark lab with a slightly lit concrete floor ------------------------------------------------------------
-    vgradient(buf_, 0, static_cast<int>(ground), RGB{4, 4, 9}, RGB{12, 10, 20});
-    for (int y = static_cast<int>(ground); y < H; ++y)
-        for (int x = 0; x < W; ++x)
-            buf_.at(x, y) = RGB{14, 13, 17} * (0.7f + 0.3f * hash(static_cast<uint32_t>(y * 313 + x))) * (1.0f - 0.4f * (y - ground) / (H - ground));
+    if (lab_.w != W || lab_.h != H)
+        build_lab();
+    // The coils are the only lamps in the lab: the wall is lit from their tops and flashes with the arcs.
+    float arcLight = 0.0f;
+    for (const auto& a : arcs_) arcLight = std::max(arcLight, a.life);
+    const RGB lamp = lerp(accent, RGB{255, 255, 255}, 0.35f) * ((0.20f + 0.16f * corona_.v + 0.30f * arcLight + 0.30f * drop_.v) / 255.0f);
+    for (int x = 0; x < W; ++x) {
+        float nearest = 1.0e6f;
+        for (int i = 0; i < nc; ++i) nearest = std::min(nearest, std::fabs(x - coilX(i)));
+        for (int y = 0; y < H; ++y) {
+            const float dy = (y - topY) * (y < topY ? 1.4f : 0.62f), d2 = (nearest * nearest + dy * dy) / (W * W * 0.045f);
+            const float k = 1.0f / (1.0f + d2);
+            const RGB& wall = lab_.at(x, y);
+            buf_.at(x, y) = {wall.r * (0.075f + lamp.r * k), wall.g * (0.075f + lamp.g * k), wall.b * (0.10f + lamp.b * k)};
+        }
+    }
+    // Needles of the three meters follow lows, mids and highs; the switchboard lamps blink with the beat.
+    {
+        Pen pen(buf_);
+        for (int i = 0; i < 3; ++i) {
+            const float v = spectrum_.band(0.33f * static_cast<float>(i), 0.33f * static_cast<float>(i + 1)), a = -Pi * (0.85f - 0.70f * v);
+            const Vec c{53.0f + 11.0f * static_cast<float>(i), 76.0f};
+            pen.pool(c.x, 75.0f, 5.0f, 5.0f, RGB{70, 54, 24});
+            pen.limb(c, {c.x + std::cos(a) * 3.2f, c.y + std::sin(a) * 3.2f}, 0.4f, 0.3f, RGB{190, 30, 20});
+        }
+        for (uint32_t i = 0; i < 12; ++i) {
+            const float on = hash(i * 17u + static_cast<uint32_t>(audio.beat_counter) * 7u) < 0.5f ? 0.35f + 0.65f * beat_.v : 0.12f;
+            const RGB c = (i % 3 == 0 ? RGB{255, 60, 40} : i % 3 == 1 ? RGB{60, 255, 110} : RGB{255, 190, 50}) * on;
+            pen.pool(51.0f + 5.2f * static_cast<float>(i % 6), i < 6 ? 85.0f : 91.0f, 2.0f, 2.0f, c);
+        }
+    }
     glow(buf_, W * 0.5f, topY, W * 0.9f, accent * (0.05f + 0.10f * drop_.v + 0.07f * corona_.v));
 
     // --- ground rods ----------------------------------------------------------------------------------------------
@@ -156,7 +228,7 @@ SceneDescriptor AudioTeslaCoilScene::get_descriptor() const
     d.intensity = 0.88f;
     d.motion = 0.78f;
     d.music_affinity = 1.0f;
-    d.performance_cost = 0.50f;
+    d.performance_cost = 0.55f;
     return d;
 }
 }  // namespace Scenes
