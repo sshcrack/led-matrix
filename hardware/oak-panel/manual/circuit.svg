@@ -1,0 +1,207 @@
+<svg viewBox="0 0 1040 810" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Stromlaufplan v0.8">
+  <rect class="circuit-part" x="20" y="33" width="125" height="158"/>
+  <text x="82.5" y="55" text-anchor="middle" class="circuit-bold">J1 · Kycon</text>
+  <text x="135" y="84" text-anchor="end" class="">+24 V A</text>
+  <circle class="circuit-part" cx="145" cy="80" r="3.3"/>
+  <polyline class="circuit-wire circuit-plus" points="149,80 173,80"/>
+  <text x="135" y="106" text-anchor="end" class="">+24 V B</text>
+  <circle class="circuit-part" cx="145" cy="102" r="3.3"/>
+  <polyline class="circuit-wire circuit-plus" points="149,102 173,102"/>
+  <text x="135" y="151" text-anchor="end" class="">0 V A</text>
+  <circle class="circuit-part" cx="145" cy="147" r="3.3"/>
+  <polyline class="circuit-wire" points="149,147 173,147"/>
+  <text x="135" y="173" text-anchor="end" class="">0 V B</text>
+  <circle class="circuit-part" cx="145" cy="169" r="3.3"/>
+  <polyline class="circuit-wire" points="149,169 173,169"/>
+  <polyline class="circuit-wire circuit-plus" points="173,80 173,102"/>
+  <polyline class="circuit-wire" points="173,147 173,169"/>
+  <circle class="circuit-joint circuit-plus" cx="173" cy="91" r="3.3"/>
+  <circle class="circuit-joint" cx="173" cy="158" r="3.3"/>
+  <polyline class="circuit-wire circuit-plus" points="173,91 205,91"/>
+  <rect class="circuit-part" x="205" y="86" width="34" height="10"/>
+  <polyline class="circuit-wire circuit-plus" points="205,91 239,91"/>
+  <text x="222" y="77" text-anchor="middle" class="">F1 · 7,5 A</text>
+  <polyline class="circuit-wire circuit-plus" points="239,91 340,91"/>
+  <polyline class="circuit-wire circuit-plus" points="340,91 340,218 350,218"/>
+  <circle class="circuit-joint circuit-plus" cx="215" cy="139" r="3.3"/>
+  <polyline class="circuit-wire circuit-plus" points="215,139 340,139"/>
+  <circle class="circuit-joint circuit-plus" cx="340" cy="139" r="3.3"/>
+  <polyline class="circuit-wire circuit-plus" points="215,139 215,152"/>
+  <path class="circuit-wire circuit-plus" d="M215 152 a6 6 0 0 1 0 12"/>
+  <polyline class="circuit-wire circuit-plus" points="215,164 215,732"/>
+  <polyline class="circuit-wire" points="173,158 275,158"/>
+  <polyline class="circuit-wire" points="275,158 275,755"/>
+  <rect class="circuit-part" x="350" y="189" width="150" height="79"/>
+  <text x="425.0" y="211" text-anchor="middle" class="circuit-bold">U5 · HW-688</text>
+  <text x="359" y="222" text-anchor="start" class="circuit-small">VIN+</text>
+  <text x="491" y="222" text-anchor="end" class="circuit-small">5V</text>
+  <text x="359" y="245" text-anchor="start" class="circuit-small">VIN−</text>
+  <text x="491" y="245" text-anchor="end" class="circuit-small">GND</text>
+  <polyline class="circuit-wire" points="275,241 350,241"/>
+  <circle class="circuit-joint" cx="275" cy="241" r="3.3"/>
+  <text x="202" y="282" text-anchor="end" class="circuit-small">+24 V</text>
+  <text x="288" y="282" text-anchor="start" class="circuit-small">0 V</text>
+  <rect class="circuit-part" x="350" y="391" width="150" height="79"/>
+  <text x="425.0" y="413" text-anchor="middle" class="circuit-bold">U1 · HW-688</text>
+  <text x="359" y="424" text-anchor="start" class="circuit-small">VIN+</text>
+  <text x="491" y="424" text-anchor="end" class="circuit-small">5V</text>
+  <text x="359" y="447" text-anchor="start" class="circuit-small">VIN−</text>
+  <text x="491" y="447" text-anchor="end" class="circuit-small">GND</text>
+  <polyline class="circuit-wire circuit-plus" points="215,420 269,420"/>
+  <polyline class="circuit-wire circuit-plus" points="281,420 350,420"/>
+  <path class="circuit-wire circuit-plus" d="M269 420 a6 6 0 0 1 12 0"/>
+  <polyline class="circuit-wire" points="275,443 350,443"/>
+  <circle class="circuit-joint circuit-plus" cx="215" cy="420" r="3.3"/>
+  <circle class="circuit-joint" cx="275" cy="443" r="3.3"/>
+  <polyline class="circuit-wire circuit-plus" points="500,420 554,420"/>
+  <polyline class="circuit-wire" points="500,443 554,443"/>
+  <rect class="circuit-part" x="554" y="391" width="106" height="79"/>
+  <text x="607.0" y="413" text-anchor="middle" class="circuit-bold">Panel P1</text>
+  <text x="564" y="424" text-anchor="start" class="circuit-small">VCC</text>
+  <text x="564" y="447" text-anchor="start" class="circuit-small">GND</text>
+  <rect class="circuit-part" x="350" y="495" width="150" height="79"/>
+  <text x="425.0" y="517" text-anchor="middle" class="circuit-bold">U2 · HW-688</text>
+  <text x="359" y="528" text-anchor="start" class="circuit-small">VIN+</text>
+  <text x="491" y="528" text-anchor="end" class="circuit-small">5V</text>
+  <text x="359" y="551" text-anchor="start" class="circuit-small">VIN−</text>
+  <text x="491" y="551" text-anchor="end" class="circuit-small">GND</text>
+  <polyline class="circuit-wire circuit-plus" points="215,524 269,524"/>
+  <polyline class="circuit-wire circuit-plus" points="281,524 350,524"/>
+  <path class="circuit-wire circuit-plus" d="M269 524 a6 6 0 0 1 12 0"/>
+  <polyline class="circuit-wire" points="275,547 350,547"/>
+  <circle class="circuit-joint circuit-plus" cx="215" cy="524" r="3.3"/>
+  <circle class="circuit-joint" cx="275" cy="547" r="3.3"/>
+  <polyline class="circuit-wire circuit-plus" points="500,524 554,524"/>
+  <polyline class="circuit-wire" points="500,547 554,547"/>
+  <rect class="circuit-part" x="554" y="495" width="106" height="79"/>
+  <text x="607.0" y="517" text-anchor="middle" class="circuit-bold">Panel P2</text>
+  <text x="564" y="528" text-anchor="start" class="circuit-small">VCC</text>
+  <text x="564" y="551" text-anchor="start" class="circuit-small">GND</text>
+  <rect class="circuit-part" x="350" y="599" width="150" height="79"/>
+  <text x="425.0" y="621" text-anchor="middle" class="circuit-bold">U3 · HW-688</text>
+  <text x="359" y="632" text-anchor="start" class="circuit-small">VIN+</text>
+  <text x="491" y="632" text-anchor="end" class="circuit-small">5V</text>
+  <text x="359" y="655" text-anchor="start" class="circuit-small">VIN−</text>
+  <text x="491" y="655" text-anchor="end" class="circuit-small">GND</text>
+  <polyline class="circuit-wire circuit-plus" points="215,628 269,628"/>
+  <polyline class="circuit-wire circuit-plus" points="281,628 350,628"/>
+  <path class="circuit-wire circuit-plus" d="M269 628 a6 6 0 0 1 12 0"/>
+  <polyline class="circuit-wire" points="275,651 350,651"/>
+  <circle class="circuit-joint circuit-plus" cx="215" cy="628" r="3.3"/>
+  <circle class="circuit-joint" cx="275" cy="651" r="3.3"/>
+  <polyline class="circuit-wire circuit-plus" points="500,628 554,628"/>
+  <polyline class="circuit-wire" points="500,651 554,651"/>
+  <rect class="circuit-part" x="554" y="599" width="106" height="79"/>
+  <text x="607.0" y="621" text-anchor="middle" class="circuit-bold">Panel P3</text>
+  <text x="564" y="632" text-anchor="start" class="circuit-small">VCC</text>
+  <text x="564" y="655" text-anchor="start" class="circuit-small">GND</text>
+  <rect class="circuit-part" x="350" y="703" width="150" height="79"/>
+  <text x="425.0" y="725" text-anchor="middle" class="circuit-bold">U4 · HW-688</text>
+  <text x="359" y="736" text-anchor="start" class="circuit-small">VIN+</text>
+  <text x="491" y="736" text-anchor="end" class="circuit-small">5V</text>
+  <text x="359" y="759" text-anchor="start" class="circuit-small">VIN−</text>
+  <text x="491" y="759" text-anchor="end" class="circuit-small">GND</text>
+  <polyline class="circuit-wire circuit-plus" points="215,732 269,732"/>
+  <polyline class="circuit-wire circuit-plus" points="281,732 350,732"/>
+  <path class="circuit-wire circuit-plus" d="M269 732 a6 6 0 0 1 12 0"/>
+  <polyline class="circuit-wire" points="275,755 350,755"/>
+  <circle class="circuit-joint circuit-plus" cx="215" cy="732" r="3.3"/>
+  <circle class="circuit-joint" cx="275" cy="755" r="3.3"/>
+  <polyline class="circuit-wire circuit-plus" points="500,732 554,732"/>
+  <polyline class="circuit-wire" points="500,755 554,755"/>
+  <rect class="circuit-part" x="554" y="703" width="106" height="79"/>
+  <text x="607.0" y="725" text-anchor="middle" class="circuit-bold">Panel P4</text>
+  <text x="564" y="736" text-anchor="start" class="circuit-small">VCC</text>
+  <text x="564" y="759" text-anchor="start" class="circuit-small">GND</text>
+  <path class="circuit-wire circuit-plus" d="M500 218H703 M737 218H932"/>
+  <polyline class="circuit-wire" points="500,241 941,241"/>
+  <circle class="circuit-joint circuit-plus" cx="594" cy="218" r="3.3"/>
+  <circle class="circuit-joint" cx="620" cy="241" r="3.3"/>
+  <text x="575" y="208" text-anchor="middle" class="circuit-small">5 V · Pi/Halo</text>
+  <path class="circuit-wire circuit-plus" d="M690 218 H710"/>
+  <rect class="circuit-part" x="703" y="213" width="34" height="10"/>
+  <polyline class="circuit-wire circuit-plus" points="703,218 737,218"/>
+  <text x="720" y="204" text-anchor="middle" class="">F2 · 3 A</text>
+  <polyline class="circuit-wire circuit-plus" points="594,218 594,235"/>
+  <path class="circuit-wire circuit-plus" d="M594 235 a6 6 0 0 1 0 12"/>
+  <polyline class="circuit-wire circuit-plus" points="594,247 594,276"/>
+  <polyline class="circuit-wire" points="620,241 620,276"/>
+  <rect class="circuit-part" x="552" y="276" width="127" height="99"/>
+  <text x="615.5" y="298" text-anchor="middle" class="circuit-bold">Pi 3B + HAT</text>
+  <text x="585" y="315" text-anchor="start" class="circuit-small">VIN</text>
+  <text x="618" y="315" text-anchor="start" class="circuit-small">GND</text>
+  <text x="670" y="345" text-anchor="end" class="circuit-small">IO14 / Pin 8</text>
+  <text x="670" y="365" text-anchor="end" class="circuit-small">GND</text>
+  <polyline class="circuit-wire circuit-data" points="679,341 695,341"/>
+  <rect class="circuit-part" x="695" y="336" width="34" height="10"/>
+  <text x="712" y="327" text-anchor="middle" class="">730 Ω</text>
+  <polyline class="circuit-wire circuit-data" points="729,341 746,341"/>
+  <polyline class="circuit-wire" points="679,361 746,361"/>
+  <rect class="circuit-part" x="746" y="286" width="127" height="101"/>
+  <text x="809.5" y="308" text-anchor="middle" class="circuit-bold">Pro Micro</text>
+  <text x="756" y="319" text-anchor="start" class="circuit-small">RAW</text>
+  <text x="756" y="345" text-anchor="start" class="circuit-small">RXI</text>
+  <text x="756" y="365" text-anchor="start" class="circuit-small">GND</text>
+  <text x="864" y="345" text-anchor="end" class="circuit-small">Pin 6</text>
+  <circle class="circuit-joint circuit-plus" cx="781" cy="218" r="3.3"/>
+  <polyline class="circuit-wire circuit-plus" points="781,218 781,235"/>
+  <path class="circuit-wire circuit-plus" d="M781 235 a6 6 0 0 1 0 12"/>
+  <polyline class="circuit-wire circuit-plus" points="781,247 781,286"/>
+  <circle class="circuit-joint circuit-plus" cx="932" cy="218" r="3.3"/>
+  <circle class="circuit-joint" cx="947" cy="241" r="3.3"/>
+  <polyline class="circuit-wire" points="941,241 947,241"/>
+  <polyline class="circuit-wire circuit-plus" points="932,218 932,235"/>
+  <path class="circuit-wire circuit-plus" d="M932 235 a6 6 0 0 1 0 12"/>
+  <polyline class="circuit-wire circuit-plus" points="932,247 932,286"/>
+  <polyline class="circuit-wire" points="947,241 947,286"/>
+  <rect class="circuit-part" x="920" y="286" width="100" height="101"/>
+  <text x="970.0" y="308" text-anchor="middle" class="circuit-bold">WS2812B</text>
+  <text x="930" y="319" text-anchor="start" class="circuit-small">+5V / GND</text>
+  <text x="930" y="345" text-anchor="start" class="circuit-small">DIN</text>
+  <polyline class="circuit-wire circuit-data" points="873,341 879,341"/>
+  <rect class="circuit-part" x="879" y="336" width="31" height="10"/>
+  <text x="894" y="330" text-anchor="middle" class="circuit-small">330 Ω</text>
+  <polyline class="circuit-wire circuit-data" points="910,341 920,341"/>
+  <circle class="circuit-joint circuit-plus" cx="848" cy="218" r="3.3"/>
+  <polyline class="circuit-wire circuit-plus" points="848,180 848,218"/>
+  <circle class="circuit-joint" cx="888" cy="241" r="3.3"/>
+  <polyline class="circuit-wire" points="888,180 888,212"/>
+  <path class="circuit-wire" d="M888 212 a6 6 0 0 1 0 12"/>
+  <polyline class="circuit-wire" points="888,224 888,241"/>
+  <polyline class="circuit-wire circuit-plus" points="848,180 848,169 861,169"/>
+  <polyline class="circuit-wire" points="861,156 861,182"/>
+  <polyline class="circuit-wire" points="872,156 872,182"/>
+  <polyline class="circuit-wire" points="872,169 888,169 888,180"/>
+  <text x="848" y="163" text-anchor="end" class="circuit-small">+</text>
+  <text x="868" y="146" text-anchor="middle" class="circuit-small">C1 · 1000 µF / ≥ 10 V</text>
+
+  <!-- Querschnitte je Ader, wie in der Draht-für-Draht-Anleitung. -->
+  <g class="circuit-gauge">
+    <text x="28" y="125">4 × 0,75 mm²</text>
+    <text x="251" y="82">1,5 mm²</text>
+    <text x="192" y="177">1,5 mm²</text>
+    <text x="231" y="131">1,5 mm²</text>
+    <text x="246" y="306" text-anchor="middle">1,5 mm²</text>
+
+    <text x="333" y="209" text-anchor="end">0,75 mm²</text>
+    <text x="284" y="233">0,75 mm²</text>
+    <text x="315" y="413" text-anchor="middle">0,75 mm²</text>
+    <text x="315" y="517" text-anchor="middle">0,75 mm²</text>
+    <text x="315" y="621" text-anchor="middle">0,75 mm²</text>
+    <text x="315" y="725" text-anchor="middle">0,75 mm²</text>
+
+    <text x="527" y="435" text-anchor="middle">1,5 mm²</text>
+    <text x="527" y="539" text-anchor="middle">1,5 mm²</text>
+    <text x="527" y="643" text-anchor="middle">1,5 mm²</text>
+    <text x="527" y="747" text-anchor="middle">1,5 mm²</text>
+
+    <text x="538" y="234" text-anchor="middle">1,5 mm²</text>
+    <text x="629" y="266">1,5 mm²</text>
+    <text x="640" y="211">0,75 mm²</text>
+    <text x="956" y="211">0,75 mm²</text>
+    <text x="956" y="259">0,75 mm²</text>
+    <text x="788" y="268">0,25 mm²</text>
+    <text x="712" y="379" text-anchor="middle">0,25 mm²</text>
+    <text x="896" y="369" text-anchor="middle">0,25 mm²</text>
+  </g>
+</svg>
