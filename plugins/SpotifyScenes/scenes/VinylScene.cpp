@@ -1,6 +1,7 @@
 #include "VinylScene.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 #include "shared/matrix/painter/Draw.h"
@@ -144,7 +145,8 @@ void VinylScene::paint_deck(int W, int H)
             deck_[i] = {c[0] * 255.0f, c[1] * 255.0f, c[2] * 255.0f};
             const float dx = x + 0.5f - cx_, dy = y + 0.5f - cy_;
             const float out = std::sqrt(dx * dx + dy * dy) - radius_ - 3.0f * s;
-            spill_[i] = out < 0.0f ? 0.25f : std::exp(-out / (13.0f * s));
+            // Weighed by the brightness of the wood, so the grain stays visible in it.
+            spill_[i] = (out < 0.0f ? 0.25f : std::exp(-out / (13.0f * s))) * (luma(deck_[i]) * 2.2f + 0.05f);
         }
 }
 
@@ -177,20 +179,32 @@ void VinylScene::draw(rgb_matrix::FrameCanvas* canvas, float dt)
     const float bright = std::sqrt(background_brightness->get() / 30.0f) * 0.76f;
     const float spill = bright * (0.55f + 0.35f * level_ + 0.20f * pulse_);
     const float drift = time_ * 0.05f, swap = stage(t, 0.3f, 0.75f);
-    for (int y = 0; y < H; ++y)
-        for (int x = 0; x < W; ++x) {
-            const auto i = static_cast<size_t>(y * W + x);
-            if (!prev && inside_[i])
-                continue;
-            const float u = static_cast<float>(x) / W, v = static_cast<float>(y) / H;
+    // The coloured light is smooth, so it is sampled coarsely and interpolated.
+    constexpr int Step = 4;
+    const int gw = W / Step + 2, gh = H / Step + 2;
+    glow_.resize(static_cast<size_t>(gw * gh));
+    for (int gy = 0; gy < gh; ++gy)
+        for (int gx = 0; gx < gw; ++gx) {
+            const float u = static_cast<float>(gx * Step) / W, v = static_cast<float>(gy * Step) / H;
             const float su = u + 0.05f * std::sin(drift + v * 2.0f), sv = v + 0.05f * std::cos(drift * 0.8f + u * 2.0f);
             Rgb glow = as_light(sample_bilinear(art.backdrop, art.backdrop_size, su, sv));
             if (prev)
                 glow = mix(as_light(sample_bilinear(prev->backdrop, prev->backdrop_size, su, sv)), glow, swap);
-            const Rgb& wood = deck_[i];
-            const float grain = luma(wood) * 2.2f + 0.05f;
-            frame_[i] = wood * bright + glow * (spill * spill_[i] * grain);
+            glow_[static_cast<size_t>(gy * gw + gx)] = glow * spill;
         }
+    for (int y = 0; y < H; ++y) {
+        const Rgb* row = &glow_[static_cast<size_t>(y / Step * gw)];
+        const float fy = static_cast<float>(y % Step) / Step;
+        for (int x = 0; x < W; ++x) {
+            const auto i = static_cast<size_t>(y * W + x);
+            if (!prev && inside_[i])
+                continue;
+            const int gx = x / Step;
+            const float fx = static_cast<float>(x % Step) / Step;
+            const Rgb glow = mix(mix(row[gx], row[gx + 1], fx), mix(row[gx + gw], row[gx + gw + 1], fx), fy);
+            frame_[i] = deck_[i] * bright + glow * spill_[i];
+        }
+    }
     // Platter rim: polished metal with strobe dots that travel with it.
     const float turn = platter_ / (2.0f * Pi) * std::round(2.0f * Pi * radius_ / 5.0f);
     for (const auto& p : rim_) {
@@ -243,6 +257,9 @@ void VinylScene::draw_record(const Artwork& art, float angle, int ox, int oy, in
     const bool smooth = render_quality_scale() >= 0.8f;
     // The light on the grooves swells with the music; a pressing is never quite flat, so it also sways.
     const float sheen_gain = sheen_strength->get() * (0.75f + 0.30f * pulse_ + 0.30f * level_ + 0.12f * std::sin(angle * 2.0f));
+    std::array<Rgb, 32> tints;  // colour of the reflection across the record
+    for (size_t i = 0; i < tints.size(); ++i)
+        tints[i] = mix(Rgb{255, 244, 226}, sample_accent(art, 0.25f + 0.5f * i / tints.size()), picture ? 0.15f : 0.35f) * 0.62f;
     for (const auto& p : disc_) {
         int index = p.index;
         if (moving) {
@@ -289,10 +306,8 @@ void VinylScene::draw_record(const Artwork& art, float angle, int ox, int oy, in
                 col = {46, 46, 54};
             shine *= 0.40f + 0.60f * g;
         }
-        if (shine > 0.004f) {
-            const Rgb tint = mix(Rgb{255, 244, 226}, sample_accent(art, rx * 0.25f + 0.5f), picture ? 0.15f : 0.35f);
-            col = col + tint * (shine * 0.62f);
-        }
+        if (shine > 0.004f)
+            col = col + tints[static_cast<size_t>(std::clamp((rx + 1.0f) * 16.0f, 0.0f, 31.0f))] * shine;
         auto& px = frame_[static_cast<size_t>(index)];
         px = p.edge >= 1.0f ? col : mix(px, col, p.edge);
     }

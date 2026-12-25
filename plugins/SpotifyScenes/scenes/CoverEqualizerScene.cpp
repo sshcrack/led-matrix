@@ -1,6 +1,7 @@
 #include "CoverEqualizerScene.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 using namespace Scenes;
@@ -47,6 +48,9 @@ void CoverEqualizerScene::draw(rgb_matrix::FrameCanvas* canvas, float dt)
     const bool mirrored = mirror->get();
     const float span = mirrored ? H * 0.5f : static_cast<float>(H);
     const float px = std::max(1.0f, std::min(W, H) / 128.0f);
+    // Light of a tube on the print above it, by half pixels.
+    std::array<float, 64> falloff;
+    for (size_t i = 0; i < falloff.size(); ++i) falloff[i] = std::exp(-0.5f * i / 7.0f) * (0.34f + 0.30f * pulse_);
     for (int b = 0; b < N; ++b) {
         const auto i = static_cast<size_t>(b);
         // Never empty: a tube always holds some of the artwork.
@@ -72,7 +76,6 @@ void CoverEqualizerScene::draw(rgb_matrix::FrameCanvas* canvas, float dt)
         const float shown = prev && !filling ? level * span : h;
         const float cap_h = cap_[i] * span + 2.0f * px;
         const Rgb accent = sample_accent(art, 0.1f + 0.8f * static_cast<float>(b) / N + time_ * 0.01f);
-        const float glow = 0.34f + 0.30f * pulse_;
         for (int x = x0; x < x1; ++x) {
             // Round glass: dark sides, a bright line left of the middle.
             const float u = std::clamp((x + 0.5f - mid) / std::max(1.0f, radius), -1.0f, 1.0f);
@@ -89,7 +92,8 @@ void CoverEqualizerScene::draw(rgb_matrix::FrameCanvas* canvas, float dt)
                 const Rgb real = old ? prev->cover[k] : art.cover[k];
                 // The tube's light falls on the print right above it.
                 const float over = above - shown + dome;
-                const float spill = over < 26.0f * px ? std::exp(-std::max(0.0f, over) / (7.0f * px)) * glow : 0.0f;
+                const auto reach = static_cast<size_t>(std::max(0.0f, over) * 2.0f / px);
+                const float spill = reach < falloff.size() ? falloff[reach] : 0.0f;
                 Rgb out = (old ? prev_night_[k] : night_[k]) * (dim * (between ? 0.55f : 1.0f) + spill * 0.7f) + accent * (spill * 0.16f);
                 const float lit = between ? 0.0f : std::clamp((old ? old_h : shown) - dome - above + 0.5f, 0.0f, 1.0f);
                 if (lit > 0.0f) {
