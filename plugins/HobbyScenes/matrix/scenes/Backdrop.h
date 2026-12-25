@@ -55,6 +55,14 @@ inline bool unchanged(const Canvas& canvas, const std::vector<float>& stage, siz
     return canvas.px[i * 3] == stage[i * 3] && canvas.px[i * 3 + 1] == stage[i * 3 + 1] && canvas.px[i * 3 + 2] == stage[i * 3 + 2];
 }
 
+// 1 where the picture still shows the untouched sky.
+inline std::vector<uint8_t> open_sky(const Canvas& picture, const std::vector<float>& sky)
+{
+    std::vector<uint8_t> mask(static_cast<size_t>(picture.w * picture.h));
+    for (size_t i = 0; i < mask.size(); ++i) mask[i] = unchanged(picture, sky, i);
+    return mask;
+}
+
 // Drifting clouds over the rows above `horizon` (px) that pass behind the
 // landscape: every pixel outside the `sky` mask is restored from `backdrop`.
 inline void paint_clouds_behind(Canvas& cv, const std::vector<float>& backdrop, const std::vector<uint8_t>& sky,

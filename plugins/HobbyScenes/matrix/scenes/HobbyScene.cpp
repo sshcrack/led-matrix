@@ -85,8 +85,9 @@ void HobbySceneBase::light_look(Hobbies::Look& look) const
 
 void HobbySceneBase::present(rgb_matrix::FrameCanvas* canvas)
 {
-    RgbBlit::present(canvas, cv_.w, cv_.h, rgb_, [this](int x, int y, uint8_t* out) {
-        const float* p = cv_.at(x, y);
+    RgbBlit::present(canvas, matrix_width, matrix_height, rgb_, [this](int x, int y, uint8_t* out) {
+        // The picture normally has the panel's size; an art canvas is scaled.
+        const float* p = cv_.at(x * cv_.w / matrix_width, y * cv_.h / matrix_height);
         out[0] = RgbBlit::from_unit(p[0]);
         out[1] = RgbBlit::from_unit(p[1]);
         out[2] = RgbBlit::from_unit(p[2]);

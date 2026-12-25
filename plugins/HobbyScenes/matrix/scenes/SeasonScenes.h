@@ -19,22 +19,13 @@
 namespace Hobbies {
 
 class ForestPathScene final : public HobbySceneBase {
-    struct Tree {
-        float x, base, height;
-        uint32_t seed;
-        bool pine;
-    };
-    std::vector<Tree> trees_;      // mid-ground, far to near
-    std::vector<float> backdrop_;  // sky, hills, treeline, ground, path
+    std::vector<float> backdrop_;  // everything that stands still
     std::vector<uint8_t> sky_;     // 1 where open sky shows through the backdrop
     EnvironmentKey backdropKey_{};
     Environment::SeasonalDrift drift_;
-    float horizon_ = 0.0f;
     // Deer: wanders in, grazes, looks up, leaves.
     float deerX_ = -100.0f, deerTimer_ = 6.0f, deerPhase_ = 0.0f, deerGraze_ = 0.0f, deerDir_ = 1.0f;
     int deerState_ = 0;  // 0 away, 1 walking in, 2 grazing, 3 walking out
-    float path_center(float y) const;
-    float path_half(float y) const;
     void build_backdrop();
 
 public:
@@ -46,6 +37,7 @@ public:
         HobbySceneBase::set_random_seed(seed);
         drift_.set_seed(seed + 4);
     }
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
     [[nodiscard]] std::string get_name() const override { return "season_forest_path"; }
     [[nodiscard]] std::string get_category() const override { return "Ambient"; }
     [[nodiscard]] Scenes::SceneDescriptor get_descriptor() const override;
@@ -59,7 +51,7 @@ enum class CottageDecorations { AUTO, NONE, CHRISTMAS, HALLOWEEN, EASTER, NEW_YE
 
 class CottageScene final : public HobbySceneBase {
     struct Puff {
-        float x, y, r, life;
+        float life, seed;
     };
     struct Spark {
         float x, y, vx, vy, life;
@@ -76,7 +68,7 @@ class CottageScene final : public HobbySceneBase {
     std::vector<uint8_t> sky_;  // 1 where open sky shows through the backdrop
     EnvironmentKey backdropKey_{};
     Environment::SeasonalDrift drift_;
-    float horizon_ = 0.0f, smokeCarry_ = 0.0f, nextFirework_ = 3.0f;
+    float smokeCarry_ = 0.0f, nextFirework_ = 3.0f;
     PropertyPointer<Plugins::EnumProperty<CottageDecorations>> decorations_ =
         MAKE_ENUM_PROPERTY("decorations", CottageDecorations, CottageDecorations::AUTO);
     void build_backdrop();
@@ -92,6 +84,7 @@ public:
         HobbySceneBase::set_random_seed(seed);
         drift_.set_seed(seed + 4);
     }
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
     [[nodiscard]] std::string get_name() const override { return "season_cottage"; }
     [[nodiscard]] std::string get_category() const override { return "Ambient"; }
     [[nodiscard]] Scenes::SceneDescriptor get_descriptor() const override;

@@ -5,6 +5,7 @@ register_plugin(HobbyScenes
         matrix/scenes/Draw.h
         matrix/scenes/FigureDraw.h
         matrix/scenes/HorseDraw.h
+        matrix/scenes/Painter.h
         matrix/scenes/HobbyScene.cpp
         matrix/scenes/HobbyScene.h
         matrix/scenes/HorseScenes.cpp
