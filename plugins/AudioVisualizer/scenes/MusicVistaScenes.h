@@ -163,7 +163,7 @@ public:
 class AudioBoomboxScene final : public AmbientMusicScene {
     BeatTiming timing_;
     struct Pigeon {
-        float x, y;          // feet on the perch
+        float x, y;  // feet on the perch
         bool faces_left, on_box;
         float phase;
         float flight = 1.0f;  // 0..1 round trip after a drop, 1 = perched

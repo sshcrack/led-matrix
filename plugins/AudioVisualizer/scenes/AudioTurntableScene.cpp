@@ -12,9 +12,9 @@ namespace {
 constexpr float DiscX = 55.0f, DiscY = 86.5f, DiscRX = 44.0f, DiscRY = 17.5f;
 constexpr float LabelR = 0.30f, RecordR = 0.95f;
 constexpr int DeckBack = 66, DeckFront = 109, DeckFoot = 119;
-constexpr int ShelfY = 37;            // the records stand on this board
-constexpr int ShelfEnd = 92;          // beyond it stands the lamp
-constexpr float CatX = 41.0f;         // middle of the cat
+constexpr int ShelfY = 37;     // the records stand on this board
+constexpr int ShelfEnd = 92;   // beyond it stands the lamp
+constexpr float CatX = 41.0f;  // middle of the cat
 constexpr float LampX = 109.0f, LampY = 44.0f;
 constexpr int MarbleA = 128, MarbleR = 24;
 constexpr float ScratchRadius = 31.0f;
@@ -66,13 +66,15 @@ void AudioTurntableScene::paint_room()
         for (int x = 0; x < ShelfEnd + 2; ++x) cv.blend(x, y, {0.10f, 0.04f, 0.12f}, 0.55f * (1.0f - (y - ShelfY - 4) / 5.0f));
 
     // The records, taller and shorter ones, some sleeves with bands.
-    static constexpr Rgb sleeves[] = {{0.86f, 0.32f, 0.26f}, {0.95f, 0.70f, 0.30f}, {0.24f, 0.56f, 0.58f}, {0.90f, 0.84f, 0.72f}, {0.42f, 0.36f, 0.66f},
-                                      {0.86f, 0.46f, 0.56f}, {0.40f, 0.60f, 0.36f}, {0.94f, 0.52f, 0.24f}, {0.26f, 0.32f, 0.52f}};
+    static constexpr Rgb sleeves[] = {{0.86f, 0.32f, 0.26f}, {0.95f, 0.70f, 0.30f}, {0.24f, 0.56f, 0.58f},
+                                      {0.90f, 0.84f, 0.72f}, {0.42f, 0.36f, 0.66f}, {0.86f, 0.46f, 0.56f},
+                                      {0.40f, 0.60f, 0.36f}, {0.94f, 0.52f, 0.24f}, {0.26f, 0.32f, 0.52f}};
     spines_.clear();
     for (int x = 1, i = 0; x < ShelfEnd - 1; ++i) {
         const int width = std::min(ShelfEnd - x, 1 + static_cast<int>(2.5f * hash01(i * 7u + 1u)));
         const size_t tone = static_cast<size_t>(hash01(i * 13u + 5u) * 8.99f);
-        spines_.push_back({x, width, 22 + static_cast<int>(1.9f * hash01(i * 3u + 9u)), sleeves[tone], static_cast<uint8_t>(hash01(i * 5u + 2u) * 4)});
+        spines_.push_back(
+            {x, width, 22 + static_cast<int>(1.9f * hash01(i * 3u + 9u)), sleeves[tone], static_cast<uint8_t>(hash01(i * 5u + 2u) * 4)});
         x += width;
     }
     pulled_.assign(spines_.size(), 0.0f);
@@ -88,7 +90,9 @@ void AudioTurntableScene::paint_room()
     for (int y = 49; y <= 60; ++y)
         for (int x = 3; x <= 12; ++x)
             if (!((x == 3 || x == 12) && y == 60))
-                cv.set(x, y, scale(y == 53 || y == 54 ? Rgb{0.94f, 0.90f, 0.80f} : Rgb{0.24f, 0.52f, 0.56f}, y == 49 ? 1.3f : 0.60f + 0.055f * (x - 3)));
+                cv.set(x, y,
+                       scale(y == 53 || y == 54 ? Rgb{0.94f, 0.90f, 0.80f} : Rgb{0.24f, 0.52f, 0.56f},
+                             y == 49 ? 1.3f : 0.60f + 0.055f * (x - 3)));
     for (auto [x, y] : {std::pair{13, 51}, {14, 52}, {14, 53}, {14, 54}, {14, 55}, {13, 56}}) cv.set(x, y, {0.24f, 0.46f, 0.50f});
     fill(cv, 4, 49, 11, 49, {0.26f, 0.13f, 0.12f});
 
@@ -98,7 +102,9 @@ void AudioTurntableScene::paint_room()
             const float d = std::hypot(x + 0.5f - 115.5f, y + 0.5f - 16.5f), sun = std::hypot(x + 0.5f - 107.5f, y + 0.5f - 15.0f);
             Rgb c;
             if (x <= 116) {
-                c = y > 18 ? (y % 2 ? Rgb{0.20f, 0.46f, 0.56f} : Rgb{0.90f, 0.62f, 0.42f}) : sun < 5.2f ? Rgb{1.0f, 0.82f, 0.44f} : mix({0.90f, 0.36f, 0.42f}, {0.98f, 0.60f, 0.38f}, (y - 7) / 12.0f);
+                c = y > 18       ? (y % 2 ? Rgb{0.20f, 0.46f, 0.56f} : Rgb{0.90f, 0.62f, 0.42f})
+                    : sun < 5.2f ? Rgb{1.0f, 0.82f, 0.44f}
+                                 : mix({0.90f, 0.36f, 0.42f}, {0.98f, 0.60f, 0.38f}, (y - 7) / 12.0f);
                 if (x == 98 || x == 116 || y == 7 || y == 25)
                     c = {0.96f, 0.88f, 0.76f};
             }
@@ -141,7 +147,8 @@ void AudioTurntableScene::paint_room()
             cv.set(x, y, tinted(c, lamplight(x, y)));
         }
     }
-    for (int x = 3; x < 125; ++x) cv.blend(x, DeckFoot + 1, {0.06f, 0.02f, 0.08f}, 0.75f), cv.blend(x, DeckFoot + 2, {0.06f, 0.02f, 0.08f}, 0.4f);
+    for (int x = 3; x < 125; ++x)
+        cv.blend(x, DeckFoot + 1, {0.06f, 0.02f, 0.08f}, 0.75f), cv.blend(x, DeckFoot + 2, {0.06f, 0.02f, 0.08f}, 0.4f);
     // Shadow and side of the platter.
     cv.ellipse(DiscX + 1.0f, DiscY + 3.5f, DiscRX + 1.5f, DiscRY + 1.0f, 0, {0.07f, 0.13f, 0.18f}, 0.8f);
     cv.ellipse(DiscX, DiscY + 2.0f, DiscRX, DiscRY, 0, {0.52f, 0.46f, 0.52f});
@@ -168,7 +175,8 @@ void AudioTurntableScene::paint_room()
     for (int r = 0; r < MarbleR; ++r)
         for (int a = 0; a < MarbleA; ++a) {
             const float t = kTau * a / MarbleA + r * 0.10f, q = 1.4f + r * 0.13f;
-            marble_[static_cast<size_t>(r * MarbleA + a)] = smoothstep(0.40f, 0.62f, fbm(8.0f + std::cos(t) * q, 8.0f + std::sin(t) * q, 13));
+            marble_[static_cast<size_t>(r * MarbleA + a)] =
+                smoothstep(0.40f, 0.62f, fbm(8.0f + std::cos(t) * q, 8.0f + std::sin(t) * q, 13));
         }
 }
 
@@ -190,7 +198,8 @@ void AudioTurntableScene::paint_cat()
         // Ears.
         for (int s : {-1, 1}) {
             polygon(cv, {{x + s * 14.0f, y - 17.0f}, {x + s * 3.5f, y - 8.0f}, {x + s * 14.5f, y - 2.0f}}, [&](int, int) { return fur; });
-            polygon(cv, {{x + s * 12.6f, y - 13.0f}, {x + s * 6.5f, y - 8.0f}, {x + s * 12.6f, y - 5.0f}}, [&](int, int) { return Rgb{0.98f, 0.62f, 0.60f}; });
+            polygon(cv, {{x + s * 12.6f, y - 13.0f}, {x + s * 6.5f, y - 8.0f}, {x + s * 12.6f, y - 5.0f}},
+                    [&](int, int) { return Rgb{0.98f, 0.62f, 0.60f}; });
         }
         cv.ellipse(x, y, 15.0f, 11.5f, 0, fur);
         cv.ellipse(x + 5.0f, y - 4.0f, 8.0f, 5.5f, 0, {1.0f, 0.70f, 0.36f}, 0.6f);  // towards the lamp
@@ -204,7 +213,8 @@ void AudioTurntableScene::paint_cat()
         cv.ellipse(x, y + 8.0f, 2.6f, 2.0f, 0, cream);
         fill(cv, static_cast<int>(x) - 1, static_cast<int>(y) + 2, static_cast<int>(x) + 1, static_cast<int>(y) + 2, {0.90f, 0.34f, 0.40f});
         cv.set(static_cast<int>(x), static_cast<int>(y) + 3, {0.90f, 0.34f, 0.40f});
-        for (auto [i, j] : {std::pair{0, 4}, {0, 5}, {-1, 6}, {-2, 6}, {-3, 5}, {1, 6}, {2, 6}, {3, 5}}) cv.set(static_cast<int>(x) + i, static_cast<int>(y) + j, ink);
+        for (auto [i, j] : {std::pair{0, 4}, {0, 5}, {-1, 6}, {-2, 6}, {-3, 5}, {1, 6}, {2, 6}, {3, 5}})
+            cv.set(static_cast<int>(x) + i, static_cast<int>(y) + j, ink);
         // Headphones: a band over the head, big cups.
         for (float a = kPi * 1.08f; a < kPi * 1.92f; a += 0.03f)
             cv.ellipse(x + std::cos(a) * 15.6f, y - 1.0f + std::sin(a) * 14.0f, 1.2f, 1.2f, 0, {0.94f, 0.90f, 0.86f});
@@ -255,7 +265,8 @@ void AudioTurntableScene::draw_record(Rgb tint)
             c = static_cast<int>(turn * 48.0f) % 2 ? Rgb{0.96f, 0.90f, 0.86f} : Rgb{0.40f, 0.36f, 0.44f};
         else if (g.r > LabelR) {
             const float t = (g.r - LabelR) / (RecordR - LabelR);
-            const float m = marble_[static_cast<size_t>(std::min(MarbleR - 1, static_cast<int>(t * MarbleR)) * MarbleA) + static_cast<size_t>(turn * (MarbleA - 0.01f))];
+            const float m = marble_[static_cast<size_t>(std::min(MarbleR - 1, static_cast<int>(t * MarbleR)) * MarbleA) +
+                                    static_cast<size_t>(turn * (MarbleA - 0.01f))];
             const int groove = static_cast<int>(t * 30.0f);
             const float level = track[static_cast<size_t>(std::min(7, static_cast<int>(t * 8.0f)))];
             // Translucent marbled vinyl; every track glows with its band.
@@ -392,7 +403,8 @@ bool AudioTurntableScene::render(rgb_matrix::FrameCanvas* canvas)
     // Steam from the mug.
     for (int i = 0; i < 9; ++i) {
         const float t = Painting::fract(time_ * 0.16f + i / 9.0f);
-        frame_.puff(7.5f + 2.6f * std::sin(t * 6.0f + time_ * 0.5f), 48.0f - 22.0f * t, 1.8f + 2.4f * t, {0.94f, 0.80f, 0.82f}, 0.34f * std::sin(kPi * t));
+        frame_.puff(7.5f + 2.6f * std::sin(t * 6.0f + time_ * 0.5f), 48.0f - 22.0f * t, 1.8f + 2.4f * t, {0.94f, 0.80f, 0.82f},
+                    0.34f * std::sin(kPi * t));
     }
     const Rgb tint = hue(palette_.value, 0.66f, 1.0f);
     draw_record(tint);
@@ -410,8 +422,8 @@ SceneDescriptor AudioTurntableScene::get_descriptor() const
     auto d = Scene::get_descriptor();
     d.automatic_eligible = true;
     d.family = "turntable";
-    d.tags = {"music",       "dj",           "cat",            "home",         "spectrum", "audio-reactive",
-              "beat-driven", "onset-driven", "music-showcase", "style:hiphop", "style:party"};
+    d.tags = {"music",          "dj",           "cat",        "home", "spectrum", "audio-reactive", "beat-driven", "onset-driven",
+              "music-showcase", "style:hiphop", "style:party"};
     d.intensity = 0.45f;
     d.motion = 0.45f;
     d.music_affinity = 1.0f;

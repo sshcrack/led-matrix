@@ -186,7 +186,9 @@ void AudioLowriderScene::paint_street()
         const float cx = x0 + s.width * 0.5f, y = static_cast<float>(s.top);
         const Rgb pink{1.0f, 0.24f, 0.56f}, cyan{0.24f, 0.92f, 1.0f}, gold{1.0f, 0.74f, 0.22f}, green{0.34f, 1.0f, 0.50f};
         for (float px : {cx - 8.0f, cx + 8.0f})
-            for (int j = 1; j < 5; ++j) cv.set(static_cast<int>(px), s.top - j, {0.12f, 0.08f, 0.18f}), cover(static_cast<int>(px), s.top - j, static_cast<int>(px), s.top - j);
+            for (int j = 1; j < 5; ++j)
+                cv.set(static_cast<int>(px), s.top - j, {0.12f, 0.08f, 0.18f}),
+                    cover(static_cast<int>(px), s.top - j, static_cast<int>(px), s.top - j);
         switch (id) {
             case 0:  // cactus
                 tube(cx - 2, y - 4, cx - 2, y - 20, green), tube(cx + 2, y - 4, cx + 2, y - 20, green);
@@ -196,13 +198,16 @@ void AudioLowriderScene::paint_street()
                 tube(cx - 11, y - 3, cx + 11, y - 3, pink);
                 break;
             case 1:  // crown
-                tube(cx - 9, y - 4, cx + 9, y - 4, gold), tube(cx - 9, y - 4, cx - 10, y - 14, gold), tube(cx + 9, y - 4, cx + 10, y - 14, gold);
+                tube(cx - 9, y - 4, cx + 9, y - 4, gold), tube(cx - 9, y - 4, cx - 10, y - 14, gold),
+                    tube(cx + 9, y - 4, cx + 10, y - 14, gold);
                 tube(cx - 10, y - 14, cx - 5, y - 8, gold), tube(cx - 5, y - 8, cx, y - 16, gold), tube(cx, y - 16, cx + 5, y - 8, gold);
                 tube(cx + 5, y - 8, cx + 10, y - 14, gold);
                 break;
             case 2:  // drink with a straw
-                tube(cx - 7, y - 16, cx + 7, y - 16, cyan), tube(cx - 7, y - 16, cx - 4, y - 4, cyan), tube(cx + 7, y - 16, cx + 4, y - 4, cyan);
-                tube(cx - 4, y - 4, cx + 4, y - 4, cyan), tube(cx + 1, y - 16, cx + 5, y - 23, pink), tube(cx + 5, y - 23, cx + 9, y - 23, pink);
+                tube(cx - 7, y - 16, cx + 7, y - 16, cyan), tube(cx - 7, y - 16, cx - 4, y - 4, cyan),
+                    tube(cx + 7, y - 16, cx + 4, y - 4, cyan);
+                tube(cx - 4, y - 4, cx + 4, y - 4, cyan), tube(cx + 1, y - 16, cx + 5, y - 23, pink),
+                    tube(cx + 5, y - 23, cx + 9, y - 23, pink);
                 ring(cx - 5, y - 18, 3, 3, gold);
                 break;
             case 3:  // record
@@ -210,8 +215,10 @@ void AudioLowriderScene::paint_street()
                 ring(cx, y - 12, 6, 6, cyan, 3.6f, 5.0f), ring(cx, y - 12, 6, 6, cyan, 0.5f, 1.9f);
                 break;
             case 4:  // flamingo
-                ring(cx, y - 11, 5, 3, pink), tube(cx + 5, y - 11, cx + 7, y - 17, pink), ring(cx + 5, y - 19, 2.4f, 2.4f, pink, kPi, kTau + 0.6f);
-                tube(cx + 2, y - 18, cx + 2, y - 16, gold), tube(cx - 1, y - 8, cx - 1, y - 2, pink), tube(cx + 1, y - 8, cx + 3, y - 5, pink);
+                ring(cx, y - 11, 5, 3, pink), tube(cx + 5, y - 11, cx + 7, y - 17, pink),
+                    ring(cx + 5, y - 19, 2.4f, 2.4f, pink, kPi, kTau + 0.6f);
+                tube(cx + 2, y - 18, cx + 2, y - 16, gold), tube(cx - 1, y - 8, cx - 1, y - 2, pink),
+                    tube(cx + 1, y - 8, cx + 3, y - 5, pink);
                 tube(cx - 10, y - 2, cx + 10, y - 2, cyan);
                 break;
             case 5:  // star
@@ -281,7 +288,8 @@ void AudioLowriderScene::paint_car()
                     put(x, y, Paint, 1.05f);
                 else if (gy < roof + 3.4f && gx > 44 && gx < 77)
                     put(x, y, Fixed, 0, {0.90f, 0.84f, 0.92f});
-                else if (std::fabs(gx - 61.5f) < 0.8f || (gx < 50 && gy < 88 - (gx - 38) * 0.45f) || gx - 71.0f > (gy - 75.0f) / 1.27f - 0.6f)
+                else if (std::fabs(gx - 61.5f) < 0.8f || (gx < 50 && gy < 88 - (gx - 38) * 0.45f) ||
+                         gx - 71.0f > (gy - 75.0f) / 1.27f - 0.6f)
                     put(x, y, gx < 50 ? Paint : Fixed, 0.72f, {0.74f, 0.68f, 0.80f});
                 else {
                     const float t = (gy - 75.0f) / 13.0f;
@@ -304,12 +312,7 @@ void AudioLowriderScene::paint_car()
             }
             const float t = (gy - belt) / (rocker - belt);
             // Candy paint: bright shoulder, a dark waist, light from the road below.
-            float shade = t < 0.10f   ? 1.70f
-                          : t < 0.24f ? 1.22f
-                          : t < 0.42f ? 0.94f
-                          : t < 0.52f ? 0.62f
-                          : t < 0.72f ? 0.80f
-                                      : 0.52f;
+            float shade = t < 0.10f ? 1.70f : t < 0.24f ? 1.22f : t < 0.42f ? 0.94f : t < 0.52f ? 0.62f : t < 0.72f ? 0.80f : 0.52f;
             shade *= 0.97f + 0.08f * grain(x, y, 5);
             if (std::fabs(gx - 61.5f) < 0.6f || std::fabs(gx - 82.5f) < 0.6f)
                 shade *= 0.55f;  // door seams
@@ -331,9 +334,11 @@ void AudioLowriderScene::paint_car()
         }
     // Bumpers, lamps, door handle, mirror.
     for (int x = 4; x <= 11; ++x)
-        for (int y = 101; y <= 104; ++y) put(x, y, Fixed, 0, y == 101 ? Rgb{1.0f, 0.96f, 1.0f} : y == 104 ? Rgb{0.34f, 0.28f, 0.42f} : Rgb{0.72f, 0.66f, 0.78f});
+        for (int y = 101; y <= 104; ++y)
+            put(x, y, Fixed, 0, y == 101 ? Rgb{1.0f, 0.96f, 1.0f} : y == 104 ? Rgb{0.34f, 0.28f, 0.42f} : Rgb{0.72f, 0.66f, 0.78f});
     for (int x = 115; x <= 123; ++x)
-        for (int y = 100; y <= 103; ++y) put(x, y, Fixed, 0, y == 100 ? Rgb{1.0f, 0.96f, 1.0f} : y == 103 ? Rgb{0.34f, 0.28f, 0.42f} : Rgb{0.72f, 0.66f, 0.78f});
+        for (int y = 100; y <= 103; ++y)
+            put(x, y, Fixed, 0, y == 100 ? Rgb{1.0f, 0.96f, 1.0f} : y == 103 ? Rgb{0.34f, 0.28f, 0.42f} : Rgb{0.72f, 0.66f, 0.78f});
     for (int y = 92; y <= 96; ++y) {
         put(7, y, Tail, 1), put(8, y, Tail, 0.8f);
         put(119, y, Lamp, 1), put(120, y, Lamp, 1), put(118, y, Fixed, 0, {0.84f, 0.78f, 0.88f});
@@ -556,7 +561,8 @@ bool AudioLowriderScene::render(rgb_matrix::FrameCanvas* canvas)
     frame_ = sky_;
     draw_street();
     for (int y = Kerb; y < 128; ++y)
-        for (int x = 0; x < 128; ++x) frame_.set(x, y, scale({0.13f, 0.10f, 0.19f}, 0.85f + 0.3f * grain(x + static_cast<int>(scrollNear_), y, 80)));
+        for (int x = 0; x < 128; ++x)
+            frame_.set(x, y, scale({0.13f, 0.10f, 0.19f}, 0.85f + 0.3f * grain(x + static_cast<int>(scrollNear_), y, 80)));
     const Rgb candy = hue(paint_.value, 0.80f, 0.96f), glow = hue(paint_.value - 145.0f, 0.78f, 1.0f);
     const float level = underglow_->get() ? 0.30f + 0.70f * glowPulse_.v : 0.0f;
 
@@ -572,7 +578,8 @@ bool AudioLowriderScene::render(rgb_matrix::FrameCanvas* canvas)
             }
             // Puddles: noise at every eighth pixel, straight lines between.
             std::array<float, 17> puddle;
-            for (size_t i = 0; i < puddle.size(); ++i) puddle[i] = 0.35f + 0.55f * soft_noise((i * 8.0f + scrollNear_) * 0.06f, y * 0.35f, 90);
+            for (size_t i = 0; i < puddle.size(); ++i)
+                puddle[i] = 0.35f + 0.55f * soft_noise((i * 8.0f + scrollNear_) * 0.06f, y * 0.35f, 90);
             for (int x = 0; x < 128; ++x) {
                 const size_t cell = static_cast<size_t>(x / 8);
                 const float wet = puddle[cell] + (puddle[cell + 1] - puddle[cell]) * (x % 8) * 0.125f;
@@ -601,7 +608,8 @@ bool AudioLowriderScene::render(rgb_matrix::FrameCanvas* canvas)
         const float half = 3.0f + (x - 112) * 0.55f;
         for (int y = 102; y < 126; ++y) {
             const float v = (y - 110.0f + front_.lift * 0.4f) / half;
-            frame_.add(x, y, {1.0f, 0.82f, 0.52f}, 0.34f * std::max(0.0f, 1.0f - v * v) * smoothstep(110.0f, 119.0f, static_cast<float>(x)));
+            frame_.add(x, y, {1.0f, 0.82f, 0.52f},
+                       0.34f * std::max(0.0f, 1.0f - v * v) * smoothstep(110.0f, 119.0f, static_cast<float>(x)));
         }
     }
     draw_car(candy, glow, level);
@@ -632,8 +640,8 @@ SceneDescriptor AudioLowriderScene::get_descriptor() const
     auto d = Scene::get_descriptor();
     d.automatic_eligible = true;
     d.family = "lowrider";
-    d.tags = {"music",       "street",      "dusk",           "urban",        "car",        "neon", "audio-reactive",
-              "beat-driven", "bass-driven", "music-showcase", "style:hiphop", "style:party"};
+    d.tags = {"music",          "street",      "dusk",        "urban",          "car",          "neon",
+              "audio-reactive", "beat-driven", "bass-driven", "music-showcase", "style:hiphop", "style:party"};
     d.intensity = 0.5f;
     d.motion = 0.55f;
     d.music_affinity = 1.0f;

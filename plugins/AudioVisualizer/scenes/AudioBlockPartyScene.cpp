@@ -174,7 +174,8 @@ void AudioBlockPartyScene::paint_street()
         for (int x = static_cast<int>(VanishX - half); x <= static_cast<int>(VanishX + half); ++x) {
             const float u = (x - VanishX) / half, y = y0 + sag * (1.0f - u * u);
             const int from = x == static_cast<int>(VanishX - half) ? static_cast<int>(y) : static_cast<int>(last);
-            for (int j = std::min(from, static_cast<int>(y)); j <= std::max(from, static_cast<int>(y)); ++j) cv.set(x, j, {0.10f, 0.07f, 0.16f});
+            for (int j = std::min(from, static_cast<int>(y)); j <= std::max(from, static_cast<int>(y)); ++j)
+                cv.set(x, j, {0.10f, 0.07f, 0.16f});
             last = y;
         }
         for (int i = 0; i < count; ++i) {
@@ -212,7 +213,8 @@ void AudioBlockPartyScene::cast_people()
             float x = 60.0f + spread * (-1.0f + 2.0f * (i + 0.5f) / r.count) + 5.0f * r.size * (hash01(id * 19u + 3u) - 0.5f);
             if (r.size > 0.7f && x > 96.0f)
                 x = 88.0f;  // the water needs room
-            people_.push_back({x, r.y + 3.0f * r.size * hash01(id * 23u + 5u), r.size, hash01(id * 29u) * kTau, (id * 3 + id / 4) % 4, id * 5 % 7});
+            people_.push_back(
+                {x, r.y + 3.0f * r.size * hash01(id * 23u + 5u), r.size, hash01(id * 29u) * kTau, (id * 3 + id / 4) % 4, id * 5 % 7});
             ++id;
         }
     }
@@ -224,8 +226,10 @@ void AudioBlockPartyScene::cast_people()
                 const float dim = 0.50f + 0.18f * (1.2f - p.size);
                 const Rgb top = scale(o.top, dim), skin = scale(o.skin, dim), hair = scale(o.hair, dim);
                 // Legs, back with a lit rim along the shoulders, neck.
-                cv.capsule(x - 3.4f * s, y + 24 * s, 3.2f * s, x - 4.0f * s, y + 44 * s, 2.6f * s, scale({0.24f, 0.26f, 0.44f}, dim * 1.3f));
-                cv.capsule(x + 3.4f * s, y + 24 * s, 3.2f * s, x + 4.0f * s, y + 44 * s, 2.6f * s, scale({0.20f, 0.22f, 0.38f}, dim * 1.3f));
+                cv.capsule(x - 3.4f * s, y + 24 * s, 3.2f * s, x - 4.0f * s, y + 44 * s, 2.6f * s,
+                           scale({0.24f, 0.26f, 0.44f}, dim * 1.3f));
+                cv.capsule(x + 3.4f * s, y + 24 * s, 3.2f * s, x + 4.0f * s, y + 44 * s, 2.6f * s,
+                           scale({0.20f, 0.22f, 0.38f}, dim * 1.3f));
                 cv.capsule(x - 4.6f * s, y + 5 * s, 4.0f * s, x - 3.0f * s, y + 23 * s, 4.4f * s, top);
                 cv.capsule(x + 4.6f * s, y + 5 * s, 4.0f * s, x + 3.0f * s, y + 23 * s, 4.4f * s, scale(top, 0.86f));
                 cv.capsule(x, y + 5 * s, 4.4f * s, x, y + 23 * s, 5.0f * s, scale(top, 0.94f));
@@ -283,7 +287,8 @@ void AudioBlockPartyScene::draw_stage(Rgb light)
         const float level = 0.05f + 0.10f * spectrum_.band(k / 6.0f, (k + 1) / 6.0f) + 0.05f * drop_.v;
         for (float r = 18.0f; r < 50.0f; r += 0.8f) {
             const float w = 0.6f + r * 0.055f, x = 64.0f + std::cos(a) * r, y = 60.0f + std::sin(a) * r;
-            for (int i = static_cast<int>(-w); i <= static_cast<int>(w); ++i) cv.add(static_cast<int>(x) + i, static_cast<int>(y), c, level * (1.0f - r / 52.0f));
+            for (int i = static_cast<int>(-w); i <= static_cast<int>(w); ++i)
+                cv.add(static_cast<int>(x) + i, static_cast<int>(y), c, level * (1.0f - r / 52.0f));
         }
     }
     // Platform, canopy, stacks.
@@ -440,7 +445,8 @@ bool AudioBlockPartyScene::render(rgb_matrix::FrameCanvas* canvas)
     palette_.update(dt, 1.5f);
     // The tempo is NaN until the analyser locks on.
     const float bpm = audio.feature(AudioProtocol::Feature::Bpm);
-    bars_ = std::fmod(bars_ + dt * kTau * (std::isfinite(bpm) && bpm > 1.0f ? std::clamp(bpm, 70.0f, 180.0f) : 90.0f) / 60.0f, kTau * 64.0f);
+    bars_ =
+        std::fmod(bars_ + dt * kTau * (std::isfinite(bpm) && bpm > 1.0f ? std::clamp(bpm, 70.0f, 180.0f) : 90.0f) / 60.0f, kTau * 64.0f);
     coneVel_ += ((kick_.v * 1.4f + bass * 0.5f) * 50.0f - cone_ * 280.0f - coneVel_ * 16.0f) * dt;
     cone_ += coneVel_ * dt;
 
@@ -456,7 +462,8 @@ bool AudioBlockPartyScene::render(rgb_matrix::FrameCanvas* canvas)
         const float wave = beats_ % 8 == b.band ? 0.5f * beat_.v : 0.0f, on = std::min(1.0f, 0.42f + 0.60f * band + wave + 0.3f * drop_.v);
         const Rgb& c = Tones[b.tone];
         frame_.glow(b.x, b.y, 3.0f + 3.2f * b.size, c, 0.55f * on);
-        frame_.ellipse(b.x, b.y, std::max(0.8f, b.size * 0.75f), std::max(0.9f, b.size * 0.9f), 0, mix(c, {1.0f, 0.96f, 0.84f}, 0.5f * on), 0.35f + 0.65f * on);
+        frame_.ellipse(b.x, b.y, std::max(0.8f, b.size * 0.75f), std::max(0.9f, b.size * 0.9f), 0, mix(c, {1.0f, 0.96f, 0.84f}, 0.5f * on),
+                       0.35f + 0.65f * on);
     }
     // --- the crowd, back to front; the hydrant sprays between the last rows ---
     for (size_t i = 0; i < people_.size(); ++i) {

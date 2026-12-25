@@ -63,9 +63,7 @@ struct Sketch {
     void leaf(float x0, float y0, float x1, float y1, float width, Rgb c)
     {
         const float dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy, l = std::sqrt(l2);
-        auto coords = [&](float x, float y) {
-            return Point{((x - x0) * dx + (y - y0) * dy) / l2, (-(x - x0) * dy + (y - y0) * dx) / l};
-        };
+        auto coords = [&](float x, float y) { return Point{((x - x0) * dx + (y - y0) * dy) / l2, (-(x - x0) * dy + (y - y0) * dx) / l}; };
         add(
             [&](float x, float y) {
                 const auto p = coords(x, y);
@@ -141,7 +139,8 @@ struct Sketch {
         const auto from = m.path.back();
         const int gap = std::max(std::abs(x - from.x), std::abs(y - from.y)) / 5;
         for (int k = 1; k < gap; ++k)
-            m.path.push_back({static_cast<uint8_t>(from.x + (x - from.x) * k / gap), static_cast<uint8_t>(from.y + (y - from.y) * k / gap), false});
+            m.path.push_back(
+                {static_cast<uint8_t>(from.x + (x - from.x) * k / gap), static_cast<uint8_t>(from.y + (y - from.y) * k / gap), false});
     }
 };
 
@@ -265,8 +264,10 @@ AudioGraffitiWallScene::Mural whale()
               const float crater = soft_noise(x * 0.12f, y * 0.12f, 17);
               return mix({1.0f, 0.90f, 0.56f}, {0.98f, 0.70f, 0.38f}, smoothstep(0.42f, 0.66f, crater) * 0.8f + 0.2f * y / 60.0f);
           });
-    for (auto [x, y, r] : {std::array{12.0f, 18.0f, 7.0f}, {22.0f, 20.0f, 9.0f}, {33.0f, 22.0f, 6.0f}}) s.oval(x, y, r * 1.2f, r * 0.62f, 0, {0.98f, 0.66f, 0.72f}, x == 12.0f);
-    for (auto [x, y, r] : {std::array{96.0f, 50.0f, 6.0f}, {106.0f, 48.0f, 8.0f}}) s.oval(x, y, r * 1.2f, r * 0.6f, 0, {0.96f, 0.56f, 0.70f}, x == 96.0f);
+    for (auto [x, y, r] : {std::array{12.0f, 18.0f, 7.0f}, {22.0f, 20.0f, 9.0f}, {33.0f, 22.0f, 6.0f}})
+        s.oval(x, y, r * 1.2f, r * 0.62f, 0, {0.98f, 0.66f, 0.72f}, x == 12.0f);
+    for (auto [x, y, r] : {std::array{96.0f, 50.0f, 6.0f}, {106.0f, 48.0f, 8.0f}})
+        s.oval(x, y, r * 1.2f, r * 0.6f, 0, {0.96f, 0.56f, 0.70f}, x == 96.0f);
     // Body along an arc, nose to the upper right.
     std::array<Point, 40> spine;
     for (size_t i = 0; i < spine.size(); ++i) {
@@ -285,17 +286,25 @@ AudioGraffitiWallScene::Mural whale()
         return std::array<float, 3>{best, t, side};
     };
     auto width = [](float t) { return 2.0f + 18.0f * std::pow(t, 0.8f) * std::pow(std::max(0.0f, 1.10f - t), 0.28f); };
-    s.add([&](float x, float y) { const auto p = near(x, y); return p[0] < width(p[1]); },
-          [&](float x, float y) {
-              const auto p = near(x, y);
-              return scale(mix({0.10f, 0.30f, 0.58f}, {0.26f, 0.58f, 0.82f}, 0.5f + p[2] * 0.05f),
-                           0.96f + 0.12f * grain(static_cast<int>(x / 2), static_cast<int>(y / 2), 8));
-          });
-    s.add([&](float x, float y) { const auto p = near(x, y); return p[0] < width(p[1]) && p[2] < -4.5f && p[1] > 0.30f; },
-          [&](float x, float y) {
-              const auto p = near(x, y);
-              return static_cast<int>(-p[2]) % 3 == 0 ? Rgb{0.56f, 0.68f, 0.82f} : Rgb{0.96f, 0.94f, 0.92f};
-          });
+    s.add(
+        [&](float x, float y) {
+            const auto p = near(x, y);
+            return p[0] < width(p[1]);
+        },
+        [&](float x, float y) {
+            const auto p = near(x, y);
+            return scale(mix({0.10f, 0.30f, 0.58f}, {0.26f, 0.58f, 0.82f}, 0.5f + p[2] * 0.05f),
+                         0.96f + 0.12f * grain(static_cast<int>(x / 2), static_cast<int>(y / 2), 8));
+        });
+    s.add(
+        [&](float x, float y) {
+            const auto p = near(x, y);
+            return p[0] < width(p[1]) && p[2] < -4.5f && p[1] > 0.30f;
+        },
+        [&](float x, float y) {
+            const auto p = near(x, y);
+            return static_cast<int>(-p[2]) % 3 == 0 ? Rgb{0.56f, 0.68f, 0.82f} : Rgb{0.96f, 0.94f, 0.92f};
+        });
     s.leaf(79, 21, 60, 53, 6, {0.12f, 0.36f, 0.66f});
     s.oval(93, 20, 1.7f, 1.7f, 0, {0.05f, 0.05f, 0.12f});
     // Waves with curling crests.
@@ -316,9 +325,8 @@ AudioGraffitiWallScene::Mural tiger()
     Sketch s;
     // A tiger looks out of magenta leaves; the face is symmetrical.
     constexpr float cx = 58.0f;
-    s.add([](float, float) { return true; }, [](float x, float y) {
-        return mix({0.12f, 0.62f, 0.66f}, {0.08f, 0.34f, 0.56f}, (y + 0.3f * std::fabs(x - 58.0f)) / 90.0f);
-    });
+    s.add([](float, float) { return true; },
+          [](float x, float y) { return mix({0.12f, 0.62f, 0.66f}, {0.08f, 0.34f, 0.56f}, (y + 0.3f * std::fabs(x - 58.0f)) / 90.0f); });
     for (int side : {-1, 1}) {
         auto at = [&](float dx) { return cx + side * dx; };
         s.leaf(at(26), 78, at(56), 40, 10, {0.80f, 0.20f, 0.52f});
@@ -329,16 +337,20 @@ AudioGraffitiWallScene::Mural tiger()
         s.oval(at(24), 15, 5, 5.5f, 0, {1.0f, 0.86f, 0.80f});
     }
     // Head with stripes.
-    s.add([&](float x, float y) { const float u = (x - cx) / 33.0f, v = (y - 42.0f) / 33.0f; return std::pow(std::fabs(u), 2.4f) + std::pow(std::fabs(v), 2.4f) < 1.0f; },
-          [&](float x, float y) {
-              const float dx = std::fabs(x - cx);
-              Rgb c = mix({1.0f, 0.62f, 0.18f}, {0.96f, 0.42f, 0.12f}, dx / 34.0f);
-              if (dx > 21 && y > 36)
-                  c = {1.0f, 0.92f, 0.82f};  // ruff
-              const bool brow = y < 30 && dx < 11 - (y - 12) * 0.35f && std::fmod(y + dx * 0.45f, 5.0f) < 2.0f && dx > 1.0f;
-              const bool cheek = dx > 19 + 3.0f * std::sin(y * 0.4f) && std::fmod(y - dx * 0.30f + 20, 8.0f) < 3.0f;
-              return brow || cheek || (dx < 1.2f && y < 24) ? Rgb{0.14f, 0.10f, 0.18f} : c;
-          });
+    s.add(
+        [&](float x, float y) {
+            const float u = (x - cx) / 33.0f, v = (y - 42.0f) / 33.0f;
+            return std::pow(std::fabs(u), 2.4f) + std::pow(std::fabs(v), 2.4f) < 1.0f;
+        },
+        [&](float x, float y) {
+            const float dx = std::fabs(x - cx);
+            Rgb c = mix({1.0f, 0.62f, 0.18f}, {0.96f, 0.42f, 0.12f}, dx / 34.0f);
+            if (dx > 21 && y > 36)
+                c = {1.0f, 0.92f, 0.82f};  // ruff
+            const bool brow = y < 30 && dx < 11 - (y - 12) * 0.35f && std::fmod(y + dx * 0.45f, 5.0f) < 2.0f && dx > 1.0f;
+            const bool cheek = dx > 19 + 3.0f * std::sin(y * 0.4f) && std::fmod(y - dx * 0.30f + 20, 8.0f) < 3.0f;
+            return brow || cheek || (dx < 1.2f && y < 24) ? Rgb{0.14f, 0.10f, 0.18f} : c;
+        });
     for (int side : {-1, 1}) {
         s.oval(cx + side * 13.0f, 31, 8, 5.5f, deg(side * 14.0f), {1.0f, 0.95f, 0.86f});
         s.oval(cx + side * 12.5f, 35, 5.4f, 4.4f, deg(side * 10.0f), {0.44f, 0.94f, 0.50f});
@@ -351,8 +363,12 @@ AudioGraffitiWallScene::Mural tiger()
           [](float, float y) { return scale({0.96f, 0.44f, 0.50f}, y < 48 ? 1.15f : 0.95f); });
     for (int k = -1; k <= 1; k += 2)
         for (int i = 0; i < 3; ++i) s.m.art.set(static_cast<int>(cx) + k * (7 + i * 3), 56 + (i % 2) * 3, {0.14f, 0.10f, 0.18f});
-    s.add([&](float x, float y) { return (std::fabs(x - cx) < 0.7f && y > 53 && y < 59) || (std::fabs(y - 59.0f - 1.6f * std::sin(std::fabs(x - cx) * 0.36f)) < 0.7f && std::fabs(x - cx) < 9); },
-          [](float, float) { return Rgb{0.14f, 0.10f, 0.18f}; });
+    s.add(
+        [&](float x, float y) {
+            return (std::fabs(x - cx) < 0.7f && y > 53 && y < 59) ||
+                   (std::fabs(y - 59.0f - 1.6f * std::sin(std::fabs(x - cx) * 0.36f)) < 0.7f && std::fabs(x - cx) < 9);
+        },
+        [](float, float) { return Rgb{0.14f, 0.10f, 0.18f}; });
     return s.finish();
 }
 }  // namespace
@@ -413,7 +429,8 @@ void AudioGraffitiWallScene::paint_wall()
     for (int i = 0; i < 46; ++i) {
         const int x = static_cast<int>(hash01(i * 13u + 1u) * 128), tall = 1 + static_cast<int>(4.5f * hash01(i * 17u + 2u));
         for (int j = 0; j < tall; ++j)
-            cv.set(x + (j > 2 ? (i % 2 ? 1 : -1) : 0), Ground + 1 - j, scale({0.36f, 0.58f, 0.24f}, 0.75f + 0.14f * j + 0.2f * hash01(i * 5u)));
+            cv.set(x + (j > 2 ? (i % 2 ? 1 : -1) : 0), Ground + 1 - j,
+                   scale({0.36f, 0.58f, 0.24f}, 0.75f + 0.14f * j + 0.2f * hash01(i * 5u)));
     }
     // A crate of cans and two buckets on the right.
     for (int y = 110; y <= 120; ++y)
@@ -421,7 +438,8 @@ void AudioGraffitiWallScene::paint_wall()
             const bool gap = (y - 110) % 4 == 3 && x > 105 && x < 120;
             cv.set(x, y, scale(gap ? Rgb{0.20f, 0.14f, 0.16f} : Rgb{0.24f, 0.46f, 0.72f}, x == 104 ? 1.3f : x == 121 ? 0.7f : 1.0f));
         }
-    static constexpr Rgb caps[] = {{0.98f, 0.36f, 0.40f}, {1.0f, 0.78f, 0.26f}, {0.34f, 0.80f, 0.56f}, {0.62f, 0.40f, 0.86f}, {1.0f, 0.56f, 0.26f}};
+    static constexpr Rgb caps[] = {
+        {0.98f, 0.36f, 0.40f}, {1.0f, 0.78f, 0.26f}, {0.34f, 0.80f, 0.56f}, {0.62f, 0.40f, 0.86f}, {1.0f, 0.56f, 0.26f}};
     for (int k = 0; k < 5; ++k) {
         const int x = 105 + k * 3 + (k > 2);
         fill(cv, x, 105 + k % 2, x + 1, 106 + k % 2, caps[k]), fill(cv, x, 107 + k % 2, x + 1, 109, {0.84f, 0.84f, 0.88f});
@@ -429,13 +447,15 @@ void AudioGraffitiWallScene::paint_wall()
     for (int x = 102; x < 124; ++x) cv.blend(x, 121, {0.24f, 0.20f, 0.28f}, 0.6f), cv.blend(x + 1, 122, {0.24f, 0.20f, 0.28f}, 0.3f);
     // Old splashes on the pavement.
     for (int i = 0; i < 40; ++i)
-        cv.blend(static_cast<int>(28 + 72 * hash01(i * 3u + 7u)), static_cast<int>(Ground + 4 + 16 * hash01(i * 5u + 2u)), caps[i % 5], 0.7f);
+        cv.blend(static_cast<int>(28 + 72 * hash01(i * 3u + 7u)), static_cast<int>(Ground + 4 + 16 * hash01(i * 5u + 2u)), caps[i % 5],
+                 0.7f);
 
     // Shadow of the tree, as light through leaves.
     shade_.resize(static_cast<size_t>(ShadeW * ShadeH));
     for (int y = 0; y < ShadeH; ++y)
         for (int x = 0; x < ShadeW; ++x) {
-            const float n = fbm(x * 0.075f + y * 0.02f, y * 0.085f, 51), reach = 1.0f - 0.55f * smoothstep(30.0f, 96.0f, static_cast<float>(y));
+            const float n = fbm(x * 0.075f + y * 0.02f, y * 0.085f, 51),
+                        reach = 1.0f - 0.55f * smoothstep(30.0f, 96.0f, static_cast<float>(y));
             const float side = 0.35f + 0.65f * smoothstep(20.0f, 78.0f, std::fabs(x - 80.0f));
             shade_[static_cast<size_t>(y * ShadeW + x)] = 1.05f - 0.40f * smoothstep(0.47f, 0.56f, n) * reach * side;
         }
@@ -484,11 +504,14 @@ void AudioGraffitiWallScene::draw_painter(bool spraying, Rgb paint)
     const float hx = sx + dx, hy = sy + dy;
     if (phase_ == Phase::Prime) {
         cv.capsule(hx, hy + 4.0f, 0.5f, canX_, canY_ + 6.0f, 0.5f, {0.60f, 0.42f, 0.28f});
-        fill(cv, static_cast<int>(canX_) - 2, static_cast<int>(canY_) - 6, static_cast<int>(canX_) + 1, static_cast<int>(canY_) + 6, {0.98f, 0.96f, 0.92f});
-        fill(cv, static_cast<int>(canX_) + 1, static_cast<int>(canY_) - 6, static_cast<int>(canX_) + 1, static_cast<int>(canY_) + 6, {0.74f, 0.72f, 0.72f});
+        fill(cv, static_cast<int>(canX_) - 2, static_cast<int>(canY_) - 6, static_cast<int>(canX_) + 1, static_cast<int>(canY_) + 6,
+             {0.98f, 0.96f, 0.92f});
+        fill(cv, static_cast<int>(canX_) + 1, static_cast<int>(canY_) - 6, static_cast<int>(canX_) + 1, static_cast<int>(canY_) + 6,
+             {0.74f, 0.72f, 0.72f});
     }
     else if (phase_ == Phase::Paint) {
-        fill(cv, static_cast<int>(hx) - 1, static_cast<int>(hy) - 4, static_cast<int>(hx) + 1, static_cast<int>(hy) - 1, {0.88f, 0.88f, 0.92f});
+        fill(cv, static_cast<int>(hx) - 1, static_cast<int>(hy) - 4, static_cast<int>(hx) + 1, static_cast<int>(hy) - 1,
+             {0.88f, 0.88f, 0.92f});
         fill(cv, static_cast<int>(hx) - 1, static_cast<int>(hy) - 6, static_cast<int>(hx) + 1, static_cast<int>(hy) - 5, paint);
         if (spraying)
             cv.capsule(hx, hy - 6.0f, 0.4f, canX_, canY_, 2.2f + 1.6f * beat_.v, mix(paint, {1, 1, 1}, 0.25f), 0.40f);
@@ -668,7 +691,8 @@ bool AudioGraffitiWallScene::render(rgb_matrix::FrameCanvas* canvas)
         d.y = std::min(d.end, d.y + dt * 9.0f);
         const float* c = &top.art.px[static_cast<size_t>((std::min(MuralH - 1, static_cast<int>(d.end) - 5) * MuralW + d.x) * 3)];
         for (int y = static_cast<int>(d.y) - 5; y < static_cast<int>(d.y); ++y)
-            if (y >= 0 && y < MuralH) frame_.blend(MuralX + d.x, MuralY + y, {c[0] * 0.9f, c[1] * 0.9f, c[2] * 0.9f}, 0.8f);
+            if (y >= 0 && y < MuralH)
+                frame_.blend(MuralX + d.x, MuralY + y, {c[0] * 0.9f, c[1] * 0.9f, c[2] * 0.9f}, 0.8f);
     }
     // --- light through the leaves, swaying ---
     const float wind = time_ * 0.55f;

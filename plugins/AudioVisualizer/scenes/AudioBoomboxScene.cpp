@@ -54,18 +54,16 @@ void AudioBoomboxScene::paint_rooftop()
     for (int x = 0; x < 128; ++x) {
         const int block = x / 7;
         const int top = 35 + static_cast<int>(11 * hash01(block * 71u + 5u));
-        for (int y = top; y < Coping; ++y)
-            cv.blend(x, y, mix({0.80f, 0.52f, 0.46f}, {0.98f, 0.68f, 0.44f}, (y - 30) / 30.0f), 0.85f);
+        for (int y = top; y < Coping; ++y) cv.blend(x, y, mix({0.80f, 0.52f, 0.46f}, {0.98f, 0.68f, 0.44f}, (y - 30) / 30.0f), 0.85f);
     }
     struct Block {
         int x0, x1, top;
         Rgb wall;
     };
-    static constexpr Block blocks[] = {{-2, 7, 26, {0.60f, 0.34f, 0.28f}},   {27, 39, 30, {0.46f, 0.32f, 0.36f}},
-                                       {40, 50, 17, {0.58f, 0.40f, 0.36f}},  {51, 61, 27, {0.42f, 0.30f, 0.38f}},
-                                       {64, 78, 9, {0.50f, 0.36f, 0.42f}},   {79, 88, 24, {0.60f, 0.38f, 0.32f}},
-                                       {90, 101, 15, {0.42f, 0.32f, 0.42f}}, {104, 114, 31, {0.52f, 0.34f, 0.34f}},
-                                       {115, 130, 20, {0.40f, 0.28f, 0.38f}}};
+    static constexpr Block blocks[] = {
+        {-2, 7, 26, {0.60f, 0.34f, 0.28f}},   {27, 39, 30, {0.46f, 0.32f, 0.36f}},   {40, 50, 17, {0.58f, 0.40f, 0.36f}},
+        {51, 61, 27, {0.42f, 0.30f, 0.38f}},  {64, 78, 9, {0.50f, 0.36f, 0.42f}},    {79, 88, 24, {0.60f, 0.38f, 0.32f}},
+        {90, 101, 15, {0.42f, 0.32f, 0.42f}}, {104, 114, 31, {0.52f, 0.34f, 0.34f}}, {115, 130, 20, {0.40f, 0.28f, 0.38f}}};
     int index = 0;
     for (const auto& b : blocks) {
         const int face = b.x0 + (b.x1 - b.x0) / 3;  // sunny side | shaded front
@@ -85,7 +83,7 @@ void AudioBoomboxScene::paint_rooftop()
                 cv.set(x, y, mix(scale(b.wall, 0.55f), {0.98f, 0.66f, 0.42f}, 0.25f));
                 if ((y < 50 || x < BoxL || x > BoxR) && grain(x, y, 44) > 0.34f)
                     windows_.push_back({static_cast<uint8_t>(x), static_cast<uint8_t>(y), static_cast<uint8_t>(index * 3 % 9),
-                                    static_cast<uint8_t>(std::max(0, (49 - y) / 3))});
+                                        static_cast<uint8_t>(std::max(0, (49 - y) / 3))});
             }
         ++index;
     }
@@ -141,7 +139,8 @@ void AudioBoomboxScene::paint_rooftop()
 
     motes_.clear();
     for (int i = 0; i < 22; ++i) motes_.push_back({rnd() * 128.0f, rnd() * 96.0f});
-    pigeons_ = {{19.0f, static_cast<float>(BoxT), false, true, 0.0f}, {81.0f, 39.0f, true, true, 1.4f}, {123.0f, 101.0f, true, false, 2.6f}};
+    pigeons_ = {
+        {19.0f, static_cast<float>(BoxT), false, true, 0.0f}, {81.0f, 39.0f, true, true, 1.4f}, {123.0f, 101.0f, true, false, 2.6f}};
 }
 
 void AudioBoomboxScene::paint_box()

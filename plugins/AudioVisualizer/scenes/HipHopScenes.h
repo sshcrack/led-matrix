@@ -29,10 +29,10 @@ public:
             uint8_t x, y;
             bool spray;  // false while the can only travels
         };
-        Painting::Canvas art;          // the finished picture
-        std::vector<uint8_t> label;    // which shape a pixel belongs to
-        std::vector<uint8_t> line;     // chalk sketch, later the black outline
-        std::vector<uint16_t> order;   // step of the path that paints a pixel
+        Painting::Canvas art;         // the finished picture
+        std::vector<uint8_t> label;   // which shape a pixel belongs to
+        std::vector<uint8_t> line;    // chalk sketch, later the black outline
+        std::vector<uint16_t> order;  // step of the path that paints a pixel
         std::vector<Step> path;
     };
 
@@ -48,15 +48,15 @@ private:
     enum class Phase : uint8_t { Prime, Paint, Rest };
 
     Painting::Canvas wall_, frame_;
-    std::vector<float> relief_;   // brick relief the paint follows, over the mural
-    std::vector<float> shade_;    // moving shadow of the tree, wider than the wall
+    std::vector<float> relief_;  // brick relief the paint follows, over the mural
+    std::vector<float> shade_;   // moving shadow of the tree, wider than the wall
     std::vector<Mural> murals_;
     std::vector<Leaf> leaves_;
     std::vector<Drip> drips_;
     size_t now_ = 0, before_ = 0;  // the picture in work and the one below it
     Phase phase_ = Phase::Paint;
-    float progress_ = 0.0f;        // along Mural::path
-    float primed_ = 1e3f;          // the roller has covered everything left of this
+    float progress_ = 0.0f;  // along Mural::path
+    float primed_ = 1e3f;    // the roller has covered everything left of this
     float rest_ = 0.0f, ripple_ = 1e3f;
     float bodyX_ = 60.0f, feetY_ = 118.0f, canX_ = 60.0f, canY_ = 60.0f, step_ = 0.0f, wag_ = 0.0f;
     AudioKit::Envelope beat_, kick_, drop_;
@@ -93,10 +93,10 @@ class AudioLowriderScene final : public AmbientMusicScene {
     };
     Axle front_, rear_;
     std::vector<Spark> sparks_;
-    Painting::Canvas sky_, frame_;       // evening sky with the far hills
-    Painting::Canvas street_, neon_;     // the shop row, longer than the panel, and its glowing tubes
-    std::vector<uint8_t> street_mask_;   // where the row covers the sky
-    std::vector<uint8_t> neon_band_;     // which part of the spectrum lights a tube
+    Painting::Canvas sky_, frame_;      // evening sky with the far hills
+    Painting::Canvas street_, neon_;    // the shop row, longer than the panel, and its glowing tubes
+    std::vector<uint8_t> street_mask_;  // where the row covers the sky
+    std::vector<uint8_t> neon_band_;    // which part of the spectrum lights a tube
     std::vector<CarPixel> car_;
     std::vector<Painting::Rgb> mirror_;  // columns of the picture for the wet road
     float scroll_ = 0.0f, scrollNear_ = 0.0f, wheel_ = 0.0f;
@@ -129,7 +129,7 @@ class AudioBlockPartyScene final : public AmbientMusicScene {
     struct Person {
         float x, y, size;  // feet line below the frame; size 1 is the front row
         float phase;
-        int move;          // 0 nod, 1 two-step, 2 hands up, 3 wave
+        int move;  // 0 nod, 1 two-step, 2 hands up, 3 wave
         int look;
     };
     struct Bulb {
