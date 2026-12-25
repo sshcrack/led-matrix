@@ -165,7 +165,7 @@ AudioGraffitiWallScene::Mural koi()
     s.leaf(20, 50, 5, 68, 6, {1.0f, 0.54f, 0.28f});
     s.leaf(56, 38, 48, 14, 6, {1.0f, 0.70f, 0.42f});
     s.leaf(72, 36, 66, 58, 6, {1.0f, 0.70f, 0.42f});
-    auto near = [&](float x, float y) {
+    auto nearness = [&](float x, float y) {
         float best = 1e9f, t = 0, side = 0;
         for (size_t i = 0; i < spine.size(); ++i) {
             const float d = std::hypot(x - spine[i].x, y - spine[i].y);
@@ -176,11 +176,11 @@ AudioGraffitiWallScene::Mural koi()
     };
     s.add(
         [&](float x, float y) {
-            const auto p = near(x, y);
+            const auto p = nearness(x, y);
             return p[0] < 3.0f + 8.5f * std::pow(std::sin(kPi * std::min(1.0f, 0.10f + p[1] * 0.80f)), 0.8f);
         },
         [&](float x, float y) {
-            const auto p = near(x, y);
+            const auto p = nearness(x, y);
             const float patch = std::sin(p[1] * 15.0f + 0.9f) + 0.35f * std::sin(x * 0.5f);
             Rgb c = patch > 0.15f && p[2] < 4.5f ? Rgb{0.98f, 0.42f, 0.14f} : Rgb{0.99f, 0.94f, 0.86f};
             const float scale_x = std::fmod(p[1] * 74.0f + (static_cast<int>(p[2] + 20) / 3 % 2) * 2.0f, 4.0f);
@@ -276,7 +276,7 @@ AudioGraffitiWallScene::Mural whale()
     }
     s.leaf(30, 52, 8, 40, 5, {0.16f, 0.36f, 0.66f});
     s.leaf(30, 52, 20, 30, 5, {0.16f, 0.36f, 0.66f});
-    auto near = [&](float x, float y) {
+    auto nearness = [&](float x, float y) {
         float best = 1e9f, t = 0, side = 0;
         for (size_t i = 0; i < spine.size(); ++i) {
             const float d = std::hypot(x - spine[i].x, y - spine[i].y);
@@ -288,21 +288,21 @@ AudioGraffitiWallScene::Mural whale()
     auto width = [](float t) { return 2.0f + 18.0f * std::pow(t, 0.8f) * std::pow(std::max(0.0f, 1.10f - t), 0.28f); };
     s.add(
         [&](float x, float y) {
-            const auto p = near(x, y);
+            const auto p = nearness(x, y);
             return p[0] < width(p[1]);
         },
         [&](float x, float y) {
-            const auto p = near(x, y);
+            const auto p = nearness(x, y);
             return scale(mix({0.10f, 0.30f, 0.58f}, {0.26f, 0.58f, 0.82f}, 0.5f + p[2] * 0.05f),
                          0.96f + 0.12f * grain(static_cast<int>(x / 2), static_cast<int>(y / 2), 8));
         });
     s.add(
         [&](float x, float y) {
-            const auto p = near(x, y);
+            const auto p = nearness(x, y);
             return p[0] < width(p[1]) && p[2] < -4.5f && p[1] > 0.30f;
         },
         [&](float x, float y) {
-            const auto p = near(x, y);
+            const auto p = nearness(x, y);
             return static_cast<int>(-p[2]) % 3 == 0 ? Rgb{0.56f, 0.68f, 0.82f} : Rgb{0.96f, 0.94f, 0.92f};
         });
     s.leaf(79, 21, 60, 53, 6, {0.12f, 0.36f, 0.66f});

@@ -371,8 +371,8 @@ void AudioStormFrontScene::draw_sea(float lightning)
     }
     crest[Rows].fill(static_cast<float>(Side));
     for (int x = 0; x < Side; ++x) {
-        const RGB far = lerp(RGB{150, 128, 108}, RGB{74, 92, 104}, smoothstep(10.0f, 78.0f, std::fabs(x - 30.0f)));
-        for (int y = Horizon; y < Horizon + 4; ++y) buf_.at(x, y) = far;
+        const RGB distant = lerp(RGB{150, 128, 108}, RGB{74, 92, 104}, smoothstep(10.0f, 78.0f, std::fabs(x - 30.0f)));
+        for (int y = Horizon; y < Horizon + 4; ++y) buf_.at(x, y) = distant;
     }
     static constexpr std::array<RGB, 6> Water{RGB{10, 26, 42}, RGB{16, 40, 58},   RGB{26, 58, 74},
                                               RGB{44, 84, 96}, RGB{78, 122, 126}, RGB{134, 164, 158}};

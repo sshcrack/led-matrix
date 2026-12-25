@@ -314,13 +314,13 @@ void RiverVillageScene::draw_river()
 {
     const auto& L = env();
     const float stir = 1 + 1.2f * L.storm + 0.5f * L.rain + 0.4f * std::fabs(L.wind);
-    const Rgb far = mix(lit({0.12f, 0.34f, 0.42f}), from_env(L.sky(0.85f)), 0.30f),
-              near = mix(lit({0.05f, 0.20f, 0.30f}), from_env(L.sky(0.2f)), 0.25f);
+    const Rgb distant = mix(lit({0.12f, 0.34f, 0.42f}), from_env(L.sky(0.85f)), 0.30f),
+              nearness = mix(lit({0.05f, 0.20f, 0.30f}), from_env(L.sky(0.2f)), 0.25f);
     for (int y = River; y < 128; ++y) {
         const float v = (y - River) / 30.0f;
         const float sway = (std::sin(y * 1.3f - t_ * 1.7f) * (0.4f + 1.6f * v) + 0.6f * std::sin(y * 0.41f + t_ * 0.9f)) * stir;
         const int from = std::max(0, River - 1 - static_cast<int>((y - River) * 1.75f)), shift = static_cast<int>(std::lround(sway));
-        const Rgb deep = mix(far, near, v);
+        const Rgb deep = mix(distant, nearness, v);
         const float clear = 0.74f - 0.48f * v;
         for (int x = 0; x < 128; ++x) {
             const float* p = cv_.at(std::clamp(x + shift, 0, 127), from);

@@ -53,7 +53,7 @@ public:
             if (style.contour_alpha > 0.0f)
                 for (int j = -1; j <= g.h; ++j)
                     for (int i = -1; i <= g.w; ++i)
-                        if (!g.at(i, j) && near(g, i, j))
+                        if (!g.at(i, j) && nearness(g, i, j))
                             cv.blend(x + i, y + j, style.contour, style.contour_alpha * style.alpha);
             for (int j = 0; j < g.h; ++j) {
                 const Rgb row = mix(style.top, style.bottom, static_cast<float>(j) / std::max(1, kHeight * size - 1));
@@ -90,7 +90,7 @@ private:
     std::map<std::pair<char, int>, Glyph> cache_;
 
     static int gap(int size) { return size + 1; }
-    static bool near(const Glyph& g, int x, int y)
+    static bool nearness(const Glyph& g, int x, int y)
     {
         for (int j = -1; j <= 1; ++j)
             for (int i = -1; i <= 1; ++i)

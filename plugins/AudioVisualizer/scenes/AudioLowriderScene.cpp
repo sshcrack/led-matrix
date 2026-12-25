@@ -390,9 +390,9 @@ void AudioLowriderScene::draw_street()
             for (int k = 0; k < 3; ++k) p[k] = std::min(1.0f, c[k] + n[k] * on);
         }
     // Palms and lamps slide by between the shops and the car.
-    const float near = std::fmod(scrollNear_, NearGap);
+    const float nearness = std::fmod(scrollNear_, NearGap);
     for (int k = 0; k < 3; ++k) {
-        const float px = k * NearGap - near + 20.0f;
+        const float px = k * NearGap - nearness + 20.0f;
         if (px > -26 && px < 154) {
             const float sway = std::sin(time_ * 0.9f + k) * 1.2f, top = 26.0f, tx = px + 4.0f + sway;
             for (int y = static_cast<int>(top); y < Kerb; ++y) {

@@ -103,7 +103,7 @@ void CoverOnlyScene::draw_room(rgb_matrix::FrameCanvas* canvas, float dt)
         grid_.resize(static_cast<size_t>(gw * gh));
         const float a = time_ * 0.16f * background_motion->get();
         const float brightness = background_brightness->get() / 42.0f;
-        const float near = (0.16f + 0.9f * cover_border_glow_intensity->get()) * (0.80f + 0.4f * level_ + 1.6f * beat_light);
+        const float nearness = (0.16f + 0.9f * cover_border_glow_intensity->get()) * (0.80f + 0.4f * level_ + 1.6f * beat_light);
         const float reach = (15.0f + 8.0f * level_) * s;
         for (int gx = 0; gx < gw; ++gx) {
             const float x = static_cast<float>(gx * Step), dx = std::max(0.0f, std::fabs(x - cx) - half);
@@ -122,7 +122,7 @@ void CoverOnlyScene::draw_room(rgb_matrix::FrameCanvas* canvas, float dt)
                 if (prev)
                     c = mix(as_light(sample_bilinear(prev->backdrop, prev->backdrop_size, su, sv)), c, fade);
                 const float d = std::sqrt(dx * dx + dy * dy);
-                Rgb light = c * (0.13f + near * std::exp(-d / reach));
+                Rgb light = c * (0.13f + nearness * std::exp(-d / reach));
                 const float up = horizon - y;
                 if (up > -2.0f && spectrum_aura->get()) {
                     const float over = std::max(0.0f, up - rise);

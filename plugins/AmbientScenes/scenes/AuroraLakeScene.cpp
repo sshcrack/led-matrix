@@ -400,12 +400,12 @@ void AuroraLakeScene::draw_lake(float t)
     // The water repeats what stands above the shore, darker, bluer and torn
     // sideways by ripples that grow towards the viewer.
     for (int y = Shore; y < Size; ++y) {
-        const float d = static_cast<float>(y - Shore), near = d / (Size - Shore);
+        const float d = static_cast<float>(y - Shore), nearness = d / (Size - Shore);
         const float swell = sin_(d * 1.15f - t * 0.9f) + 0.6f * sin_(d * 2.3f + t * 0.6f);
-        const float from = static_cast<float>(Shore - 1) - d * 1.75f - swell * (0.4f + 1.5f * near);
+        const float from = static_cast<float>(Shore - 1) - d * 1.75f - swell * (0.4f + 1.5f * nearness);
         const int row = std::clamp(static_cast<int>(from), 0, Shore - 1);
-        const float shift = (sin_(d * 0.9f + t * 0.8f) + 0.7f * sin_(d * 1.9f - t * 0.5f)) * (0.3f + 1.7f * near);
-        const float keep = 0.80f - 0.22f * near + 0.09f * swell * near;
+        const float shift = (sin_(d * 0.9f + t * 0.8f) + 0.7f * sin_(d * 1.9f - t * 0.5f)) * (0.3f + 1.7f * nearness);
+        const float keep = 0.80f - 0.22f * nearness + 0.09f * swell * nearness;
         const float* line = cv_.at(0, row);
         float* p = cv_.at(0, y);
         for (int x = 0; x < Size; ++x, p += 3) {

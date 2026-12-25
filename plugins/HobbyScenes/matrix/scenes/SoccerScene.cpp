@@ -330,7 +330,7 @@ void SoccerScene::shoot()
     const float line = p.team == 0 ? Right : Left;
     const float corner = rnd() < 0.5f ? -1.0f : 1.0f;
     const Point aim{line, Mid + corner * Mouth * (0.45f + 0.62f * rnd())};
-    const float far = distance(ball_, aim), speed = 125.0f + 25.0f * rnd(), time = far / speed;
+    const float span = distance(ball_, aim), speed = 125.0f + 25.0f * rnd(), time = span / speed;
     const float height = 2.0f + 11.0f * rnd();
     target_ = -1;
     shot_ = true;
@@ -359,8 +359,8 @@ void SoccerScene::decide()
         const auto& m = players_[i];
         if (m.team != p.team || m.keeper || static_cast<int>(i) == owner_)
             continue;
-        const float far = distance(m.pos, p.pos);
-        if (far < 18 || far > 130)
+        const float span = distance(m.pos, p.pos);
+        if (span < 18 || span > 130)
             continue;
         const Point lane = toward(p.pos, m.pos);
         float blocked = 1e9f;
@@ -368,22 +368,22 @@ void SoccerScene::decide()
             if (o.team == p.team)
                 continue;
             const float along = (o.pos.x - p.pos.x) * lane.x + (o.pos.y - p.pos.y) * lane.y;
-            if (along > 4 && along < far)
+            if (along > 4 && along < span)
                 blocked = std::min(blocked, std::fabs((o.pos.x - p.pos.x) * lane.y - (o.pos.y - p.pos.y) * lane.x));
         }
         const float score = 0.55f * (m.pos.x - p.pos.x) * dir + 1.2f * std::min(22.0f, pressure(m)) + 1.6f * std::min(9.0f, blocked) -
-                            0.18f * std::fabs(far - 55) + 26 * rnd();
+                            0.18f * std::fabs(span - 55) + 26 * rnd();
         if (score > best_score) {
             best_score = score;
             best = static_cast<int>(i);
-            lofted = blocked < 5 && far > 34;
+            lofted = blocked < 5 && span > 34;
         }
     }
     if (best < 0)
         return;
     const auto& m = players_[static_cast<size_t>(best)];
-    const float far = distance(m.pos, ball_), speed = lofted ? 62.0f + 0.35f * far : std::sqrt(38.0f * 38.0f + 2 * 26.0f * far);
-    const float time = far / speed;
+    const float span = distance(m.pos, ball_), speed = lofted ? 62.0f + 0.35f * span : std::sqrt(38.0f * 38.0f + 2 * 26.0f * span);
+    const float time = span / speed;
     const Point lead{std::clamp(m.pos.x + m.vel.x * time * 0.9f, Left + 4, Right - 4),
                      std::clamp(m.pos.y + m.vel.y * time * 0.9f, 4.0f, Deep - 4)};
     target_ = best;
@@ -401,15 +401,15 @@ void SoccerScene::move_players(float dt)
     for (size_t t = 0; t < 2; ++t) {
         float a = 1e9f, b = 1e9f;
         for (size_t i = t * 6 + 1; i < t * 6 + 6; ++i) {
-            const float far = distance(players_[i].pos, ahead) + (players_[i].dazed > 0 ? 25.0f : 0.0f);
-            if (far < a) {
+            const float span = distance(players_[i].pos, ahead) + (players_[i].dazed > 0 ? 25.0f : 0.0f);
+            if (span < a) {
                 b = a;
                 second[t] = first[t];
-                a = far;
+                a = span;
                 first[t] = static_cast<int>(i);
             }
-            else if (far < b) {
-                b = far;
+            else if (span < b) {
+                b = span;
                 second[t] = static_cast<int>(i);
             }
         }
@@ -460,9 +460,9 @@ void SoccerScene::move_players(float dt)
             for (const auto& o : players_) {
                 if (o.team == p.team)
                     continue;
-                const float far = distance(o.pos, p.pos);
-                if (far < 26 && (o.pos.x - p.pos.x) * dir > -4)
-                    want.y += (p.pos.y >= o.pos.y ? 1.0f : -1.0f) * 1.3f * (1.0f - far / 26.0f);
+                const float span = distance(o.pos, p.pos);
+                if (span < 26 && (o.pos.x - p.pos.x) * dir > -4)
+                    want.y += (p.pos.y >= o.pos.y ? 1.0f : -1.0f) * 1.3f * (1.0f - span / 26.0f);
             }
             if (p.pos.y < 9)
                 want.y = std::max(want.y, 0.25f);
@@ -493,10 +493,10 @@ void SoccerScene::move_players(float dt)
             else {
                 // Mark the nearest opponent, a step nearer to the own goal.
                 const Player* mark = nullptr;
-                float near = 48.0f;
+                float closest = 48.0f;
                 for (const auto& o : players_)
-                    if (o.team != p.team && !o.keeper && distance(o.pos, goal) < near) {
-                        near = distance(o.pos, goal);
+                    if (o.team != p.team && !o.keeper && distance(o.pos, goal) < closest) {
+                        closest = distance(o.pos, goal);
                         mark = &o;
                     }
                 if (mark)
@@ -514,8 +514,8 @@ void SoccerScene::move_players(float dt)
         }
         // Steer: accelerate, slow down on arrival, keep apart.
         const Point to{goal.x - p.pos.x, goal.y - p.pos.y};
-        const float far = length(to), speed = far < 1.2f ? 0.0f : std::min(pace, far * 2.6f);
-        Point want = far > 0.01f ? Point{to.x / far * speed, to.y / far * speed} : Point{};
+        const float span = length(to), speed = span < 1.2f ? 0.0f : std::min(pace, span * 2.6f);
+        Point want = span > 0.01f ? Point{to.x / span * speed, to.y / span * speed} : Point{};
         for (size_t j = 0; j < players_.size(); ++j) {
             const Point away{p.pos.x - players_[j].pos.x, p.pos.y - players_[j].pos.y};
             const float gap = length(away), room = players_[j].team == p.team ? 14.0f : 6.5f;
@@ -578,10 +578,10 @@ void SoccerScene::move_ball(float dt)
             net_ = 1.0f;
             netSide_ = side;
             shot_ = false;
-            float near = 1e9f;
+            float closest = 1e9f;
             for (size_t i = 0; i < players_.size(); ++i)
-                if (players_[i].team != side && !players_[i].keeper && distance(players_[i].pos, ball_) < near) {
-                    near = distance(players_[i].pos, ball_);
+                if (players_[i].team != side && !players_[i].keeper && distance(players_[i].pos, ball_) < closest) {
+                    closest = distance(players_[i].pos, ball_);
                     scorer_ = static_cast<int>(i);
                 }
         }
@@ -651,10 +651,10 @@ void SoccerScene::step(float dt)
     if (phase_ == Phase::Play && owner_ >= 0) {
         auto& p = players_[static_cast<size_t>(owner_)];
         hold_ += dt;
-        const float near = pressure(p);
+        const float marked = pressure(p);
         const bool beat = audio_.bpm > 0 && am > 0.3f;
         const bool goal_near = std::fabs(p.pos.x - (p.team == 0 ? Right : Left)) < 42;
-        const bool ready = hold_ > (near < 11 ? 0.35f : holdMin_) || (goal_near && hold_ > 0.4f);
+        const bool ready = hold_ > (marked < 11 ? 0.35f : holdMin_) || (goal_near && hold_ > 0.4f);
         if (ready && (!beat || audio_.beatHit || hold_ > holdMin_ + 0.8f))
             decide();
         else if (!p.keeper && hold_ > 0.5f)
@@ -778,9 +778,9 @@ void SoccerScene::draw_goal(int side, bool front)
     }
     for (int i = 0; i <= 3; ++i) rope(at(i * 3.0f, Mid + Mouth, 0), at(i * 3.0f, Mid + Mouth, Bar), 0.34f);
     for (int j = 1; j <= 3; ++j) rope(at(0, Mid + Mouth, j * Bar / 4), at(NetDeep, Mid + Mouth, j * Bar / 4), 0.34f);
-    const Spot far = project(camera_, line, Mid - Mouth, Bar), top = project(camera_, line, Mid + Mouth, Bar),
+    const Spot back = project(camera_, line, Mid - Mouth, Bar), top = project(camera_, line, Mid + Mouth, Bar),
                foot = project(camera_, line, Mid + Mouth);
-    cv_.capsule(far.x, far.y, 0.85f, top.x, top.y, 1.05f, post);
+    cv_.capsule(back.x, back.y, 0.85f, top.x, top.y, 1.05f, post);
     cv_.capsule(foot.x, foot.y, 1.1f, top.x, top.y, 1.1f, post);
 }
 

@@ -58,12 +58,12 @@ void AlpineLakeScene::paint_view()
     Painter p(bg, L);
     const float cold = 10.0f * (L.winter + L.snow_cover) - 7.0f * L.summer;
     p.depth = 0.70f;
-    RangeStyle far;
-    far.snow_row = 46 + cold;
-    far.haze = 0.62f;
-    far.rock = {0.50f, 0.51f, 0.62f};
-    far.seed = 3;
-    paint_range(p, {{8, 26, 0.6f, 0.7f}, {48, 34, 0.7f, 0.6f}, {118, 27, 0.7f, 0.6f}}, Water, far);
+    RangeStyle distant;
+    distant.snow_row = 46 + cold;
+    distant.haze = 0.62f;
+    distant.rock = {0.50f, 0.51f, 0.62f};
+    distant.seed = 3;
+    paint_range(p, {{8, 26, 0.6f, 0.7f}, {48, 34, 0.7f, 0.6f}, {118, 27, 0.7f, 0.6f}}, Water, distant);
     p.depth = 0.35f;
     RangeStyle main;
     main.snow_row = 37 + cold;
@@ -127,13 +127,13 @@ void AlpineLakeScene::paint_view()
     Painter b(bed, L);
     for (int y = Water; y < 128; ++y)
         for (int x = 0; x < 128; ++x) {
-            const float near = std::clamp((y - shore(static_cast<float>(x)) + 17) / 17, 0.0f, 1.0f), v = (y - Water) / 44.0f;
+            const float nearness = std::clamp((y - shore(static_cast<float>(x)) + 17) / 17, 0.0f, 1.0f), v = (y - Water) / 44.0f;
             Rgb c = mix({0.05f, 0.20f, 0.27f}, {0.09f, 0.38f, 0.42f}, std::min(1.0f, v));
-            c = mix(c, {0.30f, 0.56f, 0.50f}, near * near);
+            c = mix(c, {0.30f, 0.56f, 0.50f}, nearness * nearness);
             const float stone = grain((x + (y / 3 % 2) * 3) / 6, y / 3, 15);
-            if (near > 0.35f)
-                c = scale(c, 1.0f + (stone - 0.5f) * 0.9f * (near - 0.2f) * ((x + (y / 3 % 2) * 3) % 6 == 5 || y % 3 == 2 ? 0.0f : 1.0f));
-            b.dot(x, y, mix(c, {0.70f, 0.80f, 0.88f}, 0.75f * L.snow_cover * L.winter * near));
+            if (nearness > 0.35f)
+                c = scale(c, 1.0f + (stone - 0.5f) * 0.9f * (nearness - 0.2f) * ((x + (y / 3 % 2) * 3) % 6 == 5 || y % 3 == 2 ? 0.0f : 1.0f));
+            b.dot(x, y, mix(c, {0.70f, 0.80f, 0.88f}, 0.75f * L.snow_cover * L.winter * nearness));
         }
     bed_ = std::move(bed.px);
     view_ = std::move(bg.px);

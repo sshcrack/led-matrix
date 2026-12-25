@@ -444,12 +444,12 @@ void AudioSpectrumScene::drawLake()
         return;
     const float stretch = 0.66f * static_cast<float>(waterline_) / static_cast<float>(rows);
     for (int y = waterline_; y < frame_.h; ++y) {
-        const float near = static_cast<float>(y - waterline_) / static_cast<float>(rows);
+        const float nearness = static_cast<float>(y - waterline_) / static_cast<float>(rows);
         const int from = std::max(0, waterline_ - 1 - static_cast<int>((y - waterline_) * stretch));
-        const float wave = std::sin(y * 1.7f - time_ * 2.1f) * (0.4f + 1.5f * near) + std::sin(y * 0.6f + time_ * 1.3f) * near +
-                           1.2f * near * radialKick_ * std::sin(y * 2.6f + time_ * 7.0f);
+        const float wave = std::sin(y * 1.7f - time_ * 2.1f) * (0.4f + 1.5f * nearness) + std::sin(y * 0.6f + time_ * 1.3f) * nearness +
+                           1.2f * nearness * radialKick_ * std::sin(y * 2.6f + time_ * 7.0f);
         const int shift = static_cast<int>(std::lround(wave));
-        const float dim = (0.66f - 0.34f * near) * (0.92f + 0.08f * std::sin(y * 2.3f + time_ * 1.9f));
+        const float dim = (0.66f - 0.34f * nearness) * (0.92f + 0.08f * std::sin(y * 2.3f + time_ * 1.9f));
         for (int x = 0; x < frame_.w; ++x) {
             // Averaged sideways, so the bars melt into streaks of light.
             const int at = std::clamp(x + shift, 1, std::max(1, frame_.w - 2));
@@ -461,13 +461,13 @@ void AudioSpectrumScene::drawLake()
     for (uint32_t i = 0; i < 34; ++i) {
         const float t = time_ * (0.3f + 0.35f * AudioKit::hash(i * 3u)) + 9.0f * AudioKit::hash(i * 5u), age = t - std::floor(t);
         const auto turn = static_cast<uint32_t>(t);
-        const float near = AudioKit::hash(i * 17u + turn * 31u);
+        const float nearness = AudioKit::hash(i * 17u + turn * 31u);
         const float x =
-            (i % 2 ? 0.80f + 0.16f * (AudioKit::hash(i * 11u + turn * 7u) - 0.5f) * (0.4f + near) : AudioKit::hash(i * 11u + turn * 7u)) *
+            (i % 2 ? 0.80f + 0.16f * (AudioKit::hash(i * 11u + turn * 7u) - 0.5f) * (0.4f + nearness) : AudioKit::hash(i * 11u + turn * 7u)) *
             frame_.w;
-        const int wide = 2 + static_cast<int>(3.0f * near);
+        const int wide = 2 + static_cast<int>(3.0f * nearness);
         for (int k = 0; k < wide; ++k)
-            frame_.mix(static_cast<int>(x) + k, waterline_ + 1 + static_cast<int>(near * rows), RGB{226, 220, 214},
+            frame_.mix(static_cast<int>(x) + k, waterline_ + 1 + static_cast<int>(nearness * rows), RGB{226, 220, 214},
                        0.42f * std::sin(age * AudioKit::Pi));
     }
 }

@@ -274,7 +274,7 @@ void WeatherScene::paint_forecast()
 {
     if (!data_)
         return;
-    LetterStyle small = kCream;
+    LetterStyle digits = kCream;
     for (size_t i = 0; i < std::min(kPaneX.size(), data_->forecast.size()); ++i) {
         const auto& day = data_->forecast[i];
         const int x0 = kPaneX[i], x1 = x0 + kPaneWidth - 1;
@@ -299,23 +299,23 @@ void WeatherScene::paint_forecast()
             }
 
         const auto& font = *WeatherFonts::BODY_FONT;
-        small.top = {1.0f, 1.0f, 1.0f};
-        small.bottom = {0.94f, 0.96f, 1.0f};
-        lettering_.draw(backdrop_, font, x0 + 3, kPaneTop + 9, day.day_name, small);
+        digits.top = {1.0f, 1.0f, 1.0f};
+        digits.bottom = {0.94f, 0.96f, 1.0f};
+        lettering_.draw(backdrop_, font, x0 + 3, kPaneTop + 9, day.day_name, digits);
         if (day.precipitation_chance > 0.1f) {
             const std::string chance = std::to_string(rounded(day.precipitation_chance * 100)) + "%";
-            small.top = small.bottom = {0.58f, 0.86f, 1.0f};
-            lettering_.draw(backdrop_, font, x1 - 1 - Lettering::width_of(font, chance), kPaneTop + 9, chance, small);
+            digits.top = digits.bottom = {0.58f, 0.86f, 1.0f};
+            lettering_.draw(backdrop_, font, x1 - 1 - Lettering::width_of(font, chance), kPaneTop + 9, chance, digits);
         }
         std::string high = std::to_string(day.temperature_max), low = std::to_string(day.temperature_min);
         if (high.size() + low.size() <= 5) {
             high += "°";
             low += "°";
         }
-        small.top = small.bottom = {1.0f, 0.86f, 0.58f};
-        lettering_.draw(backdrop_, font, x0 + 3, kPaneBottom - 2, high, small);
-        small.top = small.bottom = {0.58f, 0.80f, 1.0f};
-        lettering_.draw(backdrop_, font, x1 - 1 - Lettering::width_of(font, low), kPaneBottom - 2, low, small);
+        digits.top = digits.bottom = {1.0f, 0.86f, 0.58f};
+        lettering_.draw(backdrop_, font, x0 + 3, kPaneBottom - 2, high, digits);
+        digits.top = digits.bottom = {0.58f, 0.80f, 1.0f};
+        lettering_.draw(backdrop_, font, x1 - 1 - Lettering::width_of(font, low), kPaneBottom - 2, low, digits);
     }
 }
 

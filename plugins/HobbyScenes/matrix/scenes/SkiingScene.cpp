@@ -66,13 +66,13 @@ void SkiingScene::paint_layers()
     peaks_ = bake(Loop, 96, [&](Canvas& cv) {
         Painter p(cv, L);
         p.depth = 0.75f;
-        RangeStyle far;
-        far.loop = Loop;
-        far.snow_row = 62;
-        far.haze = 0.55f;
-        far.rock = {0.50f, 0.52f, 0.64f};
-        far.seed = 5;
-        paint_range(p, {{30, 30, 0.8f, 0.6f}, {92, 25, 0.7f, 0.9f}, {150, 33, 0.8f, 0.7f}, {214, 24, 0.75f, 0.75f}}, 96, far);
+        RangeStyle distant;
+        distant.loop = Loop;
+        distant.snow_row = 62;
+        distant.haze = 0.55f;
+        distant.rock = {0.50f, 0.52f, 0.64f};
+        distant.seed = 5;
+        paint_range(p, {{30, 30, 0.8f, 0.6f}, {92, 25, 0.7f, 0.9f}, {150, 33, 0.8f, 0.7f}, {214, 24, 0.75f, 0.75f}}, 96, distant);
         p.depth = 0.45f;
         RangeStyle main;
         main.loop = Loop;

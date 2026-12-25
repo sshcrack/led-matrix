@@ -307,9 +307,9 @@ void CloudLayer::paint(const Environment::Look& L, uint32_t seed)
         const int count = 3 + static_cast<int>(L.clouds * 13.0f);
         for (int i = 0; i < count; ++i) {
             const uint32_t id = seed * 23U + static_cast<uint32_t>(i * 7);
-            const float far = hash01(id + 1U);  // high clouds are near and large
-            cumulus(kWidth * (i + 0.6f * hash01(id)) / count, 50.0f - 27.0f * (1.0f - far), 9.0f + 13.0f * (1.0f - far) * (0.6f + L.clouds),
-                    7.0f + 9.0f * (1.0f - far), tones, -1.0f, id, put);
+            const float distant = hash01(id + 1U);  // high clouds are near and large
+            cumulus(kWidth * (i + 0.6f * hash01(id)) / count, 50.0f - 27.0f * (1.0f - distant), 9.0f + 13.0f * (1.0f - distant) * (0.6f + L.clouds),
+                    7.0f + 9.0f * (1.0f - distant), tones, -1.0f, id, put);
         }
     }
     // Fog swallows the clouds.

@@ -317,7 +317,7 @@ TetrisScene::TetrisScene(const Plugins::BasicPlugin& owner_plugin) : Scene(), ow
                 numerals_.draw(cv_, centre - width / 2, y, text, 1, style);
                 return;
             }
-            static constexpr std::array<std::array<uint8_t, 7>, 10> small{{{6, 9, 9, 9, 9, 9, 6},
+            static constexpr std::array<std::array<uint8_t, 7>, 10> digits{{{6, 9, 9, 9, 9, 9, 6},
                                                                            {2, 6, 2, 2, 2, 2, 7},
                                                                            {6, 9, 1, 2, 4, 8, 15},
                                                                            {14, 1, 1, 6, 1, 1, 14},
@@ -331,7 +331,7 @@ TetrisScene::TetrisScene(const Plugins::BasicPlugin& owner_plugin) : Scene(), ow
             for (const char c : text) {
                 for (int j = 0; j < 7; ++j)
                     for (int i = 0; i < 4; ++i)
-                        if ((small[static_cast<size_t>(c - '0')][static_cast<size_t>(j)] >> (3 - i) & 1) != 0)
+                        if ((digits[static_cast<size_t>(c - '0')][static_cast<size_t>(j)] >> (3 - i) & 1) != 0)
                             cv_.set(x + i, y + 4 + j, mix(style.top, style.bottom, j / 6.0f));
                 x += 5;
             }
