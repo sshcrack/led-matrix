@@ -391,7 +391,7 @@ bool RailwayViaductScene::render(rgb_matrix::FrameCanvas* canvas)
     }
     std::erase_if(smoke_, [](const Smoke& q) { return q.life > 5.5f; });
 
-    Environment::paint_fog(surface(), L, t_, 52, 128);
+    Environment::paint_fog(surface(), L, t_, 52, 128, -0.40f * L.fog);
     drift_.update(raw, L, 128, 128, [](float) { return 116.0f; }, 0.7f);
     drift_.draw(surface(), L);
     paint_weather(raw, Horizon);

@@ -226,7 +226,7 @@ bool RidgeTrailScene::render(rgb_matrix::FrameCanvas* canvas)
     look.backpack = true;
     look.cap = true;
     look.shirt = L.rain > 0.25f ? Rgb{0.95f, 0.78f, 0.12f} : Rgb{0.78f, 0.26f, 0.18f};
-    look.pants = {0.26f, 0.28f, 0.22f};
+    look.pants = mix({0.26f, 0.28f, 0.22f}, {0.62f, 0.58f, 0.46f}, L.night);
     look.capColor = L.snow_cover > 0.5f || L.winter > 0.5f ? Rgb{0.80f, 0.20f, 0.25f} : Rgb{0.20f, 0.36f, 0.50f};
     look.pack = {0.22f, 0.40f, 0.30f};
     light_look(look);

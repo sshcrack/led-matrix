@@ -236,7 +236,7 @@ bool CyclingScene::render(rgb_matrix::FrameCanvas* canvas)
     // Contact shadow.
     cv_.ellipse(cx, groundY + 0.5f * bk, 12 * bk, 1.0f * bk, 0, lit({0.10f, 0.10f, 0.12f}), 0.4f);
     // Reflective sidewalls catch the light at night, so the wheels stay round.
-    const Rgb tire = subject(mix({0.08f, 0.08f, 0.09f}, {0.42f, 0.44f, 0.50f}, 0.6f * std::max(env().night, 0.7f * env().storm)));
+    const Rgb tire = subject(mix({0.08f, 0.08f, 0.09f}, {0.80f, 0.82f, 0.88f}, 0.8f * std::max(env().night, 0.7f * env().storm)));
     const Rgb spokes = subject({0.75f, 0.75f, 0.78f});
     const bool rainGear = L.rain > 0.3f || L.storm > 0.2f;
     const Rgb frame = subject({0.15f, 0.55f, 0.75f});

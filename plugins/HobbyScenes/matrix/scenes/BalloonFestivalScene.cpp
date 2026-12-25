@@ -47,7 +47,6 @@ constexpr Balloon Balloons[] = {
 BalloonFestivalScene::BalloonFestivalScene()
 {
     use_environment({Environment::TimeOfDay::Day, Environment::Weather::Clear, Environment::Season::Summer});
-    use_music_layer();
 }
 
 void BalloonFestivalScene::initialize(int width, int height)
@@ -311,7 +310,6 @@ bool BalloonFestivalScene::render(rgb_matrix::FrameCanvas* canvas)
     if (environment_changed(backdropKey_) || backdrop_.empty())
         build_backdrop();
     cv_.px = backdrop_;
-    paint_music_layer(&sky_, music_bars(Horizon - 16, 40.0f));
     paint_clouds_behind(cv_, backdrop_, sky_, L, t_, Horizon, 6, 46, 11);
 
     // The river glitters and carries the light of the balloons.
@@ -327,6 +325,9 @@ bool BalloonFestivalScene::render(rgb_matrix::FrameCanvas* canvas)
     // now and then and lifts it a little.
     for (size_t i = 0; i < std::size(Balloons); ++i) {
         const auto& b = Balloons[i];
+        // Fog lies over the valley and the far balloons, not over the near ones.
+        if (b.depth < 0.5f && Balloons[i - 1].depth >= 0.5f)
+            Environment::paint_fog(surface(), L, t_, 56, 118, -0.45f * L.fog);
         const float span = 128 + 5 * b.r, seed = static_cast<float>(i) * 2.39f;
         const float x = std::fmod(b.x + t_ * b.speed * (1.0f + 0.7f * L.wind) + 2.5f * b.r, span) - 2.5f * b.r;
         const float beat = fract(t_ * 0.085f + hash01(static_cast<uint32_t>(i) + 3) + 0.12f * std::sin(t_ * 0.05f + seed));
@@ -339,7 +340,6 @@ bool BalloonFestivalScene::render(rgb_matrix::FrameCanvas* canvas)
     draw_balloon(88 + 0.6f * std::sin(t_ * 0.4f), 91 - 0.5f * std::sin(t_ * 0.31f), 10.5f, 1, 0.03f, 0.3f,
                  0.5f + 0.45f * std::max(0.0f, std::sin(t_ * 0.9f)));
 
-    Environment::paint_fog(surface(), L, t_, 50, 128);
     drift_.update(raw, L, 128, 128, [](float) { return 120.0f; }, 0.7f);
     drift_.draw(surface(), L);
     paint_weather(raw, Horizon);
@@ -359,7 +359,6 @@ Scenes::SceneDescriptor BalloonFestivalScene::get_descriptor() const
     d.music_affinity = 0.05f;
     d.performance_cost = 0.3f;
     environment_->add_variants(d);
-    music_layer_->describe(d);
     return d;
 }
 
