@@ -356,8 +356,7 @@ TetrisScene::TetrisScene(const Plugins::BasicPlugin& owner_plugin) : Scene(), ow
             const int covered = static_cast<int>(std::clamp((over_ - 0.4f) / 1.4f, 0.0f, 1.0f) * 20.0f);
             for (int row = 20 - covered; row < 20; ++row)
                 for (int col = 0; col < 10; ++col)
-                    draw_block(static_cast<float>(kBoardX + col * kCell), static_cast<float>(kBoardY + row * kCell), 7,
-                               0.34f);
+                    draw_block(static_cast<float>(kBoardX + col * kCell), static_cast<float>(kBoardY + row * kCell), 7, 0.34f);
         }
 
         RgbBlit::present(canvas, matrix_width, matrix_height, rgb_, [this](int x, int y, uint8_t* out) {
