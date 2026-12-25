@@ -2,7 +2,7 @@
 
 // Four music-reactive "ambient environment" scenes. Each hides the music
 // analysis inside a calm, recognisable place instead of drawing raw meters:
-//   audio_ridgeline - mountain ranges that rise with the spectrum around a low sun, over a lake
+//   audio_ridgeline - perspective spectral ridgeline under a synthwave sun
 //   audio_pond      - moonlit pond; beats send rings across the water, reeds sway with the mids
 //   audio_skyline   - night city whose towers are an EQ, fireworks on drops
 //   audio_planet    - total solar eclipse; the streamers of the corona are the spectrum
@@ -29,47 +29,20 @@ namespace Scenes {
 
 // --------------------------------------------------------------------------
 class AudioRidgelineScene final : public AmbientMusicScene {
-    static constexpr int Ranges = 6;
-    static constexpr int Bins = 20;
-    static constexpr int Memory = 96;  // frames of spectrum the far ranges lag behind
-    struct Texel {
-        int8_t face = 0;  // which way the rock looks: -127 left .. 127 right
-        int8_t tone = 0;  // lighter or darker than its neighbours
-        bool snow = false;
-    };
-    struct Mood {
-        std::array<AudioKit::RGB, 5> sky;  // zenith .. horizon
-        AudioKit::RGB haze, light, rock;   // far mist, sunlit faces, near shadow
-    };
-    std::vector<Texel> rock_;              // per range, tiles after 256 columns
-    std::vector<float> crest_;             // height of the still mountains above their foot
-    std::vector<float> cloud_, cloudLit_;  // evening clouds, tile as well
-    AudioKit::Buffer sky_, shore_;         // sky in the current mood; pines and cabin, red < 0 = open
-    std::vector<std::array<float, Bins>> memory_;
+    static constexpr int Rows = 34;
+    static constexpr int Cols = 48;
+    std::vector<std::vector<float>> history_;
+    int head_ = 0;
+    float rowTimer_ = 0.0f;
     AudioKit::Envelope beat_, drop_;
-    Mood mood_{};
-    size_t moodIndex_ = 0;
-    float moodLeft_ = 0.0f, memoryClock_ = 0.0f, star_ = 0.0f;
-    int head_ = 0, skyShift_ = -1;
+    AudioKit::HueCycle palette_{{300.0f, 195.0f, 255.0f, 330.0f}};
     PropertyPointer<float> scrollSpeed_ = MAKE_PROPERTY_MINMAX("scroll_speed", float, 14.0f, 4.0f, 40.0f);
     PropertyPointer<bool> showSun_ = MAKE_PROPERTY("show_sun", bool, true);
 
-    static const std::array<Mood, 4>& moods();
-    void init_world();
-    void paint_ranges();
-    void paint_shore();
-    void compose_sky();
-    void draw_sun();
-    void draw_ranges();
-    void draw_lake();
-
 public:
-    AudioRidgelineScene() { art_canvas_ = true; }
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     void register_properties() override;
     std::string get_name() const override { return "audio_ridgeline"; }
-    // 2: the line landscape became painted mountains.
-    [[nodiscard]] int remote_contract_version() const override { return 2; }
     [[nodiscard]] SceneDescriptor get_descriptor() const override;
 };
 
