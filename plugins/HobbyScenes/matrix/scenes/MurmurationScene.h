@@ -8,7 +8,7 @@ namespace Hobbies {
 // over the water as a murmuration for a while and then leave or pour down
 // into the reeds to roost; between flocks the sky is empty except for the
 // odd small group or single bird passing across. Below: a far shore with a
-// lone tree, still water that mirrors the sky and reeds in the foreground.
+// windmill, still water that mirrors the sky and reeds in the foreground.
 //
 // The flock is simulated: every bird steers by its seven nearest neighbours
 // (found through a grid, so it stays cheap on the Pi), keeps a nearly
@@ -66,9 +66,10 @@ class MurmurationScene final : public HobbySceneBase {
     std::vector<uint8_t> sky_, water_;  // open sky / open water masks
     std::vector<float> reedTop_;        // per pixel column: top row of the reeds, or the canvas height
     std::vector<float> ink_;            // bird darkness per pixel this frame
+    std::vector<float> veil_, blur_;    // ink_ blurred along rows, then columns
     EnvironmentKey backdropKey_{};
 
-    PropertyPointer<int> birdCount_ = MAKE_PROPERTY_MINMAX("birds", int, 700, 150, 1200);
+    PropertyPointer<int> birdCount_ = MAKE_PROPERTY_MINMAX("birds", int, 800, 150, 1200);
     PropertyPointer<bool> falconOn_ = MAKE_PROPERTY("falcon", bool, true);
 
     void build_backdrop();
@@ -91,7 +92,8 @@ public:
     [[nodiscard]] std::string get_category() const override { return "Ambient"; }
     [[nodiscard]] Scenes::SceneDescriptor get_descriptor() const override;
     // 1: the abstract flocking demo. 2: the murmuration (different properties).
-    [[nodiscard]] int remote_contract_version() const override { return 2; }
+    // 3: a looser flock over a repainted wetland.
+    [[nodiscard]] int remote_contract_version() const override { return 3; }
     tmillis_t get_default_duration() override { return 90000; }
 };
 
