@@ -99,6 +99,9 @@ protected:
     std::vector<float> spectrum_;  // live spectrum (empty without analysis)
 
     std::vector<Rgb> frame_;
+    /// Follows the music with `count` equalizer bands (0..1, low to high), each with its own
+    /// auto-gain. Without live analysis they swell on the simulated beat.
+    void follow_bands(std::vector<float>& level, std::vector<float>& peak, int count, float dt, float responsiveness) const;
     float random01();
     void present(rgb_matrix::FrameCanvas* canvas);
 
@@ -159,6 +162,25 @@ inline float ease_out_back(float t)
     t = std::clamp(t, 0.0f, 1.0f) - 1.0f;
     constexpr float k = 1.6f;
     return 1.0f + t * t * ((k + 1.0f) * t + k);
+}
+
+inline float value_of(Rgb c)
+{
+    return std::max({c.r, c.g, c.b}) / 255.0f;
+}
+inline Rgb multiply(Rgb a, Rgb b)
+{
+    return {a.r * b.r, a.g * b.g, a.b * b.b};
+}
+/// The colour as light: hue kept, value raised, so dark artwork still lights its surroundings.
+inline Rgb as_light(Rgb c)
+{
+    return c * (0.35f + 0.65f / std::max(value_of(c), 0.16f));
+}
+/// Progress 0..1 of the part of a transition between `from` and `to`, eased.
+inline float stage(float t, float from, float to)
+{
+    return smooth01((t - from) / (to - from));
 }
 
 /// A colour on the artwork's accent gradient (pos wraps at 1).
