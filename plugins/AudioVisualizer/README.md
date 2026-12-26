@@ -15,6 +15,10 @@ The plugin runs a UDP server on port 8888 to receive rich music-analysis packets
 
 The intentionally distinct native visuals are `audio_spectrum` (light columns on a night lake, a rose window, waveform, spectrogram) and the music scenery (`audio_pond`, `audio_skyline`, …; the former `audio_reef` is now part of `tidal_aquarium` in AmbientScenes). Older fixed tunnel, aurora, and kaleidoscope implementations were removed after their roles were superseded by visually reviewed GPU shaders. Music Director and Automatic Director prefer curated `shader:*` music scenes when the desktop renderer is connected while retaining the native scenes as genuinely different alternatives.
 
+### Party scenes
+
+`audio_spectrum_wall`, `audio_feedback_vortex` and `audio_kinetic_tubes` are abstract light shows for energetic electronic and party music; Automatic Mode keeps them out of calm songs (see [Scene authoring §6](../../docs/SCENE_AUTHORING.md#6-music-reactivity-music-scenes)). They share `scenes/kit/GlowCanvas.h` (additive drawing, trails, bloom) and `scenes/kit/PartyPulse.h`, which finds build-ups (brighter mix, missing bass) and the kick that ends them.
+
 ### Audio Spectrum Scene
 
 The `audio_spectrum` scene supports bar, radial (a stained-glass rose window), waveform, and spectrogram layouts over a painted night backdrop (`painted_backdrop`; off gives plain black). The most useful visual-response controls are:

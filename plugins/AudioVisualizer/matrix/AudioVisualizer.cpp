@@ -12,6 +12,7 @@
 #include "scenes/LaserParticleScenes.h"
 #include "scenes/MusicDirectorScene.h"
 #include "scenes/MusicVistaScenes.h"
+#include "scenes/PartyScenes.h"
 
 using namespace Scenes;
 
@@ -61,6 +62,9 @@ std::vector<std::unique_ptr<SceneWrapper>> AudioVisualizer::create_scenes()
     created.push_back(std::make_unique<AudioTurntableSceneWrapper>());
     created.push_back(std::make_unique<AudioLaserRigSceneWrapper>());
     created.push_back(std::make_unique<AudioParticleStormSceneWrapper>());
+    created.push_back(std::make_unique<AudioSpectrumWallSceneWrapper>());
+    created.push_back(std::make_unique<AudioFeedbackVortexSceneWrapper>());
+    created.push_back(std::make_unique<AudioKineticTubesSceneWrapper>());
     return created;
 }
 
