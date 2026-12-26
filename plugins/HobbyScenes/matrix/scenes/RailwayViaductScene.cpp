@@ -8,6 +8,7 @@ namespace {
 
 // Painted in the 128x128 art space of Painter.h.
 constexpr int Portal = 27;     // right edge of the tunnel mouth
+constexpr float MouthX = Portal - 8.5f, MouthRadius = 6.2f;
 constexpr int Rail = 65;       // the rails run along the top of the deck
 constexpr int WaterTop = 101;  // the far shore
 constexpr int Horizon = 74;
@@ -190,8 +191,8 @@ void RailwayViaductScene::build_backdrop()
     }
     for (int y = Rail - 16; y <= Rail; ++y)
         for (int x = Portal - 19; x <= Portal + 1; ++x) {  // the portal of cut stone
-            const float u = (x + 0.5f - (Portal - 8.5f)), d = std::sqrt(u * u + std::pow(std::min(0.0f, y - (Rail - 7.0f)), 2.0f));
-            if (d < 6.2f)
+            const float u = x + 0.5f - MouthX, d = std::sqrt(u * u + std::pow(std::min(0.0f, y - (Rail - 7.0f)), 2.0f));
+            if (d < MouthRadius)
                 bg.set(x, y, scale({0.05f, 0.05f, 0.07f}, 0.4f + 0.5f * std::max(0.0f, u / 6)));
             else if (d < 8.4f)
                 p.dot(x, y, scale(stone, 1.12f * ((x * 2 + y) % 4 == 0 ? 0.70f : 1.0f)));
@@ -288,10 +289,14 @@ void RailwayViaductScene::draw_train(float front)
     const float lamp = p.lamps();
     const int nose = static_cast<int>(std::floor(front));
     // One pixel of the train, `back` behind the nose and `up` above the rail.
-    // Nothing shows until it has left the tunnel.
+    // It comes out through the dark opening of the portal: clipped to the arch in its
+    // left half, in front of the stones from the middle on, and shaded while inside.
     auto dot = [&](int back, int up, Rgb c) {
-        if (nose - back >= Portal)
-            cv_.set(nose - back, Rail - up, c);
+        const int x = nose - back, y = Rail - up;
+        const float u = x + 0.5f - MouthX, rise = std::min(0.0f, y - (Rail - 7.0f));
+        if (u < 0.0f && u * u + rise * rise >= MouthRadius * MouthRadius)
+            return;
+        cv_.set(x, y, scale(c, std::clamp((u + MouthRadius) / (2 * MouthRadius), 0.15f, 1.0f)));
     };
     auto part = [&](int back0, int back1, int up0, int up1, Rgb albedo) {
         const Rgb c = subject(albedo);

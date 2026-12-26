@@ -310,6 +310,8 @@ private:
     [[nodiscard]] bool music_cuts_allowed() const { return mode_ == Mode::Mixed || mode_ == Mode::Party; }
     /// Consecutive music-reactive presentations at the end of the history.
     [[nodiscard]] int music_streak() const;
+    /// An energetic party look while calm music plays (MusicStyle::calm_music()).
+    [[nodiscard]] bool too_energetic(const Scenes::EffectiveSceneProfile& profile, const Context& context) const;
     [[nodiscard]] float history_multiplier(
         const std::string& scene,
         const std::string& family,

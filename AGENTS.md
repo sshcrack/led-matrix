@@ -164,10 +164,10 @@ For plugins with additional vcpkg dependencies, add a feature entry to `vcpkg.js
 ## Design constraints (read before proposing features)
 
 The matrix is a passive prop in a room. Every scene must be:
-- **Low compute on the Pi** — scenes run on a single Raspberry Pi 3 Model B (the real device, `ssh ledmat`: Cortex-A53 at 1.2 GHz, 906 MB RAM), no GPU
+- **Runs smoothly** — keep compute low where the look allows; party scenes may spend more, including rendering on the desktop. Scenes run on a single Raspberry Pi 3 Model B (the real device, `ssh ledmat`: Cortex-A53 at 1.2 GHz, 906 MB RAM), no GPU
 - **Non-interactive** — no input from viewers (configuration via the web UI is fine; the running display needs no input)
 - **No readable text in Automatic Mode** — scenes it can pick (`automatic_eligible`) show no tickers, scores, headlines or anything requiring active reading. Manual utility scenes (clock, countdown, weather, tetris) may show text; the `clock` is becoming a nixie-tube clock (#307).
-- **Calm and recognisable** — places or objects that reward occasional glances (aquariums, planetary vistas, natural landscapes with sparse events). Standalone crystal/gyroid sculpture shaders were rejected and replaced (2026-09-06).
+- **A look that fits its category** — a scene follows what its category and `style:` tags are for. Ambient and scenery scenes are calm and recognisable: places or objects that reward occasional glances (aquariums, planetary vistas, natural landscapes with sparse events); standalone crystal/gyroid sculpture shaders were rejected there (2026-09-06). Party scenes (`style:party`, `style:edm`) are not bound by that: they may be loud, busy, abstract or show the music directly. The author chooses.
 - **Complete within ~3 s, alive for hours** — a scene looks finished about 3 s after activation and never freezes, collapses or sits near-black during a long run: simulations pre-warm or seed densely, scenes with arrivals start mid-performance. The `scene_startup_liveness` ctest enforces it for every Automatic Mode scene and variant (90 s virtual, 3 s windows; opt-outs need a reason). This was the most common fault in the 2026-11-27 audit (#300); details in `docs/SCENE_AUTHORING.md` §7.
 - Coverage minimums (`tests/music_showcase_coverage.py`, e.g. hiphop exactly at its 10) are floors that keep a style from going empty, not a reason to keep a weak scene: replace a scene you retire.
 

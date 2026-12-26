@@ -19,7 +19,7 @@ class MusicDirectorScene final : public Scene {
         "scene_pool",
         std::vector<std::string>({"audio_ridgeline", "audio_pond", "tidal_aquarium", "audio_skyline", "audio_planet", "audio_campfire",
                                   "audio_lighthouse", "audio_stage", "audio_night_drive", "audio_spectrum", "shader:music_celestial_bloom",
-                                  "audio_rain_window", "audio_cassette", "shader:music_neon_orbit", "shader:music_spectrum_tunnel"}));
+                                  "audio_rain_window", "audio_cassette", "shader:music_neon_orbit"}));
     PropertyPointer<bool> auto_discover_music_scenes_ = MAKE_PROPERTY("auto_discover_music_scenes", bool, true);
     PropertyPointer<tmillis_t> minimum_dwell_ = MAKE_PROPERTY_MINMAX("minimum_dwell", tmillis_t, 9000, 2000, 60000);
     PropertyPointer<tmillis_t> maximum_dwell_ = MAKE_PROPERTY_MINMAX("maximum_dwell", tmillis_t, 26000, 6000, 120000);

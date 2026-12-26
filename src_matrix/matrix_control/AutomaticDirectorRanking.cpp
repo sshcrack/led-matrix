@@ -78,6 +78,14 @@ bool occasion_active(const Environment::Moment& m, std::string_view id)
 }
 }  // namespace
 
+bool AutomaticDirector::too_energetic(const Scenes::EffectiveSceneProfile& profile, const Context& context) const
+{
+    // Party mode is an explicit wish for energy, whatever plays.
+    if (mode_ == Mode::Party || !(context.audio_active || context.spotify))
+        return false;
+    return MusicStyle::calm_music(context.style, context.target_intensity) && MusicStyle::energetic_look(profile.tags, profile.intensity);
+}
+
 float AutomaticDirector::history_multiplier(
     const std::string& scene,
     const std::string& family,
@@ -532,9 +540,13 @@ std::vector<AutomaticDirector::Candidate> AutomaticDirector::rank_impl(const std
                 }
             }
 
-            unrested.push_back(candidate.score);
+            // Taken off last: the repeat factor below must not shrink it.
+            const float mismatch = too_energetic(profile, context) ? MusicStyle::EnergeticMismatch : 0.0f;
+            if (mismatch > 0.0f)
+                reason("too energetic for calm music");
+            unrested.push_back(candidate.score - mismatch);
             const float history = history_multiplier(scene->get_name(), look.family, role);
-            candidate.score *= history;
+            candidate.score = candidate.score * history - mismatch;
             if (history < 0.9f)
                 reason("recent style/scene repetition penalty");
 

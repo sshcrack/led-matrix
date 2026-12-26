@@ -11,8 +11,8 @@
 //                         waves and spray with the bass   (rock: AC/DC, nu metal)
 //   audio_drum_kit      - drummer behind a red sparkle kit; sticks strike the
 //                         drum that matches the detected voice  (rock, hiphop)
-//   audio_tesla_coil    - coils arcing to ground rods; kicks fire bolts, treble
-//                         feeds the corona                 (edm: hard techno, electro)
+//   audio_tesla_coil    - a giant coil in a vaulted lab; bolts jump on the beat
+//                         and light the hall               (edm: hard techno, electro)
 //   audio_roller_rink   - retro roller disco seen from the rail; skaters push
 //                         on the beat, neon stripes follow bands (party, edm: pop, eurodance)
 //   audio_marina_sunset - sunset marina; sun and water shimmer with the music
@@ -173,27 +173,40 @@ public:
 
 // --------------------------------------------------------------------------
 class AudioTeslaCoilScene final : public AmbientMusicScene {
-    BeatTiming timing_;
-    unsigned nextGap_ = 0;
-    struct Arc {
-        std::vector<std::pair<float, float>> pts;
-        float life = 0.0f, hue = 0.0f;
+    struct Strike {  // a bolt from the big coil to one of the targets
+        size_t target = 0;
+        float life = 0.0f, power = 0.0f;
+        uint32_t seed = 0;
     };
-    std::vector<Arc> arcs_;
-    AudioKit::Envelope beat_, kick_, drop_, corona_;
-    AudioKit::HueCycle palette_{{275.0f, 195.0f, 320.0f, 160.0f}};
+    BeatTiming timing_;
+    std::array<Strike, 8> strikes_{};
+    size_t nextStrike_ = 0, lastTarget_ = 0;
+    AudioKit::Envelope beat_, drop_;
+    AudioKit::HueCycle palette_{{268.0f, 198.0f, 318.0f, 168.0f}};
     PropertyPointer<int> coils_ = MAKE_PROPERTY_MINMAX("coil_count", int, 3, 1, 4);
     PropertyPointer<float> arcRate_ = MAKE_PROPERTY_MINMAX("arc_rate", float, 1.0f, 0.3f, 2.5f);
 
-    void spark(float x0, float y0, float x1, float y1, float hue);
+    AudioKit::Buffer hall_;      // the hall by lamplight and moonlight
+    AudioKit::Buffer lit_;       // what it returns of a white light on the coil
+    std::vector<float> plasma_;  // glowing air, fades within a few frames
+    float light_ = 0.0f, wave_ = 0.0f;
+    std::array<float, 5> tubes_{};
+    int builtFor_ = 0;
 
-    AudioKit::Buffer lab_;  // the unlit room
-    void build_lab();
+    void build_hall();
+    void paint_coil(float x, float base, float size);
+    void strike(size_t target, float power);
+    void stroke(float x0, float y0, float x1, float y1, float reach, float power);
+    void bolt(float x0, float y0, float x1, float y1, float power, uint32_t seed, int forks);
+    void draw_professor(const AudioKit::RGB& light);
 
 public:
+    AudioTeslaCoilScene() { art_canvas_ = true; }
     bool render(rgb_matrix::FrameCanvas* canvas) override;
     void register_properties() override;
     std::string get_name() const override { return "audio_tesla_coil"; }
+    // 2: one big coil in a hall; coil_count now adds smaller coils behind it.
+    [[nodiscard]] int remote_contract_version() const override { return 2; }
     [[nodiscard]] SceneDescriptor get_descriptor() const override;
 };
 

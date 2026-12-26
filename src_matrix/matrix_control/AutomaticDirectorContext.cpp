@@ -168,6 +168,11 @@ DirectorContext context_for(const RuntimeInputs::Snapshot& runtime_inputs, const
     }
 
     c.style = MusicStyle::describe(runtime_inputs);
+    if (c.audio_active) {
+        const float lift = MusicStyle::dance_lift(c.style, c.target_intensity);
+        c.target_intensity = std::min(0.94f, c.target_intensity + lift);
+        c.target_motion = std::min(0.94f, c.target_motion + lift);
+    }
     c.music_layer = MusicLayer::globally_enabled(runtime_inputs) && (c.audio_active || c.spotify);
 
     const float journey_weight = c.audio_active ? 0.18f : (c.spotify ? 0.35f : (silence ? 0.25f : 0.85f));
