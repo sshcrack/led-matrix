@@ -37,9 +37,14 @@ register_plugin(AudioVisualizer
         scenes/AudioLowriderScene.cpp
         scenes/AudioBlockPartyScene.cpp
         scenes/AudioTurntableScene.cpp
+        scenes/LaserParticleScenes.h
+        scenes/AudioLaserRigScene.cpp
+        scenes/AudioParticleStormScene.cpp
         scenes/GenreVistaScenes.h
         scenes/kit/GenreVistaKit.h
         scenes/kit/StreetKit.h
+        scenes/kit/DropPulse.h
+        scenes/kit/LightBuffer.h
         DESKTOP
         desktop/config.h
         desktop/AudioVisualizerDesktop.cpp

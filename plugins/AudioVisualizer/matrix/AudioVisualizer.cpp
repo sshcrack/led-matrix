@@ -9,6 +9,7 @@
 #include "scenes/AudioSpectrumScene.h"
 #include "scenes/GenreVistaScenes.h"
 #include "scenes/HipHopScenes.h"
+#include "scenes/LaserParticleScenes.h"
 #include "scenes/MusicDirectorScene.h"
 #include "scenes/MusicVistaScenes.h"
 
@@ -58,6 +59,8 @@ std::vector<std::unique_ptr<SceneWrapper>> AudioVisualizer::create_scenes()
     created.push_back(std::make_unique<AudioLowriderSceneWrapper>());
     created.push_back(std::make_unique<AudioBlockPartySceneWrapper>());
     created.push_back(std::make_unique<AudioTurntableSceneWrapper>());
+    created.push_back(std::make_unique<AudioLaserRigSceneWrapper>());
+    created.push_back(std::make_unique<AudioParticleStormSceneWrapper>());
     return created;
 }
 
