@@ -244,12 +244,11 @@ std::vector<std::string> MusicDirectorScene::preferred(MusicalState state) const
                     "audio_lighthouse",  "audio_campfire", "shader:music_celestial_bloom",
                     "audio_rain_window", "audio_spectrum"};
         case MusicalState::Build:
-            return {"audio_ridgeline",  "audio_kinetic_tubes", "audio_skyline",           "audio_feedback_vortex",
-                    "audio_lighthouse", "audio_spectrum",      "shader:music_neon_orbit", "audio_planet",
-                    "audio_laser_rig",  "audio_particle_storm"};
+            return {"audio_ridgeline", "audio_kinetic_tubes",     "audio_skyline", "audio_feedback_vortex", "audio_lighthouse",
+                    "audio_spectrum",  "shader:music_neon_orbit", "audio_planet",  "audio_laser_rig",       "audio_particle_storm"};
         case MusicalState::Peak:
-            return {"audio_spectrum_wall", "audio_feedback_vortex", "audio_kinetic_tubes",     "audio_spectrum",
-                    "audio_ridgeline",     "audio_skyline",         "audio_stage",             "shader:music_neon_orbit",
+            return {"audio_spectrum_wall", "audio_feedback_vortex", "audio_kinetic_tubes", "audio_spectrum",
+                    "audio_ridgeline",     "audio_skyline",         "audio_stage",         "shader:music_neon_orbit",
                     "audio_campfire",      "audio_laser_rig",       "audio_particle_storm"};
         case MusicalState::Groove:
         default:
