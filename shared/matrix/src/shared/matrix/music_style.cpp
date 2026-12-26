@@ -9,6 +9,14 @@ namespace MusicStyle {
 namespace {
 constexpr std::array<std::string_view, StyleCount> Names{"chill", "edm", "party", "rock", "hiphop", "acoustic"};
 
+// The audio estimate is never surer than this; genre metadata is.
+constexpr float MaxAudioConfidence = 0.45f;
+
+float calm_share(const Weights& w)
+{
+    return w[static_cast<size_t>(Style::Chill)] + w[static_cast<size_t>(Style::Acoustic)];
+}
+
 struct Keyword {
     std::string_view word;
     Style style;
@@ -139,6 +147,8 @@ void AudioEstimator::update(const AudioProtocol::Frame& f, float dt)
     hihat_ = ema(hihat_, std::clamp(f.feature(F::Hihat), 0.0f, 1.0f), dt, Tau);
     centroid_ = ema(centroid_, std::clamp(f.feature(F::SpectralCentroid), 0.0f, 1.0f), dt, Tau);
     flatness_ = ema(flatness_, std::clamp(f.feature(F::SpectralFlatness), 0.0f, 1.0f), dt, Tau);
+    sub_ = ema(sub_, std::clamp(f.feature(F::SubBass), 0.0f, 1.0f), dt, Tau);
+    level_ = ema(level_, std::clamp(f.feature(F::Rms), 0.0f, 1.0f), dt, Tau);
     const float confidence = std::clamp(f.feature(F::BeatConfidence), 0.0f, 1.0f);
     steady_ = ema(steady_, confidence * std::clamp(f.feature(F::TempoStability), 0.0f, 1.0f), dt, Tau);
     const float bpm = f.feature(F::Bpm);
@@ -158,8 +168,13 @@ void AudioEstimator::update(const AudioProtocol::Frame& f, float dt)
 
 Weights AudioEstimator::weights() const
 {
-    // Overall drive: loudness, percussive density and kick presence.
-    const float energy = std::clamp(0.40f * loud_ + 0.30f * std::min(1.0f, onsetRate_ / 4.0f) + 0.30f * std::min(1.0f, kick_ * 2.5f), 0.0f, 1.0f);
+    // Overall energy: loudness or a heavy low end, percussive density and kick
+    // presence. Quietly recorded music without that low end counts for less;
+    // a high level says nothing, every mastered song has it.
+    const float heavy = drive(), present = std::max(heavy, std::clamp((level_ - 0.5f) / 0.2f, 0.0f, 1.0f));
+    const float energy = (0.35f + 0.65f * present) * std::clamp(0.40f * std::max(loud_, heavy) + 0.30f * std::min(1.0f, onsetRate_ / 4.0f) +
+                                                                    0.30f * std::min(1.0f, kick_ * 2.5f),
+                                                                0.0f, 1.0f);
     const float calm = 1.0f - energy;
     const float fourOnFloor = std::min(1.0f, kick_ * 2.5f) * steady_;
     Weights w{};
@@ -179,7 +194,15 @@ Weights AudioEstimator::weights() const
     return normalised(w);
 }
 
-float AudioEstimator::confidence() const { return std::clamp(seconds_ / 30.0f, 0.0f, 1.0f) * 0.45f; }
+float AudioEstimator::confidence() const
+{
+    return std::clamp(seconds_ / 30.0f, 0.0f, 1.0f) * MaxAudioConfidence;
+}
+
+float AudioEstimator::drive() const
+{
+    return std::clamp((sub_ - 0.70f) / 0.12f, 0.0f, 1.0f);
+}
 
 Info describe(const RuntimeInputs::Snapshot& snapshot)
 {
@@ -192,6 +215,7 @@ Info describe(const RuntimeInputs::Snapshot& snapshot)
             audio[static_cast<size_t>(i)] =
                 static_cast<float>(snapshot.number(RuntimeInputIds::Audio, audio_field(static_cast<Style>(i))).value_or(0.0));
         audio = normalised(audio);
+        info.drive = static_cast<float>(snapshot.number(RuntimeInputIds::Audio, AudioDriveField).value_or(0.0));
     }
 
     Weights meta{};
@@ -223,6 +247,7 @@ Info describe(const RuntimeInputs::Snapshot& snapshot)
         info.source = "audio";
     }
     info.weights = normalised(info.weights);
+    info.calm = std::max(calm_share(meta), calm_share(audio) * std::min(1.0f, audioConfidence / MaxAudioConfidence));
     int best = 0;
     for (int i = 1; i < StyleCount; ++i)
         if (info.weights[static_cast<size_t>(i)] > info.weights[static_cast<size_t>(best)])
@@ -246,6 +271,27 @@ float style_fit(const Info& info, const std::vector<std::string>& tags, float un
     if (!anyStyleTag)
         return untagged;
     return std::clamp(fit, 0.0f, 1.0f);
+}
+
+bool energetic_look(const std::vector<std::string>& tags, float intensity)
+{
+    const auto has = [&](std::string_view tag) { return std::find(tags.begin(), tags.end(), tag) != tags.end(); };
+    return intensity >= 0.70f && (has("style:party") || has("style:edm")) && !has("style:chill") && !has("style:acoustic") && !has("calm");
+}
+
+bool calm_music(const Info& info, float energy)
+{
+    return info.calm >= 0.5f || (energy < 0.40f && info.drive < 0.5f);
+}
+
+float dance_lift(const Info& info, float energy)
+{
+    if (calm_music(info, energy))
+        return 0.0f;
+    const float dance = info.weights[static_cast<size_t>(Style::Edm)] + info.weights[static_cast<size_t>(Style::Party)];
+    const float sure = std::min(1.0f, info.confidence / MaxAudioConfidence) * std::clamp((0.5f - info.calm) * 4.0f, 0.0f, 1.0f);
+    return 0.35f * sure * std::clamp((dance - 0.3f) / 0.4f, 0.0f, 1.0f) *
+           std::max(info.drive, std::clamp((energy - 0.40f) / 0.05f, 0.0f, 1.0f));
 }
 
 }  // namespace MusicStyle

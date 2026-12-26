@@ -26,7 +26,7 @@ void update(const AudioProtocol::Frame& frame, std::chrono::steady_clock::time_p
 {
     bool publish_runtime_input = false;
     MusicStyle::Weights style{};
-    float style_confidence = 0.0f;
+    float style_confidence = 0.0f, style_drive = 0.0f;
     {
         std::lock_guard lock(stateMutex);
         const float dt = hasFrame ? std::chrono::duration<float>(now - receivedAt).count() : 0.0f;
@@ -40,6 +40,7 @@ void update(const AudioProtocol::Frame& frame, std::chrono::steady_clock::time_p
             publish_runtime_input = true;
             style = styleEstimator.weights();
             style_confidence = styleEstimator.confidence();
+            style_drive = styleEstimator.drive();
         }
     }
 
@@ -72,6 +73,7 @@ void update(const AudioProtocol::Frame& frame, std::chrono::steady_clock::time_p
                                 {"drop_counter", static_cast<std::int64_t>(frame.drop_counter)},
                                 {"section_counter", static_cast<std::int64_t>(frame.section_counter)}};
         signals.emplace(std::string(MusicStyle::AudioConfidenceField), static_cast<double>(style_confidence));
+        signals.emplace(std::string(MusicStyle::AudioDriveField), static_cast<double>(style_drive));
         for (int i = 0; i < MusicStyle::StyleCount; ++i)
             signals.emplace(MusicStyle::audio_field(static_cast<MusicStyle::Style>(i)), static_cast<double>(style[static_cast<size_t>(i)]));
         RuntimeInputs::publish(RuntimeInputIds::Audio, std::move(signals), RuntimeInputTtl);

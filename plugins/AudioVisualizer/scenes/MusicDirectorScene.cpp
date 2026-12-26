@@ -352,6 +352,11 @@ bool MusicDirectorScene::switch_child(MusicalState state, const AudioState::Snap
     if (state == MusicalState::Peak)
         targetMotion = std::max(targetMotion, 0.76f);
 
+    const auto style = MusicStyle::describe(RuntimeInputs::snapshot());
+    const float lift = state == MusicalState::Calm ? 0.0f : MusicStyle::dance_lift(style, targetIntensity);
+    targetIntensity = std::min(0.96f, targetIntensity + lift);
+    targetMotion = std::min(0.94f, targetMotion + lift);
+
     struct Choice {
         std::string name;
         std::string variant;
@@ -360,7 +365,6 @@ bool MusicDirectorScene::switch_child(MusicalState state, const AudioState::Snap
     };
     std::vector<Choice> choices;
     const std::string currentFamily = child_ ? child_->get_descriptor().family : std::string{};
-    const auto style = MusicStyle::describe(RuntimeInputs::snapshot());
 
     for (size_t candidateIndex = 0; candidateIndex < candidates.size(); ++candidateIndex) {
         const auto& name = candidates[candidateIndex];
@@ -386,6 +390,8 @@ bool MusicDirectorScene::switch_child(MusicalState state, const AudioState::Snap
                 score += 0.55f;
             if (style.confidence > 0.0f)
                 score += 2.0f * style.confidence * (MusicStyle::style_fit(style, profile.tags) - 0.35f);
+            if (MusicStyle::energetic_look(profile.tags, profile.intensity) && MusicStyle::calm_music(style, targetIntensity))
+                score -= MusicStyle::EnergeticMismatch;
             if (!(hasTag(profile, "audio-reactive") || hasTag(profile, "beat-driven")) && state != MusicalState::Calm)
                 score -= 1.2f;
             if (state == MusicalState::Peak && hasTag(profile, "drop-reactive"))

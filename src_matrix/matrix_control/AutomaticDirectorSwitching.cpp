@@ -132,7 +132,7 @@ AutomaticDirector::SwitchOpportunity AutomaticDirector::consider_switch(
         const auto best_music = [&](float min_intensity = -1.0f) -> const Candidate* {
             for (const auto& candidate : ranked_alternatives()) {
                 const auto profile = profile_of(candidate.scene, context.music_layer);
-                if (is_music_look(profile) && profile.intensity > min_intensity)
+                if (is_music_look(profile) && profile.intensity > min_intensity && !too_energetic(profile, context))
                     return &candidate;
             }
             return nullptr;
