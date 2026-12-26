@@ -80,7 +80,7 @@ How it works:
 
 - Audio comes from `AudioState::snapshot()` (`shared/matrix/include/shared/matrix/audio_state.h`), mirrored to the worker. Declare `caps.supports_audio = true` in `get_capabilities()` when audio enhances the scene, `requires_audio` only when it is unusable without.
 - Helpers: `AudioKit` (`shared/matrix/include/shared/matrix/audio_kit.h`: `SpectrumFollower`, `EventTracker`, `Envelope`, `HueCycle`, `Buffer`), `AmbientMusicScene` (`plugins/AudioVisualizer/scenes/kit/AmbientMusicScene.h`) for music scenes set in a place, and `AudioHobbyScene`/`AudioPulse` in HobbyScenes (fades to calm without music). Beat detection notes: `plugins/AudioVisualizer/BEAT_DETECTION.md`.
-- Hide the analysis inside a recognisable place (kelp heights as the spectrum, streetlights on the beat) rather than raw meters.
+- Match the scene's category and style. In calm and scenery scenes, hide the analysis inside a recognisable place (kelp heights as the spectrum, streetlights on the beat) rather than raw meters. Party scenes need no place or object: abstract shapes, direct spectrum visuals, fast motion and hard hits on beats and drops are all fine. Avoid rapid full-panel strobing, which can trigger seizures.
 - Style matching: while live music plays, both directors prefer `music-showcase` scenes (longer dwell) and match `style:` tags against the current music style (`shared/matrix/music_style.h`, `style_fit()`). The style fuses genre metadata (`RuntimeInputIds::MusicGenre`, published by SpotifyScenes `genre_lookup.cpp`: Spotify artist genres first, then Deezer, then the optional GetSongBPM key; cached in `cache/genres.json`) with a weak audio estimate. Tag only the styles the scene really suits.
 - The MusicDirector scene keeps its own candidate pools (`MusicDirectorScene::preferred()` in `plugins/AudioVisualizer/scenes/MusicDirectorScene.cpp`); add a new showcase scene there when it belongs in a musical state.
 - Coverage minimums are floors that keep a style from going empty, not a reason to keep a weak scene. Hiphop sits exactly at its minimum of 10 (2026-11-27): retiring or retagging a hiphop scene needs a replacement in the same PR. The thresholds stay as they are.
@@ -181,7 +181,7 @@ Retire a scene that stays weak after a rework attempt rather than keeping it for
 
 For every new or changed scene, decide and verify:
 
-- [ ] **Rules:** calm, recognisable, non-interactive, cheap on the Pi; readable text only if it stays manual.
+- [ ] **Rules:** look fits the category and style (calm and recognisable for ambient and scenery; party scenes choose freely), non-interactive, smooth on the Pi or rendered on the desktop; readable text only if it stays manual.
 - [ ] **Eligible?** `automatic_eligible = true` for ambient scenes; family, intensity, motion, music affinity, tags.
 - [ ] **Fits / occasion?** `fits:*` for the moments it suits; `occasion:<id>` if holiday-only.
 - [ ] **Variants?** Curated looks, extreme ones off by default; every variant previewed.
