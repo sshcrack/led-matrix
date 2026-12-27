@@ -399,22 +399,29 @@ int main(int argc, char** argv)
         }
     }
 
-    // A song tempo from outside is adopted early when it matches (also as half
-    // or double), and changes nothing when the audio says otherwise.
-    for (const auto& [played, hinted, matches] :
-         {std::tuple{150.0f, 150.0f, true}, std::tuple{92.0f, 92.0f, true}, std::tuple{150.0f, 300.0f, true},
-          std::tuple{150.0f, 100.0f, false}, std::tuple{120.0f, 165.0f, false}, std::tuple{150.0f, 140.0f, false}}) {
-        const Track track = syntheticDrums(played, 10.0f);
-        const Result plain = analyzeTrack(track, 4.0f);
-        const Result result = analyzeTrack(track, 4.0f, hinted);
+    // The playing song's tempo wins over the audio, which may be a mix of
+    // several sources; half and double are folded into the analyzer's range.
+    // {played, hinted, reported}
+    for (const auto& [played, hinted, reported] :
+         {std::tuple{150.0f, 150.0f, 150.0f}, std::tuple{92.0f, 92.0f, 92.0f}, std::tuple{150.0f, 300.0f, 150.0f},
+          std::tuple{150.0f, 122.0f, 122.0f}, std::tuple{92.0f, 122.0f, 122.0f}}) {
+        const Result result = analyzeTrack(syntheticDrums(played, 10.0f), 4.0f, hinted);
         printResult("synthetic " + std::to_string(static_cast<int>(played)) + " BPM, hint " + std::to_string(static_cast<int>(hinted)),
                     result);
-        printResult("  without hint", plain);
-        const bool good = matches ? result.confidence >= std::max(0.8f, plain.confidence) : result.confidence >= plain.confidence - 0.05f;
-        if (std::abs(result.bpm - played) > 2.5f || !good) {
+        if (std::abs(result.bpm - reported) > 0.01f || result.confidence < 0.75f || result.stability < 0.9f ||
+            result.beatRate > reported / 60.0f * 1.15f || (played == reported && result.beatRate < reported / 60.0f * 0.85f)) {
             std::cerr << "FAILED tempo hint " << hinted << " on " << played << " BPM\n";
             ok = false;
         }
+    }
+
+    Track hintedStop = syntheticDrums(120.0f, 16.0f);
+    hintedStop.mono.resize(static_cast<size_t>(26.0 * hintedStop.sampleRate), 0.0f);
+    const Result hintedSilence = analyzeTrack(hintedStop, 22.0f, 120.0f);
+    printResult("120 BPM then silence, hint 120", hintedSilence);
+    if (hintedSilence.confidence > 0.12f || hintedSilence.beatRate > 0.08f) {
+        std::cerr << "FAILED a song tempo kept beating in silence\n";
+        ok = false;
     }
 
     Track silence(static_cast<size_t>(12.0 * 44100.0), 44100.0);
