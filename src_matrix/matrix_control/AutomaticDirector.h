@@ -169,6 +169,9 @@ public:
     };
 
 private:
+    /// Whether this track is one whose end a cover look should be on screen for.
+    [[nodiscard]] bool leads_out(const Context& context) const;
+
     struct Look {
         std::string variant;
         std::string family;

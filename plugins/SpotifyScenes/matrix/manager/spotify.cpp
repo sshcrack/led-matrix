@@ -1,5 +1,6 @@
 #include "spotify.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -16,6 +17,18 @@
 using namespace spdlog;
 
 namespace {
+/// Seconds until the next poll: every 10 s, but right after a song is due to
+/// end, so its successor is not noticed up to 10 s late.
+int next_poll_seconds(SpotifyState& state)
+{
+    const auto duration = state.get_track().get_duration();
+    if (!state.is_playing() || !duration.has_value())
+        return 10;
+    const long remaining_ms = std::max(0L, *duration - state.get_progress_ms());
+    // At least 2 s: Spotify may report the finished song for a moment.
+    return static_cast<int>(std::clamp(remaining_ms / 1000 + 1, 2L, 10L));
+}
+
 void publish_spotify_runtime_input(std::optional<SpotifyState> state)
 {
     if (!state.has_value() || !state->is_playing()) {
@@ -367,8 +380,10 @@ void Spotify::start_control_thread() {
 
                 this->is_dirty = true;
                 lock.unlock();
-                publish_spotify_runtime_input(get_currently_playing());
-                busy_wait(10);
+                auto playing = get_currently_playing();
+                const int wait_seconds = playing.has_value() ? next_poll_seconds(*playing) : 10;
+                publish_spotify_runtime_input(std::move(playing));
+                busy_wait(wait_seconds);
             } else {
                 this->currently_playing.reset();
 

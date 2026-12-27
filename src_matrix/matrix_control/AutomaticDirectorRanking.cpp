@@ -676,6 +676,15 @@ AutomaticDirector::Decision AutomaticDirector::choose(
     return decision;
 }
 
+bool AutomaticDirector::leads_out(const Context& context) const
+{
+    // The progress check also rejects playback without a known duration.
+    if (!music_cuts_allowed() || !context.spotify || context.spotify_track_id.empty() || context.spotify_progress < 0.5f)
+        return false;
+    // Drawn from the track, so the answer holds for the whole song.
+    return std::hash<std::string>{}(context.spotify_track_id + '/' + std::to_string(seed_)) % 100 < lead_in_percent;
+}
+
 tmillis_t AutomaticDirector::presentation_duration(
     const std::shared_ptr<Scenes::Scene>& scene,
     const RuntimeInputs::Snapshot& runtime_inputs) const
@@ -698,6 +707,8 @@ tmillis_t AutomaticDirector::presentation_duration(
     }
     else if (has_tag(profile.tags, "album-art")) {
         seconds = context.spotify_progress < 0.12f ? 24.0f : 20.0f;
+        if (leads_out(context) && context.spotify_remaining_seconds <= lead_in_handoff_s)
+            seconds = std::max(seconds, context.spotify_remaining_seconds + lead_in_tail_s);
     }
     else if (context.audio_active && has_tag(profile.tags, "music-showcase")) {
         // Featured visualizers get room to develop across several phrases.

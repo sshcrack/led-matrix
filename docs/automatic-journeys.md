@@ -2,6 +2,8 @@
 
 Automatic Mode now follows a repeating 24–36 minute composition. The configured Director seed determines its duration and initial motif. Five phases smoothly shape intensity, motion, and scene dwell: settle, explore, rise, crest, and release. Successive journeys rotate through organic, depth, geometric, and particle motifs; motif preference fades away at each cycle boundary.
 
+For about half of all Spotify tracks an album-cover look also goes up 4–14 s before the song ends (up to 30 s when the current scene's dwell is over anyway), so the song change happens on screen; it then keeps running for about 10 s of the new song. Outside and Chill are exempt, like the other Spotify cuts.
+
 Journeys influence ranking rather than excluding scenes. Existing runtime eligibility, render-budget penalties, recent-scene penalties, Spotify track introductions, and prepared-video handoffs still apply. Active music retains 82% of the intensity/motion target; without music the journey has more influence. Detected silence keeps the display restrained. Album art and music-video dwell times retain their track-aware timing.
 
 Only time spent running Automatic Mode advances the journey. Manual playback, pinned scenes, and Scene Lab do not advance it. Applying a Director seed resets the journey and selection history. A process restart starts at the beginning; journey position is not persisted. Reproducible playback requires the same seed, selection history, input timeline, elapsed playback time, and eligible catalog.
