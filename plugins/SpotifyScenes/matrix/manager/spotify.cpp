@@ -58,7 +58,7 @@ void publish_spotify_runtime_input(std::optional<SpotifyState> state)
     if (const auto id = track.get_id(); id.has_value() && !SceneExecution::is_headless_fixture_host()) {
         GenreLookup::instance().track_playing(*id, track.get_song_name().value_or(""), track.get_artist_name().value_or(""),
                                               track.get_artist_ids());
-        TempoLookup::instance().track_playing(*id);
+        TempoLookup::instance().track_playing(*id, track.get_isrc().value_or(""));
     }
 
     RuntimeInputs::publish(

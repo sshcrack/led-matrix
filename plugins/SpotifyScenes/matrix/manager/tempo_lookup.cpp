@@ -19,7 +19,7 @@ void TempoLookup::publish(const std::string& track_id, const float bpm)
                                std::chrono::seconds(45));
 }
 
-void TempoLookup::track_playing(const std::string& track_id)
+void TempoLookup::track_playing(const std::string& track_id, const std::string& isrc)
 {
     if (track_id.empty())
         return;
@@ -32,8 +32,8 @@ void TempoLookup::track_playing(const std::string& track_id)
     if ((job_.valid() && job_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) ||
         std::chrono::steady_clock::now() < retry_at_)
         return;
-    job_ = std::async(std::launch::async, [this, track_id, stop = stop_.get_token()] {
-        const auto bpm = SongBpmApi::get_track_tempo(track_id, stop);
+    job_ = std::async(std::launch::async, [this, track_id, isrc, stop = stop_.get_token()] {
+        const auto bpm = SongBpmApi::get_track_tempo(track_id, isrc, stop);
         std::lock_guard result_lock(mtx_);
         if (!bpm) {
             spdlog::debug("Couldn't look up the tempo: {}", bpm.error());

@@ -14,6 +14,16 @@ std::optional<long> SpotifyTrack::get_duration() const {
     }
 }
 
+std::optional<std::string> SpotifyTrack::get_isrc() const
+{
+    try {
+        return this->track_json["external_ids"]["isrc"].template get<std::string>();
+    }
+    catch (const std::exception&) {
+        return std::nullopt;
+    }
+}
+
 std::optional<std::string> SpotifyTrack::get_cover() const {
     try {
         return this->track_json["album"]["images"][0]["url"].template get<std::string>();

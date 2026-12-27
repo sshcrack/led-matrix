@@ -24,7 +24,7 @@ std::string Spotify::song_bpm_api_key() const
 {
     return {};
 }
-std::expected<float, std::string> SongBpmApi::get_track_tempo(const std::string&, std::stop_token)
+std::expected<float, std::string> SongBpmApi::get_track_tempo(const std::string&, const std::string&, std::stop_token)
 {
     return 0.0f;
 }
