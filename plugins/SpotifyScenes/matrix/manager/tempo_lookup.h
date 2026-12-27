@@ -14,7 +14,7 @@ public:
     static TempoLookup& instance();
 
     /// Non-blocking: publish the known tempo of this track or start a lookup.
-    void track_playing(const std::string& track_id);
+    void track_playing(const std::string& track_id, const std::string& isrc);
     void stop();
 
 private:

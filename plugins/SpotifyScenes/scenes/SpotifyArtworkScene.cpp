@@ -468,7 +468,7 @@ std::expected<SpotifyArtworkScene::Artwork, std::string> SpotifyArtworkScene::re
     // Preview fixtures have made-up track ids and must not go online.
     std::expected<float, std::string> bpm_res = 0.0f;
     if (!SceneExecution::is_headless_fixture_host())
-        bpm_res = SongBpmApi::get_track_tempo(track_id, stop);
+        bpm_res = SongBpmApi::get_track_tempo(track_id, track.get_isrc().value_or(""), stop);
     if (!bpm_res.has_value() || *bpm_res <= 0.0f) {
         const std::string bpm_key = spotify != nullptr ? spotify->song_bpm_api_key() : std::string();
         bpm_res = SongBpmApi::get_bpm(track.get_song_name().value_or(""), track.get_artist_name().value_or(""), bpm_key, stop);

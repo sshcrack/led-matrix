@@ -58,12 +58,14 @@ std::expected<float, std::string> SongBpmApi::get_bpm(const std::string& song_na
     }
 }
 
-std::expected<float, std::string> SongBpmApi::get_track_tempo(const std::string& track_id, std::stop_token stop)
+namespace {
+/// `id` is a Spotify track id or an ISRC.
+std::expected<float, std::string> reccobeats_tempo(const std::string& id, const std::stop_token& stop)
 {
     if (stop.stop_requested())
         return std::unexpected("Tempo request cancelled");
 
-    const auto response = cpr::Get(cpr::Url{"https://api.reccobeats.com/v1/audio-features?ids=" + std::string(urlEncode(track_id))},
+    const auto response = cpr::Get(cpr::Url{"https://api.reccobeats.com/v1/audio-features?ids=" + std::string(urlEncode(id))},
                                    cpr::Header{{"User-Agent", "led-matrix (https://github.com/sshcrack/led-matrix)"}},
                                    cpr::ConnectTimeout{std::chrono::seconds(5)}, cpr::Timeout{std::chrono::seconds(10)},
                                    cpr::ProgressCallback{[stop](auto, auto, auto, auto, intptr_t) { return !stop.stop_requested(); }});
@@ -80,4 +82,14 @@ std::expected<float, std::string> SongBpmApi::get_track_tempo(const std::string&
     catch (const std::exception& e) {
         return std::unexpected("Could not parse the track tempo: " + std::string(e.what()));
     }
+}
+}  // namespace
+
+std::expected<float, std::string> SongBpmApi::get_track_tempo(const std::string& track_id, const std::string& isrc, std::stop_token stop)
+{
+    auto bpm = reccobeats_tempo(track_id, stop);
+    // Many releases of a song are unknown by id but known by recording.
+    if (bpm && *bpm <= 0.0f && !isrc.empty())
+        bpm = reccobeats_tempo(isrc, stop);
+    return bpm;
 }
