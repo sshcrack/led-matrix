@@ -14,6 +14,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 #include "../plugins/AudioVisualizer/desktop/MusicAnalyzer.h"
@@ -174,13 +175,14 @@ void fillFrame(const Track& track, size_t end, AudioRecorder::CapturedAudioFrame
     frame.right.assign(right.begin() + first, right.begin() + last);
 }
 
-Result analyzeTrack(const Track& track, float collectAfterSeconds = 8.0f)
+Result analyzeTrack(const Track& track, float collectAfterSeconds = 8.0f, float tempoHint = 0.0f)
 {
     AudioVisualizerConfig config;
     config.musicAnalysisGain = 1.0;
     config.transientSensitivity = 1.0;
     config.beatSensitivity = 1.0;
     MusicAnalyzer analyzer(config);
+    analyzer.setTempoHint(tempoHint);
 
     std::vector<float> bpms, confidences, stabilities, kicks, snares, hihats;
     uint64_t firstOnset = 0, lastOnset = 0, firstBeat = 0, lastBeat = 0, firstDrop = 0, lastDrop = 0;
@@ -393,6 +395,24 @@ int main(int argc, char** argv)
             std::cerr << "FAILED " << expected << " BPM: error=" << error << ", confidence=" << result.confidence
                       << ", stability=" << result.stability << ", onsetRate=" << result.onsetRate << ", dropRate=" << result.dropRate
                       << ", beatRateError=" << beatRateError << '\n';
+            ok = false;
+        }
+    }
+
+    // A song tempo from outside is adopted early when it matches (also as half
+    // or double), and changes nothing when the audio says otherwise.
+    for (const auto& [played, hinted, matches] :
+         {std::tuple{150.0f, 150.0f, true}, std::tuple{92.0f, 92.0f, true}, std::tuple{150.0f, 300.0f, true},
+          std::tuple{150.0f, 100.0f, false}, std::tuple{120.0f, 165.0f, false}, std::tuple{150.0f, 140.0f, false}}) {
+        const Track track = syntheticDrums(played, 10.0f);
+        const Result plain = analyzeTrack(track, 4.0f);
+        const Result result = analyzeTrack(track, 4.0f, hinted);
+        printResult("synthetic " + std::to_string(static_cast<int>(played)) + " BPM, hint " + std::to_string(static_cast<int>(hinted)),
+                    result);
+        printResult("  without hint", plain);
+        const bool good = matches ? result.confidence >= std::max(0.8f, plain.confidence) : result.confidence >= plain.confidence - 0.05f;
+        if (std::abs(result.bpm - played) > 2.5f || !good) {
+            std::cerr << "FAILED tempo hint " << hinted << " on " << played << " BPM\n";
             ok = false;
         }
     }

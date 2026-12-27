@@ -1,8 +1,11 @@
 #pragma once
 
-#include "shared/matrix/plugin/main.h"
 #include <shared/matrix/audio_state.h>
 #include <shared/matrix/input_ids.h>
+
+#include <chrono>
+
+#include "shared/matrix/plugin/main.h"
 
 using Plugins::BasicPlugin;
 using Plugins::ImageProviderWrapper;
@@ -24,4 +27,8 @@ public:
     AudioState::Snapshot get_audio_state() const;
     std::string get_plugin_name() const override { return PLUGIN_NAME; }
 
+private:
+    /// Tell the desktop analyzer the tempo of the playing track (0: unknown).
+    void send_tempo_hint();
+    std::chrono::steady_clock::time_point next_tempo_hint_{};
 };

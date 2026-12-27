@@ -21,6 +21,10 @@ public:
 
     AudioProtocol::Frame analyze(const AudioRecorder::CapturedAudioFrame& audio, const std::vector<float>& displayBands);
     void reset();
+    /// Known tempo of the playing song in BPM, 0 when unknown. It is only
+    /// followed while the onsets heard support it.
+    void setTempoHint(float bpm);
+    [[nodiscard]] bool followingTempoHint() const { return followingHint_; }
 
 private:
     static constexpr size_t LongFftSize = MUSIC_ANALYSIS_WINDOW_SIZE;
@@ -62,6 +66,8 @@ private:
     float resumeGraceSeconds_ = 0.0f;
     int octaveCorrectionStreak_ = 0;
     int tempoChangeStreak_ = 0;
+    float tempoHint_ = 0.0f;
+    bool followingHint_ = false;
     bool dropArmed_ = false;
     bool wasSustainedSilence_ = false;
 
@@ -88,6 +94,7 @@ private:
     std::vector<float> computeLongPowerSpectrum(const std::vector<float>& mono);
     std::array<float, FeatureBandCount> computeRawFeatureBands(const std::vector<float>& powerSpectrum, double sampleRate) const;
     void updateTempo(double nowSeconds, float onsetStrength);
+    bool followTempoHint();
 
     static float percentile(std::deque<float> values, float p);
     static float clamp01(float value);

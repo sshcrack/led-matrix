@@ -34,6 +34,7 @@ public:
     std::optional<std::unique_ptr<UdpPacket>> compute_next_packet(std::string sceneName) override;
     int desktop_relevance(const std::string &sceneName) override;
     std::string get_plugin_name() const override { return PLUGIN_NAME; }
+    void on_websocket_message(const std::string message) override;
     void initialize_imgui(ImGuiContext *im_gui_context, ImGuiMemAllocFunc *alloc_fn,
                           ImGuiMemFreeFunc *free_fn, void **user_data) override;
 
@@ -69,6 +70,9 @@ private:
     mutable std::shared_mutex lastErrorMutex;
     std::string lastError;
     std::mutex stateMutex;
+    /// Tempo of the playing song as sent by the matrix. Needs stateMutex.
+    float tempoHint = 0.0f;
+    std::chrono::steady_clock::time_point tempoHintAt{};
     /// Switch device / start capture as configured. False when capture is unavailable. Needs stateMutex.
     bool ensure_recording_locked();
     void note_level_locked(const AudioRecorder::CapturedAudioFrame &captured);

@@ -57,3 +57,27 @@ std::expected<float, std::string> SongBpmApi::get_bpm(const std::string& song_na
         return std::unexpected("Could not parse song BPM response: " + std::string(e.what()));
     }
 }
+
+std::expected<float, std::string> SongBpmApi::get_track_tempo(const std::string& track_id, std::stop_token stop)
+{
+    if (stop.stop_requested())
+        return std::unexpected("Tempo request cancelled");
+
+    const auto response = cpr::Get(cpr::Url{"https://api.reccobeats.com/v1/audio-features?ids=" + std::string(urlEncode(track_id))},
+                                   cpr::Header{{"User-Agent", "led-matrix (https://github.com/sshcrack/led-matrix)"}},
+                                   cpr::ConnectTimeout{std::chrono::seconds(5)}, cpr::Timeout{std::chrono::seconds(10)},
+                                   cpr::ProgressCallback{[stop](auto, auto, auto, auto, intptr_t) { return !stop.stop_requested(); }});
+    if (response.status_code != 200)
+        return std::unexpected("Could not fetch the track tempo: HTTP " + std::to_string(response.status_code));
+
+    try {
+        const auto content = nlohmann::json::parse(response.text).at("content");
+        if (content.empty())
+            return 0.0f;
+        const float bpm = content.at(0).at("tempo").get<float>();
+        return std::isfinite(bpm) && bpm > 0.0f ? bpm : 0.0f;
+    }
+    catch (const std::exception& e) {
+        return std::unexpected("Could not parse the track tempo: " + std::string(e.what()));
+    }
+}

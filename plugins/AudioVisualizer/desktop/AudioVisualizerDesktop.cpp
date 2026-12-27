@@ -1,12 +1,15 @@
-#include <cmath>
 #include "AudioVisualizerDesktop.h"
-#include "udpBandsPacket.h"
+
 #include <shared/desktop/audio_state.h>
+#include <spdlog/spdlog.h>
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <chrono>
-#include <spdlog/spdlog.h>
+#include <cmath>
+
+#include "udpBandsPacket.h"
 
 REGISTER_PLUGIN(AudioVisualizer, AudioVisualizerDesktop)
 
@@ -205,7 +208,8 @@ void AudioVisualizerDesktop::addMusicAnalysisSettings() {
     const char *tempoState = tempoTrust >= 0.55f ? "LOCKED" : tempoTrust >= 0.20f ? "TRACKING" : "LEARNING";
     ImGui::Text("Tempo  %.1f BPM", f(AudioProtocol::Feature::Bpm));
     ImGui::SameLine();
-    ImGui::TextDisabled("%s  confidence %.0f%%  stability %.0f%%", tempoState, confidence * 100.0f, stability * 100.0f);
+    ImGui::TextDisabled("%s  confidence %.0f%%  stability %.0f%%%s", tempoState, confidence * 100.0f, stability * 100.0f,
+                        musicAnalyzer && musicAnalyzer->followingTempoHint() ? "  from song" : "");
     ImGui::ProgressBar(f(AudioProtocol::Feature::BeatPhase), ImVec2(-1, 5), "");
     ImGui::Text("Kick %.2f   Snare %.2f   Hi-hat %.2f",
                 f(AudioProtocol::Feature::Kick), f(AudioProtocol::Feature::Snare),
@@ -397,6 +401,17 @@ int AudioVisualizerDesktop::desktop_relevance(const std::string &sceneName) {
     return relevance.score(now, mediaPlaying);
 }
 
+void AudioVisualizerDesktop::on_websocket_message(const std::string message)
+{
+    if (!message.starts_with("tempo:"))
+        return;
+    float bpm = 0.0f;
+    std::from_chars(message.data() + 6, message.data() + message.size(), bpm);
+    std::lock_guard stateLock(stateMutex);
+    tempoHint = bpm;
+    tempoHintAt = std::chrono::steady_clock::now();
+}
+
 std::optional<std::unique_ptr<UdpPacket>> AudioVisualizerDesktop::compute_next_packet(
     const std::string sceneName) {
     if (!cfg.streamContinuously && !isDedicatedAudioScene(sceneName)) return std::nullopt;
@@ -408,6 +423,9 @@ std::optional<std::unique_ptr<UdpPacket>> AudioVisualizerDesktop::compute_next_p
     note_level_locked(*captured); // the stream consumes the samples the relevance poll would see
     auto bands = audioProcessor->computeBands(captured->mono, captured->sampleRate);
     if (bands.empty()) return std::nullopt;
+    // The matrix repeats the hint; silence from it means it no longer applies.
+    const bool hintFresh = std::chrono::steady_clock::now() - tempoHintAt < std::chrono::seconds(10);
+    musicAnalyzer->setTempoHint(hintFresh ? tempoHint : 0.0f);
     auto analysis = musicAnalyzer->analyze(*captured, bands);
 
     latestBands = bands;
