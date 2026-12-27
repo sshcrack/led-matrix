@@ -358,6 +358,57 @@ int main()
         return 17;
     }
 
+    // Some songs, not all, get a cover put up shortly before they end.
+    {
+        const std::vector<std::shared_ptr<Scenes::Scene>> scenery_and_cover{
+            std::make_shared<TestScene>("scenery", .40f, .1f, .2f, false, "still"), spotify_scenes.front()};
+        const auto publish_at = [](const std::string& track, std::int64_t progress_ms) {
+            RuntimeInputs::publish(
+                RuntimeInputIds::SpotifyPlayback,
+                {{"playing", true}, {"track_id", track}, {"progress_ms", progress_ms}, {"duration_ms", std::int64_t{200000}}},
+                std::chrono::seconds(1));
+            return RuntimeInputs::snapshot();
+        };
+        int led_in = 0;
+        for (int i = 0; i < 40; ++i) {
+            const auto track = "ending-" + std::to_string(i);
+            AutomaticDirector ending_director(31);
+            // Consume the track introduction first; its cover was unavailable.
+            (void)ending_director.consider_switch({scenery_and_cover.front()}, scenery_and_cover.front(), publish_at(track, 60000), 2000,
+                                                  60000);
+            if (ending_director.consider_switch(scenery_and_cover, scenery_and_cover.front(), publish_at(track, 160000), 20000, 60000)
+                    .should_switch) {
+                std::cerr << "lead-in cut long before the track ended\n";
+                return 140;
+            }
+            const auto ending = publish_at(track, 190000);
+            const auto lead = ending_director.consider_switch(scenery_and_cover, scenery_and_cover.front(), ending, 30000, 60000);
+            if (!lead.should_switch)
+                continue;
+            ++led_in;
+            if (!lead.preferred_scene || lead.preferred_scene->get_name() != "cover") {
+                std::cerr << "lead-in did not pick the cover\n";
+                return 141;
+            }
+            const auto duration = ending_director.presentation_duration(lead.preferred_scene, ending);
+            if (duration < 19000) {
+                std::cerr << "lead-in cover would end before the new song showed\n";
+                return 142;
+            }
+            if (ending_director.consider_switch(scenery_and_cover, lead.preferred_scene, publish_at(track, 200000), 10000, duration)
+                    .should_switch ||
+                ending_director.consider_switch(scenery_and_cover, lead.preferred_scene, publish_at(track + "-next", 1000), 12000, duration)
+                    .should_switch) {
+                std::cerr << "lead-in cover was cut around the song change\n";
+                return 143;
+            }
+        }
+        if (led_in < 8 || led_in > 32) {
+            std::cerr << "lead-in should apply to some tracks, got " << led_in << " of 40\n";
+            return 144;
+        }
+    }
+
     RuntimeInputs::InputState aged_playback;
     aged_playback.available = true;
     aged_playback.age_seconds = 5.0;

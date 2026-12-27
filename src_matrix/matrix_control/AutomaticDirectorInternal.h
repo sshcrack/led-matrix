@@ -107,6 +107,15 @@ inline constexpr float selection_temperature = 0.40f;
 inline constexpr std::size_t selection_pool = 12;  // scenes, not looks
 inline constexpr std::uint64_t ambient_min_dwell_ms = 20000;
 
+// Lead-in: for some tracks a cover look goes up before the song ends, so the
+// song change happens on screen.
+inline constexpr std::size_t lead_in_percent = 50;
+inline constexpr float lead_in_latest_s = 4.0f;     // later, the transition would run into the change
+inline constexpr float lead_in_earliest_s = 14.0f;  // mid-scene cut
+inline constexpr float lead_in_handoff_s = 30.0f;   // a scene ending here hands over to the cover early
+inline constexpr float lead_in_tail_s = 10.0f;      // cover time left for the new song
+inline constexpr std::uint64_t lead_in_min_dwell_ms = 8000;
+
 inline constexpr std::uint64_t freshness_delay_ms = 6 * 60000;
 inline constexpr std::uint64_t freshness_ramp_ms = 24 * 60000;
 inline constexpr std::uint64_t failure_cooldown_base_ms = 2 * 60000;

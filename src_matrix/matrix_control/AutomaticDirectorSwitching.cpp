@@ -97,6 +97,26 @@ AutomaticDirector::SwitchOpportunity AutomaticDirector::consider_switch(
         }
     }
 
+    // Some songs end on a cover look, so the viewer sees the next one arrive.
+    // A music video keeps its planned dwell.
+    if (leads_out(context) && (!current_is_spotify_video || elapsed_ms >= planned_ms)) {
+        const float remaining = context.spotify_remaining_seconds;
+        const bool dwell_over = planned_ms > 0 && elapsed_ms >= planned_ms;
+        if (current_is_cover && remaining <= lead_in_earliest_s) {
+            // Stay if the dwell, plus its grace, still reaches past the change.
+            const auto change_ms = elapsed_ms + static_cast<tmillis_t>(remaining * 1000.0f);
+            if (change_ms < planned_ms + phrase_grace_ms)
+                return result;
+        }
+        else if (!current_is_cover && elapsed_ms >= static_cast<tmillis_t>(lead_in_min_dwell_ms) && remaining >= lead_in_latest_s &&
+                 remaining <= (dwell_over ? lead_in_handoff_s : lead_in_earliest_s)) {
+            if (auto cover = best_with_tag("album-art")) {
+                request("track is ending; put up a cover to show the song change", std::move(cover));
+                return result;
+            }
+        }
+    }
+
     // Once Automatic Mode deliberately enters the prepared music video, let it
     // read as a feature segment instead of immediately reacting to the next
     // ordinary section/energy change. Track changes above may still cut it short.
