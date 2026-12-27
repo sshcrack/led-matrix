@@ -2,6 +2,7 @@
 
 #include <shared/common/audio_protocol.h>
 #include <shared/matrix/diagnostics.h>
+#include <shared/matrix/runtime_inputs.h>
 #include <spdlog/spdlog.h>
 
 #include "AudioPreviewProvider.h"
@@ -102,6 +103,23 @@ bool AudioVisualizer::on_udp_packet(uint8_t pluginId, const uint8_t* data, size_
 
     Diagnostics::RuntimeDiagnostics::instance().record_audio_packet(frame.sequence);
     AudioState::update(frame);
+    send_tempo_hint();
 
     return true;
+}
+
+void AudioVisualizer::send_tempo_hint()
+{
+    // Repeated, so a reconnected desktop learns it and a stale one expires.
+    const auto now = std::chrono::steady_clock::now();
+    if (now < next_tempo_hint_)
+        return;
+    next_tempo_hint_ = now + std::chrono::seconds(2);
+
+    const auto inputs = RuntimeInputs::snapshot();
+    double bpm = 0.0;
+    if (inputs.available(RuntimeInputIds::SpotifyPlayback) && inputs.available(RuntimeInputIds::MusicTempo) &&
+        inputs.text(RuntimeInputIds::SpotifyPlayback, "track_id") == inputs.text(RuntimeInputIds::MusicTempo, "track_id"))
+        bpm = inputs.number(RuntimeInputIds::MusicTempo, "bpm").value_or(0.0);
+    send_msg_to_desktop("tempo:" + std::to_string(bpm));
 }

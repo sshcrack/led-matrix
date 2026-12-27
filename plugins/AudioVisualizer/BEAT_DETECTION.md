@@ -69,3 +69,13 @@ A PCM 16-bit WAV can be analyzed directly. Supplying an expected BPM turns it in
 ```
 
 The optional `AUDIO_BENCH_TRACE=1` environment variable prints detected onset events for analyzer development and debugging.
+
+## Tempo of the playing song
+
+For a Spotify track the matrix looks the tempo up once per track on
+[ReccoBeats](https://reccobeats.com) (no key or setup; only the track id is
+sent) and repeats it to the desktop app every 2 s while audio streams. The
+analyzer adopts it, or half or double of it, as soon as the onset periodicity
+backs it up, and shows "from song". It still finds the beat positions itself.
+An unknown track, a tempo the audio contradicts or any other audio source leaves
+the analyzer working on its own. The hint expires 10 s after the last message.

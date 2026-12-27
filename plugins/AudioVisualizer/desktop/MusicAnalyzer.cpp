@@ -65,6 +65,7 @@ void MusicAnalyzer::reset()
     resumeGraceSeconds_ = 0.0f;
     octaveCorrectionStreak_ = 0;
     tempoChangeStreak_ = 0;
+    followingHint_ = false;
     dropArmed_ = false;
     wasSustainedSilence_ = false;
     lastBeatTime_ = lastOnsetTime_ = lastDropTime_ = -1000.0;
@@ -141,6 +142,59 @@ std::array<float, MusicAnalyzer::FeatureBandCount> MusicAnalyzer::computeRawFeat
         result[band] = std::sqrt(sum / static_cast<float>(end - begin));
     }
     return result;
+}
+
+void MusicAnalyzer::setTempoHint(float bpm)
+{
+    if (!std::isfinite(bpm) || bpm < 30.0f || bpm > 360.0f)
+        bpm = 0.0f;
+    while (bpm > 180.0f) bpm *= 0.5f;
+    if (bpm > 0.0f && bpm < 60.0f)
+        bpm *= 2.0f;
+    // A new song: the previous estimates must not drag on the fallback.
+    if (std::abs(bpm - tempoHint_) > 1.0f) {
+        recentTempoEstimates_.clear();
+        followingHint_ = false;
+    }
+    tempoHint_ = bpm;
+}
+
+/// Adopt the hinted tempo, or half or double of it, when the transient
+/// periodicity backs it up. Skips the slow search for a tempo of our own.
+bool MusicAnalyzer::followTempoHint()
+{
+    if (tempoHint_ <= 0.0f)
+        return false;
+    const float peak = *std::max_element(tempoHistogram_.begin(), tempoHistogram_.end());
+    const auto support = [this](float bpm) {
+        if (bpm < 60.0f || bpm > 180.0f)
+            return 0.0f;
+        const int center = static_cast<int>(std::lround((bpm - 60.0f) * 2.0f));
+        const int last = static_cast<int>(tempoHistogram_.size()) - 1;
+        float best = 0.0f;
+        for (int i = std::max(0, center - 3); i <= std::min(last, center + 3); ++i)
+            best = std::max(best, tempoHistogram_[static_cast<size_t>(i)]);
+        return best;
+    };
+
+    float bpm = tempoHint_;
+    for (const float related : {tempoHint_ * 0.5f, tempoHint_ * 2.0f})
+        if (support(related) * 0.6f > support(bpm))
+            bpm = related;
+    const float score = support(bpm);
+    if (score < std::max(0.30f, peak * 0.75f))
+        return false;
+
+    const float maturity = clamp01((static_cast<float>(onsetTimes_.size()) - 2.0f) / 5.0f);
+    const float periodicity = clamp01((score - 0.30f) / 0.40f);
+    const float updateSeconds = std::clamp(static_cast<float>(onsetTimes_.back() - onsetTimes_[onsetTimes_.size() - 2]), 0.01f, 0.5f);
+    beatConfidence_ = smooth(beatConfidence_, maturity * (0.65f + 0.35f * periodicity), 0.20f, 0.85f, updateSeconds);
+    tempoStability_ = smooth(tempoStability_, maturity, 0.25f, 0.95f, updateSeconds);
+    smoothedBpm_ = bpm;
+    recentTempoEstimates_.push_back(bpm);
+    while (recentTempoEstimates_.size() > 40) recentTempoEstimates_.pop_front();
+    octaveCorrectionStreak_ = tempoChangeStreak_ = 0;
+    return true;
 }
 
 void MusicAnalyzer::updateTempo(double nowSeconds, float onsetStrength)
@@ -229,6 +283,10 @@ void MusicAnalyzer::updateTempo(double nowSeconds, float onsetStrength)
         const float agreement = std::sqrt(std::max(0.0f, adjacentScore * accentScore));
         tempoHistogram_[bin] = agreement * (0.35f + 0.65f * accentScore);
     }
+
+    followingHint_ = followTempoHint();
+    if (followingHint_)
+        return;
 
     const auto peakIt = std::max_element(tempoHistogram_.begin(), tempoHistogram_.end());
     if (peakIt == tempoHistogram_.end() || *peakIt <= 0.05f)

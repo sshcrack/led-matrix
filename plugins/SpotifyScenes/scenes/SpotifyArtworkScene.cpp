@@ -15,6 +15,7 @@
 #include "matrix/manager/shared_spotify.h"
 #include "matrix/manager/song_bpm_getter.h"
 #include "shared/matrix/audio_state.h"
+#include "shared/matrix/execution_mode.h"
 #include "shared/matrix/input_ids.h"
 #include "shared/matrix/media_artwork_state.h"
 #include "shared/matrix/runtime_inputs.h"
@@ -464,8 +465,14 @@ std::expected<SpotifyArtworkScene::Artwork, std::string> SpotifyArtworkScene::re
         return unexpected("Artwork request cancelled");
     cover_ready.set_value(result);
 
-    const std::string bpm_key = spotify != nullptr ? spotify->song_bpm_api_key() : std::string();
-    auto bpm_res = SongBpmApi::get_bpm(track.get_song_name().value_or(""), track.get_artist_name().value_or(""), bpm_key, stop);
+    // Preview fixtures have made-up track ids and must not go online.
+    std::expected<float, std::string> bpm_res = 0.0f;
+    if (!SceneExecution::is_headless_fixture_host())
+        bpm_res = SongBpmApi::get_track_tempo(track_id, stop);
+    if (!bpm_res.has_value() || *bpm_res <= 0.0f) {
+        const std::string bpm_key = spotify != nullptr ? spotify->song_bpm_api_key() : std::string();
+        bpm_res = SongBpmApi::get_bpm(track.get_song_name().value_or(""), track.get_artist_name().value_or(""), bpm_key, stop);
+    }
     if (!bpm_res.has_value())
         spdlog::debug("Couldn't get bpm {}", bpm_res.error());
     result.bpm = bpm_res.value_or(120);

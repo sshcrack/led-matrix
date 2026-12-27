@@ -13,6 +13,7 @@
 #include "shared/matrix/runtime_inputs.h"
 #include "shared/matrix/utils/utils.h"
 #include "spdlog/spdlog.h"
+#include "tempo_lookup.h"
 
 using namespace spdlog;
 
@@ -54,9 +55,11 @@ void publish_spotify_runtime_input(std::optional<SpotifyState> state)
     if (const auto cover = track.get_cover(); cover.has_value())
         signals.emplace("cover_url", *cover);
 
-    if (const auto id = track.get_id(); id.has_value() && !SceneExecution::is_headless_fixture_host())
+    if (const auto id = track.get_id(); id.has_value() && !SceneExecution::is_headless_fixture_host()) {
         GenreLookup::instance().track_playing(*id, track.get_song_name().value_or(""), track.get_artist_name().value_or(""),
                                               track.get_artist_ids());
+        TempoLookup::instance().track_playing(*id);
+    }
 
     RuntimeInputs::publish(
         RuntimeInputIds::SpotifyPlayback,
@@ -407,6 +410,7 @@ void Spotify::terminate() {
         this->control_thread.join();
     RuntimeInputs::set_available(RuntimeInputIds::SpotifyPlayback, false);
     GenreLookup::instance().stop();
+    TempoLookup::instance().stop();
     GenreLookup::instance().set_spotify_fetch({});
     GenreLookup::instance().set_song_bpm_key_source({});
 }
