@@ -182,6 +182,7 @@ if(ENABLE_DESKTOP)
         src_desktop/single_instance_manager.cpp
         src_desktop/app_setup.cpp
         src_desktop/matrix_connection.cpp
+        src_desktop/lid_monitor.cpp
         src_desktop/settings_panel.cpp
         src_desktop/tray_window.cpp
     )
@@ -266,6 +267,8 @@ if(ENABLE_DESKTOP)
         link_directories(${DBUS_LIBRARY_DIRS})
 
         target_link_libraries(${PROJECT_NAME} PRIVATE ${DBUS_LIBRARIES})
+    else()
+        target_link_libraries(${PROJECT_NAME} PRIVATE comctl32)
     endif()
 
     find_package(tray CONFIG REQUIRED)

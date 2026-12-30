@@ -19,6 +19,7 @@ Config::General::General(const General &other)
     udpFpsLimit = other.udpFpsLimit;
     turnMatrixOffOnExit = other.turnMatrixOffOnExit;
     turnMatrixOnOnStart = other.turnMatrixOnOnStart;
+    followLaptopLid = other.followLaptopLid;
     ytdlpPath = other.ytdlpPath;
     apiToken = other.apiToken;
 }
@@ -38,9 +39,9 @@ Config::General &Config::General::operator=(const General &other)
         udpFpsLimit = other.udpFpsLimit;
         turnMatrixOffOnExit = other.turnMatrixOffOnExit;
         turnMatrixOnOnStart = other.turnMatrixOnOnStart;
+        followLaptopLid = other.followLaptopLid;
         ytdlpPath = other.ytdlpPath;
         apiToken = other.apiToken;
-    apiToken = other.apiToken;
     }
     return *this;
 }
@@ -55,6 +56,7 @@ Config::General::General(General &&other) noexcept
     udpFpsLimit = other.udpFpsLimit;
     turnMatrixOffOnExit = other.turnMatrixOffOnExit;
     turnMatrixOnOnStart = other.turnMatrixOnOnStart;
+    followLaptopLid = other.followLaptopLid;
     ytdlpPath = std::move(other.ytdlpPath);
     apiToken = std::move(other.apiToken);
 }
@@ -74,9 +76,9 @@ Config::General &Config::General::operator=(General &&other) noexcept
         udpFpsLimit = other.udpFpsLimit;
         turnMatrixOffOnExit = other.turnMatrixOffOnExit;
         turnMatrixOnOnStart = other.turnMatrixOnOnStart;
+        followLaptopLid = other.followLaptopLid;
         ytdlpPath = std::move(other.ytdlpPath);
         apiToken = std::move(other.apiToken);
-    apiToken = std::move(other.apiToken);
     }
     return *this;
 }
@@ -172,6 +174,18 @@ void Config::General::setTurnMatrixOffOnExit(bool value)
     turnMatrixOffOnExit = value;
 }
 
+bool Config::General::isFollowLaptopLid() const
+{
+    std::shared_lock lock(mutex_);
+    return followLaptopLid;
+}
+
+void Config::General::setFollowLaptopLid(bool value)
+{
+    std::unique_lock lock(mutex_);
+    followLaptopLid = value;
+}
+
 bool Config::General::isTurnMatrixOnOnStart() const
 {
     std::shared_lock lock(mutex_);
@@ -248,6 +262,7 @@ void Config::from_json(const json &j, General &p)
     else
         p.turnMatrixOffOnExit = true; // Default value if not specified
 
+    p.followLaptopLid = j.value("followLaptopLid", true);
     if (j.contains("turnMatrixOnOnStart"))
         j.at("turnMatrixOnOnStart").get_to(p.turnMatrixOnOnStart);
     else
@@ -268,16 +283,15 @@ void Config::from_json(const json &j, General &p)
 void Config::to_json(json &j, const General &p)
 {
     std::shared_lock lock(p.mutex_);
-    j = {
-        {"hostname", p.hostname},
-        {"port", p.port},
-        {"fpsLimit", p.fpsLimit},
-        {"udpFpsLimit", p.udpFpsLimit},
-        {"turnMatrixOffOnExit", p.turnMatrixOffOnExit},
-        {"turnMatrixOnOnStart", p.turnMatrixOnOnStart},
-        {"ytdlpPath", p.ytdlpPath},
-        {"apiToken", p.apiToken}
-    };
+    j = {{"hostname", p.hostname},
+         {"port", p.port},
+         {"fpsLimit", p.fpsLimit},
+         {"udpFpsLimit", p.udpFpsLimit},
+         {"turnMatrixOffOnExit", p.turnMatrixOffOnExit},
+         {"turnMatrixOnOnStart", p.turnMatrixOnOnStart},
+         {"followLaptopLid", p.followLaptopLid},
+         {"ytdlpPath", p.ytdlpPath},
+         {"apiToken", p.apiToken}};
 }
 
 Config::ConfigManager::ConfigManager(const std::filesystem::path &filePath)

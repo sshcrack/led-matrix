@@ -7,6 +7,7 @@
 
 #include "shared/desktop/SelfUpdate.h"
 #include "shared/desktop/UpdateChecker.h"
+#include "shared/desktop/config.h"
 
 // <windows.h> (pulled in by cpr/curl) defines ERROR as a macro, which breaks
 // UpdateStatus::ERROR when it is included after Releases.h.
@@ -51,6 +52,11 @@ const std::string kSha = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff
 
 int main()
 {
+    Config::General settings;
+    settings = json{{"apiToken", "fixture"}, {"followLaptopLid", false}}.get<Config::General>();
+    check(settings.getApiToken() == "fixture", "loading settings preserves power request authentication");
+    check(!settings.isFollowLaptopLid() && !json(settings).at("followLaptopLid").get<bool>(), "lid opt-out persists");
+
     using UpdateChecker::UpdateChecker;
 
     // Release parsing.

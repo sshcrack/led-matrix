@@ -1,5 +1,9 @@
 # Tests of the desktop build.
 if(ENABLE_DESKTOP)
+    add_executable(desktop_lid_power_smoke tests/desktop_lid_power_smoke.cpp)
+    target_compile_features(desktop_lid_power_smoke PRIVATE cxx_std_23)
+    add_test(NAME desktop_lid_power_smoke COMMAND desktop_lid_power_smoke)
+
     add_executable(desktop_stream_state_smoke
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/desktop_stream_state_smoke.cpp
     )

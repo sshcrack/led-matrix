@@ -29,6 +29,7 @@ namespace Config
         // Without initializers a missing config.json left these indeterminate.
         bool turnMatrixOffOnExit = true;
         bool turnMatrixOnOnStart = true;
+        bool followLaptopLid = true;
         // Empty means "auto-detect yt-dlp from PATH". A non-empty value is
         // the user-selected binary shared by all desktop plugins.
         std::string ytdlpPath;
@@ -67,6 +68,9 @@ namespace Config
 
         bool isTurnMatrixOffOnExit() const;
         void setTurnMatrixOffOnExit(bool value);
+
+        bool isFollowLaptopLid() const;
+        void setFollowLaptopLid(bool value);
 
         bool isTurnMatrixOnOnStart() const;
         void setTurnMatrixOnOnStart(bool value);
