@@ -42,7 +42,6 @@ Config::General &Config::General::operator=(const General &other)
         followLaptopLid = other.followLaptopLid;
         ytdlpPath = other.ytdlpPath;
         apiToken = other.apiToken;
-    apiToken = other.apiToken;
     }
     return *this;
 }
@@ -80,7 +79,6 @@ Config::General &Config::General::operator=(General &&other) noexcept
         followLaptopLid = other.followLaptopLid;
         ytdlpPath = std::move(other.ytdlpPath);
         apiToken = std::move(other.apiToken);
-    apiToken = std::move(other.apiToken);
     }
     return *this;
 }
