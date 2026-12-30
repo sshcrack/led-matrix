@@ -27,8 +27,8 @@ MusicStyle::Style dominant(const MusicStyle::Weights& w)
 
 class StyledScene final : public Scenes::Scene {
 public:
-    StyledScene(std::string name, std::vector<std::string> tags, float intensity = .55f)
-        : name_(std::move(name)), tags_(std::move(tags)), intensity_(intensity)
+    StyledScene(std::string name, std::vector<std::string> tags, float intensity = .55f, float motion = -1.0f)
+        : name_(std::move(name)), tags_(std::move(tags)), intensity_(intensity), motion_(motion < 0 ? intensity : motion)
     {
         update_default_properties();
         register_properties();
@@ -42,7 +42,7 @@ public:
         auto d = Scene::get_descriptor();
         d.family = name_;
         d.intensity = intensity_;
-        d.motion = intensity_;
+        d.motion = motion_;
         d.music_affinity = 1.0f;
         d.performance_cost = .3f;
         d.tags = tags_;
@@ -57,6 +57,7 @@ private:
     std::string name_;
     std::vector<std::string> tags_;
     float intensity_;
+    float motion_;
 };
 
 void publish_music(const std::string& genres)
@@ -120,6 +121,42 @@ int main()
         const auto club = listen(.92f, 1.0f, .11f, 2.5f, 126.0f), guitar = listen(.68f, .45f, .45f, 4.6f, 152.0f);
         check(club.drive() > .9f && calm(club.weights()) < .3f, "a loud club track does not sound calm");
         check(guitar.drive() < .1f && calm(guitar.weights()) > .5f, "a quiet picked guitar sounds calm");
+    }
+
+    {
+        const std::vector<std::string> tags{"music", "audio-reactive", "music-showcase", "style:rock"};
+        const std::vector<std::shared_ptr<Scenes::Scene>> looks{std::make_shared<StyledScene>("slow", tags, .55f, .36f),
+                                                                std::make_shared<StyledScene>("fast", tags, .55f, .64f)};
+        const auto pick = [&](double bpm, double confidence) {
+            publish_music("Rock");
+            RuntimeInputs::publish(RuntimeInputIds::Audio,
+                                   {{"loudness_slow", .55},
+                                    {"loudness_fast", .55},
+                                    {"bass", .5},
+                                    {"bpm", bpm},
+                                    {"beat_confidence", confidence},
+                                    {"tempo_stability", 1.0},
+                                    {"silence", false}},
+                                   std::chrono::seconds(5));
+            AutomaticDirector director(11);
+            const auto ranked = director.rank(looks, RuntimeInputs::snapshot());
+            return ranked.empty() ? std::string{} : ranked.front().scene->get_name();
+        };
+        check(pick(80, .9) == "slow" && pick(165, .9) == "fast", "trusted BPM selects matching motion");
+        check(pick(80, .1) == pick(165, .1), "weak beat confidence ignores BPM");
+        check(pick(0, .9) == pick(120, .9), "missing tempo keeps the neutral motion boost");
+
+        const auto mixed = [](const std::string& genres, double drive) {
+            publish_music(genres);
+            RuntimeInputs::publish(RuntimeInputIds::Audio,
+                                   {{"style_confidence", .45}, {"style_drive", drive}, {"style_acoustic", .1}, {"style_hiphop", .9}},
+                                   std::chrono::seconds(5));
+            return MusicStyle::describe(RuntimeInputs::snapshot());
+        };
+        const auto party = mixed("schlagerparty,orchestral", 1.0);
+        check(party.dominant == Style::Party && !MusicStyle::calm_music(party, .45f), "strong bass resolves mixed dance genres");
+        check(mixed("schlagerparty,orchestral", 0).dominant == Style::Acoustic, "no dance bias without sustained bass");
+        check(mixed("orchestral", 1).dominant == Style::Acoustic, "bass alone cannot invent a dance genre");
     }
 
     // Metadata only counts for the track it was looked up for.
