@@ -147,10 +147,13 @@ DirectorContext context_for(const RuntimeInputs::Snapshot& runtime_inputs, const
                 + 0.07f * std::max(0.0f, c.energy_trend) + 0.05f * c.brightness,
             0.0f, 1.0f);
         c.target_intensity = std::clamp(0.18f + sustained_energy * 0.76f, 0.20f, 0.94f);
-        c.target_motion = std::clamp(
-            0.22f + c.loudness * 0.25f + c.rhythmicity * 0.27f
-                + c.tempo_trust * 0.15f + c.brightness * 0.06f,
-            0.22f, 0.94f);
+        // Preserve the old boost at 120 BPM or without a usable estimate.
+        // Bound the influence of half-time and double-time beat tracking.
+        const float bpm = signal_number(runtime_inputs, RuntimeInputIds::Audio, "bpm", 0.0f);
+        const float pace = bpm > 50.0f && bpm < 220.0f ? std::clamp((bpm - 120.0f) / 40.0f, -1.0f, 1.0f) : 0.0f;
+        c.target_motion =
+            std::clamp(0.22f + c.loudness * 0.25f + c.rhythmicity * 0.27f + c.tempo_trust * (0.15f + 0.15f * pace) + c.brightness * 0.06f,
+                       0.22f, 0.94f);
         c.mode = c.spotify ? "spotify+music" : "music";
     }
     else if (c.spotify) {

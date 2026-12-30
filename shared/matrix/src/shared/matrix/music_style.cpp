@@ -236,6 +236,14 @@ Info describe(const RuntimeInputs::Snapshot& snapshot)
     }
 
     if (hasMeta) {
+        // Artist genres can split evenly between dance and calm styles.
+        // Let sustained bass break that tie only when the audio also sounds lively.
+        const float dance = meta[static_cast<size_t>(Style::Party)] + meta[static_cast<size_t>(Style::Edm)];
+        if (dance >= 0.4f && calm_share(meta) >= 0.4f && calm_share(audio) < 0.5f) {
+            const float support = std::clamp(info.drive * audioConfidence / MaxAudioConfidence, 0.0f, 1.0f);
+            for (const auto style : {Style::Party, Style::Edm}) meta[static_cast<size_t>(style)] *= 1.0f + support;
+            meta = normalised(meta);
+        }
         const float a = audioConfidence > 0.0f ? 0.25f : 0.0f;
         for (int i = 0; i < StyleCount; ++i)
             info.weights[static_cast<size_t>(i)] = meta[static_cast<size_t>(i)] * (1.0f - a) + audio[static_cast<size_t>(i)] * a;
