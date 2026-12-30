@@ -341,6 +341,7 @@ The Pi is deliberately modest. The **desktop app** gives it superpowers by runni
 | **GPU shaders** | Renders the `shader:*` scenes (space station, black hole, speaker stack…) and streams pixels to the Pi over UDP. Custom `.frag` files can be uploaded in the web UI under **Assets**. |
 | **Video and music videos** | `video` plays YouTube and URL videos, and `spotifymv` auto-plays the music video for your current Spotify track. Needs [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) and ffmpeg on the PC. |
 | **Render offload** | A background scene worker runs the same scene code at full quality when the Pi is under pressure. The handoff is seamless, with local fallback if the worker disappears. |
+| **Laptop lid** | Closing the lid turns the matrix off and opening it turns it on, even from the tray. Disable **Follow laptop lid** in General Device Settings to opt out. Requires Windows lid notifications or Linux ACPI lid state. Immediate sleep can interrupt the power request before it reaches the Pi. |
 
 <table>
 <tr>

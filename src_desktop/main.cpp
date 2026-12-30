@@ -151,6 +151,7 @@ int run_app(int argc, char *argv[]) {
         }
     };
     runnerParams.callbacks.BeforeExit = [&] {
+        stop_power_control();
         spdlog::info("Exiting application...");
         for (const auto& [name, plugin] : pl->get_plugins()) {
             plugin->before_exit();
@@ -206,7 +207,7 @@ int run_app(int argc, char *argv[]) {
         auto port = generalCfg.getPort();
         if (generalCfg.isTurnMatrixOffOnExit() && !updateManager.restartAfterExit()) {
             spdlog::info("Turning Matrix OFF on exit.");
-            change_matrix_status(hostname, port, false, true);
+            change_matrix_status(hostname, port, false);
         }
     }
 

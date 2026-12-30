@@ -141,10 +141,7 @@ SettingsPanel::SettingsPanel(Plugins::PluginManager* pluginManager, ConfigManage
             ws->start();
             matrixVersionManager.checkMatrixVersionAsync(hostname, port);
             initialConnect = false;
-            if (generalCfg.isTurnMatrixOnOnStart() && !restartedForUpdate) {
-                spdlog::info("Turning Matrix ON on start.");
-                change_matrix_status(hostname, port, true);
-            }
+            start_power_control(generalCfg.isTurnMatrixOnOnStart() && !restartedForUpdate);
         }
 
         if (HelloImGui::GetRunnerParams()->appWindowParams.hidden) {
@@ -169,6 +166,14 @@ SettingsPanel::SettingsPanel(Plugins::PluginManager* pluginManager, ConfigManage
         if (ImGui::Checkbox("Turn Matrix Off on Exit", &matrixOffOnExit)) {
             generalCfg.setTurnMatrixOffOnExit(matrixOffOnExit);
         }
+
+        bool followLid = generalCfg.isFollowLaptopLid();
+        if (ImGui::Checkbox("Follow laptop lid", &followLid)) {
+            generalCfg.setFollowLaptopLid(followLid);
+            cfg->saveConfig();
+        }
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Turn the matrix off when the lid closes and on when it opens.");
 
         ImGui::SeparatorText("External Tools");
         ImGui::SetNextItemWidth(-1.0f);
