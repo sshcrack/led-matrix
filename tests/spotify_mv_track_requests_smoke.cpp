@@ -55,6 +55,14 @@ int main()
     r.abandon(retry.generation);
     expect(r.request("A").outcome == Outcome::AlreadyCurrent, "after a failure the current track stays current");
 
+    // A's video ended for good: asking for A again must be a fresh attempt.
+    const auto next = r.request("N");
+    expect(!r.finish(next.generation), "only the current track can finish");
+    expect(r.finish(a.generation) && !r.current() && r.is_pending(next.generation), "finishing keeps the loading track");
+    expect(!r.finish(a.generation), "a track finishes once");
+    r.abandon(next.generation);
+    expect(r.request("A").outcome == Outcome::NewRequest, "a finished track can be requested again");
+
     r.clear();
     expect(!r.current() && !r.pending() && r.status_generation() == 0, "stop clears both slots");
     expect(r.request("A").outcome == Outcome::NewRequest, "after stop the old current track is requested anew");

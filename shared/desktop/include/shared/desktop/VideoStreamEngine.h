@@ -58,7 +58,8 @@ public:
     // cleared through these methods (status_cb_mutex_); assigning the
     // std::function from another thread while a worker copies it is a data race.
     //
-    // Status ("downloading", "playing", "error", "idle"). A callback already
+    // Status ("downloading", "playing", "error", "idle"). "error" and "idle"
+    // are final: no more frames follow until start(). A callback already
     // being invoked may still be running when a setter returns; stop() joins it.
     void set_on_status_change(std::function<void(const std::string&)> callback);
 
@@ -114,8 +115,12 @@ private:
     std::string build_ffmpeg_command(const std::filesystem::path& input_path, const std::filesystem::path& output_path) const;
     std::string build_ffmpeg_pipe_command(const std::filesystem::path& input_path) const;
 
-    bool download_and_process_chunk(int chunk_index, bool set_error_on_fail = true,
-                                     int start_sec_override = -1);
+    // A failure only records last_error_. Whether it is fatal is up to the
+    // playback thread: a failed prefetch usually means the video ended.
+    bool download_and_process_chunk(int chunk_index, int start_sec_override = -1);
+    // The chunk playback starts from: retried, because YouTube intermittently
+    // refuses one of the two simultaneous start-up downloads.
+    bool download_initial_chunk(int chunk_index, int start_sec);
     // Download a short clip and stream its frames directly via ffmpeg pipe,
     // so playback starts immediately without waiting for a full chunk to be encoded.
     bool play_fast_chunk(int start_sec, int duration_sec);

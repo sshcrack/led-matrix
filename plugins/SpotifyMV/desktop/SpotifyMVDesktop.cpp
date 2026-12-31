@@ -152,6 +152,29 @@ void SpotifyMVDesktop::fail_pending(const std::uint64_t generation, const std::s
     send_websocket_message("status:error");
 }
 
+void SpotifyMVDesktop::on_engine_ended(const std::uint64_t generation, const std::string& track_id)
+{
+    {
+        std::lock_guard<std::mutex> lk(track_id_mutex_);
+        if (!track_requests_.finish(generation)) {
+            // Not on screen yet: a video that failed before its first frame.
+            if (!track_requests_.abandon(generation))
+                return;  // superseded or stopped
+        }
+        else {
+            // Nothing new will come: do not keep streaming the last frame.
+            std::lock_guard<std::mutex> lk_eng(engine_mutex_);
+            old_last_frame_.clear();
+            end_crossfade();
+            if (track_requests_.pending())
+                return;  // the next track is loading and owns the status
+        }
+    }
+    total_errors_++;
+    send_websocket_message("track:error:" + track_id);
+    send_websocket_message("status:error");
+}
+
 std::int64_t SpotifyMVDesktop::steady_now_ns()
 {
     // 0 is reserved for "never", so a clock at its epoch cannot look unreported.

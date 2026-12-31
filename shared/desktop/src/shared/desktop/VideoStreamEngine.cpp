@@ -152,10 +152,8 @@ void VideoStreamEngine::start(const std::string& url, const std::string& cache_k
                     int initial_chunk_sec = fast_start_sec;
                     auto full_chunk_done = std::make_shared<std::atomic<bool>>(false);
                     auto full_chunk_ok   = std::make_shared<std::atomic<bool>>(false);
-                    std::thread full_chunk_thread([this, start_chunk, initial_chunk_sec,
-                                                    full_chunk_done, full_chunk_ok]() {
-                        *full_chunk_ok = download_and_process_chunk(
-                            start_chunk, true, initial_chunk_sec);
+                    std::thread full_chunk_thread([this, start_chunk, initial_chunk_sec, full_chunk_done, full_chunk_ok]() {
+                        *full_chunk_ok = download_initial_chunk(start_chunk, initial_chunk_sec);
                         if (start_chunk == 0 && full_chunk_ok->load())
                             evict_oldest_first_chunks();
                         *full_chunk_done = true;
@@ -184,8 +182,17 @@ void VideoStreamEngine::start(const std::string& url, const std::string& cache_k
                         full_chunk_thread.join();
                     }
 
-                    if (fast_start_cancelled || !full_chunk_ok->load())
+                    if (fast_start_cancelled || !running_.load())
                         break;
+                    if (!full_chunk_ok->load()) {
+                        // Reported here, after the fast clip: reported from the
+                        // download thread, the clip's "playing" hid the error and
+                        // the engine then ended as "idle".
+                        spdlog::error("Initial chunk {} unavailable, giving up: {}", start_chunk, get_last_error());
+                        state_ = State::Error;
+                        notify_status("error");
+                        break;
+                    }
                     // The full chunk now starts at fast_start_sec (aligned to the
                     // seek point), so we only skip frames the fast chunk already
                     // played — not the gap between the chunk boundary and the seek.
@@ -212,7 +219,7 @@ void VideoStreamEngine::start(const std::string& url, const std::string& cache_k
                         if (prefetch_thread_.joinable()) prefetch_thread_.join(); // safety guard
                         prefetch_thread_ = std::thread([this, next, prefetch_success, prefetch_done]() {
                         try {
-                            *prefetch_success = download_and_process_chunk(next, false);
+                            *prefetch_success = download_and_process_chunk(next);
                             spdlog::info("Prefetch chunk {}: {}",
                                          next,
                                          prefetch_success->load() ? "ok" : "failed (end of video)");

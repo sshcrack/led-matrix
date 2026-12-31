@@ -367,7 +367,7 @@ if(ENABLE_EMULATOR)
     target_compile_features(spotify_mv_runtime_ready_smoke PRIVATE cxx_std_23)
     target_include_directories(spotify_mv_runtime_ready_smoke PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src_matrix)
     target_link_libraries(spotify_mv_runtime_ready_smoke PRIVATE
-        SharedToolsCommon SharedToolsMatrix nlohmann_json::nlohmann_json
+        SharedToolsCommon SharedToolsMatrix rpi_rgb_led_matrix::rpi-rgb-led-matrix nlohmann_json::nlohmann_json
         fmt::fmt spdlog::spdlog PkgConfig::GraphicsMagick ${CMAKE_DL_LIBS}
     )
     if(MATRIX_PLUGIN_TARGETS)

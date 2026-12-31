@@ -1,5 +1,8 @@
 #pragma once
 
+#include <chrono>
+#include <optional>
+
 #include "matrix/SpotifyMVPlugin.h"
 #include "shared/matrix/Scene.h"
 #include "shared/matrix/plugin/PropertyMacros.h"
@@ -49,6 +52,9 @@ private:
   SpotifyMVPlugin* plugin_ = nullptr;
   std::string last_track_id_sent_;
   int loading_frame_ = 0;
+  /// How long "playing" may hold the outgoing scene's frame without packets.
+  static constexpr std::chrono::seconds kFirstPacketGrace{2};
+  std::optional<std::chrono::steady_clock::time_point> waiting_since_;
 
   void render_loading(rgb_matrix::FrameCanvas* canvas, bool is_searching);
 };

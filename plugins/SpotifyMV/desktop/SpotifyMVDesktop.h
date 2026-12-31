@@ -92,6 +92,9 @@ private:
     void on_pending_first_frame(std::uint64_t generation, const std::string& track_id);
     [[nodiscard]] bool request_is_pending(std::uint64_t generation);
     void fail_pending(std::uint64_t generation, const std::string& track_id);
+    /// The engine of this request ended for good ("error"/"idle" status).
+    /// Runs on that engine's own thread, so it must not stop or destroy it.
+    void on_engine_ended(std::uint64_t generation, const std::string& track_id);
     [[nodiscard]] std::optional<std::chrono::milliseconds> crossfade_elapsed() const;
     [[nodiscard]] static std::int64_t steady_now_ns();
     void start_crossfade();

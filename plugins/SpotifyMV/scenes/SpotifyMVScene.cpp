@@ -85,9 +85,11 @@ void SpotifyMVScene::prepare_runtime(const RuntimeInputs::Snapshot& snapshot)
 
   // Hidden preparation deliberately does not send pixel packets. The desktop
   // only emits the large UDP stream when `spotifymv` is the active scene.
-  plugin_->send_msg_to_desktop(track_msg);
+  // Marked before sending, so the desktop's answer is never overwritten, and not
+  // "idle", which render() takes as a reason to ask again on every frame.
+  plugin_->mark_requested();
   plugin_->set_last_track_message(track_msg);
-  plugin_->flush_status();
+  plugin_->send_msg_to_desktop(track_msg);
   last_track_id_sent_ = track_id;
   loading_frame_ = 0;
 }
@@ -100,6 +102,7 @@ void SpotifyMVScene::after_render_stop()
     plugin_->flush_status();
     plugin_->clear_last_track_message();
   }
+  waiting_since_.reset();
   // Remember which track was just stopped so hidden automatic preparation does
   // not immediately download it again. A visible manual re-entry below can
   // explicitly restart the same track if desired.
@@ -138,46 +141,38 @@ bool SpotifyMVScene::render(rgb_matrix::FrameCanvas *canvas)
     return true;
   }
 
-  if (plugin_->frames().copy_latest(canvas, canvas->width(), canvas->height())) {
-      auto status = plugin_->get_status();
-      if (status == "pending" || status == "searching" || status == "downloading" || status == "processing") {
-          LoadingAnimation::render_overlay(canvas, loading_frame_++, 30, 215, 96);
-      }
+  const auto status = plugin_->get_status();
+  const bool loading = status == "pending" || status == "searching" || status == "downloading" || status == "processing";
+  const bool stale = plugin_->is_stale();
+  if (status == "playing" && !stale)
+      waiting_since_.reset();
 
+  // A failed video stops sending: its last frame may stay briefly, not for good.
+  if (!(stale && (status == "error" || status == "idle")) && plugin_->frames().copy_latest(canvas, canvas->width(), canvas->height())) {
+      if (loading || stale)
+          LoadingAnimation::render_overlay(canvas, loading_frame_++, 30, 215, 96);
       return true;
   }
 
-  auto status = plugin_->get_status();
   if (status == "playing")
   {
-    // The desktop has decoded a frame but the bulk UDP stream may only just
-    // have been enabled for the transition. Keep the outgoing matrix frame
-    // until the first current-track packet arrives instead of exposing a
-    // loader or stale pixels.
-    hold_current_frame();
-    return true;
-  }
-  if (status == "idle")
-  {
-    canvas->Fill(0, 0, 0);
-    return true;
-  }
-  if (status == "error")
-  {
-    canvas->Fill(20, 0, 0);
-    return true;
-  }
-  if (status == "searching" || status == "downloading" || status == "processing" || status == "pending")
-  {
-    render_loading(canvas, status == "searching");
-    return true;
-  }
-  if (plugin_->is_stale())
-  {
-    canvas->Fill(10, 0, 20);
-    return true;
+      // The desktop has decoded a frame but the bulk UDP stream may only just
+      // have been enabled for the transition. Keep the outgoing matrix frame
+      // until the first current-track packet arrives instead of exposing a
+      // loader or stale pixels, but not for long: the packets may never come.
+      const auto now = std::chrono::steady_clock::now();
+      if (!waiting_since_)
+          waiting_since_ = now;
+      if (now - *waiting_since_ < kFirstPacketGrace) {
+          hold_current_frame();
+          return true;
+      }
   }
 
-  render_loading(canvas, false);
+  // Never a plain black panel: red when the video failed, green while loading.
+  if (status == "error")
+      LoadingAnimation::render(canvas, loading_frame_++, 200, 20, 10);
+  else
+      render_loading(canvas, status == "searching");
   return true;
 }
