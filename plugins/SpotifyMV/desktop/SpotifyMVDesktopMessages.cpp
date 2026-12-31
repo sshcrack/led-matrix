@@ -99,6 +99,17 @@ void SpotifyMVDesktop::on_websocket_message(const std::string message) {
                 return;
             }
             decision = track_requests_.request(track_id);
+            // The matrix asks again when it lost its state (restart, reconnect),
+            // so repeat where this track stands or it waits forever. Sent under
+            // the lock, so a concurrent promotion's track:ready comes last.
+            if (decision.outcome == SpotifyMVTrackRequests::Outcome::AlreadyCurrent) {
+                send_websocket_message("track:ready:" + track_id);
+                send_websocket_message("status:playing");
+            }
+            else if (decision.outcome == SpotifyMVTrackRequests::Outcome::AlreadyPending) {
+                send_websocket_message("track:preparing:" + track_id);
+                send_websocket_message("status:pending");
+            }
         }
 
         switch (decision.outcome) {
@@ -121,6 +132,7 @@ void SpotifyMVDesktop::on_websocket_message(const std::string message) {
                 engine_to_cancel->clear_callbacks();
                 engine_to_cancel->stop();
             }
+            send_websocket_message("track:ready:" + track_id);
             send_websocket_message("status:playing");
             return;
         }
@@ -156,7 +168,12 @@ void SpotifyMVDesktop::on_websocket_message(const std::string message) {
         // generation: this engine's status is forwarded while it is the
         // pending request, and again once it is current with nothing pending
         // (including after the user returned to it from a skipped track).
-        new_engine->set_on_status_change([this, generation](const std::string& status) {
+        new_engine->set_on_status_change([this, generation, track_id](const std::string& status) {
+            if (status == "error" || status == "idle") {
+                spdlog::info("SpotifyMV: video for {} ended ({})", track_id, status);
+                on_engine_ended(generation, track_id);
+                return;
+            }
             if (track_requests_.status_generation() != generation)
                 return;
             spdlog::info("Status change " + status);

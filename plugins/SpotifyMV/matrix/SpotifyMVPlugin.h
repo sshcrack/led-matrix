@@ -33,6 +33,8 @@ public:
   }
 
   void flush_status();
+  /// A track request went out; "pending" until the desktop answers.
+  void mark_requested();
   void clear_last_track_message();
 
   void set_last_track_message(const std::string& msg) {

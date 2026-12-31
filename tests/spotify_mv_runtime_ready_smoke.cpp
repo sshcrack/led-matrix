@@ -1,13 +1,16 @@
+#include <emulator.h>
+#include <led-matrix.h>
 #include <shared/matrix/input_ids.h>
 #include <shared/matrix/plugin_loader/loader.h>
 #include <shared/matrix/runtime_inputs.h>
 #include <shared/matrix/server/common.h>
 
-#include "matrix_control/AutomaticDirector.h"
-
 #include <algorithm>
 #include <iostream>
+#include <memory>
+#include <string>
 
+#include "matrix_control/AutomaticDirector.h"
 
 namespace {
 class TestCoverScene final : public Scenes::Scene {
@@ -178,6 +181,53 @@ int main()
         || handoff.preferred_scene->get_name() != "spotifymv") {
         std::cerr << "real prepared SpotifyMV scene did not trigger automatic mid-track handoff\n";
         return 9;
+    }
+
+    // A video that died on the desktop: no longer ready, and Automatic Mode
+    // leaves it instead of showing a dead stream for the rest of its dwell.
+    const auto mv_ready = [] {
+        return RuntimeInputs::snapshot().boolean(RuntimeInputIds::SpotifyMVReady, "first_frame_ready").value_or(true);
+    };
+    (*it)->on_websocket_message("status:idle");  // all that older desktops send
+    if (mv_ready()) {
+        std::cerr << "ended SpotifyMV video is still offered to Automatic Mode\n";
+        return 15;
+    }
+    (*it)->on_websocket_message("track:ready:track-a");
+    if (director.consider_switch(spotify_scenes, mv, RuntimeInputs::snapshot(), 5000, 60000).should_switch) {
+        std::cerr << "Automatic Mode left a healthy music video early\n";
+        return 16;
+    }
+    (*it)->on_websocket_message("track:error:track-a");
+    if (mv_ready() || !director.consider_switch(spotify_scenes, mv, RuntimeInputs::snapshot(), 5000, 60000).should_switch) {
+        std::cerr << "Automatic Mode stays on a failed music video\n";
+        return 17;
+    }
+
+    // No state may leave the panel black while a track plays.
+    {
+        rgb_matrix::EmulatorOptions emulator_options;
+        emulator_options.headless = true;
+        rgb_matrix::RGBMatrix::Options matrix_options;
+        matrix_options.rows = matrix_options.cols = 64;
+        std::unique_ptr<rgb_matrix::EmulatorMatrix> matrix(rgb_matrix::EmulatorMatrix::Create(matrix_options, emulator_options));
+        auto* canvas = matrix->CreateFrameCanvas();
+        for (const std::string message : {"status:pending", "status:downloading", "status:idle", "track:error:track-a"}) {
+            (*it)->on_websocket_message(message);
+            canvas->Fill(0, 0, 0);
+            mv->render(canvas);
+            int brightest = 0;
+            for (int y = 0; y < canvas->height(); ++y)
+                for (int x = 0; x < canvas->width(); ++x) {
+                    std::uint8_t r = 0, g = 0, b = 0;
+                    canvas->GetPixel(x, y, &r, &g, &b);
+                    brightest = std::max({brightest, int{r}, int{g}, int{b}});
+                }
+            if (brightest < 100) {
+                std::cerr << "SpotifyMV shows a dark panel after '" << message << "'\n";
+                return 18;
+            }
+        }
     }
 
     const auto failover = hub.unregister_producer(new_desktop);

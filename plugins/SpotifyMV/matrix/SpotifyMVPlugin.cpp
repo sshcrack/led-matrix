@@ -117,8 +117,10 @@ void SpotifyMVPlugin::on_websocket_message(const std::string& message) {
     {
       std::lock_guard<std::mutex> lock(status_mutex_);
       status_ = message.substr(7);
-      if (status_ == "error")
-        first_frame_ready_ = false;
+      // Both mean that no more frames follow (older desktops report a failed
+      // video as "idle" only), so Automatic Mode must not pick it any more.
+      if (status_ == "error" || status_ == "idle")
+          first_frame_ready_ = false;
       spdlog::info("SpotifyMVPlugin status update: {}", status_);
     }
     publish_runtime_state();
@@ -128,6 +130,12 @@ void SpotifyMVPlugin::on_websocket_message(const std::string& message) {
 void SpotifyMVPlugin::flush_status() {
   std::lock_guard<std::mutex> lock(status_mutex_);
   status_ = "idle";
+}
+
+void SpotifyMVPlugin::mark_requested()
+{
+    std::lock_guard<std::mutex> lock(status_mutex_);
+    status_ = "pending";
 }
 
 void SpotifyMVPlugin::clear_last_track_message() {

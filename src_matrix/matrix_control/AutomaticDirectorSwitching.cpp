@@ -117,6 +117,13 @@ AutomaticDirector::SwitchOpportunity AutomaticDirector::consider_switch(
         }
     }
 
+    // The music video failed on the desktop: nothing more will arrive, so do not
+    // sit out its dwell on a dead stream.
+    if (current_is_spotify_video && elapsed_ms >= 1500 && context.spotify_mv_state == "error") {
+        request("music video stopped; leaving it");
+        return result;
+    }
+
     // Once Automatic Mode deliberately enters the prepared music video, let it
     // read as a feature segment instead of immediately reacting to the next
     // ordinary section/energy change. Track changes above may still cut it short.

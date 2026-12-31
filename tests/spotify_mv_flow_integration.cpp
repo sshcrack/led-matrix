@@ -9,6 +9,8 @@
 // Knobs the fake tools read from $FAKE_MV_ROOT:
 //   search_delay_<song>   seconds the YouTube search takes
 //   no_results_<song>     the search finds nothing
+//   fail_chunk_<track>    how many downloads of a full chunk still fail
+//   fail_clip_<track>     every fast-start clip download fails
 //   frames/<track>.rgb    the decoded frames of that track's video
 //   ytdlp.log             every yt-dlp invocation (used for cache checks)
 
@@ -100,6 +102,14 @@ case "$*" in
 esac
 out=""; prev=""
 for a in "$@"; do [ "$prev" = "-o" ] && out="$a"; prev="$a"; done
+t="$(basename "$(dirname "$out")")"
+case "$out" in
+  */fast_chunk.mp4)
+    if [ -f "$R/fail_clip_$t" ]; then echo "ERROR: HTTP Error 403"; exit 1; fi ;;
+  */chunk_*)
+    n="$(cat "$R/fail_chunk_$t" 2>/dev/null || echo 0)"
+    if [ "$n" -gt 0 ]; then echo $((n - 1)) > "$R/fail_chunk_$t"; echo "ERROR: HTTP Error 403"; exit 1; fi ;;
+esac
 [ -n "$out" ] && : > "$out"
 exit 0
 )SH");
@@ -467,6 +477,56 @@ void producer_handover()
     expect(h.wait_color(color_of("A")), "matrix shows A again");
 }
 
+void download_failures()
+{
+    std::cout << "-- refused downloads: retried, and reported when they stay refused\n";
+    {
+        Harness h;
+        touch(root / "fail_chunk_C", "1");
+        const auto m = h.mark();
+        h.play("C");
+        expect(h.wait_message("track:ready:C", m), "C becomes ready from its fast clip");
+        std::this_thread::sleep_for(2500ms);  // past the 1 s clip and the retry
+        const auto fm = h.frame_mark();
+        std::this_thread::sleep_for(500ms);
+        expect(distinct_indices(h.frames_since(fm), color_of("C")) >= 5, "one refused download does not end the video");
+        expect(!h.has_message("status:error", m), "a retried download is not reported as an error");
+        h.play("C");
+        expect(h.has_message("track:ready:C", h.mark() - 2), "asking for the playing track repeats that it is ready");
+    }
+    {
+        // Regression: the clip's "playing" hid the error, the engine ended as
+        // "idle", the Pi kept the track as ready and showed a black panel.
+        Harness h;
+        touch(root / "fail_chunk_D", "99");
+        auto m = h.mark();
+        h.play("D");
+        expect(h.wait_message("track:ready:D", m), "D becomes ready from its fast clip");
+        expect(h.wait_message("track:error:D", m, 10000ms), "D is reported as failed once its clip is over");
+        expect(h.has_message("status:error", m) || h.wait_message("status:error", m, 500ms), "the status is error");
+        expect(!h.has_message("status:idle", m), "a failure is never reported as idle");
+        std::this_thread::sleep_for(100ms);
+        expect(h.last_frame().color == -1, "a dead video does not keep streaming its last frame");
+        fs::remove(root / "fail_chunk_D");
+        m = h.mark();
+        h.play("D");
+        expect(h.wait_message("track:ready:D", m), "the failed track can be requested again");
+    }
+    {
+        Harness h;
+        touch(root / "fail_chunk_E", "99");
+        touch(root / "fail_clip_E");
+        auto m = h.mark();
+        h.play("E");
+        expect(h.wait_message("track:error:E", m, 10000ms), "a video that never starts is reported");
+        fs::remove(root / "fail_chunk_E");
+        fs::remove(root / "fail_clip_E");
+        m = h.mark();
+        h.play("E");
+        expect(h.wait_message("track:ready:E", m), "and can be requested again");
+    }
+}
+
 void stop_during_swap()
 {
     std::cout << "-- stop and destruction racing a swap\n";
@@ -511,6 +571,7 @@ int main()
     search_failure_and_retry();
     stop_and_cached_replay();
     producer_handover();
+    download_failures();
     stop_during_swap();
 
     fs::remove_all(root);

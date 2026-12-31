@@ -20,6 +20,8 @@
 ///   promote(gen, T) while pending == {T, gen}     → current = pending, pending cleared
 ///   abandon(gen) while pending has gen            → pending cleared (search failed);
 ///                                                   current keeps playing, T can be retried
+///   finish(gen) while current has gen             → current cleared (its engine ended or
+///                                                   failed), so T can be requested again
 ///   clear()                                       → both slots empty (stop/standby)
 ///
 /// Not internally locked: the owner serializes calls (SpotifyMVDesktop uses
@@ -85,6 +87,18 @@ public:
     {
         if (!is_pending(generation)) return false;
         pending_ = {};
+        publish();
+        return true;
+    }
+
+    /// The current track's engine stopped producing frames for good. Drops the
+    /// current slot so a later request for the track is a fresh attempt instead
+    /// of AlreadyCurrent. Returns false when `generation` is not current.
+    bool finish(std::uint64_t generation)
+    {
+        if (!has(current_) || current_.generation != generation)
+            return false;
+        current_ = {};
         publish();
         return true;
     }

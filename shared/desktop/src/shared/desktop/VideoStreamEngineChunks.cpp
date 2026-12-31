@@ -17,9 +17,8 @@
 
 namespace Shared {
 
-bool VideoStreamEngine::download_and_process_chunk(int chunk_index,
-                                                    bool set_error_on_fail,
-                                                    int start_sec_override) {
+bool VideoStreamEngine::download_and_process_chunk(int chunk_index, int start_sec_override)
+{
     try {
         const int normal_start = chunk_index * chunk_duration_sec_;
         const int start_sec = (start_sec_override >= 0) ? start_sec_override : normal_start;
@@ -50,14 +49,8 @@ bool VideoStreamEngine::download_and_process_chunk(int chunk_index,
             std::string msg = fmt::format("yt-dlp chunk {} failed (exit {})", chunk_index, dl.exit_code);
             if (!detail.empty())
                 msg += ": " + detail;
-            if (set_error_on_fail) {
-                set_last_error(msg);
-                spdlog::error("{}", msg);
-                state_ = State::Error;
-                notify_status("error");
-            } else {
-                spdlog::info("{} — video likely ended", msg);
-            }
+            set_last_error(msg);
+            spdlog::warn("{}", msg);
             return false;
         }
 
@@ -74,14 +67,8 @@ bool VideoStreamEngine::download_and_process_chunk(int chunk_index,
             std::string msg = fmt::format("ffmpeg chunk {} failed (exit {})", chunk_index, ff.exit_code);
             if (!detail.empty())
                 msg += ": " + detail;
-            if (set_error_on_fail) {
-                set_last_error(msg);
-                spdlog::error("{}", msg);
-                state_ = State::Error;
-                notify_status("error");
-            } else {
-                spdlog::warn("{}", msg);
-            }
+            set_last_error(msg);
+            spdlog::warn("{}", msg);
             return false;
         }
 
@@ -89,27 +76,31 @@ bool VideoStreamEngine::download_and_process_chunk(int chunk_index,
         if (std::filesystem::file_size(binPath, ec2) == 0) {
             std::filesystem::remove(binPath, ec2);
             std::string msg = fmt::format("ffmpeg chunk {} produced empty output — video ended", chunk_index);
-            if (set_error_on_fail) {
-                set_last_error(msg);
-                spdlog::error("{}", msg);
-                state_ = State::Error;
-                notify_status("error");
-            } else {
-                spdlog::info("{}", msg);
-            }
+            set_last_error(msg);
+            spdlog::warn("{}", msg);
             return false;
         }
 
         return true;
     } catch (const std::exception& e) {
         spdlog::error("Exception in download_and_process_chunk({}): {}", chunk_index, e.what());
-        if (set_error_on_fail) {
-            set_last_error(std::string("Chunk error: ") + e.what());
-            state_ = State::Error;
-            notify_status("error");
-        }
+        set_last_error(std::string("Chunk error: ") + e.what());
         return false;
     }
+}
+
+bool VideoStreamEngine::download_initial_chunk(int chunk_index, int start_sec)
+{
+    constexpr int kAttempts = 3;
+    for (int attempt = 1; running_.load(); ++attempt) {
+        if (download_and_process_chunk(chunk_index, start_sec))
+            return true;
+        if (attempt == kAttempts)
+            break;
+        spdlog::info("Retrying initial chunk {} (attempt {} of {})", chunk_index, attempt + 1, kAttempts);
+        for (int i = 0; i < 10 * attempt && running_.load(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    return false;
 }
 
 std::filesystem::path VideoStreamEngine::chunk_mp4_path(int chunk_index) const {
