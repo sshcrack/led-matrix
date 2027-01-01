@@ -23,6 +23,11 @@ struct Beam {
     }
 };
 
+float scattering(const Environment::Look& look)
+{
+    return 1.0f + 0.6f * look.fog + 0.3f * look.rain;
+}
+
 float lantern_flare(float facing)
 {
     // Either lens can point at the viewer.
@@ -500,7 +505,7 @@ bool AudioLighthouseScene::render(rgb_matrix::FrameCanvas* canvas)
             for (int y = static_cast<int>(middle - halfWidth); y <= static_cast<int>(middle + halfWidth + 1); ++y) {
                 const float edge = 1.0f - std::fabs(y - middle) / (halfWidth + 1.0f);
                 if (edge > 0)
-                    buf_.add(x, y, RGB{255, 226, 160} * (std::sqrt(edge) * edge * fade * 0.62f * (1.0f + 0.6f * L.fog + 0.3f * L.rain)));
+                    buf_.add(x, y, RGB{255, 226, 160} * (std::sqrt(edge) * edge * fade * 0.62f * scattering(L)));
             }
         }
     }
@@ -561,7 +566,9 @@ void AudioLighthouseScene::paint_halo(Halo::Layer& layer) const
         const bool right = beam.across > 0;
         const float d = right ? size - LampX : LampX;
         const float y = beam.middle(d) / size;
-        layer.light(right ? 0.25f + y * 0.25f : 1.0f - y * 0.25f, 0.045f + beam.width(d) / (4 * size), warm, 0.70f * beam.brightness(d));
+        // Rain diffuses the beam beyond its core on the wall.
+        const float reach = 0.045f + beam.width(d) / (4 * size) + 0.055f * L.rain;
+        layer.light(right ? 0.25f + y * 0.25f : 1.0f - y * 0.25f, reach, warm, 0.70f * beam.brightness(d) * scattering(L));
     }
     layer.light_near({LampX / size, LampY / size}, 0.34f, warm, 0.38f * lantern_flare(facing));
     // Lightning lights the whole wall for a moment.
