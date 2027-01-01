@@ -7,6 +7,28 @@ using namespace AudioKit;
 namespace {
 constexpr float LampX = 97.5f, LampY = 21.5f;
 constexpr int Horizon = 68;
+// The two lenses project onto the sky and continue onto the wall only
+// where their cones actually reach an edge of the picture.
+struct Beam {
+    float across, towards, power, fog;
+    float middle(float d) const { return LampY + d * 0.05f * towards; }
+    float width(float d) const
+    {
+        return 1.6f + d * (0.075f + 0.10f * std::max(0.0f, towards) + 0.10f * fog) / std::max(0.35f, std::fabs(across));
+    }
+    float brightness(float d) const
+    {
+        const float length = 175.0f * std::fabs(across);
+        return d >= length ? 0.0f : (1.0f - d / length) * power * (0.55f + 0.45f * std::fabs(across));
+    }
+};
+
+float lantern_flare(float facing)
+{
+    // Either lens can point at the viewer.
+    return std::pow(std::fabs(facing), 8.0f);
+}
+
 // Left edge of the cliff in row y.
 float cliff_edge(int y)
 {
@@ -376,7 +398,9 @@ bool AudioLighthouseScene::render(rgb_matrix::FrameCanvas* canvas)
     }
 
     // --- headland, tower and house ------------------------------------------
-    const float lampX = LampX, lampY = LampY + 2.0f;
+    const float dir = std::sin(beamAngle_), facing = std::cos(beamAngle_);
+    const float flare = lantern_flare(facing);
+    const float beamPower = 0.72f + 0.25f * beat_.v + 0.4f * drop_.v;
     for (int y = 0; y < H; ++y)
         for (int x = 0; x < W; ++x)
             if (onLand_[static_cast<size_t>(y * W + x)]) {
@@ -393,9 +417,16 @@ bool AudioLighthouseScene::render(rgb_matrix::FrameCanvas* canvas)
             const RGB water = lerp(RGB{16, 40, 70}, RGB{26, 34, 44}, grey * 0.8f);
             if (onLand_[static_cast<size_t>(y * W + x)])
                 buf_.mix(x, y, water, std::min(0.9f, 0.45f + d * 0.12f));
-            buf_.mix(x, y, RGB{178, 202, 226},
-                     std::clamp((foam - 0.50f + (d < 1.5f ? 0.30f : 0.0f)) * 3.0f, 0.0f, 1.0f) * (0.75f + 0.25f * beat_.v) *
-                         std::exp(-d * 0.12f));
+            const float breaking = std::clamp((foam - 0.50f + (d < 1.5f ? 0.30f : 0.0f)) * 3.0f, 0.0f, 1.0f);
+            buf_.mix(x, y, RGB{178, 202, 226}, breaking * (0.75f + 0.25f * beat_.v) * std::exp(-d * 0.12f));
+
+            // The cliff hides the distant reflection. Only the moving surf
+            // below the lantern catches its light as a lens turns towards us.
+            const float offset = (x + 0.5f - LampX) / (5.0f + 0.65f * d);
+            if (std::fabs(offset) < 1.0f) {
+                const float glint = breaking * (1.0f - offset * offset) * (0.16f + flare * beamPower);
+                buf_.add(x, y, RGB{185, 125, 44} * glint);
+            }
         }
     }
 
@@ -434,48 +465,29 @@ bool AudioLighthouseScene::render(rgb_matrix::FrameCanvas* canvas)
     if (L.fog > 0.02f)
         for (int y = 0; y < H; ++y)
             for (int x = 0; x < W; ++x) {
-                const float d = AudioKit::len(x + 0.5f - lampX, (y + 0.5f - (lampY - 2)) * 1.4f);
+                const float d = AudioKit::len(x + 0.5f - LampX, (y + 0.5f - LampY) * 1.4f);
                 buf_.add(x, y, RGB{120, 100, 70} * (L.fog * 0.35f * std::exp(-d / 26.0f)));
             }
 
     // --- rotating beam ---------------------------------------------------
-    const float dir = std::sin(beamAngle_);    // horizontal extent
-    const float facing = std::cos(beamAngle_);  // towards the viewer
-    const float beamPower = 0.72f + 0.25f * beat_.v + 0.4f * drop_.v;
-    // Two opposite beams, like a real lens: one comes round as the other goes.
-    for (int side = -1; side <= 1; side += 2) {
-        const float across = dir * side, towards = facing * side;
-        if (std::fabs(across) < 0.04f)
-            continue;
-        const float length = 175.0f * std::fabs(across);
-        const float spread = (0.075f + 0.10f * std::max(0.0f, towards) + 0.10f * L.fog) / std::max(0.35f, std::fabs(across));
+    for (int side : {-1, 1}) {
+        const Beam beam{dir * side, facing * side, beamPower, L.fog};
         for (int x = 0; x < W; ++x) {
-            const float d = (x + 0.5f - lampX) * (across > 0 ? 1.0f : -1.0f);
-            if (d < 4.0f || d > length)
+            const float d = (x + 0.5f - LampX) * (beam.across > 0 ? 1.0f : -1.0f);
+            if (d < 4.0f)
                 continue;
-            const float halfWidth = 1.6f + d * spread, middle = lampY - 2.0f + d * 0.05f * towards;
-            const float fade = (1.0f - d / length) * beamPower * (0.55f + 0.45f * std::fabs(across));
+            const float fade = beam.brightness(d);
+            if (fade <= 0)
+                continue;
+            const float halfWidth = beam.width(d), middle = beam.middle(d);
             for (int y = static_cast<int>(middle - halfWidth); y <= static_cast<int>(middle + halfWidth + 1); ++y) {
                 const float edge = 1.0f - std::fabs(y - middle) / (halfWidth + 1.0f);
                 if (edge > 0)
                     buf_.add(x, y, RGB{255, 226, 160} * (std::sqrt(edge) * edge * fade * 0.62f * (1.0f + 0.6f * L.fog + 0.3f * L.rain)));
             }
         }
-        // Where the beam passes low over the sea it glitters on the crests.
-        if (towards > 0.0f)
-            for (int y = horizon + 1; y < H; ++y) {
-                const float v = static_cast<float>(y - horizon) / (H - horizon), at = lampX + across * 150.0f * (1.0f - 0.55f * v);
-                for (int x = std::max(0, static_cast<int>(at - 16)); x < std::min(W, static_cast<int>(at + 16)); ++x) {
-                    if (onLand_[static_cast<size_t>(y * W + x)] ||
-                        hash(static_cast<uint32_t>((x + y * 2) / 3 * 73 + y * 977) + static_cast<uint32_t>(time_ * 6.0f) * 131) < 0.62f)
-                        continue;
-                    buf_.add(x, y,
-                             RGB{200, 170, 110} * ((1.0f - std::fabs(x - at) / 16.0f) * towards * beamPower * 0.6f * (1.0f - 0.5f * v)));
-                }
-            }
     }
-    const float flare = std::pow(std::max(0.0f, facing), 8.0f);
-    buf_.disc(lampX, lampY - 2, 2.0f, RGB{255, 240, 190}, false);
+    buf_.disc(LampX, LampY, 2.0f, RGB{255, 240, 190}, false);
     // A small hot core with a soft halo that swells as the beam faces the
     // viewer (a flat disc read as a second moon).
     {
@@ -483,14 +495,14 @@ bool AudioLighthouseScene::render(rgb_matrix::FrameCanvas* canvas)
         const float swell = drop_.v * (1.0f - std::min(1.0f, lastStorm_ * 2.0f));
         const float reach = 5.0f + flare * 7.0f + L.fog * 5.0f + swell * 6.0f;
         const float gain = 0.30f + flare * 0.85f + L.fog * 0.15f + swell * 0.6f;
-        for (int y = static_cast<int>(lampY - 2 - reach * 3); y <= static_cast<int>(lampY - 2 + reach * 3); ++y)
-            for (int x = static_cast<int>(lampX - reach * 3); x <= static_cast<int>(lampX + reach * 3); ++x) {
+        for (int y = static_cast<int>(LampY - reach * 3); y <= static_cast<int>(LampY + reach * 3); ++y)
+            for (int x = static_cast<int>(LampX - reach * 3); x <= static_cast<int>(LampX + reach * 3); ++x) {
                 if (!buf_.inside(x, y))
                     continue;
-                const float d = AudioKit::len(x + 0.5f - lampX, y + 0.5f - (lampY - 2));
+                const float d = AudioKit::len(x + 0.5f - LampX, y + 0.5f - LampY);
                 buf_.add(x, y, RGB{255, 215, 140} * (gain * std::exp(-d * d / (reach * reach)) * 0.55f));
             }
-        buf_.disc(lampX, lampY - 2, 1.2f + flare * 1.3f, RGB{255, 250, 225}, false);
+        buf_.disc(LampX, LampY, 1.2f + flare * 1.3f, RGB{255, 250, 225}, false);
     }
 
     // --- weather ----------------------------------------------------------
@@ -524,8 +536,17 @@ bool AudioLighthouseScene::render(rgb_matrix::FrameCanvas* canvas)
 void AudioLighthouseScene::paint_halo(Halo::Layer& layer) const
 {
     const auto& L = env_->look();
-    Halo::paint_beam(layer, {0.76f, 0.17f}, std::sin(beamAngle_), std::cos(beamAngle_), 0.09f + 0.05f * L.fog, {255, 225, 150},
-                     0.55f + 0.12f * beat_.v);
+    const float dir = std::sin(beamAngle_), facing = std::cos(beamAngle_);
+    constexpr float size = 128.0f;
+    constexpr Halo::Rgb warm{255, 226, 160};
+    for (int side : {-1, 1}) {
+        const Beam beam{dir * side, facing * side, 0.72f + 0.25f * beat_.v + 0.4f * drop_.v, L.fog};
+        const bool right = beam.across > 0;
+        const float d = right ? size - LampX : LampX;
+        const float y = beam.middle(d) / size;
+        layer.light(right ? 0.25f + y * 0.25f : 1.0f - y * 0.25f, 0.045f + beam.width(d) / (4 * size), warm, 0.70f * beam.brightness(d));
+    }
+    layer.light_near({LampX / size, LampY / size}, 0.34f, warm, 0.38f * lantern_flare(facing));
     // Lightning lights the whole wall for a moment.
     layer.glow({200, 210, 255}, 0.35f * std::max(lightning_.v, L.flash));
 }

@@ -705,6 +705,11 @@ if(ENABLE_EMULATOR)
     add_test(NAME scene_descriptor_smoke COMMAND $<TARGET_FILE:scene_descriptor_smoke>)
     set_tests_properties(scene_descriptor_smoke PROPERTIES ENVIRONMENT "${PREVIEW_TEST_ENV}")
 
+    add_test(NAME lighthouse_lighting
+        COMMAND ${CMAKE_COMMAND} -E env ${PREVIEW_TEST_ENV}
+            ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/lighthouse_lighting.py
+            $<TARGET_FILE:preview_gen>
+    )
     add_test(NAME scene_registry_smoke
         COMMAND ${CMAKE_COMMAND} -E env ${PREVIEW_TEST_ENV}
             $<TARGET_FILE:preview_gen>
