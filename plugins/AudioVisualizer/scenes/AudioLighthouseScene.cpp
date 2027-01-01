@@ -78,6 +78,8 @@ void AudioLighthouseScene::paint_coast()
             const float t = static_cast<float>(y) / Horizon;
             Rgb c =
                 mix(mix({0.030f, 0.045f, 0.13f}, {0.19f, 0.24f, 0.40f}, t * t), mix({0.07f, 0.08f, 0.12f}, {0.19f, 0.21f, 0.27f}, t), grey);
+            // Cold, clear winter air gives the horizon an icy blue glow.
+            c = mix(c, mix({0.018f, 0.054f, 0.16f}, {0.24f, 0.54f, 0.66f}, t * t), L.winter * (1.0f - grey));
             const float n = 0.6f * soft_noise(x * 0.026f, y * 0.13f, 41) + 0.4f * soft_noise(x * 0.09f, y * 0.33f, 42);
             const float below = 0.6f * soft_noise(x * 0.026f, (y - 2) * 0.13f, 41) + 0.4f * soft_noise(x * 0.09f, (y - 2) * 0.33f, 42);
             const float cloud = Painting::smoothstep(0.54f - 0.10f * L.clouds, 0.72f, n), d = std::hypot(x - 28.0f, (y - 20.0f) * 1.3f);
@@ -123,8 +125,10 @@ void AudioLighthouseScene::paint_coast()
             if (y > 112)
                 rock = mix(rock, scale({0.24f, 0.30f, 0.26f}, f),
                            Painting::smoothstep(112, 120, static_cast<float>(y)));  // weed and wet stone
-            const float lies = std::max(L.snow_cover, 0.5f * L.winter) * (ledge ? 0.9f : in < 3 ? 0.18f : 0.0f);
+            const float lies = std::max(L.snow_cover, 0.85f * L.winter) * (ledge ? 0.9f : in < 3 ? 0.18f : 0.0f);
             p.dot(x, y, mix(rock, {0.92f, 0.94f, 1.0f}, lies));
+            if (ledge)
+                land_.add(x, y, {0.18f, 0.27f, 0.32f}, L.winter * lies);
         }
     for (int x = 76; x < 128; ++x) {  // turf hanging over the edge
         const int y0 = static_cast<int>(top(x));
@@ -262,6 +266,7 @@ bool AudioLighthouseScene::render(rgb_matrix::FrameCanvas* canvas)
     // moonlight on it follow.
     const float grey = std::clamp(L.overcast * 0.9f + L.fog * 0.6f, 0.0f, 1.0f);
     const float moonLight = (0.3f + 0.7f * L.moon_light) * (1.0f - 0.85f * L.overcast) * (1.0f - 0.7f * L.fog);
+    const RGB moonGlint = lerp(RGB{130, 130, 118}, RGB{148, 193, 212}, L.winter);
     const float rough = 1.0f + 0.9f * L.storm + 0.35f * std::fabs(L.wind) + 0.25f * L.rain;
 
     // --- sky ---------------------------------------------------------------
@@ -345,7 +350,7 @@ bool AudioLighthouseScene::render(rgb_matrix::FrameCanvas* canvas)
                 const int dash = (x + static_cast<int>(time_ * 3.0f) + y * 2) / 3;
                 if (u * u < 9.0f && below < 7.0f &&
                     hash(static_cast<uint32_t>(dash * 73 + y * 977) + static_cast<uint32_t>(time_ * 2.5f) * 131) > 0.70f)
-                    c = c + RGB{130, 130, 118} * (std::exp(-u * u) * (1.0f - below / 7.0f) * moonLight);
+                    c = c + moonGlint * (std::exp(-u * u) * (1.0f - below / 7.0f) * moonLight);
                 buf_.at(x, y) = c;
             }
             // Foam on crests, brighter when the band is loud.
@@ -509,13 +514,13 @@ bool AudioLighthouseScene::render(rgb_matrix::FrameCanvas* canvas)
     // Rain streaks over the whole view, slanted by the wind: pale against the
     // dark cliff and sea, so a downpour reads at a glance.
     if (L.rain > 0.05f) {
-        const int streaks = static_cast<int>((40.0f + 70.0f * L.storm) * L.rain * render_quality_scale());
+        const int streaks = static_cast<int>((76.0f + 34.0f * L.storm) * L.rain * render_quality_scale());
         const float slant = 0.25f + 0.45f * L.wind;
         for (int i = 0; i < streaks; ++i) {
             const float speed = 95.0f + 40.0f * hash(i * 17 + 5);
             const float y = std::fmod(hash(i * 7 + 1) * (H + 12.0f) + time_ * speed, H + 12.0f) - 10.0f;
             const float x = std::fmod(hash(i * 13 + 3) * W + y * slant + W * 4.0f, static_cast<float>(W));
-            const float len = 5.0f + 5.0f * hash(i * 29 + 7);
+            const float len = 5.0f + 3.0f * (1.0f - L.storm) + 5.0f * hash(i * 29 + 7);
             const float a = (0.35f + 0.4f * hash(i * 31)) * L.rain;
             for (int s = 0; s < static_cast<int>(len); ++s)
                 buf_.add(static_cast<int>(x - slant * s), static_cast<int>(y - s), RGB{95, 105, 125} * (a * (1.0f - s / len)));
