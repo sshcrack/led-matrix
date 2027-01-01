@@ -94,7 +94,8 @@ one look the same as before. How to write one: [Scene authoring → Halo light](
 
 | Scene | Light on the wall |
 |---|---|
-| `audio_lighthouse`, `harbour_dawn` | The beam runs around the frame after it leaves the picture; lightning lights the whole wall in storms |
+| `audio_lighthouse` | Both beams continue onto the wall at their visible exits. The lantern glows as either lens faces the viewer, and lightning lights the wall. |
+| `harbour_dawn` | The beam runs around the frame after it leaves the picture; lightning lights the whole wall in storms |
 | `new_year_rooftop` | Each burst lights the frame next to it in its colour |
 | `audio_campfire` | The fire glows from below and swells with bass and beat; treble glints at the top |
 | `spotify` | The glow around the cover carries on in the cover's colours: bass at the bottom, treble at the top |
