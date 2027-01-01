@@ -140,6 +140,18 @@ void AudioLighthouseScene::paint_coast()
         if (grain(x, 3, 58) > 0.6f && x > 82)
             p.dot(x, y0 - 1, p.snowy(p.grass({0.42f, 0.52f, 0.26f}), 0.8f));
     }
+    // Moonlit snow overhangs the turf. Frozen runoff hangs in uneven
+    // clusters below it, leaving the darker rock visible between them.
+    const float ice = L.winter * L.snow_cover;
+    if (ice > 0.0f)
+        for (int x = 81; x < 128; ++x) {
+            const int lip = static_cast<int>(top(x) + 2.0f + 2.0f * soft_noise(x * 0.23f, 0, 83));
+            const float runoff = soft_noise(x * 0.16f, 0, 84);
+            const int length = static_cast<int>(ice * runoff * (4.0f + 18.0f * grain(x, 0, 85)));
+            for (int y = static_cast<int>(top(x)); y < lip; ++y)
+                land_.add(x, y, {0.64f, 0.75f, 0.86f}, ice * (y == lip - 1 ? 0.55f : 0.9f));
+            for (int i = 0; i < length; ++i) land_.add(x, lip + i, {0.46f, 0.72f, 0.92f}, ice * (1.0f - 0.75f * i / length));
+        }
     // Rocks standing in the surf.
     for (const auto& [cx, base, w, h] : {std::array{57.0f, 121.0f, 6.0f, 9.0f}, {66.0f, 126.0f, 9.0f, 12.0f}, {47.0f, 126.0f, 4.0f, 5.0f}})
         for (int y = static_cast<int>(base - h); y < static_cast<int>(base); ++y)
